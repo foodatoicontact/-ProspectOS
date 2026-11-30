@@ -399,3 +399,18 @@ test('reprises — a purchase cancelled by a notice of cancellation of the month
  const p=await fetchPurchases(['31'],'2026-09',{fetchImpl:register({sales:[buy('A2026018012','900000001'),buy('A2026018013','900000002'),cancel]}).fetchImpl});
  assert.deepEqual([p.count,p.notices],[1,2],'the cancelled purchase is not counted; the notice of cancellation is not a notice of the month');
 });
+
+// Owner decision (30 nov. 2026): the BODACC portal's domain quota ran out and 114 pages answered 500. The figures of a zone
+// now live in the data cache (kept across deployments, last good version served); a zone never read while the register is
+// down is answered 503 with Retry-After by proxy.ts, before the page renders — never a 500.
+test('creations pages — figures from the data cache; 503 with Retry-After, never 500, when no version exists',()=>{
+ const rd=(p:string)=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
+ const cacheSrc=rd('src/server/creations-cache.ts'),proxySrc=rd('proxy.ts');
+ assert.match(cacheSrc,/unstable_cache\(/);assert.match(cacheSrc,/revalidate:DAY/);
+ assert.match(proxySrc,/status:503,headers:\{'Retry-After':String\(RETRY_AFTER_SECONDS\),'Cache-Control':'no-store'/);
+ assert.match(proxySrc,/matcher:\['\/creations-entreprises\/:zone'\]/,'only the zone pages');
+ assert.match(proxySrc,/<meta name="robots" content="noindex">/);
+ for(const p of ['app/creations-entreprises/[zone]/page.tsx','app/creations-entreprises/page.tsx']){
+  const s=rd(p);assert.doesNotMatch(s,/fetch(Department|Region|France)Creations\(/,`${p} reads the cache only`);assert.match(s,/cached(Zone|France)Creations/);
+ }
+});

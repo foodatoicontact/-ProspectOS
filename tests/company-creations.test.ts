@@ -363,7 +363,9 @@ test('sitemap — France, 13 regions and 101 departments, dated by their newest 
  assert.doesNotMatch(recentCountsUrl(null,'2026-10-12'),/commercant|registre|listepersonnes/,'counts only, never a name');
  assert.throws(()=>recentCountsUrl(['69'],"2026-10-12' or 1=1"),/INVALID_DATE/);
  const sitemap=read('app/sitemap.ts');
- assert.match(sitemap,/const recent=await fetchRecent\(null,\{now\}\)\.catch\(\(\)=>null\);/,'an unanswered register never fails the sitemap');
+ // Owner decision (30 nov. 2026, plan BODACC step 3): the dates come from the figures stored in our database, never the
+ // register; an unanswered database never fails the sitemap either.
+ assert.match(sitemap,/const recent=await readCreationFigures\(FRANCE_ZONE\)\.then\(f=>\(f\?\.data as ZoneCreations\|undefined\)\?\.recent\?\?null\)\.catch\(\(\)=>null\);/,'an unanswered database never fails the sitemap');
  assert.match(sitemap,/\.\.\.sitemapEntries,offer,quote,install,\.\.\.creationsSitemapEntries\(SITE_URL,now,recent\)/);
  assert.match(sitemap,/url:`\$\{SITE_URL\}\/prospects-de-votre-zone`,lastModified:'2026-11-01'/,'the offer page, dated by its own last edit');
  assert.match(sitemap,/export const revalidate=86400;/);
@@ -400,17 +402,36 @@ test('reprises — a purchase cancelled by a notice of cancellation of the month
  assert.deepEqual([p.count,p.notices],[1,2],'the cancelled purchase is not counted; the notice of cancellation is not a notice of the month');
 });
 
-// Owner decision (30 nov. 2026): the BODACC portal's domain quota ran out and 114 pages answered 500. The figures of a zone
-// now live in the data cache (kept across deployments, last good version served); a zone never read while the register is
-// down is answered 503 with Retry-After by proxy.ts, before the page renders — never a 500.
-test('creations pages — figures from the data cache; 503 with Retry-After, never 500, when no version exists',()=>{
+// Owner decision (30 nov. 2026): the BODACC portal's domain quota ran out and 114 pages answered 500. Plan BODACC step 3:
+// the pages, the proxy and the sitemap read the figures stored in public.creation_figures (migration 061) and nothing
+// else — no external source at build or at render; a zone with no stored figures is answered 503 + Retry-After.
+test('creations pages — database only; 503 with Retry-After, never 500, when no figures are stored',()=>{
  const rd=(p:string)=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
- const cacheSrc=rd('src/server/creations-cache.ts'),proxySrc=rd('proxy.ts');
- assert.match(cacheSrc,/unstable_cache\(/);assert.match(cacheSrc,/revalidate:DAY/);
+ const proxySrc=rd('proxy.ts');
  assert.match(proxySrc,/status:503,headers:\{'Retry-After':String\(RETRY_AFTER_SECONDS\),'Cache-Control':'no-store'/);
  assert.match(proxySrc,/matcher:\['\/creations-entreprises\/:zone'\]/,'only the zone pages');
  assert.match(proxySrc,/<meta name="robots" content="noindex">/);
- for(const p of ['app/creations-entreprises/[zone]/page.tsx','app/creations-entreprises/page.tsx']){
-  const s=rd(p);assert.doesNotMatch(s,/fetch(Department|Region|France)Creations\(/,`${p} reads the cache only`);assert.match(s,/cached(Zone|France)Creations/);
+ for(const p of ['app/creations-entreprises/[zone]/page.tsx','app/creations-entreprises/page.tsx','app/sitemap.ts','proxy.ts']){
+  const src=rd(p);
+  assert.doesNotMatch(src,/fetch(Department|Region|France)Creations|fetchRecent|getBodaccJson|bodacc-datadila|unstable_cache|collect\/creation-figures/,`${p} reads the database only`);
+  assert.match(src,/readCreationFigures/,p);
  }
+ assert.match(rd('src/server/creation-figures.ts'),/NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/,'read with the public key: the table holds public aggregates');
+});
+
+import {dueZones,runCreationFigures,FIGURE_ZONES,type FigureZone} from '../src/collect/creation-figures.ts';
+test('creation figures job — every zone once a day, oldest first; a failure never overwrites; stops when the source is down',async()=>{
+ assert.equal(FIGURE_ZONES.length,1+new Set(FIGURE_ZONES.filter(z=>z.kind==='region').map(z=>z.slug)).size+FIGURE_ZONES.filter(z=>z.kind==='department').length);
+ assert.equal(new Set(FIGURE_ZONES.map(z=>z.slug)).size,FIGURE_ZONES.length,'unique slugs');
+ const zones:FigureZone[]=[{slug:'a',kind:'department'},{slug:'b',kind:'department'},{slug:'c',kind:'department'}];
+ const existing=new Map([['a','2026-11-29T21:30:00Z'],['b','2026-11-30T05:00:00Z']]);
+ assert.deepEqual(dueZones(existing,'2026-11-30',zones).map(z=>z.slug),['c','a'],'never computed first, then the oldest; b is done today (Paris)');
+ let t=0;const saved:string[]=[];
+ const ok=await runCreationFigures({existing:new Map(),today:'2026-11-30',now:()=>t,deadline:100000,
+  load:async z=>{t+=10;if(z.slug==='occitanie')throw Error('HTTP_429');return {month:'2026-10',data:{}}},save:async z=>{saved.push(z.slug)}});
+ assert.equal(ok.done.length,FIGURE_ZONES.length-1);assert.deepEqual(ok.failed.map(f=>f.zone),['occitanie']);assert.ok(!saved.includes('occitanie'),'a failure is never saved');
+ const down=await runCreationFigures({existing:new Map(),today:'2026-11-30',now:()=>0,deadline:1,load:async()=>{throw Error('HTTP_429')},save:async()=>{throw Error('never')}});
+ assert.equal(down.failed.length,3);assert.equal(down.stoppedEarly,true,'three failures in a row: stop');
+ const late=await runCreationFigures({existing:new Map(),today:'2026-11-30',now:()=>5,deadline:5,load:async()=>({month:'2026-10',data:{}}),save:async()=>{}});
+ assert.equal(late.done.length,0);assert.equal(late.stoppedEarly,true,'never past the deadline');
 });

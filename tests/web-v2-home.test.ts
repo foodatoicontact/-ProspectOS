@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {readFileSync,statSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {HOME_COPY,demoCompanies,HERO_DEMO_ID} from '../src/ui/v2/home/copy.ts';
 import {light,dark} from '../src/ui/v2/tokens.ts';
 import {composite,contrastRatio} from '../src/ui/v2/color.ts';
@@ -53,18 +53,12 @@ test('demo — invented companies only, labelled as such; no real brand, logo or
  assert.equal(demoCompanies('fr').find(c=>c.id===HERO_DEMO_ID)!.name,'Maison Alba');
  const REAL=/\b(Quick|Mojo|O.?Crousti|McDonald|Burger King|KFC|Starbucks|Subway|Domino|Five Guys|Paul|Brioche Dorée|Pizza Hut|Buffalo Grill|Hippopotamus|Courtepaille|Flunch|Del Arte|Big Fernand|Pret A Manger|Carrefour|Leclerc|Auchan|Decathlon|Fnac|Darty)\b/i;
  assert.doesNotMatch(allCopy+home,REAL);
- // The one image (31 oct. 2026): the video's poster, a frame of the same video (the "why this recommendation" panel with its
- // "Exemple fictif · entreprises inventées" label), so Safari shows something before playback. Still no logo and no photo.
- const POSTER="const HOME_VIDEO_POSTER='/videos/prospectos-presentation-poster.jpg';";
- assert.ok(home.includes(POSTER),'the poster is the named frame of the presentation video');
- assert.match(home,/aria-label=\{v\.label\} poster=\{HOME_VIDEO_POSTER\}/,'used only as the video poster');
- const poster=statSync(new URL('../public/videos/prospectos-presentation-poster.jpg',import.meta.url)).size;
- assert.ok(poster>0&&poster<200*1024,`the poster stays light (${poster} bytes)`);
- assert.doesNotMatch(home.replace(POSTER,'')+css,/<img|<Image|\.png|\.jpe?g|\.webp|\.svg['"]/i,'no logo or photo');
+ // Owner decision (30 nov. 2026): the one image (the video's poster) is withdrawn with the video: no image at all.
+ assert.doesNotMatch(home+css,/<img|<Image|\.png|\.jpe?g|\.webp|\.svg['"]/i,'no logo or photo');
  assert.doesNotMatch(css,/\burl\(/,'no background image either');
  assert.match(HOME_COPY.fr.demo.label,/fictif/i);assert.match(HOME_COPY.en.demo.label,/fictitious/i);
  assert.match(HOME_COPY.fr.demo.caption,/inventée/);
- assert.doesNotMatch(home,/demoCompanies|DemoCard|TodayPreview/,'the demo companies appear only in the video, whose label says they are invented');
+ assert.doesNotMatch(home,/demoCompanies|DemoCard|TodayPreview/,'the demo companies are not shown on the homepage');
  assert.doesNotMatch(allCopy,/client|utilise(nt)? ProspectOS|use ProspectOS|trust(ed)? by|nous font confiance/i,'no company presented as a customer');
 });
 test('copy — the hero, positioning and workflow asked for; no generic SaaS claims',()=>{
@@ -74,7 +68,8 @@ test('copy — the hero, positioning and workflow asked for; no generic SaaS cla
  assert.match(home,/<h1 id="pos-home-title" className="pos-home__title">\{copy\.hero\.title\}<\/h1>\n     <p className="pos-home__lead pos-home__subtitle">\{copy\.hero\.subtitle\}<\/p>/,'the subtitle under the title');
  assert.deepEqual(fr.hero.lines,['Qui contacter.','Pourquoi maintenant.','Avec quelles preuves.']);
  assert.equal(fr.hero.subtitle,'Créations, ouvertures, recrutements : ProspectOS repère les bons moments dans des sources publiques, avec la source de chaque fait. Vous n’appelez plus au hasard.');
- assert.equal(fr.hero.how,'Voir comment ça fonctionne');
+ // Owner decision (30 nov. 2026): hero.how (« Voir comment ça fonctionne ») is withdrawn with the video.
+ assert.ok(!('how' in fr.hero));
  assert.equal(fr.positioning.line1,'Une liste vous dit qui existe.');
  assert.equal(fr.positioning.line2,'ProspectOS vous dit qui mérite votre attention maintenant.');
  assert.deepEqual(fr.positioning.pillars.map(p=>[p.key,p.question]),[['Fit','Est-ce la bonne entreprise ?'],['Timing','Pourquoi maintenant ?'],['Preuve','Sur quoi repose la recommandation ?']]);
@@ -122,25 +117,23 @@ test('accessibility guards — reduced motion, reduced transparency, forced colo
  assert.match(read('../src/ui/v2/public/styles.ts'),/\.locale-switch>\*\{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:44px/,'shared header: 44 px language targets');
  assert.match(css,/input\[type="password"\]\{display:block;width:100%;min-height:var\(--pos-size-target\)/);
  assert.match(read('../src/ui/v2/public/styles.ts'),/@media \(max-width:359px\)/,'320 px: the logo mark alone');
- // Short page (mobile feedback, oct. 2026): hero, video, the three pillars with the guarantee, sign-up. Nothing else.
- const order=['id="pos-home-title"','<PresentationVideo ','id="pos-home-positioning"','{copy.workflow.guarantee}','id="pos-home-signup"'].map(k=>home.indexOf(k));
+ // Short page (mobile feedback, oct. 2026): hero, the three pillars with the guarantee, sign-up. Nothing else.
+ // Owner decision (30 nov. 2026): the presentation video is withdrawn (purple logo, signals and sources no longer offered,
+ // invented companies) and not replaced: three sections only.
+ const order=['id="pos-home-title"','id="pos-home-positioning"','{copy.workflow.guarantee}','id="pos-home-signup"'].map(k=>home.indexOf(k));
  assert.ok(order.every((x,i)=>x>0&&(i===0||x>order[i-1]!)),`sections in order: ${order}`);
- assert.equal((home.match(/<section /g)??[]).length,4,'four sections only');
+ assert.equal((home.match(/<section /g)??[]).length,3,'three sections only');
  assert.doesNotMatch(home,/pos-home-workflow|pos-home-product|pos-home__dark/,'no step list and no light / dark previews any more');
- assert.match(home,/href="#presentation">\{copy\.hero\.how\}<\/a>/,'"Voir comment ça fonctionne" leads to the video');
+ // Owner decision (30 nov. 2026): « Voir comment ça fonctionne » led to the withdrawn video; it is gone with it.
+ assert.doesNotMatch(home,/#presentation|copy\.hero\.how/,'no link to the withdrawn video');
  assert.match(home,/<div className="pos-legacy">\{children\}<\/div>/,'the legacy pricing dialog keeps its own styles');
 });
-test('presentation video — silent, never auto-played against reduced motion, controls and a readable text alternative',()=>{
- assert.match(home,/const HOME_VIDEO_SRC='\/videos\/prospectos-presentation\.mp4';/);
- const size=statSync(new URL('../public/videos/prospectos-presentation.mp4',import.meta.url)).size;
- assert.ok(size>0&&size<10*1024*1024,`the video file ships with the site and stays light (${size} bytes)`);
- assert.match(home,/<video ref=\{ref\} src=\{HOME_VIDEO_SRC\} muted loop playsInline controls preload="metadata" aria-label=\{v\.label\}/);
- assert.doesNotMatch(home,/autoPlay|autoplay/,'started by script only, while on screen');
- assert.match(home,/matchMedia\('\(prefers-reduced-motion: no-preference\)'\)/,'no automatic playback when the visitor asked for reduced motion');
- assert.match(home,/<details className="pos-home__transcript">/,'the on-screen text is readable without the video');
- for(const l of ['fr','en'] as const){
-  assert.ok(HOME_COPY[l].video.transcript.length>=6);
-  assert.match(HOME_COPY[l].video.label,/inventées|invented/,'the video says its companies are invented');
- }
- assert.match(home,/onClick=\{onDemo\}>\{demoLabel\}/,'the demo link of app/page.tsx stays on the page, next to the video');
+// Owner decision (30 nov. 2026): the presentation video (and its poster) is withdrawn from every page and not replaced. Its
+// file, its poster, its player and its transcript are gone; the public demo link of app/page.tsx stays, in the hero.
+test('presentation video — withdrawn everywhere, not replaced; the demo link stays',()=>{
+ assert.ok(!existsSync(new URL('../public/videos/prospectos-presentation.mp4',import.meta.url)),'the video file no longer ships');
+ assert.ok(!existsSync(new URL('../public/videos/prospectos-presentation-poster.jpg',import.meta.url)),'nor its poster');
+ assert.doesNotMatch(home+css,/<video|HOME_VIDEO|prospectos-presentation|\/videos\/|pos-home__video|pos-home__transcript/,'no player, link or poster left');
+ for(const l of ['fr','en'] as const)assert.ok(!('video' in HOME_COPY[l]),'no video text left');
+ assert.match(home,/onClick=\{onDemo\}>\{demoLabel\}/,'the demo link of app/page.tsx stays on the page');
 });

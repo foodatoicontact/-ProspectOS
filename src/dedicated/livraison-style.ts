@@ -12,8 +12,8 @@ a{text-decoration:none;color:inherit}
 .glow:after{content:"";position:absolute;left:-90mm;top:140mm;width:120mm;height:120mm;border-radius:50%;background:radial-gradient(circle,rgba(229,83,75,.45),rgba(11,15,36,0) 65%)}
 .cv-top,.cv-mid,.cv-bot{position:relative;z-index:1}
 .cv-top{display:flex;justify-content:space-between;align-items:center}
-.logo{font-weight:800;font-size:14pt;letter-spacing:-.2px}.logo span{display:inline-block;background:linear-gradient(135deg,#7c6cff,#5b5bd6);color:#fff;border-radius:8px;padding:2px 9px;margin-right:8px}
-.logo.s{font-size:11pt;color:#5b5bd6}
+.logo{font-weight:800;font-size:14pt;letter-spacing:-.2px}.logo span{display:inline-block;background:#236c53;color:#d8eb91;border-radius:8px;padding:2px 9px;margin-right:8px}
+.logo.s{font-size:11pt;color:#236c53}
 .for{font-size:9.5pt;color:#b9bedb}.for b{color:#fff}
 .eyebrow{display:inline-block;font-size:8.5pt;letter-spacing:1.4px;text-transform:uppercase;color:#c7c2ff;border:1px solid rgba(199,194,255,.35);border-radius:999px;padding:4px 12px;margin-bottom:14px}
 h1{font-size:40pt;line-height:1.02;letter-spacing:-1.5px;font-weight:800}

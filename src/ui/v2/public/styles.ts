@@ -25,7 +25,7 @@ export const PUBLIC_CSS=String.raw`
 /* Logo */
 .pos-ui .pos-mark{width:30px;height:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--pos-mark-bg);box-shadow:var(--pos-mark-shadow)}
 .pos-ui .pos-mark svg{fill:none;stroke:var(--pos-mark-fg);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.pos-ui .pos-mark circle{fill:var(--pos-signal-dot);stroke:none}
+.pos-ui .pos-mark circle{fill:var(--pos-mark-fg);stroke:none}
 .pos-ui.pos-public a.pos-public__brand{display:inline-flex;align-items:center;gap:10px;min-height:44px;color:var(--pos-text-1);text-decoration:none;
  font-family:var(--pos-font-display);font-weight:var(--pos-weight-heavy);font-size:var(--pos-text-lg);letter-spacing:-.03em}
 

@@ -14,7 +14,7 @@ a{color:inherit}.wrap{max-width:720px;margin:0 auto;padding:0 16px 120px}
 .by{background:#141a3a;border-bottom:1px solid #262d57;font-size:13.5px;color:#c9cdf0;padding:10px 16px;text-align:center}
 .by b{color:#fff}
 header{padding:28px 0 8px}.logo{display:inline-flex;align-items:center;gap:8px;font-weight:700;text-decoration:none;color:#fff}
-.logo span{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#6d5efc;font-size:15px}
+.logo span{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#236c53;color:#d8eb91;font-style:italic;font-size:15px}
 .eyebrow{margin:26px 0 8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#a8adde}
 h1{margin:0;font-size:30px;line-height:1.12;letter-spacing:-.02em}
 .target{margin:12px 0 0;color:#c9cdf0;font-size:16px}

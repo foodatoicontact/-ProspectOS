@@ -18,6 +18,9 @@ export const palette={
  slate:{600:'#475569',500:'#64748B',400:'#94A3B8',300:'#AEB9CC'},
  rose:{700:'#BE123C',600:'#E11D48',400:'#FB7185'},
  black:'#000000',
+ // The official ProspectOS logo (app/icon.png, public/icons, app/manifest.ts, owner decision 30 nov. 2026): a #236c53 tile
+ // and a #d8eb91 « P ». Used by the logo mark only, identical in both themes.
+ brand:{green:'#236C53',lime:'#D8EB91'},
 } as const;
 
 export type ThemeName='light'|'dark';
@@ -59,7 +62,7 @@ const DARK_HALOS:Halo[]=[
  {color:palette.indigo[500],a:0.14,at:'0% 100%',size:'35% 40%'},
 ];
 
-const {white,ink,mist,night,frost,indigo,violet,cyan,green,amber,slate,rose,black}=palette;
+const {white,ink,mist,night,frost,indigo,violet,cyan,green,amber,slate,rose,black,brand}=palette;
 
 export const light:Theme={name:'light',
  colors:{
@@ -88,8 +91,8 @@ export const light:Theme={name:'light',
   'shadow-sheet':`0 -12px 48px -12px ${alpha(ink[950],0.25)}`,
   'shadow-accent':`0 4px 12px -4px ${alpha(indigo[700],0.45)}`,
   'signal-glow':'0 0 0 0 transparent',
-  'mark-bg':`linear-gradient(140deg, ${indigo[600]}, ${violet[700]})`,'mark-fg':white,
-  'mark-shadow':`0 4px 12px -2px ${alpha(indigo[600],0.5)}`,
+  'mark-bg':brand.green,'mark-fg':brand.lime,
+  'mark-shadow':`0 4px 12px -2px ${alpha(brand.green,0.45)}`,
   halo:haloCss(LIGHT_HALOS),
  },
  haloTints:LIGHT_HALOS.map(h=>alpha(h.color,h.a)),
@@ -122,8 +125,8 @@ export const dark:Theme={name:'dark',
   'shadow-sheet':`0 -16px 60px -12px ${alpha(black,0.7)}`,
   'shadow-accent':`0 4px 16px -4px ${alpha(indigo[400],0.45)}`,
   'signal-glow':`0 0 12px ${alpha(cyan[400],0.55)}`,
-  'mark-bg':`linear-gradient(140deg, ${indigo[500]}, ${violet[600]})`,'mark-fg':white,
-  'mark-shadow':`0 4px 14px -2px ${alpha(indigo[500],0.55)}`,
+  'mark-bg':brand.green,'mark-fg':brand.lime,
+  'mark-shadow':`0 4px 14px -2px ${alpha(black,0.5)}`,
   halo:haloCss(DARK_HALOS),
  },
  haloTints:DARK_HALOS.map(h=>alpha(h.color,h.a)),

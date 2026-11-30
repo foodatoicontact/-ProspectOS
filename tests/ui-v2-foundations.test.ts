@@ -264,3 +264,19 @@ test('UI-5C — the benches are never served in Production: their own opt-in on 
  // The shell itself is unchanged: the public flag still answers for UI_V2_ENABLED alone.
  assert.match(read('../app/api/public/ui-v2/route.ts'),/enabled:uiV2Enabled\(process\.env\)/);
 });
+
+// Owner decision (30 nov. 2026): every ProspectOS logo is the official one — a #236c53 tile and a #d8eb91 « P », as the
+// favicon, the app icons and the manifest. No indigo / violet gradient left on any logo.
+test('logo — the official green everywhere: v2 mark (both themes), legacy pages, demo share, deliveries, social image',()=>{
+ const src=(p:string)=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
+ for(const t of [light,dark]){assert.equal(t.effects['mark-bg'],'#236C53');assert.equal(t.effects['mark-fg'],'#D8EB91')}
+ for(const p of ['src/ui/v2/public/styles.ts','src/ui/v2/shell/shell.css'])assert.match(src(p),/\.pos-mark circle\{fill:var\(--pos-mark-fg\)/);
+ assert.match(src('app/ui-v2/gallery.css'),/\.pos-gal__mark circle\{fill:var\(--pos-mark-fg\)/);
+ assert.match(src('app/globals.css'),/--green:#236c53;[^}]*--lime:#d8eb91/);
+ assert.match(src('app/globals.css'),/\.logo\{[^}]*background:var\(--green\);color:var\(--lime\)/);
+ assert.match(src('src/demo-share/page.ts'),/\.logo span\{[^}]*background:#236c53;color:#d8eb91/);
+ assert.match(src('src/dedicated/livraison-style.ts'),/\.logo span\{[^}]*background:#236c53;color:#d8eb91/);
+ assert.match(src('app/opengraph-image.tsx'),/background:'#236c53',color:'#d8eb91'/);
+ for(const p of ['src/ui/v2/tokens.ts','src/demo-share/page.ts','src/dedicated/livraison-style.ts','app/opengraph-image.tsx'])
+  assert.doesNotMatch(src(p).split('\n').filter(l=>/mark|\.logo/.test(l)).join('\n'),/indigo|violet|#6d5efc|#7c6cff|#5b5bd6|gradient/i,p);
+});

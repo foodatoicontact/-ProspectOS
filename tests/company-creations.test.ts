@@ -435,3 +435,19 @@ test('creation figures job — every zone once a day, oldest first; a failure ne
  const late=await runCreationFigures({existing:new Map(),today:'2026-11-30',now:()=>5,deadline:5,load:async()=>({month:'2026-10',data:{}}),save:async()=>{}});
  assert.equal(late.done.length,0);assert.equal(late.stoppedEarly,true,'never past the deadline');
 });
+
+// Owner decision (1 déc. 2026): « noindex » only on the 503 answer, never on a page served 200 — whether it is rendered
+// now or served from the last good version (the stored figures / the page cache). The only noindex of these routes is
+// the proxy's 503 body; the pages, their metadata, the layout and the headers of next.config never set one.
+test('creations pages — noindex only on the 503 answer, never on a 200 page (rendered or served from the cache)',()=>{
+ const rd=(p:string)=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
+ const proxySrc=rd('proxy.ts');
+ assert.equal((proxySrc.match(/noindex/g)??[]).length,1,'one noindex in the proxy');
+ const unavailable=proxySrc.slice(proxySrc.indexOf('const UNAVAILABLE='),proxySrc.indexOf('const unavailable='));
+ assert.match(unavailable,/noindex/,'it is inside the 503 page');
+ assert.match(proxySrc,/const unavailable=\(\)=>new NextResponse\(UNAVAILABLE,\{status:503,/,'and that page is only ever answered with 503');
+ assert.equal((proxySrc.match(/UNAVAILABLE/g)??[]).length,2,'used once, by the 503 answer only');
+ assert.doesNotMatch(proxySrc,/X-Robots-Tag/i,'never a robots header on the way to a 200 page');
+ for(const p of ['app/creations-entreprises/[zone]/page.tsx','app/creations-entreprises/page.tsx','src/components/CompanyCreations.tsx','src/components/PublicSeoPage.tsx','app/layout.tsx','next.config.ts'])
+  assert.doesNotMatch(rd(p).replace(/\/\/.*$/gm,''),/noindex|index:\s*false|X-Robots-Tag/i,`${p} never marks a creations page noindex`);
+});

@@ -56,6 +56,14 @@
     {
       "path": "/api/cron/sales-backfill/2",
       "schedule": "53 1 * * *"
+    },
+    {
+      "path": "/api/cron/creations/1",
+      "schedule": "43 4 * * *"
+    },
+    {
+      "path": "/api/cron/creations/2",
+      "schedule": "43 5 * * *"
     }
   ]
 }

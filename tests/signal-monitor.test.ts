@@ -112,7 +112,10 @@ test('route and schedule: GET only, only the Authorization header is read; daily
  // notifications still waiting (ntfy, no personal data); nothing is sent without NTFY_TOPIC (tests/admin-cockpit.test.ts).
   // 26 nov. 2026 (owner decision, migration 058): the sales history, two runs a night (/api/cron/sales-backfill/1–2) — the BODACC
  // « vente » days of the last 180 days read again until all are read; nothing runs unless PUBLIC_EVENTS_COLLECT_ENABLED.
- assert.deepEqual(vercel.crons.map((c:any)=>c.path).sort(),['/api/cron/bodacc-quality','/api/cron/cockpit','/api/cron/collect','/api/cron/dedicated-statements','/api/cron/enrich/1','/api/cron/enrich/2','/api/cron/enrich/3','/api/cron/morning-digest','/api/cron/partner-statements','/api/cron/retention','/api/cron/sales-backfill/1','/api/cron/sales-backfill/2','/api/cron/self-outreach','/api/cron/signals']);
+ // 30 nov. 2026 (Owner decision, migration 061, plan BODACC step 3): the figures of the « Créations d'entreprises » pages,
+ // two runs a night (/api/cron/creations/1–2) — each zone computed at most once a day and stored in public.creation_figures;
+ // the pages read nothing else.
+ assert.deepEqual(vercel.crons.map((c:any)=>c.path).sort(),['/api/cron/bodacc-quality','/api/cron/cockpit','/api/cron/collect','/api/cron/creations/1','/api/cron/creations/2','/api/cron/dedicated-statements','/api/cron/enrich/1','/api/cron/enrich/2','/api/cron/enrich/3','/api/cron/morning-digest','/api/cron/partner-statements','/api/cron/retention','/api/cron/sales-backfill/1','/api/cron/sales-backfill/2','/api/cron/self-outreach','/api/cron/signals']);
  const src=await readFile(new URL('../src/signals/monitor.ts',import.meta.url),'utf8');
  assert.doesNotMatch(src,/linkedin|anthropic|openai/i);
 });

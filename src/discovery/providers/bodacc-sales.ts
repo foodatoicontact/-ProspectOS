@@ -104,6 +104,9 @@ export async function fetchSalesBySiren(siren:string,request:typeof fetch,now=ne
 }
 const parse=(v:unknown):unknown=>{if(typeof v!=='string')return v;try{return JSON.parse(v)}catch{return null}};
 const str=(v:unknown,max:number)=>typeof v==='string'&&v.trim()?v.replace(/\s+/g,' ').trim().slice(0,max):null;
+// A notice's free-text phrase (activity, trade name) without its closing punctuation: it is quoted inside our own sentences
+// (« : restauration, Montpellier. »), where « restauration., » read as a typo (demo video, 3 Dec. 2026).
+export const phrase=(v:unknown,max:number)=>{const t=str(v,max)?.replace(/[\s.;,:]+$/,'');return t?t:null};
 const digits=(v:unknown)=>typeof v==='string'?v.replace(/\D/g,''):'';
 const list=(v:unknown):unknown[]=>Array.isArray(v)?v:v==null?[]:[v];
 
@@ -134,7 +137,7 @@ export function readSalesNotice(rec:unknown):{notice:SalesNotice}|{reject:SalesR
  const address=site?.adresse as Record<string,unknown>|undefined;
  const sv=sellerOf(r.listeprecedentproprietaire,r.acte,r.listeetablissements);
  const seller:SaleSeller=sv.kind==='PM'?{kind:'PM',siren:sv.siren}:{kind:sv.kind};
- return {notice:{id,published,url,category,siren,buyer:name,activity:str(site?.activite,300),tradeName:str(site?.enseigne,120),establishment:str(site?.qualiteEtablissement,80),
+ return {notice:{id,published,url,category,siren,buyer:name,activity:phrase(site?.activite,300),tradeName:phrase(site?.enseigne,120),establishment:str(site?.qualiteEtablissement,80),
   city:str(address?.ville,120),postalCode:/^\d{5}$/.test(String(address?.codePostal??''))?String(address!.codePostal):null,seller}};
 }
 
@@ -176,7 +179,7 @@ export function readSellerRow(v:unknown):SellerRow|null{
  if(!NOTICE_URL.test(url)||!/^\d{4}-\d{2}-\d{2}$/.test(published)||!str(sale.notice_id,40))return null;
  return {role:'seller',siren:String(r.siren),name:r.name.trim().slice(0,200),naf:NAF.test(String(r.naf))?String(r.naf):null,
   department:typeof r.department==='string'?r.department:null,commune:str(r.commune,120),active:r.active!==false,
-  sale:{notice_id:str(sale.notice_id,40)!,published,url,activity:str(sale.activity,300),department:typeof sale.department==='string'?sale.department:null,commune:str(sale.commune,120)}};
+  sale:{notice_id:str(sale.notice_id,40)!,published,url,activity:phrase(sale.activity,300),department:typeof sale.department==='string'?sale.department:null,commune:str(sale.commune,120)}};
 }
 type Options={fetch?:typeof fetch;now?:()=>Date;timeoutMs?:number;timeBudgetMs?:number;maxPages?:number;sellers?:SellersReader};
 

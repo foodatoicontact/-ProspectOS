@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execSync} from 'node:child_process';
 import {withoutSelfOutreach} from './self-outreach-strip.ts';
-import {prospectRows,fitBadge,criteriaView,situationOf,advancedOf,criterionStateLabel} from '../src/ui/v2/prospects/model.ts';
+import {prospectRows,fitBadge,criteriaView,situationOf,advancedOf,criterionStateLabel,outreachDescriptionKey} from '../src/ui/v2/prospects/model.ts';
 import {BENCH_CRITERIA,benchProspects} from '../src/ui/v2/prospects/fixture.ts';
 import {scoreProspect,type Prospect} from '../src/domain/core.ts';
 import {estimateFit} from '../src/domain/fit-estimate.ts';
@@ -186,4 +186,15 @@ test('evidence excerpt — the quoted source takes its background AND its text f
  assert.match(css,/\.pos-ui \.pos-island \.observations blockquote\{background:var\(--pos-surface-card\);border-left-color:var\(--pos-border-strong\);color:var\(--pos-text-1\)\}/);
  // The legacy light rule stays as is for the legacy screen (flag OFF); only the v2 island overrides it.
  assert.match(read('../app/globals.css'),/\.observations blockquote\{margin:10px 0;padding:8px 12px;border-left:3px solid #bad498;background:#f7f9f3;/);
+});
+
+// Vidéo démo (3 déc. 2026) : « Message générique » was shown above a draft whose angle was a verified signal.
+test('a draft built on a verified angle is never described as generic', () => {
+ assert.equal(outreachDescriptionKey('',[],null),'outreach.noDraftDesc');
+ assert.equal(outreachDescriptionKey('Bonjour',[],'signal'),'outreach.withEvidenceDesc');
+ assert.equal(outreachDescriptionKey('Bonjour',[],'public_content_pinned'),'outreach.withEvidenceDesc');
+ assert.equal(outreachDescriptionKey('Bonjour',['e1'],null),'outreach.withEvidenceDesc');
+ assert.equal(outreachDescriptionKey('Bonjour',[],'generic'),'outreach.genericDesc');
+ assert.equal(outreachDescriptionKey('Bonjour',[],null),'outreach.genericDesc');
+ assert.match(readFileSync(new URL('../app/page.tsx',import.meta.url),'utf8'),/description:tr\(v2\.outreachDescriptionKey\(draft,draftEvidenceIds,draftAngle\?\.type\)\)/);
 });

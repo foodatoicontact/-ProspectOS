@@ -30,7 +30,8 @@ test('notice reading — a purchase by a legal entity is kept with its official 
  const r=readSalesNotice(notice());
  assert.ok('notice' in r);
  assert.deepEqual(r.notice,{id:'A20260208360',published:'2026-10-29',url:'https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:A20260208360',category:PURCHASE,
-  siren:'106463037',buyer:'NB2M',activity:"Exploitation d'un commerce de détail d'alimentation générale.",tradeName:'VIVAL',establishment:'Etablissement principal',city:"L'Isle-en-Dodon",postalCode:'31230',
+ // Owner decision (3 déc. 2026): the notice's phrase is read without its closing punctuation (« générale. » → « générale »).
+  siren:'106463037',buyer:'NB2M',activity:"Exploitation d'un commerce de détail d'alimentation générale",tradeName:'VIVAL',establishment:'Etablissement principal',city:"L'Isle-en-Dodon",postalCode:'31230',
   // Owner decision (26 nov. 2026, src/domain/bodacc-seller.ts): the seller's kind is kept — here the act names a person and
   // the notice has no structured previous owner: « unknown », and nothing of the text.
   seller:{kind:'UNKNOWN'}});
@@ -129,7 +130,7 @@ test('candidate — the buyer, its SIREN and the notice as source; a reviewable 
  const c=p.normalizeResult(n.notice);
  assert.equal(c.name,'NB2M');assert.equal(c.discovered_source,'bodacc_sales');
  assert.equal(c.source_url,'https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:A20260208360');
- assert.equal(c.source_title,"Reprise publiée au BODACC le 29 octobre 2026 : Exploitation d'un commerce de détail d'alimentation générale., enseigne VIVAL");
+ assert.equal(c.source_title,"Reprise publiée au BODACC le 29 octobre 2026 : Exploitation d'un commerce de détail d'alimentation générale, enseigne VIVAL");
  assert.equal(c.address,null);assert.equal(c.website,null);assert.equal(c.deduplication_key,'siren:106463037');
  const meta=c.raw_metadata as Record<string,unknown>;
  assert.equal(meta.source_type,'legal_announcement');assert.equal(meta.siren,'106463037');
@@ -158,4 +159,15 @@ test('a purchase cancelled by a later notice is never a candidate (owner decisio
  const p=new BodaccSalesProvider({fetch:bodacc([page]).fetchImpl,now:()=>NOW});
  assert.deepEqual((await p.searchCompanies(input())).map(n=>n.id),['A3']);
  assert.equal(p.lastSales!.rejected.CANCELLED,1);assert.equal(p.lastSales!.examined,2,'the notice of cancellation itself is not a notice examined');
+});
+
+// Vidéo démo (3 déc. 2026) : « restauration., Montpellier » — the notice's phrase keeps no closing punctuation once quoted.
+test('activity and trade name are read without their closing punctuation', () => {
+ const r=readSalesNotice(notice({activity:'restauration.',enseigne:'Le Comptoir ;'}));
+ assert.ok('notice' in r);
+ assert.equal(r.notice.activity,'restauration');assert.equal(r.notice.tradeName,'Le Comptoir');
+ const kept=readSalesNotice(notice({activity:'bar, restaurant. Vente à emporter'}));
+ assert.ok('notice' in kept);assert.equal(kept.notice.activity,'bar, restaurant. Vente à emporter');
+ const c=new BodaccSalesProvider().normalizeResult((readSalesNotice(notice({activity:'restauration.'})) as {notice:unknown}).notice);
+ assert.doesNotMatch(c.source_title,/\.,|\.\s*$/);
 });

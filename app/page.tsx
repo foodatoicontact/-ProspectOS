@@ -458,7 +458,7 @@ export default function Home(){
     observations:<ObservationsReview key={`${mode}:${current.id}`} prospect={current} criteria={criteria} onReviewSummary={setReviewSummary} mode={mode} api={api} locale={locale} disabled={busy} onBusyChange={active=>{if(active){revision.current++;clearDraft()}setBusy(active)}} onChanged={syncDiscoveryEvidence}/>,
     signals:<SignalsPanel key={`signals:${mode}:${current.id}`} prospect={current} mode={mode} api={api} locale={locale} disabled={busy} onBusyChange={setBusy} onIntentChange={setDetailIntent}/>,
     publicContent:<PublicContentPanel key={`public:${mode}:${current.id}`} prospect={current} mode={mode} api={api} locale={locale} disabled={busy} onBusyChange={setBusy} onRowsChange={setDetailContent}/>,
-    outreach:{draft,status:draftStatus,description:!draft?tr('outreach.noDraftDesc'):draftEvidenceIds.length?tr('outreach.withEvidenceDesc'):tr('outreach.genericDesc'),
+    outreach:{draft,status:draftStatus,description:tr(v2.outreachDescriptionKey(draft,draftEvidenceIds,draftAngle?.type)),
      angle:<AngleSummary angle={draftAngle} whyNow={draftWhy} locale={locale}/>,hint:draft&&draftStatus==='DRAFT'?tr('outreach.approveHint'):draft&&draftStatus==='APPROVED'?tr('outreach.approvedLocked'):null,
      note:aiNote?(aiNote==='unavailable'?tr('outreach.aiUnavailable'):aiNote==='used'?tr('outreach.aiUsed'):tr('outreach.aiFallback')):null,error:draftError,
      ai:mode==='live'&&aiOutreachOn?{checked:useAi,label:tr('outreach.useAi'),onChange:setUseAi}:null,canSave:mode==='live',

@@ -36,10 +36,17 @@ test('page — the resolution effect depends on the flag, so its late arrival re
  assert.match(page,/useEffect\(\(\)=>\{setUxAssignment\(resolveUxVariant\(\{enabled:uxEnabled,[^}]*\}\)\)\},\[mode,token,uxEnabled\]\);/);
 });
 
-test('diagnostic label — exact text, only when the experiment runs',()=>{
- assert.equal(ux.uxDiagnosticLabel(true,{variant:'B',assignment:'forced'}),'UX: B | enabled:true | assignment:forced');
- assert.equal(ux.uxDiagnosticLabel(true,{variant:'A',assignment:'hashed'}),'UX: A | enabled:true | assignment:hashed');
- assert.equal(ux.uxDiagnosticLabel(false,{variant:'A',assignment:'default'}),null,'never shown when disabled (Production)');
+// Owner decision (3 Dec. 2026): the badge is local development only — never on a deployment, Preview included. The two
+// exact-text assertions now pass the development environment explicitly; the label is null everywhere else.
+test('diagnostic label — exact text, only when the experiment runs, in local development only',()=>{
+ assert.equal(ux.uxDiagnosticLabel(true,{variant:'B',assignment:'forced'},'development'),'UX: B | enabled:true | assignment:forced');
+ assert.equal(ux.uxDiagnosticLabel(true,{variant:'A',assignment:'hashed'},'development'),'UX: A | enabled:true | assignment:hashed');
+ assert.equal(ux.uxDiagnosticLabel(false,{variant:'A',assignment:'default'},'development'),null,'never shown when disabled (Production)');
+ assert.equal(ux.uxDiagnosticLabel(true,{variant:'B',assignment:'forced'},'production'),null,'never on a deployment (Preview builds run in production mode)');
+ assert.equal(ux.uxDiagnosticLabel(true,{variant:'B',assignment:'hashed'},undefined),null,'never when the environment is unknown');
+});
+test('diagnostic badge — an empty badge (no label outside local development) is hidden',()=>{
+ assert.match(readFileSync(new URL('../app/globals.css',import.meta.url),'utf8'),/\.ux-debug:empty\{display:none\}/);
 });
 test('diagnostic badge — rendered by the page only when enabled, with the resolved variant on the detail layout',()=>{
  const page=readFileSync(new URL('../app/page.tsx',import.meta.url),'utf8');

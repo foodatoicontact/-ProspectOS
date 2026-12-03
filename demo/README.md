@@ -8,3 +8,11 @@ désactivé après le tournage. Aucune donnée inventée : tout ce qui apparaît
 - `montage.sh` : montage ffmpeg (cartons logo, sous-titres incrustés, sans musique), en 1080×1920 et 1920×1080.
 
 Les MP4 ne sont pas dans le dépôt : ils sont publiés en pièce jointe d'une release GitHub.
+
+## Préparation (faite le 3 déc. 2026)
+
+- Prévisualisation Vercel de la branche, branchée sur la base de **staging** (variables de prévisualisation propres à la
+  branche : interface v2 comme en production, secret de cron jetable ; toutes supprimées après le tournage).
+- Chiffres des pages « Créations d'entreprises » calculés en staging par la route de cron de l'application
+  (`/api/cron/creations/1` et `/2`) : 115 zones, aucun échec.
+- Compte de démonstration staging `demo.video@example.com` (essai), désactivé après le tournage.

@@ -16,3 +16,20 @@ Les MP4 ne sont pas dans le dépôt : ils sont publiés en pièce jointe d'une r
 - Chiffres des pages « Créations d'entreprises » calculés en staging par la route de cron de l'application
   (`/api/cron/creations/1` et `/2`) : 115 zones, aucun échec.
 - Compte de démonstration staging `demo.video@example.com` (essai), désactivé après le tournage.
+
+## Tournage et montage (scripts)
+
+- `demo/record.mjs` filme l'appli de staging image par image (vraies captures Playwright, densité ×3 en vertical).
+  - Défilements : une capture par 1/30 s. Attentes réseau : non filmées (coupe franche).
+  - Seul écart avec la production : `/api/public/ux-config` reçoit la réponse de la production (`enabled:false`), pour
+    masquer le bandeau de diagnostic « UX: … » propre aux aperçus.
+  - `DEMO_SHOTS=05,06,07` permet de refilmer quelques plans seulement.
+- `demo/montage.sh` assemble une suite exacte à 30 i/s :
+  - cartons logo, bande et sous-titres incrustés, piste muette ;
+  - la liste des coupes (`demo/coupes.txt`) permet de couper sur un clic entre deux prises de la même fiche.
+- Session, jeton de partage et MP4 restent hors dépôt. Les MP4 sont publiés en pièce jointe d'une release GitHub.
+
+```
+DEMO_BASE_URL=https://<aperçu> DEMO_SESSION_FILE=<session.json> DEMO_SHARE=<jeton> node demo/record.mjs vertical prises/
+demo/montage.sh vertical prises/ demo/coupes.txt prospectos-demo-vertical.mp4
+```

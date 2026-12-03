@@ -4,6 +4,7 @@
 // is in the HTML, the chart is plain markup with a text equivalent (table) for screen readers and search engines.
 import Link from 'next/link';
 import {CreationsMap} from './CreationsMap';
+import {creationsBrandCss} from '../ui/v2/tokens';
 import type {Metadata} from 'next';
 import {SITE_URL,socialImage,type SeoPage} from '../domain/seo';
 import {TRIAL_SIGNUP_HREF} from './PricingPage';
@@ -197,7 +198,8 @@ const CSS=`
 .pos-creations__sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (forced-colors:active){.pos-creations__bar span,.pos-creations__share i{background:CanvasText}.pos-creations__bar--current span{background:Highlight}}
 `;
-const Styles=()=><style href="pos-creations" precedence="default">{CSS}</style>;
+// The brand palette of these pages (owner decision 3 Dec. 2026) comes from the design tokens, scoped to them.
+const Styles=()=><style href="pos-creations" precedence="default">{creationsBrandCss()+'\n'+CSS}</style>;
 
 function datasetJsonLd(name:string,description:string,url:string,updated:string,spatial:string){
  return JSON.stringify({'@context':'https://schema.org','@type':'Dataset',name,description,url,inLanguage:'fr-FR',dateModified:updated,

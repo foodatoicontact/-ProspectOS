@@ -166,7 +166,7 @@ const angle=page.locator('summary',{hasText:'Angle utilisé'}).first();
 await angle.waitFor({timeout:120000});await settle();await wait(600);
 // Le brouillon suit l'angle : le bloc « Message » est cadré pour que le brouillon reste sous la barre du bas (écran 8 retiré).
 const frame=async()=>page.evaluate(()=>{const ta=document.querySelector('textarea.pos-pdraft');const nav=document.querySelector('.pos-bottomnav');
- const bottom=nav?nav.getBoundingClientRect().top:window.innerHeight;return ta.getBoundingClientRect().top+window.scrollY-bottom+2});
+ const bottom=nav&&nav.getClientRects().length?nav.getBoundingClientRect().top:window.innerHeight;return ta.getBoundingClientRect().top+window.scrollY-bottom+2});
 await page.evaluate(y=>window.scrollTo(0,y),await frame());await wait(300);
 await hold(1.2);
 await angle.click();await wait(400);

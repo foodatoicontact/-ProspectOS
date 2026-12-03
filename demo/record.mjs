@@ -17,6 +17,9 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 
 const [format='vertical',out='demo-out']=process.argv.slice(2);
 const BASE=(process.env.DEMO_BASE_URL??'').replace(/\/$/,'');
+// Les pages publiques (plans 2 à 4 et 9) peuvent être filmées sur une autre adresse, la production : ce sont alors les
+// chiffres que tout le monde voit (décision du propriétaire, 3 déc. 2026). Par défaut : DEMO_BASE_URL.
+const PUBLIC=(process.env.DEMO_PUBLIC_URL??BASE).replace(/\/$/,'');
 if(!BASE||!process.env.DEMO_SESSION_FILE)throw Error('DEMO_BASE_URL et DEMO_SESSION_FILE sont requis');
 const SESSION=readFileSync(process.env.DEMO_SESSION_FILE,'utf8');
 const STORAGE_KEY=process.env.DEMO_AUTH_STORAGE_KEY??'sb-ggilyurgopsjrpnvxovl-auth-token';
@@ -35,7 +38,8 @@ mkdirSync(out,{recursive:true});
 const browser=await chromium.launch();
 const ctx=await browser.newContext({viewport:LAYOUT.viewport,deviceScaleFactor:LAYOUT.scale,isMobile:LAYOUT.mobile,hasTouch:LAYOUT.mobile,
  locale:'fr-FR',timezoneId:'Europe/Paris',colorScheme:'light',reducedMotion:'reduce'});
-await ctx.addInitScript(([k,s])=>{try{localStorage.setItem(k,s);localStorage.setItem('pos-theme','light')}catch{}},[STORAGE_KEY,SESSION]);
+// The demo session is given to the app's origin only (never to the public address, e.g. production).
+await ctx.addInitScript(([k,s,o])=>{try{localStorage.setItem('pos-theme','light');if(location.origin===o)localStorage.setItem(k,s)}catch{}},[STORAGE_KEY,SESSION,new URL(BASE).origin]);
 await ctx.route('**/api/public/ux-config',r=>r.fulfill({contentType:'application/json',headers:{'cache-control':'no-store'},body:'{"enabled":false,"environment":"production"}'}));
 const page=await ctx.newPage();
 if(process.env.DEMO_SHARE)await page.goto(`${BASE}/?_vercel_share=${process.env.DEMO_SHARE}`);
@@ -65,12 +69,12 @@ async function scroll(y,seconds=1.4){
 async function typeIn(locator,text){await locator.click();for(const ch of text){await locator.press(ch===' '?'Space':ch).catch(()=>locator.pressSequentially(ch));await snap(0.07)}}
 const topOf=sel=>page.locator(sel).first().evaluate(e=>e.getBoundingClientRect().top+window.scrollY);
 const settle=async()=>{await page.waitForLoadState('networkidle').catch(()=>{});await page.evaluate(()=>document.fonts.ready);await wait(700)};
-const go=async url=>{await page.goto(BASE+url,{waitUntil:'networkidle'});await settle()};
+const go=async(url,base=BASE)=>{await page.goto(base+url,{waitUntil:'networkidle'});await settle()};
 const cardOf=name=>page.locator('main *').filter({has:page.getByText(name,{exact:true})}).filter({has:page.getByRole('button',{name:/Ajouter au projet/})}).last();
 
 // 2 — France entière
 if(want('02')){
-await go('/creations-entreprises');
+await go('/creations-entreprises',PUBLIC);
 start('02-france');await hold(2.6);
 await scroll(await topOf('text=Annonces de création,')-90,1.4);await hold(1.6);
 await scroll(await topOf('text=Reprises de fonds,')-300,1.0);await hold(2.4);
@@ -79,7 +83,7 @@ stop();
 
 // 3 — Choix de la zone (enchaîne sur le plan 2)
 if(want('03')){
-if(!want('02'))await go('/creations-entreprises');
+if(!want('02'))await go('/creations-entreprises',PUBLIC);
 await page.evaluate(()=>window.scrollTo(0,0));
 start('03-zone');
 await scroll(await topOf('select')-170,1.0);await hold(0.8);
@@ -93,7 +97,7 @@ stop();
 
 // 4 — La région
 if(want('04')){
-if(!want('03'))await go(`/creations-entreprises/${ZONE}`);
+if(!want('03'))await go(`/creations-entreprises/${ZONE}`,PUBLIC);
 start('04-region');
 await scroll(await topOf('text=Annonces de création,')-90,1.3);await hold(1.8);
 await scroll(await topOf('text=Reprises de fonds,')-300,1.0);await hold(1.6);
@@ -120,9 +124,10 @@ await scroll(await launch.evaluate(e=>e.getBoundingClientRect().top+window.scrol
 await launch.click();await hold(0.4);
 await page.getByText(/entreprises? trouvées?/).first().waitFor({timeout:120000});await settle();
 await page.getByText(/entreprises? trouvées?/).first().evaluate(e=>window.scrollTo(0,e.getBoundingClientRect().top+window.scrollY-70));await wait(300);
-await hold(1.8);
+// La liste de résultats passe vite (décision du propriétaire, 3 déc. 2026) : on lit le total, puis on va à l'entreprise choisie.
+await hold(1.0);
 card=cardOf(COMPANY);
-await scroll(await card.evaluate(e=>e.getBoundingClientRect().top+window.scrollY-75),1.4);await hold(1.8);
+await scroll(await card.evaluate(e=>e.getBoundingClientRect().top+window.scrollY-75),0.7);await hold(1.2);
 stop();
 }
 
@@ -171,6 +176,6 @@ stop();
 }
 
 // 9 — La veille BODACC (page publique)
-if(want('09')){await go('/veille-entreprises');start('09-veille');await hold(4.0);stop()}
+if(want('09')){await go('/veille-entreprises',PUBLIC);start('09-veille');await hold(4.0);stop()}
 
 await browser.close();

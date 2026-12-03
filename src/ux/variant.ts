@@ -54,8 +54,12 @@ export function resolveUxVariant(i:{enabled:boolean;userId:string|null;forced:Ux
  if(!i.userId)return {variant:'A',assignment:'default'};
  return {variant:hashedVariant(i.userId),assignment:'hashed'};
 }
-// Temporary Preview diagnostic: what this browser resolved. Shown only when the experiment runs; no business content.
-export function uxDiagnosticLabel(enabled:boolean,a:UxAssignment):string|null{return enabled?`UX: ${a.variant} | enabled:${enabled} | assignment:${a.assignment}`:null}
+// Diagnostic: what this browser resolved. Local development only (`next dev`, NODE_ENV=development, inlined at build):
+// never on a deployment, Preview included, so a customer can never see it (owner decision, 3 Dec. 2026). Elsewhere the
+// label is null and the empty badge is hidden (app/globals.css, .ux-debug:empty). No business content.
+export function uxDiagnosticLabel(enabled:boolean,a:UxAssignment,nodeEnv:string|undefined=process.env.NODE_ENV):string|null{
+ return enabled&&nodeEnv==='development'?`UX: ${a.variant} | enabled:${enabled} | assignment:${a.assignment}`:null;
+}
 // The label sent with the user's own API calls — analytics only, never an authorization input.
 export function uxHeaderValue(a:UxAssignment):string|null{return a.assignment==='default'?null:`${a.variant};${a.assignment}`}
 export function parseUxHeader(value:string|null):{variant:UxVariant;assignment:'hashed'|'forced'}|null{

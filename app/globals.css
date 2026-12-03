@@ -578,6 +578,7 @@ button,.button{transition:background-color .18s ease,border-color .18s ease,colo
 }
 /* UX A/B — temporary Preview diagnostic (only rendered when the experiment runs). */
 .ux-debug{position:fixed;right:8px;bottom:8px;z-index:50;margin:0;padding:4px 8px;border-radius:6px;background:#19342c;color:#fff;font:600 11px/1.4 monospace;opacity:.85;pointer-events:none}
+.ux-debug:empty{display:none}
 
 /* Paid launch — route to the offers after a commercial refusal, /tarifs offers block, contact line. */
 .paywall-banner{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 18px;padding:14px 16px;border:1px solid #e6d6a8;background:#fbf6e6;border-radius:12px}

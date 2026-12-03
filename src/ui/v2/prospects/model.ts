@@ -138,3 +138,11 @@ export function workingList<T extends {status:string}>(visible:readonly T[],filt
  const shown=visible.filter(p=>p.status!==IGNORED_STATUS);
  return {shown,hiddenIgnored:visible.length-shown.length};
 }
+
+// The sentence above a draft. A draft built on a verified signal, public content or evidence is not « générique » even
+// when it cites no evidence row (a signal is not an evidence row): the angle says what it relies on (demo video, 3 Dec. 2026).
+export type OutreachDescriptionKey='outreach.noDraftDesc'|'outreach.withEvidenceDesc'|'outreach.genericDesc';
+export function outreachDescriptionKey(draft:string,evidenceIds:readonly string[],angleType:string|null|undefined):OutreachDescriptionKey{
+ if(!draft)return 'outreach.noDraftDesc';
+ return evidenceIds.length||(angleType&&angleType!=='generic')?'outreach.withEvidenceDesc':'outreach.genericDesc';
+}

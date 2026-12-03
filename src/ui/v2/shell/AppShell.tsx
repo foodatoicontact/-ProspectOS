@@ -148,6 +148,7 @@ export function AppShell({locale,current,onNavigate,project,account,title,action
 // Loaded with the shell (one dynamic import in app/page.tsx).
 export {TodayV2} from '../today/TodayV2.tsx';
 export {ProspectsV2} from '../prospects/ProspectsV2.tsx';
+export {outreachDescriptionKey} from '../prospects/model.ts';
 export {SearchV2} from '../search/SearchV2.tsx';
 export {SearchNative} from '../search/SearchNative.tsx';
 // « Importer mon entreprise » (docs/ICP_IMPORT.md), shown at the top of « Offre et cible ».

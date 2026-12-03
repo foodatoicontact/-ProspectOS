@@ -24,6 +24,11 @@ Les MP4 ne sont pas dans le dépôt : ils sont publiés en pièce jointe d'une r
   - Seul écart avec la production : `/api/public/ux-config` reçoit la réponse de la production (`enabled:false`), pour
     masquer le bandeau de diagnostic « UX: … » propre aux aperçus.
   - `DEMO_SHOTS=05,06,07` permet de refilmer quelques plans seulement.
+  - `DEMO_PUBLIC_URL=https://prospectos.fr` : les pages publiques (plans 2 à 4 et 9) sont filmées sur la production,
+    avec les chiffres que tout le monde voit ; la session de démo n'est jamais donnée à cette adresse.
+  - `DEMO_COMPANY=<nom>` : l'entreprise ajoutée au projet aux plans 5 à 7 (chaque prise en consomme une nouvelle).
+- Prises de la version du 3 déc. 2026 : verticale avec KURITOMO, 16:9 avec TILBERG (plan 5 coupé à l'image 71, avant le
+  défilement vers la carte, pour ne pas montrer d'autres noms).
 - `demo/montage.sh` assemble une suite exacte à 30 i/s :
   - cartons logo, bande et sous-titres incrustés, piste muette ;
   - la liste des coupes (`demo/coupes.txt`) permet de couper sur un clic entre deux prises de la même fiche.

@@ -19,8 +19,10 @@ export const palette={
  rose:{700:'#BE123C',600:'#E11D48',400:'#FB7185'},
  black:'#000000',
  // The official ProspectOS logo (app/icon.png, public/icons, app/manifest.ts, owner decision 30 nov. 2026): a #236c53 tile
- // and a #d8eb91 « P ». Used by the logo mark only, identical in both themes.
- brand:{green:'#236C53',lime:'#D8EB91'},
+ // and a #d8eb91 « P ». Used by the logo mark, identical in both themes — and, owner decision 3 Dec. 2026, as the whole
+ // palette of the « Créations d'entreprises » pages (creationsBrandCss below): green accent, dark green hover, paper background,
+ // and a sequential scale from the light green to a dark green for the map.
+ brand:{green:'#236C53',lime:'#D8EB91',greenDark:'#1B5541',paper:'#F6F7F4',scale:['#EEF5D6','#D8EB91','#9FCF86','#5FA97A','#2F7F60','#1B5541']},
 } as const;
 
 export type ThemeName='light'|'dark';
@@ -169,4 +171,15 @@ export function tokensCss():string{
   `html:has(.pos-ui[data-theme="dark"]){color-scheme:dark;background:${dark.colors.bg}}`,
   `html:has(.pos-ui[data-theme="light"]){color-scheme:light;background:${light.colors.bg}}`,
  ].join('\n');
+}
+
+// « Créations d'entreprises » pages (owner decision 3 Dec. 2026): the brand palette instead of the indigo accent, on these
+// pages only — the public shell that holds a page whose slug starts with « creations-entreprises » (the public shell is
+// always light). The rest of the site keeps its tokens.
+export const CREATIONS_SCOPE='.pos-ui.pos-public:has([data-seo-page^="creations-entreprises"])';
+export function creationsBrandCss():string{
+ const {green,greenDark,paper}=palette.brand;
+ return `${CREATIONS_SCOPE}{--pos-bg:${paper};--pos-halo:none;--pos-glass:${alpha(paper,0.82)};--pos-accent:${green};--pos-accent-hover:${greenDark};`+
+  `--pos-on-accent:${palette.white};--pos-accent-soft:${alpha(green,0.12)};--pos-accent-ring:${alpha(green,0.35)};--pos-shadow-accent:0 4px 12px -4px ${alpha(green,0.45)}}\n`+
+  `html:has([data-seo-page^="creations-entreprises"]){background:${paper}}`;
 }

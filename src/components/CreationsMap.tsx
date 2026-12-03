@@ -7,12 +7,14 @@
 import Link from 'next/link';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {classOf,quantileBreaks} from './creations-map';
+import {palette} from '../ui/v2/tokens';
 
 export type MapDepartment={code:string;name:string;slug:string;sales:number|null;creations:number};
 type Geo={c:string;p:number[][][][]}[];
 type Metric='sales'|'creations';
 const GEO_URL='/geo/departements-metropole.json';
-const STEPS=['#cde2fb','#9ec5f4','#6da7ec','#3987e5','#256abf','#104281'];
+// The brand's sequential scale (light green → dark green, owner decision 3 Dec. 2026), from the design tokens.
+const STEPS=palette.brand.scale;
 const nf=new Intl.NumberFormat('fr-FR');
 const LABEL:Record<Metric,{button:string;unit:string}>={sales:{button:'Reprises de fonds',unit:'reprises'},creations:{button:'Créations d’entreprises',unit:'créations'}};
 

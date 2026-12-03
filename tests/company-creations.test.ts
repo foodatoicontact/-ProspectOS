@@ -451,3 +451,21 @@ test('creations pages — noindex only on the 503 answer, never on a 200 page (r
  for(const p of ['app/creations-entreprises/[zone]/page.tsx','app/creations-entreprises/page.tsx','src/components/CompanyCreations.tsx','src/components/PublicSeoPage.tsx','app/layout.tsx','next.config.ts'])
   assert.doesNotMatch(rd(p).replace(/\/\/.*$/gm,''),/noindex|index:\s*false|X-Robots-Tag/i,`${p} never marks a creations page noindex`);
 });
+
+// Pages « Créations d'entreprises » aux couleurs de la marque (décision du propriétaire, 3 déc. 2026).
+test('creations pages: brand colours from the design tokens, scoped to these pages only', async () => {
+ const {creationsBrandCss,CREATIONS_SCOPE,palette}=await import('../src/ui/v2/tokens.ts');
+ assert.equal(palette.brand.green,'#236C53');assert.equal(palette.brand.lime,'#D8EB91');assert.equal(palette.brand.paper,'#F6F7F4');
+ const css=creationsBrandCss();
+ // Every override sits under the scope of the creations pages: the rest of the site keeps its indigo accent.
+ assert.equal(CREATIONS_SCOPE,'.pos-ui.pos-public:has([data-seo-page^="creations-entreprises"])');
+ for(const rule of css.split('\n'))assert.ok(rule.startsWith(CREATIONS_SCOPE+'{')||rule.startsWith('html:has([data-seo-page^="creations-entreprises"]){'),rule);
+ assert.match(css,/--pos-accent:#236C53;/);assert.match(css,/--pos-bg:#F6F7F4;/);assert.match(css,/--pos-halo:none;/);
+ const src=(p:string)=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
+ assert.match(src('src/components/CompanyCreations.tsx'),/<style href="pos-creations" precedence="default">\{creationsBrandCss\(\)\+'\\n'\+CSS\}<\/style>/);
+ // The map: the brand's sequential scale, from the light green to a dark green, lightness strictly decreasing.
+ assert.match(src('src/components/CreationsMap.tsx'),/const STEPS=palette\.brand\.scale;/);
+ const steps=palette.brand.scale;assert.equal(steps.length,6);assert.ok(steps.includes('#D8EB91'));
+ const lum=(h:string)=>{const [r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(c=>c<=0.03928?c/12.92:((c+0.055)/1.055)**2.4);return 0.2126*r!+0.7152*g!+0.0722*b!};
+ for(let i=1;i<steps.length;i++)assert.ok(lum(steps[i]!)<lum(steps[i-1]!),`${steps[i]} plus foncé que ${steps[i-1]}`);
+});

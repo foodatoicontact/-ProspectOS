@@ -11,8 +11,19 @@ export const SECURITY_HEADERS=[
  // The app copies to the clipboard (allowed by default); it never uses the camera, the microphone, the location or payments.
  {key:'Permissions-Policy',value:'camera=(), microphone=(), geolocation=(), payment=(), usb=()'},
 ];
+// Production on a *.vercel.app address (prospectos-v0.vercel.app, the immutable deployment URLs) is sent to the same page
+// on the public domain: 308, path and query kept (owner decision, 4 Dec. 2026: that address circulated publicly).
+// - Production builds only (VERCEL_ENV, fixed at build): Preview deployments, also on *.vercel.app, are never redirected.
+// - /api/ is never redirected: Vercel crons, the Stripe webhook and other machine calls do not follow redirects.
+// - /_next/ assets are left alone, so a tab already open on the old address keeps loading until its next navigation.
+export const PUBLIC_ORIGIN='https://prospectos.fr';
+export function productionHostRedirects(env:Record<string,string|undefined>=process.env){
+ if(env.VERCEL_ENV!=='production')return [];
+ return [{source:'/:path((?!api/|api$|_next/).*)',has:[{type:'host' as const,value:'.*\\.vercel\\.app'}],destination:`${PUBLIC_ORIGIN}/:path`,permanent:true}];
+}
 const nextConfig:NextConfig={
  poweredByHeader:false,
+ async redirects(){return productionHostRedirects()},
  async headers(){return [{source:'/((?!d/).*)',headers:SECURITY_HEADERS},
   // PWA (docs/PWA.md): the service worker is always re-checked, so a new version reaches every device at its next visit.
   {source:'/sw.js',headers:[{key:'Cache-Control',value:'no-cache, no-store, must-revalidate'},{key:'Service-Worker-Allowed',value:'/'}]}]},

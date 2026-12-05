@@ -71,7 +71,10 @@ test('editorial structure: H1, several descriptive H2, a concrete example, a fin
 test('content depth: real pages, not thin content and not padded (indicative 600–1000 words)',()=>{
   for(const page of seoPages){
     const words=visibleWords(page);
-    assert.ok(words>=550&&words<=1100,`${page.slug}: ${words} words`);
+    // Owner request (5 Dec. 2026): /tarifs and /logiciel-prospection-b2b carry one more FAQ answer (Sales Navigator,
+    // 3 sentences): their ceiling is 1 200 words; every other page keeps 1 100.
+    const max=['tarifs','logiciel-prospection-b2b'].includes(page.slug)?1200:1100;
+    assert.ok(words>=550&&words<=max,`${page.slug}: ${words} words`);
   }
 });
 

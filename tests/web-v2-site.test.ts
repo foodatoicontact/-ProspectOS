@@ -96,7 +96,9 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner request (19 nov. 2026): /veille-entreprises no longer lists « nouveaux établissements » (the BODACC publishes almost none).
   // Owner decision (26 nov. 2026, admin cockpit): the veille dédiée FAQ answer and the /veille-entreprises call to action point to
   // the quote form /demande-veille instead of « écrivez à contact@… »; nothing else changed.
-  'src/domain/seo-content.ts':'0159d0acb5ab1ca9ec0ef958ef30db2fcbd1d16dd4cd785537c604a06d4c5195',
+  // Owner request (5 Dec. 2026, objection « j'ai déjà Sales Navigator »): one FAQ question on /tarifs and on
+  // /logiciel-prospection-b2b (same answer, 3 sentences, no figure, complementarity only), and both pages' dates; nothing else.
+  'src/domain/seo-content.ts':'9aede89bb66910bf21ed398348a6acd4ed2686f9822a8579ad4b10c122fcc869',
   // Owner decision (11 nov. 2026, SEO): prospectos.fr as the default site address, robots closing the connected and
   // technical routes, the LinkedIn pages of ProspectOS and of its founder as sameAs.
   // Owner request (13 nov. 2026, demo links, migration 042): robots also closes /d/ (private demo pages) — that one entry only.

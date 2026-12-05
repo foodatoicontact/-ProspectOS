@@ -346,7 +346,7 @@ export const seoPages:SeoPage[]=[
   {
     slug:'tarifs',
     navLabel:'Tarifs et offres',
-    updated:'2026-11-14',
+    updated:'2026-12-05',
     keywords:{primary:'tarif logiciel de prospection B2B',secondary:['prix ProspectOS','abonnement prospection','essai gratuit prospection']},
     title:`Tarifs ProspectOS : ${SOLO_EUR} €/mois, vos prospects repérés au bon moment`,
     description:`Dès ${SOLO_EUR} € par mois, sans engagement, après un essai gratuit de 7 jours : repérez les entreprises qui viennent de bouger, sources officielles à l’appui.`,
@@ -396,6 +396,7 @@ export const seoPages:SeoPage[]=[
       {q:'Quelle différence entre un abonnement et la veille dédiée ?',a:'Avec un abonnement, vous utilisez le logiciel vous-même, au prix affiché. Avec la veille dédiée, ProspectOS prépare et met à jour la liste pour vous, sur devis.'},
       {q:'Comment est fixé le prix de la veille dédiée ?',a:'Sur devis, après un échange sur votre cible. Le devis indique le prix, la durée, la fréquence de mise à jour et les conditions d’arrêt avant tout engagement. Demandez-le depuis le [formulaire de devis](/demande-veille).'},
       {q:'Que se passe-t-il quand un quota est atteint ?',a:'L’action concernée est refusée jusqu’au renouvellement mensuel ou jusqu’au passage à une offre supérieure. Vos prospects, vos preuves et vos exports restent accessibles.'},
+      {q:'Quelle différence avec Sales Navigator ?',a:'Sales Navigator vous montre qui contacter, ProspectOS vous montre quand. Une entreprise qui vient d’être créée ou reprise apparaît au registre officiel dès la publication de son annonce, souvent bien avant d’avoir une page LinkedIn à jour, au moment précis où elle choisit ses prestataires. Les deux outils se complètent.'},
       {q:'Puis-je exporter mes données ?',a:'Oui, dans toutes les offres : export CSV des prospects et export complet des données du compte. La suppression du compte se fait aussi en libre-service.'},
     ],
     cta:{title:'Essayez ProspectOS sur vos vrais prospects',text:'7 jours gratuits, sans carte bancaire. Vous choisissez votre offre ensuite, depuis votre compte.',href:'/#inscription',label:'Démarrer mon essai gratuit — 7 jours'},
@@ -404,7 +405,7 @@ export const seoPages:SeoPage[]=[
   {
     slug:'logiciel-prospection-b2b',
     navLabel:'Logiciel de prospection B2B',
-    updated:'2026-11-18',
+    updated:'2026-12-05',
     keywords:{primary:'logiciel de prospection B2B',secondary:['outil de prospection commerciale','comparatif des outils de prospection','prospection BODACC','appels d’offres BOAMP']},
     title:'Logiciel de prospection B2B : sources officielles et preuves | ProspectOS',
     description:'Logiciel de prospection B2B : entreprises repérées dans le registre, le BODACC et le BOAMP, chaque fait sourcé et vérifié, aucun envoi automatique. Essai de 7 jours.',
@@ -460,6 +461,7 @@ export const seoPages:SeoPage[]=[
       {q:'Quelle différence entre un logiciel de prospection et un fichier de prospects ?',a:'Un fichier donne une liste figée de contacts. ProspectOS cherche les entreprises au moment de votre recherche, dans des sources publiques, et documente pourquoi chacune correspond ou non à votre offre, avec la source de chaque fait.'},
       {q:'ProspectOS fournit-il des e-mails ou des numéros de téléphone ?',a:'Non. Les sources officielles n’en publient pas pour les personnes, et ProspectOS n’en invente pas. Un canal de contact professionnel peut être rattaché à une fiche s’il est trouvé sur le site officiel de l’entreprise, avec sa source.'},
       {q:'ProspectOS envoie-t-il des messages à ma place ?',a:'Non. Il prépare une approche à partir des faits vérifiés ; vous la relisez, la modifiez si besoin et l’envoyez depuis votre propre outil.'},
+      {q:'Quelle différence avec Sales Navigator ?',a:'Sales Navigator vous montre qui contacter, ProspectOS vous montre quand. Une entreprise qui vient d’être créée ou reprise apparaît au registre officiel dès la publication de son annonce, souvent bien avant d’avoir une page LinkedIn à jour, au moment précis où elle choisit ses prestataires. Les deux outils se complètent.'},
       {q:'Quelles entreprises peut-on trouver ?',a:'Les entreprises françaises inscrites au registre, filtrables par activité, zone et effectif, celles qui apparaissent dans les annonces du BODACC (créations, reprises, changements de dirigeant), et les acheteurs publics qui publient des appels d’offres au BOAMP.'},
     ],
     cta:{title:'Essayer le logiciel sur votre cible',text:'La démonstration publique montre, sans compte, des prospects de test avec leurs sources ; l’essai de 7 jours lance de vraies recherches sur vos critères.'},

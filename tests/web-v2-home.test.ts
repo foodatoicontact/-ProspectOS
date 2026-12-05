@@ -120,9 +120,10 @@ test('accessibility guards — reduced motion, reduced transparency, forced colo
  // Short page (mobile feedback, oct. 2026): hero, the three pillars with the guarantee, sign-up. Nothing else.
  // Owner decision (30 nov. 2026): the presentation video is withdrawn (purple logo, signals and sources no longer offered,
  // invented companies) and not replaced: three sections only.
- const order=['id="pos-home-title"','id="pos-home-positioning"','{copy.workflow.guarantee}','id="pos-home-signup"'].map(k=>home.indexOf(k));
+ // Owner request (5 Dec. 2026): one short section answering « j'ai déjà Sales Navigator », right after the presentation (four).
+ const order=['id="pos-home-title"','id="pos-home-positioning"','{copy.workflow.guarantee}','id="pos-home-navigator"','id="pos-home-signup"'].map(k=>home.indexOf(k));
  assert.ok(order.every((x,i)=>x>0&&(i===0||x>order[i-1]!)),`sections in order: ${order}`);
- assert.equal((home.match(/<section /g)??[]).length,3,'three sections only');
+ assert.equal((home.match(/<section /g)??[]).length,4,'four sections only');
  assert.doesNotMatch(home,/pos-home-workflow|pos-home-product|pos-home__dark/,'no step list and no light / dark previews any more');
  // Owner decision (30 nov. 2026): « Voir comment ça fonctionne » led to the withdrawn video; it is gone with it.
  assert.doesNotMatch(home,/#presentation|copy\.hero\.how/,'no link to the withdrawn video');

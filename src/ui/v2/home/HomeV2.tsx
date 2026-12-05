@@ -63,6 +63,10 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
     <a className="pos-home__textlink pos-home__software" href="/logiciel-prospection-b2b">{copy.positioning.software} <span aria-hidden="true">→</span></a>
    </section>
 
+   <section className="pos-home__section pos-home__wrap" aria-labelledby="pos-home-navigator">
+    <div className="pos-home__intro"><h2 id="pos-home-navigator" className="pos-home__h2">{copy.navigator.title}</h2><p>{copy.navigator.body}</p></div>
+   </section>
+
    <section className="pos-home__section pos-home__wrap pos-home__signup" aria-labelledby="pos-home-signup">
     <div className="pos-home__intro"><h2 id="pos-home-signup" className="pos-home__h2">{copy.signup.title}</h2><p>{copy.signup.body}</p>
      <ul className="pos-home__points">{copy.signup.points.map(p=><li key={p}><Icon name="check" size={18}/>{p}</li>)}</ul></div>

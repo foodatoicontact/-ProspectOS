@@ -18,6 +18,8 @@ export type HomeCopy={
  positioning:{line1:string;line2:string;pillars:{key:string;question:string;body:string}[];
   // The text link under the guarantee, to the « logiciel de prospection B2B » page (owner request, 14 nov. 2026).
   software:string};
+ // Owner request (5 Dec. 2026): the « j'ai déjà Sales Navigator » objection, right after the product presentation.
+ navigator:{title:string;body:string};
  workflow:{title:string;steps:{name:string;body:string}[];motto:[string,string,string];guarantee:string};
  product:{title:string;body:string;darkTitle:string;darkBody:string;mockAria:string;mockDarkAria:string;today:string;project:string;
   filters:string;counts:{contact:string;verify:string;watch:string};none:string};
@@ -49,6 +51,8 @@ export const HOME_COPY:Record<Locale,HomeCopy>={
     {key:'Timing',question:'Pourquoi maintenant ?',body:'Un signal public récent rend le contact pertinent : ouverture, recrutement, levée de fonds, lancement.'},
     {key:'Preuve',question:'Sur quoi repose la recommandation ?',body:'Chaque élément renvoie à sa source : lien, extrait, date.'},
    ]},
+  navigator:{title:'Vous avez déjà Sales Navigator ? Parfait.',
+   body:'Sales Navigator vous montre qui contacter. ProspectOS vous montre quand. Une entreprise qui vient d’être créée ou reprise apparaît au registre officiel dès la publication de son annonce, souvent bien avant d’avoir une page LinkedIn à jour. C’est précisément le moment où elle choisit ses prestataires. Les deux outils se complètent.'},
   workflow:{title:'De votre cible à une décision.',
    steps:[
     {name:'Cible',body:'Vous décrivez les entreprises que vous voulez atteindre.'},
@@ -93,6 +97,8 @@ export const HOME_COPY:Record<Locale,HomeCopy>={
     {key:'Timing',question:'Why now?',body:'A recent public signal makes the contact relevant: opening, hiring, funding, launch.'},
     {key:'Evidence',question:'What is the recommendation based on?',body:'Every item links to its source: link, excerpt, date.'},
    ]},
+  navigator:{title:'Already using Sales Navigator? Perfect.',
+   body:'Sales Navigator shows you who to contact. ProspectOS shows you when. A newly created or acquired French company appears in the official register as soon as its notice is published, often well before it has an up-to-date LinkedIn page. That is precisely when it chooses its suppliers. The two tools work together.'},
   workflow:{title:'From your target to a decision.',
    steps:[
     {name:'Target',body:'You describe the companies you want to reach.'},

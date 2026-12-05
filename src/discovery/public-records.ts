@@ -16,6 +16,7 @@ import {EMPLOYEE_BANDS} from './registry/admission.ts';
 import {DEPARTMENTS} from './geo-fr.ts';
 import {resolveRegistryZone,inZone} from './registry/zone.ts';
 import {fetchSalesBySiren,type SalesNotice} from './providers/bodacc-sales.ts';
+import {isOpposed} from '../domain/prospecting-consent.ts';
 
 export const SIRENE_SEARCH='https://recherche-entreprises.api.gouv.fr/search';
 export const SIRENE_PAGE=(siren:string)=>`https://annuaire-entreprises.data.gouv.fr/entreprise/${siren}`;
@@ -34,7 +35,7 @@ export class PublicRecordsError extends Error{candidates:RegistryCandidate[];con
 export type RegistryCandidate={siren:string;name:string;city:string|null;naf:string|null};
 type Fetch=typeof fetch;
 type SireneDirigeant={type_dirigeant?:string|null;nom?:string|null;prenoms?:string|null;qualite?:string|null};
-export type SireneCompany={siren:string;nom_complet?:string|null;nom_raison_sociale?:string|null;sigle?:string|null;statut_diffusion?:string|null;
+export type SireneCompany={siren:string;nom_complet?:string|null;nom_raison_sociale?:string|null;sigle?:string|null;statut_diffusion?:string|null;opposition_diffusion_commerciale?:boolean|null;
  etat_administratif?:string|null;activite_principale?:string|null;date_creation?:string|null;tranche_effectif_salarie?:string|null;annee_tranche_effectif_salarie?:string|null;
  dirigeants?:SireneDirigeant[]|null;siege?:{siret?:string|null;adresse?:string|null;libelle_commune?:string|null;departement?:string|null;commune?:string|null;region?:string|null;liste_enseignes?:string[]|null;nom_commercial?:string|null}|null};
 export type DecpRow={uid?:string|null;titulaire_id?:string|null;titulaire_typeIdentifiant?:string|null;titulaire_nom?:string|null;acheteur_nom?:string|null;
@@ -123,6 +124,9 @@ const officeRank=(q:string)=>{const n=normText(q);const i=OFFICE.findIndex(r=>r.
 export function registryObservations(company:SireneCompany,awards:{rows:DecpRow[];url:string},criteria:Criterion[],now=new Date()):Observation[]{
  const collected=now.toISOString(),expires=new Date(+now+90*86400000).toISOString();
  const diffusible=company.statut_diffusion==='O';
+ // Owner rule (5 Dec. 2026): a company that refused prospecting keeps its identity facts, never a way to reach it — no
+ // head-office address, no executive.
+ const reachable=diffusible&&!isOpposed(company);
  const make=(source:'sirene'|'decp',type:string,criterion:string|null,value:boolean|null,excerpt:string,claim:string,confidence:number)=>ObservationSchema.parse({
   criterion,observation_type:clip(type,60),claim:clip(claim,1000),value,status:'OBSERVED',source_url:source==='sirene'?SIRENE_PAGE(company.siren):awards.url,
   source_title:source==='sirene'?SIRENE_TITLE:DECP_TITLE,source_excerpt:clip(excerpt,500),source_type:'public_directory',confidence,collected_at:collected,expires_at:expires,content_hash:hash(`${type}|${excerpt}`).slice(0,64)});
@@ -132,7 +136,7 @@ export function registryObservations(company:SireneCompany,awards:{rows:DecpRow[
  const identity=[nameOf(company),`SIREN ${company.siren}`,company.etat_administratif==='A'?'entreprise active':'entreprise cessée',
   company.activite_principale?`activité principale (NAF) ${company.activite_principale}`:'',company.date_creation?`créée le ${company.date_creation}`:''].filter(Boolean).join(' · ');
  out.push(make('sirene','REGISTRY_IDENTITY',null,null,identity,'Identité au registre des entreprises',.9));
- if(diffusible&&company.siege?.adresse)out.push(make('sirene','REGISTRY_HEADQUARTERS',null,null,`Siège : ${company.siege.adresse}${dep?` (${dep.name}, ${dep.region})`:''}`,'Adresse du siège au registre',.9));
+ if(reachable&&company.siege?.adresse)out.push(make('sirene','REGISTRY_HEADQUARTERS',null,null,`Siège : ${company.siege.adresse}${dep?` (${dep.name}, ${dep.region})`:''}`,'Adresse du siège au registre',.9));
  // Headcount: the INSEE band, compared WHOLE to the range the criterion states. Inside → met; outside → not met;
  // straddling the range, unknown band or no range → context only (never decided from half a band).
  const band=EMPLOYEE_BANDS[company.tranche_effectif_salarie??''];
@@ -147,8 +151,8 @@ export function registryObservations(company:SireneCompany,awards:{rows:DecpRow[
   }
   if(!placed)out.push(make('sirene','REGISTRY_HEADCOUNT',null,null,excerpt,'Effectif au registre',.8));
  }
- // Executives (diffusible companies only; natural persons; the date of birth is never read).
- if(diffusible){
+ // Executives (diffusible companies only, never one that refused prospecting; natural persons; the date of birth is never read).
+ if(reachable){
   const people=(company.dirigeants??[]).filter(d=>d.type_dirigeant==='personne physique'&&d.nom&&d.qualite&&officeRank(d.qualite)<OFFICE.length).sort((a,b)=>officeRank(a.qualite!)-officeRank(b.qualite!)).slice(0,EXECUTIVES);
   const targets=withIntent(criteria,'DECISION_MAKER');
   for(const d of people){
@@ -237,6 +241,9 @@ export type PublicRecordsRepository={
  fillProspectCity?(id:string,city:string):Promise<void>;
  // Keeps the identified SIREN on the record (migration 050), only while it has none.
  fillProspectSiren?(id:string,siren:string):Promise<void>;
+ // Owner rule (5 Dec. 2026, migration 063): records the register's verdict on prospecting for this prospect (the server
+ // writes the register's answer to the company cache, then the member's call reads it). Answers whether it is now marked.
+ syncOpposition?(id:string,company:SireneCompany):Promise<boolean|null>;
 };
 // The town the card may show from the register: the headquarters' commune, with its department, for a company whose
 // data is public (statut_diffusion 'O') only — a non-diffusible company's address is never shown (GDPR).
@@ -270,6 +277,9 @@ export async function enrichFromPublicRecords(d:{repo:PublicRecordsRepository;pr
  if(city&&d.repo.fillProspectCity){try{await d.repo.fillProspectCity(d.prospectId,city);cityFilled=1}catch{/* The facts are saved; the card keeps "à confirmer". */}}
  // The record keeps its SIREN: the next search recognises the company and enriches this record instead of a duplicate.
  if(d.repo.fillProspectSiren){try{await d.repo.fillProspectSiren(d.prospectId,company.siren)}catch{/* Another record of the project has it, or migration 050 is not applied. */}}
- d.log?.({provider:'public_records',duration_ms:Date.now()-start,observations:observations.length,awards:awards.rows.length,procurement,city_filled:cityFilled});
- return {company:candidateOf(company),observations:saved,awards:awards.rows.length,procurement};
+ // « Opposition au registre »: the record stays visible to its team, marked, its contact tools off (unknown → unchanged).
+ let opposition:boolean|null=null;
+ if(d.repo.syncOpposition){try{opposition=await d.repo.syncOpposition(d.prospectId,company)}catch{/* Migration 063 not applied, or the cache could not be written: unchanged. */}}
+ d.log?.({provider:'public_records',duration_ms:Date.now()-start,observations:observations.length,awards:awards.rows.length,procurement,city_filled:cityFilled,registry_opposition:opposition===null?null:Number(opposition)});
+ return {company:candidateOf(company),observations:saved,awards:awards.rows.length,procurement,registry_opposition:opposition};
 }

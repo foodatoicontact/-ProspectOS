@@ -22,7 +22,10 @@ import {en} from '../src/i18n/en.ts';
 
 type Raw=Record<string,any>;
 const AURA=resolveRegistryZone('Auvergne-Rhône-Alpes')!;
-const page=(n:number):Raw=>JSON.parse(readFileSync(new URL(`./fixtures/registry/vigil-section-c-aura-200-1999-page-${n}.json`,import.meta.url),'utf8'));
+// Owner request (5 Dec. 2026, opposition à la prospection): the live API answers opposition_diffusion_commerciale for every
+// company; this capture predates the field, so each company is read as not opposed (false) — the rule itself has its own tests.
+const capture=(n:number):Raw=>JSON.parse(readFileSync(new URL(`./fixtures/registry/vigil-section-c-aura-200-1999-page-${n}.json`,import.meta.url),'utf8'));
+const page=(n:number):Raw=>{const p=capture(n);return {...p,results:p.results.map((c:Raw)=>({opposition_diffusion_commerciale:false,...c}))}};
 const VIGIL={project_id:'p',query:'industriel',location:'Auvergne-Rhône-Alpes',categories:['industriel'],max_results:20,optional_filters:{provider:'registry' as const,employee_range:{min:200,max:2000}}};
 const empty={results:[],total_results:0,page:1,per_page:25,total_pages:0};
 
@@ -78,7 +81,8 @@ test('E — the QuickStart headcount reaches the register only, as a structured 
 });
 
 const site=(o:Raw={})=>({siret:'00000000000001',activite_principale:'25.62B',etat_administratif:'A',region:'84',commune:'69123',libelle_commune:'LYON',tranche_effectif_salarie:'12',est_siege:false,statut_diffusion_etablissement:'O',...o});
-const company=(o:Raw={})=>({siren:'000000001',nom_complet:'ACME',nom_raison_sociale:'ACME',etat_administratif:'A',statut_diffusion:'O',activite_principale:'25.62B',tranche_effectif_salarie:'32',
+// Owner request (5 Dec. 2026): the register's opposition field, as the live API answers it (not opposed here).
+const company=(o:Raw={})=>({siren:'000000001',opposition_diffusion_commerciale:false,nom_complet:'ACME',nom_raison_sociale:'ACME',etat_administratif:'A',statut_diffusion:'O',activite_principale:'25.62B',tranche_effectif_salarie:'32',
  siege:{region:'11',commune:'75101',libelle_commune:'PARIS',code_postal:'75001',etat_administratif:'A',statut_diffusion_etablissement:'O'},matching_etablissements:[site()],...o});
 
 test('F — a register entry that is not publicly diffusible is never a candidate; a non-public site is never used or shown',()=>{
@@ -175,7 +179,8 @@ test('bounds — an oversized register response is refused, never parsed',async(
 
 test('bounds — pagination stops at the run time budget, keeping what was found (well under the 60 s route limit)',async()=>{
  let clock=0;const sent:URL[]=[];
- const full=(i:number)=>({siren:String(200000000+i),nom_raison_sociale:`S${i}`,etat_administratif:'A',statut_diffusion:'O',siege:{region:'84',commune:'69123',etat_administratif:'A',statut_diffusion_etablissement:'O'},matching_etablissements:[]});
+ // Owner request (5 Dec. 2026): the register's opposition field, as the live API answers it (not opposed here).
+ const full=(i:number)=>({siren:String(200000000+i),opposition_diffusion_commerciale:false,nom_raison_sociale:`S${i}`,etat_administratif:'A',statut_diffusion:'O',siege:{region:'84',commune:'69123',etat_administratif:'A',statut_diffusion_etablissement:'O'},matching_etablissements:[]});
  const p=new RegistryProvider({timeBudgetMs:1000,now:()=>clock,wait:async()=>{},fetch:(async(u:string|URL)=>{const url=new URL(String(u));sent.push(url);clock+=600;const n=Number(url.searchParams.get('page'));return Response.json({results:[full(n)],total_pages:9})}) as unknown as typeof fetch});
  const out=await p.searchCompanies(DiscoveryInputSchema.parse({...VIGIL,categories:['industriel']}));
  assert.equal(sent.length,2,'no request is started once the budget is spent');assert.equal(out.length,2);

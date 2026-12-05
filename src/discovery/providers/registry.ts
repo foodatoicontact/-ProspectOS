@@ -114,6 +114,7 @@ export class RegistryProvider implements DiscoveryProvider {
    if(known){admission.duplicates++;known.registry_groups.push(...hit.registry_groups.filter(x=>!known.registry_groups.some(k=>k.key===x.key)));continue}
    bySiren.set(hit.siren,hit);out.push(hit)}
   admission.admitted=out.length;
+  report.opposed_hidden=admission.rejected.OPPOSED_TO_PROSPECTING??0;
   return out.slice(0,input.max_results);
  }
  async fetchCompanyDetails(candidate:Candidate){return candidate}

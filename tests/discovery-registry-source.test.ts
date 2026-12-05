@@ -15,7 +15,10 @@ import {DiscoveryInputSchema,CandidateSchema,type Candidate} from '../src/discov
 import {scoreProspect,DEFAULT_CRITERIA} from '../src/domain/core.ts';
 
 type Raw=Record<string,any>;
-const page=(n:number):Raw=>JSON.parse(readFileSync(new URL(`./fixtures/registry/vigil-section-c-aura-200-1999-page-${n}.json`,import.meta.url),'utf8'));
+// Owner request (5 Dec. 2026, opposition à la prospection): the live API answers opposition_diffusion_commerciale for every
+// company; this capture predates the field, so each company is read as not opposed (false) — the rule itself has its own tests.
+const capture=(n:number):Raw=>JSON.parse(readFileSync(new URL(`./fixtures/registry/vigil-section-c-aura-200-1999-page-${n}.json`,import.meta.url),'utf8'));
+const page=(n:number):Raw=>{const p=capture(n);return {...p,results:p.results.map((c:Raw)=>({opposition_diffusion_commerciale:false,...c}))}};
 const DATASET:Raw[]=[...page(1).results,...page(2).results];
 const AURA=resolveRegistryZone('Auvergne-Rhône-Alpes')!;
 
@@ -53,7 +56,8 @@ test('dataset — the verdict never depends on the name: every row renamed gives
 
 // ——— synthetic rules ———
 const site=(o:Raw={})=>({siret:'00000000000001',activite_principale:'25.62B',etat_administratif:'A',region:'84',commune:'69123',libelle_commune:'LYON',tranche_effectif_salarie:'12',est_siege:false,statut_diffusion_etablissement:'O',...o});
-const company=(o:Raw={})=>({siren:'000000001',nom_complet:'ACME',nom_raison_sociale:'ACME',etat_administratif:'A',statut_diffusion:'O',section_activite_principale:'C',activite_principale:'25.62B',tranche_effectif_salarie:'32',
+// Owner request (5 Dec. 2026): the register's opposition field, as the live API answers it (not opposed here).
+const company=(o:Raw={})=>({siren:'000000001',opposition_diffusion_commerciale:false,nom_complet:'ACME',nom_raison_sociale:'ACME',etat_administratif:'A',statut_diffusion:'O',section_activite_principale:'C',activite_principale:'25.62B',tranche_effectif_salarie:'32',
  siege:{region:'11',commune:'75101',libelle_commune:'PARIS',code_postal:'75001',etat_administratif:'A',activite_principale:'70.10Z',statut_diffusion_etablissement:'O'},matching_etablissements:[],...o});
 
 test('rule A — a head office in the zone is enough',()=>{

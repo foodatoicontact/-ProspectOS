@@ -16,7 +16,7 @@ import type {FitDisplay} from '../../../domain/score-display.ts';
 import type {ReviewSummary} from '../../../components/evidence-presentation.ts';
 import {statusLabel,outreachStatusLabel} from '../../../i18n/labels.ts';
 import {Button,Icon,StatusBadge} from '../primitives.tsx';
-import {prospectRows,workingList,IGNORED_STATUS,fitBadge,criteriaView,situationOf,advancedOf,type ProspectRow,type CriterionView,type EvidenceItem,type FitKind} from './model.ts';
+import {prospectRows,isRegistryOpposed,workingList,IGNORED_STATUS,fitBadge,criteriaView,situationOf,advancedOf,type ProspectRow,type CriterionView,type EvidenceItem,type FitKind} from './model.ts';
 
 export const PROSPECTS_TEXT:Record<Locale,{
  title:string;export:string;add:string;createProject:string;search:string;searchPlaceholder:string;filter:string;all:string;hiddenIgnored:(n:number)=>string;showIgnored:string;count:(n:number,total:number)=>string;
@@ -24,7 +24,7 @@ export const PROSPECTS_TEXT:Record<Locale,{
  situation:string;context:string;evidence:string;evidenceIntro:string;observations:string;publicContent:string;action:string;message:string;decision:string;
  channels:string;history:string;advanced:string;advancedNote:string;criteria:string;addEvidence:string;analyze:string;addChannel:string;review:string;source:string;
  verify:string;website:string;status:string;contacted:string;ignore:string;prepare:string;regenerate:string;save:string;approve:string;copy:string;linkedin:string;
- noEvidence:string;fitLabel:string;channelToConfirm:string;channelVerified:string;dismiss:string;signalHint:string}>={
+ noEvidence:string;fitLabel:string;channelToConfirm:string;channelVerified:string;dismiss:string;signalHint:string;opposed:string;opposedNote:string}>={
  fr:{title:'Prospects',export:'Exporter en CSV',add:'Ajouter un prospect',createProject:'Créer un projet',search:'Rechercher un prospect',
   searchPlaceholder:'Rechercher par nom…',filter:'Filtrer par statut',all:'Tous les statuts (hors ignorés)',
   hiddenIgnored:(n:number)=>`${n} prospect${n>1?'s':''} ignoré${n>1?'s':''} masqué${n>1?'s':''}.`,showIgnored:'Afficher les ignorés',
@@ -39,7 +39,8 @@ export const PROSPECTS_TEXT:Record<Locale,{
   verify:'J’ai vérifié la source : valider',website:'Site',status:'Statut du prospect',contacted:'Marquer contacté',ignore:'Ignorer',
   prepare:'Préparer le message',regenerate:'Régénérer',save:'Enregistrer',approve:'Approuver',copy:'Copier',linkedin:'Ouvrir le profil LinkedIn',
   noEvidence:'Aucune preuve listée ici.',fitLabel:'FIT',channelToConfirm:'à confirmer',channelVerified:'vérifié',dismiss:'Fermer le message',
-  signalHint:'Les signaux récents et leur source.'},
+  signalHint:'Les signaux récents et leur source.',
+  opposed:'Opposition au registre',opposedNote:'Le registre indique que cette entreprise a refusé la prospection commerciale. Sa fiche reste visible pour vous, mais ProspectOS ne prépare aucun message et ne la surveille pas.'},
  en:{title:'Prospects',export:'Export CSV',add:'Add a prospect',createProject:'Create a project',search:'Search a prospect',
   searchPlaceholder:'Search by name…',filter:'Filter by status',all:'All statuses (except ignored)',
   hiddenIgnored:(n:number)=>`${n} ignored prospect${n>1?'s':''} hidden.`,showIgnored:'Show ignored',
@@ -54,7 +55,8 @@ export const PROSPECTS_TEXT:Record<Locale,{
   verify:'I checked the source: validate',website:'Website',status:'Prospect status',contacted:'Mark contacted',ignore:'Ignore',
   prepare:'Prepare the message',regenerate:'Regenerate',save:'Save',approve:'Approve',copy:'Copy',linkedin:'Open the LinkedIn profile',
   noEvidence:'No evidence listed here.',fitLabel:'FIT',channelToConfirm:'to confirm',channelVerified:'verified',dismiss:'Dismiss message',
-  signalHint:'Recent signals and their source.'},
+  signalHint:'Recent signals and their source.',
+  opposed:'Opposed to prospecting (register)',opposedNote:'The register says this company refused commercial prospecting. Its record stays here for you, but ProspectOS prepares no message for it and does not monitor it.'},
 };
 
 type Scored=ReturnType<typeof scoreProspect>;
@@ -96,6 +98,7 @@ function Row({row,locale,busy,onOpen,refFor}:{row:ProspectRow;locale:Locale;busy
   <span className="pos-prow__facts">
    <span className="pos-pstatus">{row.statusLabel}</span>
    <FitTag kind={row.fit.kind} label={row.fit.label} hint={row.fit.hint} locale={locale}/>
+   {row.opposed&&<span className="pos-pstatus pos-pstatus--muted" data-testid="prospect-row-opposed">{t.opposed}</span>}
   </span>
   <Icon name="chevron-right" size={18} className="pos-prow__chevron"/>
  </button></li>;
@@ -198,8 +201,10 @@ function Section({id,title,children,actions,className}:{id:string;title:string;c
  </section>;
 }
 
-function Outreach({o,locale,busy}:{o:ProspectsOutreach;locale:Locale;busy:boolean}){
+function Outreach({o,locale,busy,opposed}:{o:ProspectsOutreach;locale:Locale;busy:boolean;opposed:boolean}){
  const t=PROSPECTS_TEXT[locale];const drafted=!!o.draft;
+ // Owner rule (5 Dec. 2026): a company that refused prospecting gets no message — the tools are off, the database refuses too.
+ if(opposed)return <Section id="pos-prec-message" title={t.message}><p className="pos-psec__muted" role="note" data-testid="record-outreach-opposed">{t.opposedNote}</p></Section>;
  return <Section id="pos-prec-message" title={t.message} actions={<span className="pos-pdraft__status">{outreachStatusLabel(drafted?o.status:'DRAFT',locale)}</span>}>
   <p className="pos-psec__intro">{o.description}</p>
   {o.angle&&<div className="pos-island">{o.angle}</div>}
@@ -227,6 +232,7 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
  useEffect(()=>{heading.current?.focus({preventScroll:true});window.scrollTo?.({top:0})},[pr.id]);
  const view=criteriaView(r.scored.breakdown,r.estimate,r.summary,pr,locale);
  const fit=fitBadge(r.fit,r.estimate,locale);const site=safeLink(pr.website);
+ const opposed=isRegistryOpposed(pr);
  const channels=pr.channels??[];const best=bestChannel(channels);
  return <article className="pos-prec" aria-labelledby="pos-prec-name" data-testid="prospect-record">
   <Button variant="quiet" size="sm" iconStart="chevron-left" className="pos-prec__back" onClick={r.back.onBack}>{r.back.label}</Button>
@@ -235,7 +241,7 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
    <div className="pos-prec__id">
     <h2 id="pos-prec-name" ref={heading} tabIndex={-1} className="pos-prec__name">{pr.name}</h2>
     <p className="pos-prec__meta">{pr.city?.trim()||t.placeUnknown}{site&&<> · <a href={site} target="_blank" rel="noreferrer">{t.website}<Icon name="external" size={14}/></a></>}</p>
-    <p className="pos-prec__tags"><span className="pos-pstatus">{statusLabel(pr.status,locale)}</span>{r.badge&&<span className="pos-pstatus pos-pstatus--muted">{r.badge}</span>}</p>
+    <p className="pos-prec__tags"><span className="pos-pstatus">{statusLabel(pr.status,locale)}</span>{r.badge&&<span className="pos-pstatus pos-pstatus--muted">{r.badge}</span>}{opposed&&<span className="pos-pstatus pos-pstatus--muted" data-testid="record-opposed" title={t.opposedNote}>{t.opposed}</span>}</p>
    </div>
   </header>
   <Section id="pos-prec-situation" title={t.situation} className="pos-psec--lead">
@@ -253,7 +259,7 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
      <h4 className="pos-psec__sub">{t.observations}</h4>
      <div className="pos-island">{r.observations}</div>
     </Section>
-    <Outreach o={r.outreach} locale={locale} busy={busy}/>
+    <Outreach o={r.outreach} locale={locale} busy={busy} opposed={opposed}/>
    </div>
    <aside className="pos-prec__side" aria-label={t.action}>
     <Section id="pos-prec-decision" title={t.decision}>

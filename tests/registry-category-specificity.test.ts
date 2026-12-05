@@ -65,7 +65,8 @@ test('provider — the canary input sends no generic industry query: the 44 agri
  assert.equal(p.lastSearch!.queries_planned,1);
 });
 
-const co=(i:number,naf_:string)=>({siren:String(300000000+i),nom_complet:`SOC ${i}`,nom_raison_sociale:`SOC ${i}`,etat_administratif:'A',statut_diffusion:'O',activite_principale:naf_,
+// Owner request (5 Dec. 2026): the register's opposition field, as the live API answers it (not opposed here).
+const co=(i:number,naf_:string)=>({siren:String(300000000+i),opposition_diffusion_commerciale:false,nom_complet:`SOC ${i}`,nom_raison_sociale:`SOC ${i}`,etat_administratif:'A',statut_diffusion:'O',activite_principale:naf_,
  siege:{region:'84',commune:'69123',libelle_commune:'LYON',code_postal:'69001',etat_administratif:'A',statut_diffusion_etablissement:'O'},matching_etablissements:[]});
 class Repo implements DiscoveryRepository {
  finished:Array<Record<string,unknown>>=[];

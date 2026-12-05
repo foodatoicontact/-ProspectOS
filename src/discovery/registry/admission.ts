@@ -3,14 +3,17 @@
 //  A) the company is active and its head office is in the zone; or
 //  Only PUBLICLY DIFFUSIBLE data is ever used: a company or a site whose register diffusion status is not 'O'
 //  (partial diffusion, opposition) is never a candidate and never shown.
+//  Owner rule (5 Dec. 2026): a company registered as OPPOSED to commercial prospecting is never a candidate either, nor
+//  one whose answer does not say (src/domain/prospecting-consent.ts) — counted, never named.
 //  B) it has in the zone an active PRODUCTION site: NAF rév. 2 section C (divisions 10–33), never retail (47),
 //     restaurants (56), wholesale (46) or engineering (71), with an INSEE headcount band of 20 employees or more.
 import {inZone,type RegistryZone} from './zone.ts';
+import {consentOf} from '../../domain/prospecting-consent.ts';
 export type RegistrySite={siret?:string|null;statut_diffusion_etablissement?:string|null;activite_principale?:string|null;etat_administratif?:string|null;region?:string|null;commune?:string|null;libelle_commune?:string|null;tranche_effectif_salarie?:string|null;est_siege?:boolean|null};
-export type RegistryCompany={siren:string;statut_diffusion?:string|null;nom_complet?:string|null;nom_raison_sociale?:string|null;etat_administratif?:string|null;activite_principale?:string|null;section_activite_principale?:string|null;tranche_effectif_salarie?:string|null;
+export type RegistryCompany={siren:string;statut_diffusion?:string|null;opposition_diffusion_commerciale?:boolean|null;nature_juridique?:string|null;complements?:{est_entrepreneur_individuel?:boolean|null}|null;nom_complet?:string|null;nom_raison_sociale?:string|null;etat_administratif?:string|null;activite_principale?:string|null;section_activite_principale?:string|null;tranche_effectif_salarie?:string|null;
  siege?:RegistrySite&{code_postal?:string|null;adresse?:string|null}|null;matching_etablissements?:RegistrySite[]|null};
 export type AdmissionRule='SIEGE_IN_ZONE'|'PRODUCTION_SITE_IN_ZONE';
-export type RejectionReason='NOT_PUBLICLY_DIFFUSIBLE'|'COMPANY_NOT_ACTIVE'|'NO_ACTIVE_SITE_IN_ZONE'|'NO_PRODUCTION_SITE_IN_ZONE'|'PRODUCTION_SITE_TOO_SMALL';
+export type RejectionReason='NOT_PUBLICLY_DIFFUSIBLE'|'OPPOSED_TO_PROSPECTING'|'CONSENT_UNKNOWN'|'SOLE_TRADER'|'COMPANY_NOT_ACTIVE'|'NO_ACTIVE_SITE_IN_ZONE'|'NO_PRODUCTION_SITE_IN_ZONE'|'PRODUCTION_SITE_TOO_SMALL';
 export type Admission={admitted:true;rule:AdmissionRule;sites:RegistrySite[]}|{admitted:false;reason:RejectionReason};
 
 // INSEE headcount bands (tranche d'effectif salarié): code → [min, max] employees.
@@ -34,6 +37,10 @@ export function isProductionSite(site:RegistrySite):boolean{
 export function admitRegistryCompany(company:RegistryCompany,zone:RegistryZone):Admission{
  if(company.statut_diffusion!=='O')return {admitted:false,reason:'NOT_PUBLICLY_DIFFUSIBLE'};
  if(!active(company))return {admitted:false,reason:'COMPANY_NOT_ACTIVE'};
+ const consent=consentOf(company);
+ if(consent==='OPPOSED')return {admitted:false,reason:'OPPOSED_TO_PROSPECTING'};
+ if(consent==='UNKNOWN')return {admitted:false,reason:'CONSENT_UNKNOWN'};
+ if(consent==='EXCLUDED')return {admitted:false,reason:'SOLE_TRADER'};
  const sites=(company.matching_etablissements??[]).filter(s=>publicSite(s)&&inZone(zone,s));
  const activeSites=sites.filter(active);
  if(company.siege&&active(company.siege)&&publicSite(company.siege)&&inZone(zone,company.siege))return {admitted:true,rule:'SIEGE_IN_ZONE',sites:activeSites};

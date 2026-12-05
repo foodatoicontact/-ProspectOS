@@ -19,6 +19,8 @@
 //  - « Entreprises ayant cédé un fonds » (sale_party 'seller'): the companies that SOLD a business in the zone and period,
 //    of the NAF codes asked (56 = restauration), read from the collected sales and the company register (migration 058,
 //    public.sale_sellers): companies only, never a sole trader, never a company that objects to prospecting;
+//  - owner rule (5 Dec. 2026, src/domain/prospecting-consent.ts): a buyer the register says OPPOSED to prospecting is never
+//    a candidate, nor one the register cannot answer for yet (tried again at the next search) — counted, never named;
 //  - the place, activity and trade name of the business bought, the publication date and the official notice URL.
 // Fixed host, bounded size and time, redirects refused, the zone and the period are built here from validated codes.
 import {CandidateSchema,type Candidate,type DiscoveryInput,type DiscoveryProvider,type ProviderSearchReport} from '../types.ts';
@@ -27,6 +29,8 @@ import {purchaseOf,saleCategory} from '../../domain/bodacc-purchase.ts';
 import {previousNoticeId} from '../../domain/bodacc-notice.ts';
 import {sellerOf} from '../../domain/bodacc-seller.ts';
 import {zoneDepartments} from '../registry/zone.ts';
+import {lookupConsent} from '../registry/consent-lookup.ts';
+import type {ConsentVerdict} from '../../domain/prospecting-consent.ts';
 
 export const BODACC_RECORDS='https://bodacc-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/annonces-commerciales/records';
 export const BODACC_SALES_PROVENANCE={source:'BODACC — annonces commerciales, Ventes et cessions (DILA)',licence:'Licence Ouverte 2.0 (Etalab)'};
@@ -157,10 +161,12 @@ export function matchesActivity(n:Pick<SalesNotice,'activity'|'tradeName'>,stems
  return stems.some(s=>tokens.some(t=>t.startsWith(s)));
 }
 
-export type SalesReport={examined:number;kept:number;rejected:Partial<Record<SalesRejection|'OTHER_ACTIVITY',number>>;duplicates:number;stems:string[]};
+export type SalesReport={examined:number;kept:number;rejected:Partial<Record<SalesRejection|'OTHER_ACTIVITY'|'OPPOSED_TO_PROSPECTING'|'CONSENT_UNKNOWN'|'NOT_PROSPECTABLE',number>>;duplicates:number;stems:string[]};
 // The sellers' search reads the database (migration 058, public.sale_sellers) with the server's privileged client. This
 // module is also part of the browser's bundle (providerSpecificFilters), so it never imports that client: the server
 // registers the reader (src/discovery/sellers-reader.server.ts, imported by the API route); the tests inject theirs.
+// Answers the rows of public.sale_sellers, or {rows, opposed_hidden} with the count of the zone's sellers left out because
+// they refused prospecting (migration 063, public.sale_sellers_opposed).
 export type SellersReader=(args:{p_departments:string[];p_since:string;p_naf_prefixes:string[];p_limit:number})=>Promise<unknown>;
 let registeredReader:SellersReader|null=null;
 export function registerSellersReader(fn:SellersReader){registeredReader=fn}
@@ -181,12 +187,13 @@ export function readSellerRow(v:unknown):SellerRow|null{
   department:typeof r.department==='string'?r.department:null,commune:str(r.commune,120),active:r.active!==false,
   sale:{notice_id:str(sale.notice_id,40)!,published,url,activity:phrase(sale.activity,300),department:typeof sale.department==='string'?sale.department:null,commune:str(sale.commune,120)}};
 }
-type Options={fetch?:typeof fetch;now?:()=>Date;timeoutMs?:number;timeBudgetMs?:number;maxPages?:number;sellers?:SellersReader};
+export type ConsentLookup=(sirens:string[])=>Promise<Map<string,ConsentVerdict>>;
+type Options={fetch?:typeof fetch;now?:()=>Date;timeoutMs?:number;timeBudgetMs?:number;maxPages?:number;sellers?:SellersReader;consent?:ConsentLookup};
 
 export class BodaccSalesProvider implements DiscoveryProvider {
  id='bodacc_sales';mode='live' as const;lastSearch?:ProviderSearchReport;lastSales?:SalesReport;
- private sellers:SellersReader;private request:typeof fetch;private now:()=>Date;private timeoutMs:number;private budgetMs:number;private maxPages:number;
- constructor(o:Options={}){this.sellers=o.sellers??defaultSellersReader;this.request=o.fetch??fetch;this.now=o.now??(()=>new Date());this.timeoutMs=o.timeoutMs??SALES_REQUEST_TIMEOUT_MS;this.budgetMs=o.timeBudgetMs??SALES_TIME_BUDGET_MS;this.maxPages=o.maxPages??MAX_PAGES}
+ private sellers:SellersReader;private consent:ConsentLookup;private request:typeof fetch;private now:()=>Date;private timeoutMs:number;private budgetMs:number;private maxPages:number;
+ constructor(o:Options={}){this.sellers=o.sellers??defaultSellersReader;this.request=o.fetch??fetch;this.consent=o.consent??(sirens=>lookupConsent(sirens,{fetch:this.request}));this.now=o.now??(()=>new Date());this.timeoutMs=o.timeoutMs??SALES_REQUEST_TIMEOUT_MS;this.budgetMs=o.timeBudgetMs??SALES_TIME_BUDGET_MS;this.maxPages=o.maxPages??MAX_PAGES}
 
  // « Entreprises ayant cédé un fonds »: companies only (the register says so), of the NAF codes asked, in the zone and period.
  private async searchSellers(input:DiscoveryInput,report:ProviderSearchReport):Promise<SellerRow[]>{
@@ -199,8 +206,11 @@ export class BodaccSalesProvider implements DiscoveryProvider {
   try{rows=await this.sellers({p_departments:departments,p_since:since,p_naf_prefixes:input.optional_filters.naf_prefixes??[],p_limit:input.max_results})}
   catch{report.requests_failed=1;report.failure_codes.push('SELLERS_UNAVAILABLE');throw Error('BODACC_UNAVAILABLE')}
   report.requests_answered=1;
-  const out=(Array.isArray(rows)?rows:[]).map(readSellerRow).filter((x):x is SellerRow=>!!x).slice(0,input.max_results);
-  this.lastSales={examined:Array.isArray(rows)?rows.length:0,kept:out.length,rejected:{},duplicates:0,stems:[]};
+  const wrapped=rows&&!Array.isArray(rows)&&typeof rows==='object'?rows as {rows?:unknown;opposed_hidden?:unknown}:null;
+  const list=wrapped?wrapped.rows:rows;
+  const hidden=Number(wrapped?.opposed_hidden);if(Number.isInteger(hidden)&&hidden>=0)report.opposed_hidden=hidden;
+  const out=(Array.isArray(list)?list:[]).map(readSellerRow).filter((x):x is SellerRow=>!!x).slice(0,input.max_results);
+  this.lastSales={examined:Array.isArray(list)?list.length:0,kept:out.length,rejected:{},duplicates:0,stems:[]};
   return out;
  }
  async searchCompanies(input:DiscoveryInput):Promise<Array<SalesNotice|SellerRow>>{
@@ -226,7 +236,7 @@ export class BodaccSalesProvider implements DiscoveryProvider {
     answered++;
    }catch(error){const name=(error as {name?:unknown})?.name;
     report.requests_failed++;report.failure_codes.push(error instanceof SalesRequestError?error.message:name==='TimeoutError'||name==='AbortError'?'TIMEOUT':'NETWORK_ERROR');break}
-   const results=body.results!;
+   const results=body.results!;const pageNotices:SalesNotice[]=[];
    for(const rec of results){
     if(readCancellation(rec,cancellations))continue;
     sales.examined++;
@@ -236,8 +246,19 @@ export class BodaccSalesProvider implements DiscoveryProvider {
     if(!matchesActivity(read.notice,stems)){sales.rejected.OTHER_ACTIVITY=(sales.rejected.OTHER_ACTIVITY??0)+1;continue}
     // One company, one candidate: its most recent purchase (notices come newest first).
     if(seen.has(read.notice.siren)){sales.duplicates++;continue}
-    seen.add(read.notice.siren);out.push(read.notice);
-    if(out.length>=input.max_results)break;
+    seen.add(read.notice.siren);pageNotices.push(read.notice);
+   }
+   // Owner rule (5 Dec. 2026): the register's word on prospecting, for this page's buyers, before any is kept.
+   if(pageNotices.length){
+    const verdicts=await this.consent(pageNotices.map(n=>n.siren));
+    for(const n of pageNotices){
+     if(out.length>=input.max_results)break;
+     const v=verdicts.get(n.siren)??'UNKNOWN';
+     if(v==='PROSPECTABLE'){out.push(n);continue}
+     const reason=v==='OPPOSED'?'OPPOSED_TO_PROSPECTING':v==='EXCLUDED'?'NOT_PROSPECTABLE':'CONSENT_UNKNOWN';
+     sales.rejected[reason]=(sales.rejected[reason]??0)+1;
+    }
+    report.opposed_hidden=sales.rejected.OPPOSED_TO_PROSPECTING??0;
    }
    if(results.length<PAGE_SIZE)break;
   }

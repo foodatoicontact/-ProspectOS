@@ -6,7 +6,10 @@
 export const PRODUCT_KINDS=['prospect_opened','watch_opened','message_prepare_clicked','bodacc_link_opened',
  // PR B1 (owner decision, 5 Dec. 2026): « Joindre le décideur » — the register's contact sheet shown, a LinkedIn search
  // opened, a letter copied or printed. Still a kind and an account, nothing else (no person, no company, no text).
- 'contact_sheet_viewed','linkedin_search_opened','letter_copied','letter_printed'] as const;
+ 'contact_sheet_viewed','linkedin_search_opened','letter_copied','letter_printed',
+ // PR B2 (owner decision, 5 Dec. 2026): « téléphone affiché », success (by source) or failure — never the number. Recorded
+ // by the server (src/contact/phone-api.ts), which knows the outcome.
+ 'phone_found_site','phone_found_google','phone_not_found'] as const;
 export type ProductKind=typeof PRODUCT_KINDS[number];
 // The attribute that marks a button whose click is measured (value: its kind), read by src/ui/v2/shell/ProductTracker.tsx.
 export const PRODUCT_EVENT_ATTRIBUTE='data-product-event';

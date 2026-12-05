@@ -29,7 +29,7 @@ export async function handleUserDeclared(body:unknown,db:SupabaseClient,user:{id
  const {data:icp,error:ie}=await db.from('icps').select('criteria').eq('project_id',p.project_id).maybeSingle();
  if(ie)return {status:500,body:{error:'Lecture impossible'}};
  const criteria:unknown=icp?.criteria;
- if(!Array.isArray(criteria)||!criteria.some(c=>(c as {key?:unknown})?.key===d.criterion))return {status:400,body:{error:'Critère hors ICP'}};
+ if(!Array.isArray(criteria)||!criteria.some(c=>(c as {key?:unknown})?.key===d.criterion))return {status:400,body:{error:'Critère absent de votre cible'}};
  // No source, no author from the client: declared_by is set by the database guard from the session.
  const {data:row,error}=await db.from('evidence').insert({prospect_id:p.id,organization_id:p.organization_id,criterion:d.criterion,value:d.value,
   status:'USER_DECLARED',source_url:null,excerpt:null,note,observed_at:now.toISOString()}).select(USER_DECLARED_COLUMNS).single();

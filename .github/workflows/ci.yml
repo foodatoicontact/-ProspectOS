@@ -70,3 +70,4 @@ jobs:
       - run: npm run test:trial-end-db
       - run: npm run test:prospecting-opposition-db
       - run: npm run test:phone-lookup-db
+      - run: npm run test:no-contact-data-db

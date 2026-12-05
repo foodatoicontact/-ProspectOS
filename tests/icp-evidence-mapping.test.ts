@@ -1,3 +1,5 @@
+// Owner decision (5 Dec. 2026, PR D1): a fresh analysis writes PHONE_PUBLISHED (the number masked), titled « Numéro de
+// téléphone publié sur le site »; a legacy stored PHONE_RAW row is still shown the same way (context only).
 // ICP evidence mapping + human-readable evidence UX. Pure unit tests (no network, no database: the SQL
 // side — storage, review, re-analysis, tenant isolation — is covered by tests/icp-evidence-mapping-db.mjs).
 import test from 'node:test';
@@ -142,10 +144,10 @@ test('9 — technical labels are never a primary title or status (PHONE_RAW, GEN
    assert.doesNotMatch(c.statusLabel,FORBIDDEN_PRIMARY,c.statusLabel);
   }
   // …but stay available under the technical details.
-  assert.ok(view.others.some(c=>c.technical.type==='PHONE_RAW'));
+  assert.ok(view.others.some(c=>c.technical.type==='PHONE_PUBLISHED'));
  }
  const fr=presentObservations(rowsForPadel(),ICP,'fr');
- assert.ok(fr.others.some(c=>c.title==='Téléphone professionnel trouvé'&&c.statusLabel==='Observé — non vérifié'));
+ assert.ok(fr.others.some(c=>c.title==='Numéro de téléphone publié sur le site'&&c.statusLabel==='Observé — non vérifié'));
  assert.ok(fr.others.some(c=>c.title==='Information potentiellement pertinente'));
  const unknown=presentObservation(stored({...extract(PADEL).find(o=>o.status==='UNKNOWN')!}),ICP,'fr');
  assert.equal(unknown.title,'Information à examiner');
@@ -221,7 +223,16 @@ test('14 — no migration was added by this bloc: the RPCs, RLS and evidence_gua
  // while a cited public content or signal is no longer verified: no evidence, observation or policy change (checked below).
  // 060 (cockpit, écran Pipeline, Owner decision (26 nov. 2026)): reviewed — its own tables (stage, append-only moves) and admin-only functions; nothing else touched.
  // 061 (pages Créations d'entreprises, Owner decision (30 nov. 2026)): reviewed — its own public table of aggregates and one server-only writer; nothing else touched.
- assert.deepEqual(files.slice(files.indexOf('015_dynamic_safe_analysis.sql')),['015_dynamic_safe_analysis.sql','016_beta_commercial_quotas.sql','017_stripe_billing.sql','018_deleted_accounts_release_beta_capacity.sql','019_discovery_registry_provider.sql','020_public_trial_availability.sql','021_discovery_failed_run_not_billed.sql','022_team_pro.sql','023_team_offer.sql','024_signals.sql','025_pipeline_feedback.sql','026_signal_monitoring.sql','027_outreach_intelligence.sql','028_outreach_ai_generation.sql','029_outreach_provenance_revalidation.sql','030_signal_discovery.sql','031_next_best_action.sql','032_signal_legacy_geo.sql','033_user_declared_evidence.sql','034_release_legacy_test_billing.sql','035_self_outreach.sql','036_outreach_evidence_revalidation.sql','037_outreach_booking_meetings.sql', '039_discovery_bodacc_sales_provider.sql', '040_morning_digest.sql', '041_icp_import.sql','042_demo_shares.sql','043_dedicated_tracking.sql','044_notification_state.sql','045_public_events.sql','046_prospect_lists.sql', '047_rate_limits.sql', '048_retention.sql', '049_lead_base.sql', '050_prospect_siren.sql', '051_bodacc_sale_signal.sql', '052_partner_program.sql', '053_partner_applications_retention.sql', '054_bodacc_sale_rule_counts.sql', '055_public_event_reclassification.sql', '056_admin_cockpit.sql', '057_pwa_push.sql', '058_bodacc_sale_sellers.sql', '059_admin_clients.sql', '060_admin_pipeline.sql', '061_creation_figures.sql','062_trial_end_read_only.sql', '063_prospecting_opposition.sql','064_phone_lookup.sql']);
+ assert.deepEqual(files.slice(files.indexOf('015_dynamic_safe_analysis.sql')),['015_dynamic_safe_analysis.sql','016_beta_commercial_quotas.sql','017_stripe_billing.sql','018_deleted_accounts_release_beta_capacity.sql','019_discovery_registry_provider.sql','020_public_trial_availability.sql','021_discovery_failed_run_not_billed.sql','022_team_pro.sql','023_team_offer.sql','024_signals.sql','025_pipeline_feedback.sql','026_signal_monitoring.sql','027_outreach_intelligence.sql','028_outreach_ai_generation.sql','029_outreach_provenance_revalidation.sql','030_signal_discovery.sql','031_next_best_action.sql','032_signal_legacy_geo.sql','033_user_declared_evidence.sql','034_release_legacy_test_billing.sql','035_self_outreach.sql','036_outreach_evidence_revalidation.sql','037_outreach_booking_meetings.sql', '039_discovery_bodacc_sales_provider.sql', '040_morning_digest.sql', '041_icp_import.sql','042_demo_shares.sql','043_dedicated_tracking.sql','044_notification_state.sql','045_public_events.sql','046_prospect_lists.sql', '047_rate_limits.sql', '048_retention.sql', '049_lead_base.sql', '050_prospect_siren.sql', '051_bodacc_sale_signal.sql', '052_partner_program.sql', '053_partner_applications_retention.sql', '054_bodacc_sale_rule_counts.sql', '055_public_event_reclassification.sql', '056_admin_cockpit.sql', '057_pwa_push.sql', '058_bodacc_sale_sellers.sql', '059_admin_clients.sql', '060_admin_pipeline.sql', '061_creation_figures.sql','062_trial_end_read_only.sql', '063_prospecting_opposition.sql','064_phone_lookup.sql','065_no_contact_data.sql']);
+ // 065 (aucune coordonnée stockée, Owner decision (5 Dec. 2026, PR D1)): reviewed — a masking trigger on observations,
+ // evidence and search results, the purge of the phone numbers and e-mail addresses already stored (an evidence keeps its
+ // status and who confirmed it: only its excerpt is masked), PHONE_RAW renamed PHONE_PUBLISHED, no phone/e-mail channel, the
+ // suppression list keyed. No policy, no grant to a client on a table, no status or verified_by written, no score function.
+ {const m065=(await readFile(new URL('../db/migrations/065_no_contact_data.sql',import.meta.url),'utf8')).split('\n').filter(l=>!l.trim().startsWith('--')).join('\n');
+  assert.doesNotMatch(m065,/create policy|alter policy|drop policy|row level security|grant [a-z, ]+ on (table )?public\./i);
+  assert.doesNotMatch(m065,/(set|:=)\s*(status|verified_by|review_status|value|criterion)\b/i,'never a status, a reviewer, a value or a criterion');
+  assert.deepEqual(m065.match(/update public\.\w+/g),['update public.prospect_observations','update public.evidence','update public.discovery_results','update public.outreach_suppressions']);
+  assert.deepEqual(m065.match(/delete from public\.\w+/g),['delete from public.channels']);}
  // 059 (cockpit, écran Clients, owner decision 26 nov. 2026): the administrator's append-only notes and two read functions —
  // no evidence, observation or policy of an existing table.
  // 058 (sellers of the BODACC sales, owner decision 26 nov. 2026): two columns on public_events (the seller's kind and a
@@ -353,8 +364,8 @@ test('Padel Tolosa regression — initial score 0 (nothing verified), then +20 o
  const confirmed=evidence.map(e=>e.criterion==='multi'?humanReview(e,'confirm'):e);
  assert.equal(scoreProspect(ICP,confirmed,NOW).score,20);
  const view=presentObservations(obs.map(o=>stored(o)),ICP,'fr');
- const phone=view.others.find(c=>c.technical.type==='PHONE_RAW')!;
- assert.equal(phone.title,'Téléphone professionnel trouvé');assert.equal(phone.kind,'context');assert.equal(phone.anchorId,null);
+ const phone=view.others.find(c=>c.technical.type==='PHONE_PUBLISHED')!;
+ assert.equal(phone.title,'Numéro de téléphone publié sur le site');assert.equal(phone.kind,'context');assert.equal(phone.anchorId,null);
 });
 test('Constant — the client-side ICP signal prefix equals the server one',()=>{assert.equal(ICP_SIGNAL_TYPE_PREFIX,ICP_SIGNAL_PREFIX)});
 
@@ -372,13 +383,15 @@ const PHONE='06 73 61 05 45';
 const PROD_PAGE=html(`<p>${OBS_A}</p><p>${OBS_B}</p><p>Nous recrutons un coach !</p><p>Tél : ${PHONE}</p>`);
 test('BLOCKER — PHONE_RAW + five ICP criteria (real keys): no criterion mapping, never a proposal, never a +N point',()=>{
  const obs=extract(PROD_PAGE,PROD_ICP);
- const phone=obs.find(o=>o.observation_type==='PHONE_RAW')!;
+ const phone=obs.find(o=>o.observation_type==='PHONE_PUBLISHED')!;
  assert.equal(phone.criterion,null);assert.equal(phone.value,null);
- assert.ok(!new EvidenceProposalService().propose(obs,PROD_ICP).some(e=>e.excerpt===PHONE));
+ // Owner decision (5 Dec. 2026, PR D1): the number never leaves the page — the excerpt is the line, masked.
+ assert.equal(phone.source_excerpt,'Tél : [numéro masqué]');assert.ok(!obs.some(o=>o.source_excerpt.includes(PHONE)||o.claim.includes(PHONE)));
+ assert.ok(!new EvidenceProposalService().propose(obs,PROD_ICP).some(e=>e.excerpt===phone.source_excerpt));
  const view=presentObservations(prioritizeObservations(obs).map(o=>stored(o)),PROD_ICP,'fr');
- assert.ok(!view.proposals.some(c=>c.row.source_excerpt===PHONE));
- const card=view.others.find(c=>c.row.source_excerpt===PHONE)!;
- assert.equal(card.title,'Téléphone professionnel trouvé');assert.equal(card.kind,'context');assert.equal(card.criterion,null);assert.equal(card.anchorId,null);
+ assert.ok(!view.proposals.some(c=>c.row.source_excerpt===phone.source_excerpt));
+ const card=view.others.find(c=>c.technical.type==='PHONE_PUBLISHED')!;
+ assert.equal(card.title,'Numéro de téléphone publié sur le site');assert.equal(card.kind,'context');assert.equal(card.criterion,null);assert.equal(card.anchorId,null);
 });
 test('BLOCKER — a legacy stored PHONE_RAW attached to "contactability" (relabeled "Amplitude horaire étendue") is shown as context only',()=>{
  const legacy:StoredObservation={criterion:'contactability',observation_type:'PHONE_RAW',claim:'Numéro de téléphone professionnel public documenté',value:true,status:'OBSERVED',
@@ -422,7 +435,7 @@ test('BLOCKER — multi-terrain sentence → only "Capacité multi-terrains / mu
 });
 test('BLOCKER — key-based rules still work when the label keeps their meaning (default ICP unchanged)',()=>{
  const obs=extract(PROD_PAGE,[{key:'commercial_signal',label:'Signal commercial observable',weight:50},{key:'contactability',label:'Canal de contact professionnel documenté',weight:50}]);
- assert.equal(obs.find(o=>o.observation_type==='PHONE_RAW')!.criterion,'contactability');
+ assert.equal(obs.find(o=>o.observation_type==='PHONE_PUBLISHED')!.criterion,'contactability');
  assert.equal(obs.find(o=>o.observation_type==='RECRUITING_SIGNAL')!.criterion,'commercial_signal');
 });
 test('BLOCKER — the UI trusts a stored criterion only through an explicit rule → criterion mapping (no fallback)',()=>{

@@ -1,3 +1,4 @@
+// Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon in the interface — the expected sentences below say « votre cible » / « vos critères ».
 // NBA v1.3.x — the former terminal rule NOT_ENOUGH (DISMISS) split by FIT state: FIT_UNKNOWN_NO_TIMING and
 // FIT_INCOMPLETE_NO_TIMING ("à documenter", not rejected), LOW_FIT_NO_TIMING (KNOWN_LOW between dismissBelow and
 // watchMin). Same actions, same thresholds: on a grid of inputs the recommended action equals the one of the v1.3 engine
@@ -73,10 +74,10 @@ test('rules — a fresh signal keeps UNKNOWN / INCOMPLETE in WATCH; FIT ≥ 50 w
 test('explanations — exactly the FIT state; an UNKNOWN or INCOMPLETE FIT is never called off target or low',()=>{
  const LOW=/hors cible|ne correspond pas|insuffisant|défavorable/i;
  const unknown=action(run({}));
- assert.match(unknown,/^L’adéquation à l’ICP n’est pas encore documentée/);assert.doesNotMatch(unknown.replace('correspond ou non à la cible',''),LOW);
+ assert.match(unknown,/^L’adéquation à votre cible n’est pas encore documentée/);assert.doesNotMatch(unknown.replace('correspond ou non à la cible',''),LOW);
  assert.doesNotMatch(unknown,/hors cible/);
  const incomplete=action(run({evidence:[ev('target_fit')]}));
- assert.match(incomplete,/^Les éléments disponibles sont favorables, mais une partie de l’ICP reste non documentée \(35 % documenté ; à documenter : Décision d’achat locale, Besoin d’un canal direct, Canal de contact documenté\)/);
+ assert.match(incomplete,/^Les éléments disponibles sont favorables, mais une partie de vos critères reste non documentée \(35 % documenté ; à documenter : Décision d’achat locale, Besoin d’un canal direct, Canal de contact documenté\)/);
  assert.doesNotMatch(incomplete,LOW);
  const low=action(run({evidence:[ev('target_fit'),ev('contactability',false)]}));
  assert.match(low,/^Des éléments vérifiés sont défavorables \(Canal de contact documenté ; FIT 35\/100\), sans atteindre le seuil qui écarte un compte comme hors cible/);

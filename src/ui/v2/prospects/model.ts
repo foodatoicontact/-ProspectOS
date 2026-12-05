@@ -16,12 +16,16 @@ import {hasVerifiedCopy,reviewSummaryReady,unreviewedContrary} from '../../../co
 import type {ReviewSummary} from '../../../components/evidence-presentation.ts';
 import {statusLabel,evidenceStatusLabel,declaredValueLabel} from '../../../i18n/labels.ts';
 import type {Locale} from '../../../i18n/locale.ts';
+import {maskContacts} from '../../../domain/contact-mask.ts';
 
 export type FitKind='verified'|'estimated'|'document';
 export type FitBadge={kind:FitKind;label:string;hint:string|null};
 // opposed: the register says the company refused prospecting (migration 063, prospects.registry_opposition_at) — the row
 // stays for the team that added it, marked; its contact tools are off.
 export type ProspectRow={id:string;name:string;initial:string;place:string|null;status:string;statusLabel:string;fit:FitBadge;opposed:boolean};
+// PR D1 (owner decision, 5 Dec. 2026): a record without a SIREN is a company nobody identified in the registers — its
+// opposition to prospecting cannot be checked, so no message, letter or phone until it is identified (PR D2).
+export const isUnidentified=(p:Prospect)=>!/^\d{9}$/.test(String((p as Prospect&{siren?:string|null}).siren??''));
 export const isRegistryOpposed=(p:Prospect)=>!!(p as Prospect&{registry_opposition_at?:string|null}).registry_opposition_at;
 
 const FIT_LABEL:Record<Locale,Record<FitKind,string>>={
@@ -87,7 +91,7 @@ function stateOf(b:Breakdown,line:EstimateLine|undefined,pending:boolean):Criter
 function itemOf(e:Evidence,locale:Locale,all:Evidence[]):EvidenceItem{
  const note=(e as Evidence&{note?:string|null}).note??null;
  const basis:EvidenceBasis=e.status==='VERIFIED'?'verified':e.status==='USER_DECLARED'?'declared':'to_verify';
- return {id:e.id,basis,text:basis==='declared'?declaredValueLabel(e.value,locale):e.excerpt,note:basis==='declared'&&note?note:null,
+ return {id:e.id,basis,text:basis==='declared'?declaredValueLabel(e.value,locale):maskContacts(e.excerpt),note:basis==='declared'&&note?note:null,
   href:basis==='declared'?null:safeLink(e.source_url),date:e.observed_at.slice(0,10),statusLabel:evidenceStatusLabel(e.status,e.verified_by,locale),
   // Same rule as the legacy button: a source not verified yet, and not already verified elsewhere. A declaration has no source.
   verifiable:basis==='to_verify'&&!hasVerifiedCopy(e,all),evidence:e};

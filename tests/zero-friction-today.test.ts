@@ -139,7 +139,8 @@ test('8 — advanced details keep every explanation statement and its provenance
  const all=[...STRONG.explanation.why_this_account,...STRONG.explanation.why_now,...STRONG.explanation.why_this_action,...STRONG.explanation.inferred,...STRONG.explanation.unknown];
  assert.deepEqual(c.advanced.statements,all);
  assert.ok(c.advanced.statements.some(s=>s.refs.some(r=>r.source_url)),'sources kept');
- assert.ok(c.advanced.scores.some(s=>s.label==='FIT')&&c.advanced.scores.some(s=>s.label==='Couverture ICP'));
+ // Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon — « Couverture de vos critères ».
+ assert.ok(c.advanced.scores.some(s=>s.label==='FIT')&&c.advanced.scores.some(s=>s.label==='Couverture de vos critères'));
  assert.equal(c.advanced.rule,STRONG.rule);
  assert.match(c.proof!.text,/Kantina recrute un SDR/);assert.ok(c.proof!.url);
 });

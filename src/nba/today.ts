@@ -10,6 +10,7 @@
 import {REGISTRY} from './registry.ts';
 import {placeName,placePhrase} from '../ux/place-phrase.ts';
 import type {Statement} from './engine.ts';
+import {plainWords} from '../domain/contact-mask.ts';
 
 export type TodayRow={id:string;prospect_id:string;recommended_action:'CONTACT'|'ENGAGE'|'WATCH'|'WAIT'|'DISMISS';rule:string;state:string;
  opportunity_score:number;fit_score:number|null;fit_basis:string;intent_score:number;timing_score:number;freshness_score:number;evidence_quality_score:number;
@@ -48,7 +49,9 @@ export function hiddenKindOf(r:Pick<TodayRow,'recommended_action'|'rule'|'scores
 const SECTION_ORDER:TodaySection[]=['contact','verify','engage','watch'];
 const label=(t:string|null)=>t?REGISTRY.find(e=>e.type===t)?.label.fr??null:null;
 const ago=(d:number)=>d<=0?'aujourd’hui':d===1?'il y a 1 jour':`il y a ${d} jours`;
-const clean=(s:string)=>s.replace(/\s+/g,' ').trim();
+// Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon — a recommendation computed before keeps its stored sentences,
+// reworded where they are shown.
+const clean=(s:string)=>plainWords(s.replace(/\s+/g,' ').trim());
 
 function whyNowOf(r:TodayRow):string|null{
  if(r.primary_kind==='conversation')return r.signal_age_days===null?'Une conversation publique pertinente.':`Une conversation publique pertinente, ${ago(r.signal_age_days)}.`;
@@ -67,7 +70,7 @@ function missingOf(r:TodayRow):string[]{
  const p=r.scores?.fit?.profile;
  if(p?.missing?.length)return [...p.missing];
  // Rows computed before v1.3 carry no profile: say only what the explanation says is unknown about the ICP.
- return r.explanation.unknown.filter(u=>/ICP/.test(u.text)).map(u=>clean(u.text));
+ return r.explanation.unknown.filter(u=>/ICP|votre cible|vos critères/.test(u.text)).map(u=>clean(u.text));
 }
 // The verified FIT a CONTACT needs (NBA_DEFAULT_CONFIG.fit.contactMin, kept equal by tests/user-declared-guidance.test.ts):
 // a constant here so the client never loads the engine.
@@ -110,9 +113,9 @@ export function cardOf(r:TodayRow):TodayCard{
  const place=r.primary_detail?.place??null;
  return {id:r.id,prospectId:r.prospect_id,name:r.prospects?.name??'—',section,action:r.recommended_action,primary,whyNow:whyNowOf(r),whyCompany,missingSummary,proof:proofOf(r),
   details:{favourable,missing:[...signalLine,...missing],verified:p?.verified_supporting?[...p.verified_supporting]:null,declared:[...(p?.declared??[])],declaredFalse:[...(p?.declared_false??[])],timing:r.signal_age_days===null?null:`Signal ${ago(r.signal_age_days)}`,place:place?`${placeName(place)}${r.primary_detail?.geo_relevance==='MATCH'?' — dans votre zone':''}`:null},
-  advanced:{rule:r.rule,scores:[['Opportunité',r.opportunity_score],['FIT',r.fit_score===null?'—':`${r.fit_score} (${r.fit_basis})`],['Couverture ICP',p?.coverage===undefined?'—':`${p.coverage} %`],
+  advanced:{rule:r.rule,scores:[['Opportunité',r.opportunity_score],['FIT',r.fit_score===null?'—':`${r.fit_score} (${r.fit_basis})`],['Couverture de vos critères',p?.coverage===undefined?'—':`${p.coverage} %`],
    ['INTENT',r.intent_score],['TIMING',r.timing_score],['Fraîcheur',r.freshness_score],['Qualité de preuve',r.evidence_quality_score],...(place?[['Lieu (données)',place]]:[])].map(([l,v])=>({label:String(l),value:String(v)})),
-   statements:[...r.explanation.why_this_account,...r.explanation.why_now,...r.explanation.why_this_action,...r.explanation.inferred,...r.explanation.unknown]}};
+   statements:[...r.explanation.why_this_account,...r.explanation.why_now,...r.explanation.why_this_action,...r.explanation.inferred,...r.explanation.unknown].map(x=>/\bICP\b/.test(x.text)?{...x,text:plainWords(x.text)}:x)}};
 }
 // Only PENDING recommendations are today's; within a section, the engine's own ranking (opportunity) is kept.
 export function buildTodayModel(rows:TodayRow[]):TodayModel{

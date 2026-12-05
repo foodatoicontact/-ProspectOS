@@ -190,14 +190,17 @@ try {
   const rowsP = async () => (await as(A, 'select o.*, e.status evidence_status from public.prospect_observations o left join public.evidence e on e.id=o.evidence_id where o.prospect_id=$1', [prP])).rows;
 
   await check('BLOCKER_LEGACY_PHONE_CLEANED: a legacy PHONE_RAW attached to "contactability" is detached (evidence removed) by the next analysis', async () => {
-    const legacyPhone = prodExtract().find(o => o.observation_type === 'PHONE_RAW');
+    // Owner decision (5 Dec. 2026, PR D1): the analysis now proposes PHONE_PUBLISHED (no number); a PHONE_RAW written by an
+    // older engine is rewritten by migration 065 as PHONE_PUBLISHED, masked — the cleanup rule below is unchanged.
+    const legacyPhone = prodExtract().find(o => o.observation_type === 'PHONE_PUBLISHED');
     // Exactly what the previous engine stored in production: phone -> contactability, value true.
-    await save(A, prP, [{ ...legacyPhone, criterion: 'contactability', value: true, claim: 'Numéro de téléphone professionnel public documenté', confidence: 0.8 }]);
-    const before = (await rowsP()).find(o => o.observation_type === 'PHONE_RAW');
+    await save(A, prP, [{ ...legacyPhone, observation_type: 'PHONE_RAW', criterion: 'contactability', value: true, claim: 'Numéro de téléphone professionnel public documenté', confidence: 0.8 }]);
+    const before = (await rowsP()).find(o => o.observation_type === 'PHONE_PUBLISHED');
+    assert.ok(!(await rowsP()).some(o => o.observation_type === 'PHONE_RAW' || /06 73/.test(o.source_excerpt)), 'no number stored');
     assert.equal(before.criterion, 'contactability'); assert.ok(before.evidence_id);
     await save(A, prP, prodExtract());
     const rows = await rowsP();
-    const phones = rows.filter(o => o.observation_type === 'PHONE_RAW');
+    const phones = rows.filter(o => o.observation_type === 'PHONE_PUBLISHED');
     assert.equal(phones.length, 1);
     assert.equal(phones[0].criterion, null); assert.equal(phones[0].value, null); assert.equal(phones[0].evidence_id, null);
     assert.equal((await as(A, 'select count(*)::int n from public.evidence where id=$1', [before.evidence_id])).rows[0].n, 0);

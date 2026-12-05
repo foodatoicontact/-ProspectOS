@@ -289,7 +289,7 @@ export function scoresOf(input:NbaInput,classified:ClassifiedSignal[],conversati
  const nowQuality=p?p.kind==='signal'?p.signal.quality:1:0;
  const evidence_quality={score:Math.round(60*nowQuality+40*fit.coverage/100),lines:[
   {label:'Preuve du signal (confiance de la source × revue humaine)',value:round(60*nowQuality,1),ref:p?p.kind==='signal'?{kind:'signal' as const,id:p.signal.signal_id}:{kind:'public_content' as const,id:p.conversation.content_id}:undefined},
-  {label:'Couverture ICP par des preuves vérifiées',value:round(40*fit.coverage/100,1)}]};
+  {label:'Couverture de vos critères par des preuves vérifiées',value:round(40*fit.coverage/100,1)}]};
  const w=config.weights;
  const parts:[string,number,number][]=[['FIT',fit.score??0,w.fit],['TIMING',timing.score,w.timing],['INTENT',intent.score,w.intent],
   ['EVIDENCE_QUALITY',evidence_quality.score,w.evidence_quality],['FRESHNESS',freshness.score,w.freshness]];
@@ -366,10 +366,10 @@ const ago=(d:number)=>d<=0?'aujourd’hui':d===1?'il y a 1 jour':`il y a ${d} jo
 // WHY_THIS_ACTION is written from the state the rule saw — never a generic sentence that the data could contradict
 // (canary fix 1, FIX 2: "ni un signal récent" was written next to a 5-day-old signal).
 const named=(x:ClassifiedSignal)=>`${entryOf(x.commercial_type).label.fr}, ${ago(x.age_days)}`;
-const zoneName=(z:IcpZone|null)=>z?.labels.join(', ')||'la zone de l’ICP';
+const zoneName=(z:IcpZone|null)=>z?.labels.join(', ')||'la zone de votre cible';
 // v1.3: the FIT said as what is known — never "insufficient" when the rest is simply not documented.
 const fitLevel=(p:FitProfile)=>p.level>p.verified_score?`FIT ${p.level}/100, dont ${p.level-p.verified_score} points estimés à vérifier`:`FIT ${p.level}/100`;
-const incompleteFit=(p:FitProfile)=>`Le compte correspond aux critères ${p.verified_positive_weight===p.positive_weight?'vérifiés':'documentés'} disponibles, mais seulement ${p.coverage} % de l’ICP est documenté`;
+const incompleteFit=(p:FitProfile)=>`Le compte correspond aux critères ${p.verified_positive_weight===p.positive_weight?'vérifiés':'documentés'} disponibles, mais seulement ${p.coverage} % de vos critères est documenté`;
 const lowFit=(p:FitProfile)=>`Des éléments vérifiés indiquent que le compte ne correspond pas suffisamment à la cible (défavorable : ${p.against.join(', ')} ; ${fitLevel(p)})`;
 function actionReason(c:Ctx,rule:RuleId):string{
  const {scores,input}=c;const fp=scores.fit.profile;const fit=fitLevel(fp);
@@ -378,7 +378,7 @@ function actionReason(c:Ctx,rule:RuleId):string{
  const outside=c.signals.filter(x=>x.geo.relevance==='MISMATCH'&&x.freshness>0).sort((a,b)=>a.age_days-b.age_days)[0]??null;
  const expired=c.signals.filter(x=>x.freshness===0).sort((a,b)=>a.age_days-b.age_days)[0]??null;
  const tooOld=expired?` Le signal le plus récent (${named(expired)}) est trop ancien pour compter : sa durée de vie est de ${expired.decay.maxAgeDays} jours.`:'';
- const offZone=outside?` Le signal récent (${named(outside)}) concerne ${outside.geo.place??'un lieu'}, hors de ${zoneName(c.zone)} : il ne compte pas pour cet ICP.`:'';
+ const offZone=outside?` Le signal récent (${named(outside)}) concerne ${outside.geo.place??'un lieu'}, hors de ${zoneName(c.zone)} : il ne compte pas pour votre cible.`:'';
  const fresh_=(x:ClassifiedSignal)=>Math.round(x.freshness*100);
  switch(rule){
   case 'CLOSED_PROSPECT':return `Le prospect est déjà clos dans le pipeline (statut ${input.prospect.status}) : aucune nouvelle action.`;
@@ -387,21 +387,21 @@ function actionReason(c:Ctx,rule:RuleId):string{
   case 'RELEVANT_CONVERSATION':return `Une conversation publique pertinente a été publiée ${ago(c.conversation!.age_days)} : intervenir sur le fond avant toute approche commerciale.`;
   case 'CONTACT_SIGNAL':{const x=bestContact(c,'VERIFIED')!;return `Un signal vérifié et encore frais (${named(x)}, TIMING ${scores.timing.score}/100) donne une raison datée de contacter maintenant.`}
   case 'SIGNAL_TO_VERIFY':{const x=bestContact(c,'INFERRED')!;return `Un signal récent existe (${named(x)}) mais n’a pas encore été vérifié par une personne : le vérifier avant toute prise de contact.`}
-  case 'SOME_TIMING':return `Le compte correspond à l’ICP (${fit}) et un signal existe${counting?` (${named(counting)})`:''}, mais il n’est pas assez fort ou récent pour une approche (TIMING ${scores.timing.score}/100).`;
-  case 'FIT_FRESH_SIGNAL':return `Le compte correspond à l’ICP (${fit}) et un signal récent existe (${named(fresh!)}), mais il doit encore être vérifié ou renforcé avant une prise de contact (TIMING ${scores.timing.score}/100).`;
+  case 'SOME_TIMING':return `Le compte correspond à votre cible (${fit}) et un signal existe${counting?` (${named(counting)})`:''}, mais il n’est pas assez fort ou récent pour une approche (TIMING ${scores.timing.score}/100).`;
+  case 'FIT_FRESH_SIGNAL':return `Le compte correspond à votre cible (${fit}) et un signal récent existe (${named(fresh!)}), mais il doit encore être vérifié ou renforcé avant une prise de contact (TIMING ${scores.timing.score}/100).`;
   case 'FIT_WITHOUT_TIMING':return counting
-   ?`Le compte correspond à l’ICP (${fit}), mais le signal récent (${named(counting)}) est trop faible pour justifier une prise de contact maintenant (TIMING ${scores.timing.score}/100).`
-   :`Le compte correspond à l’ICP (${fit}), mais aucun élément récent${c.zone?` dans ${zoneName(c.zone)}`:''} ne justifie une prise de contact maintenant.${tooOld}${offZone}`;
-  case 'UNKNOWN_FIT_FRESH_SIGNAL':return `Un signal récent existe (${named(fresh!)}), mais l’adéquation à l’ICP et/ou le signal doivent encore être vérifiés avant toute prise de contact.`;
+   ?`Le compte correspond à votre cible (${fit}), mais le signal récent (${named(counting)}) est trop faible pour justifier une prise de contact maintenant (TIMING ${scores.timing.score}/100).`
+   :`Le compte correspond à votre cible (${fit}), mais aucun élément récent${c.zone?` dans ${zoneName(c.zone)}`:''} ne justifie une prise de contact maintenant.${tooOld}${offZone}`;
+  case 'UNKNOWN_FIT_FRESH_SIGNAL':return `Un signal récent existe (${named(fresh!)}), mais l’adéquation à votre cible et/ou le signal doivent encore être vérifiés avant toute prise de contact.`;
   case 'INCOMPLETE_FIT_FRESH_SIGNAL':return `Un signal récent existe (${named(fresh!)}). ${incompleteFit(fp)} : des informations supplémentaires sont nécessaires avant une prise de contact.`;
   // v1.3.x: each says exactly the FIT state; an UNKNOWN or INCOMPLETE FIT is never called off target.
   case 'FIT_UNKNOWN_NO_TIMING':{
-   const base='L’adéquation à l’ICP n’est pas encore documentée : aucune information ne permet de dire si le compte correspond ou non à la cible';
+   const base='L’adéquation à votre cible n’est pas encore documentée : aucune information ne permet de dire si le compte correspond ou non à la cible';
    return counting?`${base}, et le meilleur signal encore pris en compte (${named(counting)}) a perdu l’essentiel de sa fraîcheur (${fresh_(counting)} %) : à documenter avant toute action.${offZone}`
     :`${base}, et aucun élément récent ne justifie une action : à documenter.${tooOld}${offZone}`;
   }
   case 'FIT_INCOMPLETE_NO_TIMING':{
-   const base=`Les éléments disponibles sont favorables, mais une partie de l’ICP reste non documentée (${fp.coverage} % documenté${fp.missing.length?` ; à documenter : ${fp.missing.join(', ')}`:''})`;
+   const base=`Les éléments disponibles sont favorables, mais une partie de vos critères reste non documentée (${fp.coverage} % documenté${fp.missing.length?` ; à documenter : ${fp.missing.join(', ')}`:''})`;
    return counting?`${base}, et le meilleur signal encore pris en compte (${named(counting)}) a perdu l’essentiel de sa fraîcheur (${fresh_(counting)} %) : pas assez pour justifier une vérification.${offZone}`
     :`${base}, et aucun élément récent ne justifie une action.${tooOld}${offZone}`;
   }
@@ -420,20 +420,20 @@ function explain(c:Ctx,rule:RuleId,target:Target):Explanation{
  if(scores.fit.basis==='verified'){
   const labels=scores.fit.lines.map(l=>l.label);
   const fp=scores.fit.profile;
-  if(labels.length)why_this_account.push({kind:'fact',text:`Critères ICP étayés par des preuves vérifiées : ${labels.join(', ')} (FIT vérifié ${scores.fit.score}/100, ${fp.verified_coverage} % de l’ICP vérifié).`,
+  if(labels.length)why_this_account.push({kind:'fact',text:`Critères de votre cible étayés par des preuves vérifiées : ${labels.join(', ')} (FIT vérifié ${scores.fit.score}/100, ${fp.verified_coverage} % de vos critères vérifié).`,
    refs:scores.fit.lines.flatMap(l=>l.ref?[evidenceRef(l.ref.id)]:[])});
-  if(fp.against.length)why_this_account.push({kind:'fact',text:`Critères ICP vérifiés non satisfaits : ${fp.against.join(', ')}.`,refs:[]});
+  if(fp.against.length)why_this_account.push({kind:'fact',text:`Critères de votre cible vérifiés non satisfaits : ${fp.against.join(', ')}.`,refs:[]});
  }else if(scores.fit.basis==='estimated'){
   // UI-4: a criterion resting only on the person's declaration is never called a proof (said apart, below).
   const declared=new Set(scores.fit.profile.declared??[]);const sourced=scores.fit.lines.filter(l=>!declared.has(l.label));
   why_this_account.push({kind:'inference',text:sourced.length?`FIT estimé à ${scores.fit.score}/100 à partir de preuves non vérifiées : ${sourced.map(l=>l.label).join(', ')}.`
    :`FIT estimé à ${scores.fit.score}/100 à partir de vos seules déclarations, sans source.`,refs:sourced.flatMap(l=>l.ref?[evidenceRef(l.ref.id)]:[])});
- }else unknown.push({kind:'unknown',text:'Adéquation à l’ICP inconnue : aucune preuve sur ce compte.',refs:[]});
+ }else unknown.push({kind:'unknown',text:'Adéquation à votre cible inconnue : aucune preuve sur ce compte.',refs:[]});
  // UI-4: what the person declared, without a source — an inference for the estimate, never a fact nor a proof.
  if(scores.fit.profile.declared?.length)inferred.push({kind:'inference',text:`Déclaré par vous, sans source (non vérifié) : ${scores.fit.profile.declared.join(', ')}.`,refs:[]});
  if(scores.fit.profile.declared_false?.length)unknown.push({kind:'unknown',text:`Déclaré non rempli par vous, sans source (non vérifié, ce n’est pas une contre-preuve) : ${scores.fit.profile.declared_false.join(', ')}.`,refs:[]});
  if(scores.fit.profile.observed_weight>0&&scores.fit.profile.missing.length)
-  unknown.push({kind:'unknown',text:`Critères ICP non documentés (${100-scores.fit.profile.coverage} % de l’ICP) : ${scores.fit.profile.missing.join(', ')}.`,refs:[]});
+  unknown.push({kind:'unknown',text:`Critères de votre cible non documentés (${100-scores.fit.profile.coverage} % de vos critères) : ${scores.fit.profile.missing.join(', ')}.`,refs:[]});
  const why_now:Statement[]=[];
  if(primary?.kind==='signal'){
   const s=primary.signal,e=entryOf(s.commercial_type),ref:Ref={kind:'signal',id:s.signal_id,source_url:s.source_url};
@@ -443,7 +443,7 @@ function explain(c:Ctx,rule:RuleId,target:Target):Explanation{
   else inferred.push({kind:'inference',text:`Type « ${e.label.fr} » déduit du type de signal « ${s.base_type} ».`,refs:[ref]});
   if(s.date_basis==='observed_only')unknown.push({kind:'unknown',text:'Date du fait inconnue : seule la date de relevé est connue.',refs:[ref]});
   if(s.geo.relevance==='MATCH')why_now.push({kind:'fact',text:`Lieu du signal : ${s.geo.place??'—'}, dans ${zoneName(c.zone)}.`,refs:[ref]});
-  else unknown.push({kind:'unknown',text:s.geo.reason==='scope_undefined'?'Pertinence géographique non établie : l’ICP ne définit pas de zone exploitable.'
+  else unknown.push({kind:'unknown',text:s.geo.reason==='scope_undefined'?'Pertinence géographique non établie : votre cible ne définit pas de zone exploitable.'
    :s.geo.reason==='place_unknown'?'Pertinence géographique non établie : le lieu du signal n’est pas connu de façon structurée.'
    :s.geo.reason==='mixed_places'?`Pertinence géographique non établie : le signal cite des lieux dans et hors de ${zoneName(c.zone)}.`
    :`Pertinence géographique non établie : le lieu connu du signal (${s.geo.place??'—'}) n’est pas assez précis pour ${zoneName(c.zone)}.`,refs:[ref]});
@@ -456,7 +456,7 @@ function explain(c:Ctx,rule:RuleId,target:Target):Explanation{
   const last=[...c.signals].sort((a,b)=>a.age_days-b.age_days)[0];
   const lastRef=last?[{kind:'signal' as const,id:last.signal_id,source_url:last.source_url}]:[];
   if(last&&last.freshness===0)why_now.push({kind:last.evidence_status==='VERIFIED'?'fact':'inference',text:`Le signal le plus récent (${named(last)}) ne compte plus : sa durée de vie est de ${last.decay.maxAgeDays} jours.`,refs:lastRef});
-  else if(last&&last.geo.relevance==='MISMATCH')why_now.push({kind:'fact',text:`Le signal le plus récent (${named(last)}) concerne ${last.geo.place??'un lieu'}, hors de ${zoneName(c.zone)} : il ne compte pas pour cet ICP.`,refs:lastRef});
+  else if(last&&last.geo.relevance==='MISMATCH')why_now.push({kind:'fact',text:`Le signal le plus récent (${named(last)}) concerne ${last.geo.place??'un lieu'}, hors de ${zoneName(c.zone)} : il ne compte pas pour votre cible.`,refs:lastRef});
   else if(last)why_now.push({kind:last.evidence_status==='VERIFIED'?'fact':'inference',text:`Le signal le plus récent (${named(last)}) ne compte pas pour le moment.`,refs:lastRef});
   else why_now.push({kind:'unknown',text:'Aucun signal sur ce compte.',refs:[]});
  }

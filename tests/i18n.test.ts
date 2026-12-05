@@ -18,7 +18,8 @@ import {STATUSES,DEFAULT_CRITERIA,scoreProspect,generateOutreach,type Evidence} 
 test('1 — FR dictionary renders French labels across every required zone (landing/nav/dashboard/icp/prospects/evidence/discovery/outreach/account)',()=>{
  assert.equal(translate('fr','landing.trialCta'),'Démarrer mon essai gratuit — 7 jours');
  assert.equal(translate('fr','nav.dashboard'),'Vue d’ensemble');
- assert.equal(translate('fr','icp.saveIcp'),'Enregistrer l’offre et l’ICP');
+ // Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon in the interface.
+ assert.equal(translate('fr','icp.saveIcp'),'Enregistrer l’offre et la cible');
  assert.equal(translate('fr','evidence.reviewTitle'),'Analyse des sources publiques');
  assert.equal(translate('fr','discovery.title'),'Trouver des prospects');
  assert.equal(translate('fr','outreach.prepare'),'Préparer le message');
@@ -28,7 +29,7 @@ test('1 — FR dictionary renders French labels across every required zone (land
 test('2 — EN dictionary renders English labels for the exact same keys, in the recommended terminology',()=>{
  assert.equal(translate('en','landing.trialCta'),'Start my free trial — 7 days');
  assert.equal(translate('en','nav.dashboard'),'Overview');
- assert.equal(translate('en','icp.saveIcp'),'Save offer and ICP');
+ assert.equal(translate('en','icp.saveIcp'),'Save offer and target');
  assert.equal(translate('en','evidence.reviewTitle'),'Public source analysis');
  assert.equal(translate('en','discovery.title'),'Find prospects');
  assert.equal(translate('en','outreach.prepare'),'Prepare message');

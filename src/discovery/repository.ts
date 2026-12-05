@@ -5,6 +5,7 @@ import type {Candidate,DiscoveryInput,DiscoveryResult,DiscoveryRun,Observation} 
 import type {DeduplicationService} from './deduplication.ts';
 import {projectCriteria as resolveProjectCriteria} from '../domain/relations.ts';
 import {trustedSourceClass} from './source-classification.ts';
+import {maskContacts,maskContactsDeep} from '../domain/contact-mask.ts';
 // The original Postgres error (message/code) is kept as .cause for server-side logging only — the
 // thrown message itself is unchanged, so existing error-code routing and the user-facing text stay
 // exactly as before. Never exposed to the client: routes only ever return the generic mapped message.
@@ -33,7 +34,8 @@ export async function loadReusedResults(db:SupabaseClient,runId:string):Promise<
 export async function startReusedDiscovery(db:SupabaseClient,input:DiscoveryInput,provider:string,sourceRunId:string):Promise<DiscoveryRun>{
  return checked(db.rpc('start_reused_discovery',{...reuseArgs(input,provider),p_source_run_id:sourceRunId}));
 }
-export function toStorageSafeObservation(o:Observation):Observation{return o.status!=='UNKNOWN'&&o.criterion!==null&&o.value===null?{...o,criterion:null}:o}
+// PR D1 (owner decision, 5 Dec. 2026): every text of an observation is masked before it is written (contact-mask.ts).
+export function toStorageSafeObservation(raw:Observation):Observation{const o:Observation={...raw,claim:maskContacts(raw.claim),source_title:maskContacts(raw.source_title),source_excerpt:maskContacts(raw.source_excerpt)};return o.status!=='UNKNOWN'&&o.criterion!==null&&o.value===null?{...o,criterion:null}:o}
 // Discovery results are written only through the server's privileged client (migration 014): the
 // `authenticated` role can no longer insert or update them, so a member can never forge a result or its
 // classification. userId is the identity the server verified from the request's JWT — never a value
@@ -62,9 +64,11 @@ export class SupabaseDiscoveryRepository implements DiscoveryRepository {
  //    privileged write below can never be reached for a run the authenticated user does not belong to.
  await checked(this.db.from('discovery_runs').select('id').eq('id',run.id).single());if(!rows.length)return [];
  if(!this.writer)throw Error('CONFIGURATION_REQUIRED');
+ // PR D1 (owner decision, 5 Dec. 2026): no phone number and no e-mail address is stored with a result (masked here and
+ //    again by the database, migration 065).
  // 2. Privileged write. The database re-checks membership of userId and takes organization, project and
  //    provider from the run itself; source_class is the value this server computed, validated here.
- return checked(this.writer.db.rpc('save_discovery_results',{p_user_id:this.writer.userId,p_run_id:run.id,p_rows:rows.map(({candidate:c,dedupe:d})=>({company_name:c.name,website:c.website,phone:c.phone,address:c.address,city:c.city,source_url:c.source_url,source_title:c.source_title,raw_payload:c.raw_metadata,normalized_payload:c,dedupe_key:c.deduplication_key,dedupe_status:d.status,duplicate_of:d.duplicate_of,reason:d.reason,source_class:trustedSourceClass(c.raw_metadata)}))}));
+ return checked(this.writer.db.rpc('save_discovery_results',{p_user_id:this.writer.userId,p_run_id:run.id,p_rows:rows.map(({candidate:c,dedupe:d})=>({company_name:c.name,website:c.website,phone:null,address:c.address,city:c.city,source_url:c.source_url,source_title:maskContacts(c.source_title),raw_payload:maskContactsDeep(c.raw_metadata),normalized_payload:maskContactsDeep({...c,phone:null}),dedupe_key:c.deduplication_key,dedupe_status:d.status,duplicate_of:d.duplicate_of,reason:d.reason,source_class:trustedSourceClass(c.raw_metadata)}))}));
  }
  // Server only: the privileged client calls release_failed_discovery (021), which acts on a failed run only.
  async releaseFailedRun(id:string){if(!this.writer)return;await checked(this.writer.db.rpc('release_failed_discovery',{p_run_id:id}))}

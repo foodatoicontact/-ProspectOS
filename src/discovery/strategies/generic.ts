@@ -9,6 +9,7 @@ import {lineKind,rejectionReason} from './match-context.ts';
 import {extractIcpConceptProposals} from './icp-concepts.ts';
 import {extractIntentObservation,intentLayerUnderstands} from './icp-intents.ts';
 import {officialAddressIn} from './address.ts';
+import {PHONE_PUBLISHED,PHONE_PUBLISHED_CLAIM} from '../../domain/contact-mask.ts';
 import {eventDateIn,isHistorical,isResolved,negatedBefore,eventDateLabel} from './event-time.ts';
 // Sector-agnostic extraction: works from the project's own ICP labels instead of any hardcoded vertical.
 // A criterion never seen at compile time can still receive a proposal as long as it exists in the ICP passed in.
@@ -29,9 +30,13 @@ export function extractGenericObservations(ctx:ObservationContext,criteria:Crite
  // service may fill the prospect's still-empty city from it — only for the organization's own site (services.ts).
  const address=officialAddressIn(lines);
  if(address)out.push(make(null,'OFFICIAL_ADDRESS',address.line,null,'OBSERVED',`Adresse publiée par le site : ${address.postalCode} ${address.city}${address.department?` (${address.department}, ${address.region})`:''}`,.8));
+ // PR D1 (owner decision, 5 Dec. 2026): the number itself is never stored. The observation says that the page publishes
+ // one — the excerpt is the page's line with the number masked — and « Afficher le téléphone » (PR B2) is the only way
+ // to see it, with its checks (opposition, sole trader, daily cap).
  if(phone){
-  if(attachPhoneTo)out.push(make(attachPhoneTo.key,'PHONE_RAW',phone,true,'OBSERVED','Numéro de téléphone professionnel public documenté',.8));
-  else out.push(make(null,'PHONE_RAW',phone,null,'OBSERVED','Numéro public présent ; usage commercial non déduit',.95));
+  const line=lines.find(l=>l.includes(phone))??phone;
+  if(attachPhoneTo)out.push(make(attachPhoneTo.key,PHONE_PUBLISHED,line,true,'OBSERVED',PHONE_PUBLISHED_CLAIM,.8));
+  else out.push(make(null,PHONE_PUBLISHED,line,null,'OBSERVED',PHONE_PUBLISHED_CLAIM,.95));
  }
  // Same closed-vocabulary + explicit-phrase discipline as the phone rule above, for the other
  // self-contained, cross-sector concept this engine can prove deterministically: an explicit
@@ -64,7 +69,7 @@ export function extractGenericObservations(ctx:ObservationContext,criteria:Crite
   // whose excerpt is that statement — never scored until a human confirms it (INFERRED_UNCONFIRMED).
   const fromIdentity=targetFitEvaluation.matches.find(m=>m.identity);
   if(fromIdentity)out.push(make(attachTargetFitTo.key,'TARGET_FIT_RULE_MATCH',fromIdentity.line,true,'INFERRED',`Le site se présente ainsi dans son titre ou son en-tête : ${claim} — à confirmer par un humain`,.6));
-  else out.push(make(attachTargetFitTo.key,'TARGET_FIT_RULE_MATCH',targetFitEvaluation.matches[0].line,true,'OBSERVED',`Correspondance proposée avec la règle ICP : ${claim} — extrait à vérifier`,.85));
+  else out.push(make(attachTargetFitTo.key,'TARGET_FIT_RULE_MATCH',targetFitEvaluation.matches[0].line,true,'OBSERVED',`Correspondance proposée avec une règle de votre cible : ${claim} — extrait à vérifier`,.85));
  }
  // Matches refused for their context (a sentence about the sector or the clients, a menu, legal text…): one note
  // with the reason, value null — never a proposal, never a score; the criterion stays to confirm.

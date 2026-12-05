@@ -1,4 +1,6 @@
 // PostgreSQL integration coverage for the incremental discovery migration.
+// Owner decision (5 Dec. 2026, PR D1): the site analysis now writes PHONE_PUBLISHED (« un numéro est publié », without the
+// number) instead of PHONE_RAW; the same contactability rule applies. The hand-written PHONE_RAW row below is a legacy one.
 import { strict as assert } from 'node:assert';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
@@ -102,12 +104,12 @@ try {
   assert.equal(Number((await sql(`select count(*) n from public.prospect_observations where prospect_id=$1`,[accepted.id])).rows[0].n),2);
   assert.equal(Number((await sql(`select count(*) n from public.evidence where prospect_id=$1`,[accepted.id])).rows[0].n),1);
   const extracted = new ObservationService().extract(FIXTURE_HTML,'https://analysis.fixture.example',FOODATOI_CRITERIA,'test_fixture',new Date(now));
-  const phoneRaw = extracted.find(row=>row.observation_type==='PHONE_RAW');
+  const phoneRaw = extracted.find(row=>row.observation_type==='PHONE_PUBLISHED');
   assert.ok(phoneRaw); assert.equal(phoneRaw.criterion,null); assert.equal(phoneRaw.value,null);
   extracted.push({...phoneRaw,observation_type:'OTHER_DELIVERY_PLATFORM',claim:'Autre plateforme contextuelle',source_excerpt:'Just Eat',content_hash:'hash-other-platform'});
   const extractedSaved = (await as(A, `select public.save_discovery_observations($1,$2::jsonb) rows`,[accepted.id,JSON.stringify(extracted)])).rows[0].rows;
   assert.equal(extractedSaved.length,extracted.length);
-  for (const type of ['PHONE_RAW','OTHER_DELIVERY_PLATFORM']) {
+  for (const type of ['PHONE_PUBLISHED','OTHER_DELIVERY_PLATFORM']) {
     const contextual = extractedSaved.find(row=>row.observation_type===type);
     assert.ok(contextual); assert.equal(contextual.evidence_id,null); assert.equal(contextual.review_status,'NOT_VERIFIED');
   }
@@ -241,7 +243,7 @@ try {
   const contactObservations=alphaObservations.filter(o=>o.criterion==='contactability');
   assert.ok(contactObservations.length>0,'the real PHONE_RAW extraction proposed contactability on its own');
   const contactObservation=contactObservations[0];
-  assert.equal(contactObservation.observation_type,'PHONE_RAW');
+  assert.equal(contactObservation.observation_type,'PHONE_PUBLISHED');
   assert.equal(contactObservation.value,true);
   assert.equal(contactObservation.status,'OBSERVED');
   assert.equal(contactObservation.review_status,'NOT_VERIFIED');
@@ -290,8 +292,8 @@ try {
   assert.equal(signalObservation.review_status,'NOT_VERIFIED');
   assert.ok(signalObservation.evidence_id);
   // A phone number never grants commercial_signal, and the recruiting rule never grants contactability.
-  assert.ok(!novaObservations.some(o=>o.observation_type==='PHONE_RAW'&&o.criterion==='commercial_signal'));
-  assert.ok(!novaObservations.some(o=>o.criterion==='contactability'&&o.observation_type!=='PHONE_RAW'));
+  assert.ok(!novaObservations.some(o=>o.observation_type==='PHONE_PUBLISHED'&&o.criterion==='commercial_signal'));
+  assert.ok(!novaObservations.some(o=>o.criterion==='contactability'&&o.observation_type!=='PHONE_PUBLISHED'));
 
   let novaEvidence=(await sql(`select * from public.evidence where prospect_id=$1`,[novaProspectId])).rows;
   assert.ok(novaEvidence.every(e=>e.status!=='VERIFIED'),'analyze_company never creates VERIFIED evidence on its own');

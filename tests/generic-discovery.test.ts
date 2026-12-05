@@ -1,3 +1,5 @@
+// Owner decision (5 Dec. 2026, PR D1): the analysis says a page publishes a phone number (PHONE_PUBLISHED, the number masked)
+// and never stores the number — the former PHONE_RAW type. The mapping rules checked below are unchanged.
 // TDD coverage for the generic, multi-sector Discovery engine (BLOC 3), including the
 // red-team hardening pass: the generic keyword matcher must never conclude TRUE on its own,
 // and the restaurant preset must only fire on genuinely vertical-specific ICP keys.
@@ -146,14 +148,14 @@ test('a single strong key (e.g. "food") alone is enough to activate the preset f
 // --- Deterministic phone -> contactability mapping: cross-sector, ICP-driven, not a semantic guess ---
 test('a phone number only maps to contactability when the ICP actually defines that criterion',()=>{
  const withContact=new ObservationService().extract(SAAS_HTML,'https://vendor.example',SAAS_CRITERIA);
- const phoneWithContact=withContact.find(x=>x.observation_type==='PHONE_RAW');
+ const phoneWithContact=withContact.find(x=>x.observation_type==='PHONE_PUBLISHED');
  assert.ok(phoneWithContact);
  assert.equal(phoneWithContact!.criterion,'contactability');
  assert.equal(phoneWithContact!.value,true);
  assert.equal(phoneWithContact!.status,'OBSERVED');
 
  const withoutContact=new ObservationService().extract(SAAS_HTML,'https://vendor.example',FOODATOI_CRITERIA);
- const phoneWithoutContact=withoutContact.find(x=>x.observation_type==='PHONE_RAW');
+ const phoneWithoutContact=withoutContact.find(x=>x.observation_type==='PHONE_PUBLISHED');
  assert.ok(phoneWithoutContact);
  assert.equal(phoneWithoutContact!.criterion,null);
  assert.equal(phoneWithoutContact!.value,null);
@@ -162,7 +164,7 @@ test('once a phone number deterministically covers contactability, the generic k
  const o=new ObservationService().extract(SAAS_HTML,'https://vendor.example',SAAS_CRITERIA);
  const contactabilityObservations=o.filter(x=>x.criterion==='contactability');
  assert.equal(contactabilityObservations.length,1);
- assert.equal(contactabilityObservations[0].observation_type,'PHONE_RAW');
+ assert.equal(contactabilityObservations[0].observation_type,'PHONE_PUBLISHED');
 });
 test('a criterion whose label merely contains the word "contact" is never granted a value from a bare phone number',()=>{
  // Guards against the exact hazard the task calls out: label-based semantic matching would let any
@@ -170,7 +172,7 @@ test('a criterion whose label merely contains the word "contact" is never grante
  // contact-channel.ts may do that — an unrelated key never does, even with a very suggestive label.
  const criteria:Criterion[]=[{key:'marketing_contact_list',label:'Liste de contact marketing documentée',weight:100}];
  const o=new ObservationService().extract(SAAS_HTML,'https://vendor.example',criteria);
- const phoneObservation=o.find(x=>x.observation_type==='PHONE_RAW');
+ const phoneObservation=o.find(x=>x.observation_type==='PHONE_PUBLISHED');
  assert.ok(phoneObservation);
  assert.equal(phoneObservation!.criterion,null,'not the known contactability vocabulary, so the phone stays contextual');
  assert.ok(!o.some(x=>x.criterion==='marketing_contact_list'&&x.status==='OBSERVED'&&x.value===true));
@@ -197,10 +199,10 @@ test('a bare mention of the company, its phone number, or its website never gran
  const o=new ObservationService().extract(html,'https://vendor.example',SAAS_CRITERIA);
  assert.ok(!o.some(x=>x.criterion==='commercial_signal'&&x.status==='OBSERVED'&&x.value===true));
  // The phone number is real and does get its own deterministic signal — but only for contactability.
- const phoneObservation=o.find(x=>x.observation_type==='PHONE_RAW');
+ const phoneObservation=o.find(x=>x.observation_type==='PHONE_PUBLISHED');
  assert.ok(phoneObservation);
  assert.equal(phoneObservation!.criterion,'contactability');
- assert.ok(!o.some(x=>x.observation_type==='PHONE_RAW'&&x.criterion==='commercial_signal'));
+ assert.ok(!o.some(x=>x.observation_type==='PHONE_PUBLISHED'&&x.criterion==='commercial_signal'));
 });
 test('once an explicit event deterministically covers commercial_signal, the generic keyword matcher does not also guess at it',()=>{
  const o=new ObservationService().extract(RECRUITING_HTML,'https://vendor.example',SAAS_CRITERIA);

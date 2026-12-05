@@ -316,7 +316,8 @@ test('G9 — the ICP target_fit categories are the structured source of target d
  const i=interpretCriterion(CIBLE.label,icp);
  assert.deepEqual(i.named,['pilates','yoga']);assert.equal(i.namedSource,'target_fit');
  const p=positive(extract(['Cours de Pilates au sol, en petits groupes.'],icp),CIBLE);
- assert.ok(p);assert.match(p.claim,/catégorie de la règle ICP/);
+ // Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon in the interface — same meaning, plain words.
+ assert.ok(p);assert.match(p.claim,/catégorie d’une règle de votre cible/);
  assert.equal(positive(extract(['Cours de boxe anglaise'],icp),CIBLE),undefined,'a category outside the rule is not a target');
 });
 test('G10 — forbidden lexical matches: a label word in another sense never maps',()=>{

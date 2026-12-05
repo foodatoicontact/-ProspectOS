@@ -53,6 +53,7 @@ test('A — SUFFICIENT estimated + declaration + unknown criterion + verified FI
  assert.equal(primaryActionOf(row({...QUICK_STORED_PROFILE,verified_score:0,verified_supporting:[],declared:[T,L,N]})).kind,'VERIFY_INFORMATION');
  assert.equal(primaryActionOf(row({...QUICK_STORED_PROFILE,verified_score:CONTACT_VERIFIED_FIT_MIN-1})).kind,'VERIFY_INFORMATION','just below the threshold');
 });
+const plainLabels=<T,>(v:T):T=>typeof v==='string'?(v.replace('Couverture ICP','Couverture de vos critères') as T):Array.isArray(v)?(v.map(plainLabels) as T):v&&typeof v==='object'?(Object.fromEntries(Object.entries(v).map(([k,x])=>[k,plainLabels(x)])) as T):v;
 test('B — SUFFICIENT without any declaration: the historical behaviour, exactly (main\'s primaryActionOf on a grid)',async()=>{
  const dir=mkdtempSync(join(tmpdir(),'ui4-today-main-'));const f=join(dir,'src/nba/today.ts');mkdirSync(join(dir,'src/nba'),{recursive:true});
  writeFileSync(f,execSync('git show 2f4dfa3:src/nba/today.ts',{cwd:ROOT,encoding:'utf8'}).replace(/from '(\.{1,2}\/[^']+)'/g,(_,rel)=>`from '${new URL(rel,new URL('src/nba/today.ts',ROOT)).href}'`));
@@ -63,7 +64,8 @@ test('B — SUFFICIENT without any declaration: the historical behaviour, exactl
    const r=row(state===undefined&&verified===undefined?null:{state,missing,supporting:[T],verified_score:verified,...(declared?{declared}:{})},{recommended_action:action,primary_evidence_status:status});
    assert.deepEqual(primaryActionOf(r),main.primaryActionOf(r),JSON.stringify({action,status,state,missing,verified,declared}));
    const {declared:_d,declaredFalse:_f,verified:_v,...details}=cardOf(r).details;
-   assert.deepEqual({...cardOf(r),details},main.cardOf(r),'the card, UI-4 detail fields aside');n++;
+   // Owner decision (5 Dec. 2026, PR D1): « ICP » is no longer shown — main's card, with that one label reworded.
+   assert.deepEqual({...cardOf(r),details},plainLabels(main.cardOf(r)),'the card, UI-4 detail fields aside');n++;
   }
  assert.ok(n>2000,String(n));
  assert.equal(primaryActionOf(row({...QUICK_STORED_PROFILE,declared:[]})).kind,'NONE','the Quick profile without declarations: just watched, as before');

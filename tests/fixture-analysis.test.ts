@@ -1,3 +1,5 @@
+// Owner decision (5 Dec. 2026, PR D1): the analysis says a page publishes a phone number (PHONE_PUBLISHED, the number masked)
+// and never stores the number — the former PHONE_RAW type. The mapping rules checked below are unchanged.
 // Fixture Discovery -> analyze end-to-end: a fixture-accepted prospect must never trigger a real
 // network fetch, and Discovery's fixture dataset itself must be multi-sector, not restaurant-only.
 import test from 'node:test';
@@ -122,10 +124,10 @@ test('after human review of a valid proposal, the evidence contributes to the sc
 });
 
 // --- The real, non-hardcoded phone -> contactability rule, end-to-end from the actual fixture page ---
-test('a real PHONE_RAW extracted from the Alpha Services fixture page is proposed as contactability evidence, never auto-verified',()=>{
+test('a real PHONE_PUBLISHED extracted from the Alpha Services fixture page is proposed as contactability evidence, never auto-verified',()=>{
  const alpha=GENERIC_FIXTURE_COMPANIES.find(c=>c.name.includes('Alpha'))!;
  const observations=new ObservationService().extract(alpha.homepage,alpha.website,SAAS_CRITERIA,'test_fixture');
- const phoneObservation=observations.find(o=>o.observation_type==='PHONE_RAW');
+ const phoneObservation=observations.find(o=>o.observation_type==='PHONE_PUBLISHED');
  assert.ok(phoneObservation);
  assert.equal(phoneObservation!.criterion,'contactability');
  assert.equal(phoneObservation!.value,true);
@@ -141,7 +143,7 @@ test('a real PHONE_RAW extracted from the Alpha Services fixture page is propose
 test('without a contactability-like criterion in the ICP, the same phone number stays a contextual note',()=>{
  const alpha=GENERIC_FIXTURE_COMPANIES.find(c=>c.name.includes('Alpha'))!;
  const observations=new ObservationService().extract(alpha.homepage,alpha.website,FOODATOI_CRITERIA,'test_fixture');
- const phoneObservation=observations.find(o=>o.observation_type==='PHONE_RAW');
+ const phoneObservation=observations.find(o=>o.observation_type==='PHONE_PUBLISHED');
  assert.ok(phoneObservation);
  assert.equal(phoneObservation!.criterion,null);
  assert.equal(phoneObservation!.value,null);

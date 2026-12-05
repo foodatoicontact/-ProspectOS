@@ -1,3 +1,4 @@
+// Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon in the interface — the expected sentences below say « votre cible » / « vos critères ».
 // Next Best Action — canary fix 1 (canary 6XPOS on staging, 2026-10-17: 10/10 DISMISS, one false explanation). Three
 // fixes, nothing else (weights, FIT thresholds, half-lives, expiries, CONTACT and ENGAGE rules unchanged):
 //  FIX 1  FIT UNKNOWN + fresh, non-rejected signal (not outside the ICP's zone) → WATCH, never CONTACT.
@@ -32,8 +33,8 @@ test('CASE 1 — FIT UNKNOWN + fresh PENDING_REVIEW signal → WATCH (a human ch
  const o=run({signals:[opening()]});
  assert.equal(o.scores.fit.basis,'unknown');
  assert.equal(o.recommended_action,'WATCH');assert.equal(o.rule,'UNKNOWN_FIT_FRESH_SIGNAL');
- assert.equal(action(o),'Un signal récent existe (Nouvelle implantation, il y a 5 jours), mais l’adéquation à l’ICP et/ou le signal doivent encore être vérifiés avant toute prise de contact.');
- assert.ok(o.explanation.unknown.some(s=>/Adéquation à l’ICP inconnue/.test(s.text)),'UNKNOWN is said as unknown, not as low');
+ assert.equal(action(o),'Un signal récent existe (Nouvelle implantation, il y a 5 jours), mais l’adéquation à votre cible et/ou le signal doivent encore être vérifiés avant toute prise de contact.');
+ assert.ok(o.explanation.unknown.some(s=>/Adéquation à votre cible inconnue/.test(s.text)),'UNKNOWN is said as unknown, not as low');
 });
 
 test('CASE 2 — FIT UNKNOWN + fresh INFERRED signal (search snippet, unreviewed) → WATCH; a VERIFIED one with unknown FIT is still not CONTACT',()=>{
@@ -46,14 +47,14 @@ test('CASE 2 — FIT UNKNOWN + fresh INFERRED signal (search snippet, unreviewed
 test('CASE 3 — FIT UNKNOWN + no signal → DISMISS, with the honest sentence',()=>{
  const o=run({});
  assert.equal(o.recommended_action,'DISMISS');assert.equal(o.rule,'FIT_UNKNOWN_NO_TIMING','v1.3.x: to document, not rejected');
- assert.equal(action(o),'L’adéquation à l’ICP n’est pas encore documentée : aucune information ne permet de dire si le compte correspond ou non à la cible, et aucun élément récent ne justifie une action : à documenter.');
+ assert.equal(action(o),'L’adéquation à votre cible n’est pas encore documentée : aucune information ne permet de dire si le compte correspond ou non à la cible, et aucun élément récent ne justifie une action : à documenter.');
  assert.doesNotMatch(action(o),/hors cible|insuffisant/);
 });
 
 test('CASE 4 — high FIT + no timing → WAIT, "corresponds but nothing recent"',()=>{
  const o=run({criteria:crit(90),evidence:[ev()]});
  assert.equal(o.recommended_action,'WAIT');
- assert.equal(action(o),'Le compte correspond à l’ICP (FIT 90/100), mais aucun élément récent ne justifie une prise de contact maintenant.');
+ assert.equal(action(o),'Le compte correspond à votre cible (FIT 90/100), mais aucun élément récent ne justifie une prise de contact maintenant.');
 });
 
 // v1.3: a low FIT is shown by unfavourable evidence (the other criterion verified FALSE) — a missing criterion is
@@ -78,7 +79,7 @@ test('CASE 7 — expired signal → never CONTACT; WHY_THIS_ACTION names it and 
  assert.match(action(high),/Le signal le plus récent \(Recrutement SDR, il y a 120 jours\) est trop ancien pour compter : sa durée de vie est de 60 jours\./);
  const unknownFit=run({signals:[opening({published_at:daysAgo(200)})]});
  assert.equal(unknownFit.recommended_action,'DISMISS');
- assert.match(action(unknownFit),/^L’adéquation à l’ICP n’est pas encore documentée[^.]*: à documenter\. Le signal le plus récent \(Nouvelle implantation, il y a 200 jours\) est trop ancien pour compter/);
+ assert.match(action(unknownFit),/^L’adéquation à votre cible n’est pas encore documentée[^.]*: à documenter\. Le signal le plus récent \(Nouvelle implantation, il y a 200 jours\) est trop ancien pour compter/);
 });
 
 test('CASE 8 — whenever a counting signal exists, WHY_THIS_ACTION never says there is none',()=>{
@@ -95,7 +96,7 @@ test('CASE 9 — ICP Toulouse / Occitanie, signal in Vannes → MISMATCH: adds n
  assert.equal(geoRelevance(s,icpZoneOf(criteria)).relevance,'MISMATCH');
  const o=run({criteria,evidence:[ev()],signals:[s]});
  assert.equal(o.scores.timing.score,0);assert.equal(o.recommended_action,'WAIT');
- assert.match(action(o),/aucun élément récent dans Toulouse, Occitanie .*concerne Vannes, hors de Toulouse, Occitanie : il ne compte pas pour cet ICP\./);
+ assert.match(action(o),/aucun élément récent dans Toulouse, Occitanie .*concerne Vannes, hors de Toulouse, Occitanie : il ne compte pas pour votre cible\./);
  assert.ok(o.explanation.why_now.some(w=>/concerne Vannes, hors de Toulouse, Occitanie/.test(w.text)&&w.refs[0]?.id===s.id));
  const u=run({criteria:crit(90,['Toulouse','Occitanie']),signals:[opening({},VANNES)]});
  assert.equal(u.recommended_action,'DISMISS','an unknown FIT with an off-zone signal is not worth a check for this ICP');

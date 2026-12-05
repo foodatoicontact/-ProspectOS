@@ -69,11 +69,12 @@ import {latestBodaccDate} from '../../../../src/contact/contact-sheet';
 import {handleContactSheet} from '../../../../src/contact/contact-api';
 import {handlePhone} from '../../../../src/contact/phone-api';
 import {googlePlacesConfig} from '../../../../src/contact/google-places';
+import {hasContactData} from '../../../../src/domain/contact-mask';
 import {recordProductEvent} from '../../../../src/server/product-events';
 import {generateOutreachWithAi,type AiGenerateResult} from '../../../../src/outreach/ai-generate';
 import {aiOutreachEnabled,withAiOutreachUsage} from '../../../../src/outreach/ai-switch';
 import {styleOf} from '../../../../src/outreach/style';
-import {OUTREACH_TRANSITIONS,isOutreachAction,allowedFrom,carriesContent,SOURCE_NOT_VERIFIED,isSourceNotVerified,REGISTRY_OPPOSITION,isRegistryOpposition} from '../../../../src/outreach/workflow';
+import {OUTREACH_TRANSITIONS,isOutreachAction,allowedFrom,carriesContent,SOURCE_NOT_VERIFIED,isSourceNotVerified,REGISTRY_OPPOSITION,isRegistryOpposition,UNIDENTIFIED_COMPANY,isIdentifiedCompany} from '../../../../src/outreach/workflow';
 export const runtime='nodejs';
 export const maxDuration=60;
 export const dynamic='force-dynamic';
@@ -263,11 +264,13 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  if(typeof body.criterion!=='string'||typeof body.value!=='boolean'||!safeLink(String(body.source_url??''))||typeof body.excerpt!=='string'||!body.excerpt.trim()||body.excerpt.length>1500||!['VERIFIED','NOT_VERIFIED','CONTRADICTED','INFERRED_UNCONFIRMED'].includes(body.status))return json({error:'Preuve invalide'},400);
  const observed=new Date(body.observed_at);if(!Number.isFinite(+observed)||+observed>Date.now())return json({error:'Date invalide'},400);
  const p=await checked(db.from('prospects').select('*').eq('id',body.prospect_id).single());
- const icp=await checked(db.from('icps').select('criteria').eq('project_id',p.project_id).single());if(!icp.criteria.some((c:{key:string})=>c.key===body.criterion))return json({error:'Critère hors ICP'},400);
+ const icp=await checked(db.from('icps').select('criteria').eq('project_id',p.project_id).single());if(!icp.criteria.some((c:{key:string})=>c.key===body.criterion))return json({error:'Critère absent de votre cible'},400);
  return json(await checked(db.from('evidence').insert({prospect_id:p.id,organization_id:p.organization_id,criterion:body.criterion,value:body.value,status:body.status,source_url:body.source_url,excerpt:body.excerpt,observed_at:body.observed_at,verified_by:body.status==='VERIFIED'||body.status==='CONTRADICTED'?user.id:null}).select().single()),201);
  }
  if(resource==='channels'&&request.method==='POST'){
- if(!['email','phone','form','linkedin','whatsapp','instagram'].includes(body.kind)||typeof body.value!=='string'||!body.value.trim()||body.value.length>500||!safeLink(String(body.source_url??'')))return json({error:'Canal invalide'},400);
+ // Owner decision (5 Dec. 2026, PR D1): a phone number or an e-mail address is never recorded as a contact channel.
+ if(body.kind==='phone'||body.kind==='email'||hasContactData(String(body.value??''))||hasContactData(String(body.source_url??'')))return json({error:'Un téléphone ou un e-mail n’est jamais enregistré : le numéro de l’entreprise s’affiche avec « Afficher le téléphone ».',code:'CONTACT_DATA_NOT_STORED'},400);
+ if(!['form','linkedin','whatsapp','instagram'].includes(body.kind)||typeof body.value!=='string'||!body.value.trim()||body.value.length>500||!safeLink(String(body.source_url??'')))return json({error:'Canal invalide'},400);
  if(['form','linkedin','whatsapp','instagram'].includes(body.kind)&&!safeLink(body.value))return json({error:'URL de canal invalide'},400);
  const p=await checked(db.from('prospects').select('*').eq('id',body.prospect_id).single());return json(await checked(db.from('channels').insert({prospect_id:p.id,organization_id:p.organization_id,kind:body.kind,value:body.value,source_url:body.source_url,verified:body.verified===true}).select().single()),201);
  }
@@ -276,6 +279,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  const p=await checked(db.from('prospects').select('*,evidence(*)').eq('id',body.prospect_id).single());
  // Owner rule (5 Dec. 2026, migration 063): no message for a company that refused prospecting — nothing generated, no cost.
  if(p.registry_opposition_at)return json({error:REGISTRY_OPPOSITION.error,code:REGISTRY_OPPOSITION.code},409);
+ // Owner decision (5 Dec. 2026, PR D1): no SIREN, the opposition is not checked — nothing generated, no cost.
+ if(!isIdentifiedCompany(p))return json({error:UNIDENTIFIED_COMPANY.error,code:UNIDENTIFIED_COMPANY.code},409);
  const project=await checked(db.from('projects').select('*,icps(*)').eq('id',p.project_id).single());
  // Locale only ever picks the fixed human-language template inside generateOutreach — never a new
  // input to scoring or evidence eligibility (both computed identically inside it regardless of locale).
@@ -371,6 +376,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  patch.content=body.content;
  }
  if(action==='SAVE'&&patch.content===undefined)return json({error:'Contenu de brouillon invalide'},400);
+ // Owner decision (5 Dec. 2026, PR D1): a message of a company without a SIREN is never approved nor copied.
+ if(action==='APPROVED'||action==='USED'){const target=await checked(db.from('outreach').select('prospect_id,prospects(siren)').eq('id',id).single());if(!isIdentifiedCompany(target?.prospects))return json({error:UNIDENTIFIED_COMPANY.error,code:UNIDENTIFIED_COMPANY.code},409)}
  // A message not in an allowed status matches nothing (0 rows -> the same generic error as any not-found/wrong-tenant
  // case); USED/DISCARDED terminality and the APPROVED text lock are enforced again by the database (migrations 007, 027).
  // Migration 029: a cited public content or signal that is no longer VERIFIED blocks APPROVED and USED — answered plainly,

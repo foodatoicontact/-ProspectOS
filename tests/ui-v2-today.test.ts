@@ -1,3 +1,4 @@
+// Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon in the interface — the expected sentences below say « votre cible » / « vos critères ».
 // UI-3 Today 2.0 (docs/UI_V2.md): V2 presentation of "Aujourd'hui" on top of the ZF1 model. Pins the card hierarchy,
 // the colour rules (green = CONTACT only), level 2 without scores, level 3 with them, the ZF1.1 actions, the honest
 // completion (no USER_DECLARED persistence), the new ZF_WHY_OPENED event and the flag gating. Browser behaviour
@@ -91,7 +92,7 @@ test('level 2 — signal, source, freshness, place, favourable, missing — and 
 test('level 3 — FIT, TIMING, INTENT, opportunity, coverage, rule, evidence states, provenance, raw place',()=>{
  const q=todayV2(CANARY_ROWS,'fr').cards[0]!;
  const labels=q.level3.scores.map(s=>s.label);
- for(const l of ['Opportunité','FIT','Couverture ICP','INTENT','TIMING','Fraîcheur','Qualité de preuve','Lieu (données)'])assert.ok(labels.includes(l),l);
+ for(const l of ['Opportunité','FIT','Couverture de vos critères','INTENT','TIMING','Fraîcheur','Qualité de preuve','Lieu (données)'])assert.ok(labels.includes(l),l);
  assert.equal(q.level3.scores.find(s=>s.label==='FIT')!.value,'35 (mixed)');
  assert.equal(q.level3.scores.find(s=>s.label==='Lieu (données)')!.value,'Hérault (34)');
  assert.equal(q.level3.rule,'INCOMPLETE_FIT_FRESH_SIGNAL');

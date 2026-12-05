@@ -13,6 +13,7 @@ import {isCommercialSignalCriterion,COMMERCIAL_SIGNAL_TYPES} from '../discovery/
 import {TARGET_FIT_KEYS} from '../discovery/strategies/target-fit.ts';
 import {NEED_FIT_KEYS} from '../discovery/strategies/need-fit.ts';
 import {isWebPresenceType,webPresenceTitle,WEB_PRESENCE_NOTE_EN} from '../discovery/strategies/web-presence-labels.ts';
+import {maskContacts,plainWords,isPhoneObservationType} from '../domain/contact-mask.ts';
 
 type Key=keyof typeof fr;
 const t=(locale:Locale,key:Key)=>(locale==='fr'?fr:en)[key];
@@ -70,7 +71,7 @@ export function isExplicitlyMapped(o:StoredObservation,criterion:Criterion|null)
  if(!criterion||o.criterion!==criterion.key)return false;
  const type=o.observation_type;
  if(type.startsWith(ICP_SIGNAL_TYPE_PREFIX))return type===ICP_SIGNAL_TYPE_PREFIX+criterion.key||(ICP_SIGNAL_TYPE_PREFIX+criterion.key).length>60;
- if(type==='PHONE_RAW')return isContactChannelCriterion(criterion);
+ if(isPhoneObservationType(type))return isContactChannelCriterion(criterion);
  if((COMMERCIAL_SIGNAL_TYPES as readonly string[]).includes(type))return isCommercialSignalCriterion(criterion);
  return RULE_KEYS[type]?.includes(criterion.key)??false; // GENERIC_KEYWORD_MATCH, UNKNOWN, unknown types: never
 }
@@ -98,15 +99,19 @@ function sourceOf(o:StoredObservation,locale:Locale):{text:string;href:string|nu
  return {text:kind?`${name} — ${t(locale,kind)}`:name,href};
 }
 
-export function presentObservation(o:StoredObservation,criteria:Criterion[],locale:Locale):EvidenceCard{
+export function presentObservation(stored:StoredObservation,criteria:Criterion[],locale:Locale):EvidenceCard{
+ // PR D1 (owner decision, 5 Dec. 2026): a phone number or an e-mail address is never shown from a stored row (migration
+ // 065 masks them in the database; this covers a row written before it), and stored texts lose the « ICP » jargon.
+ const o:StoredObservation={...stored,source_excerpt:maskContacts(stored.source_excerpt),claim:plainWords(maskContacts(stored.claim))};
  const reviewable=isReviewable(o,criteria);
  const criterion=o.criterion?criteria.find(c=>c.key===o.criterion)??null:null;
  const status=humanStatus(o,reviewable,locale);
- const isPhone=o.observation_type==='PHONE_RAW';
+ const isPhone=isPhoneObservationType(o.observation_type);
  const isKeyword=o.observation_type==='GENERIC_KEYWORD_MATCH';
  let title:string;let subtitle:string|null=null;let note:string|null=null;
  if(reviewable&&criterion){title=criterion.label;subtitle=isPhone?t(locale,'evidence.titlePhone'):null}
- else if(isPhone){title=t(locale,'evidence.titlePhone');note=t(locale,'evidence.contextNote')}
+ // Owner decision (5 Dec. 2026, PR D1): no « Information de contexte… » sentence — the card speaks for itself.
+ else if(isPhone){title=t(locale,'evidence.titlePhone')}
  else if(isKeyword){title=t(locale,'evidence.titleKeyword');subtitle=criterion?`${t(locale,'evidence.possibleCriterion')} ${criterion.label}`:null;note=t(locale,'evidence.keywordNote')}
  // A match refused for its context (match-context.ts): the reason is the note, so the reviewer sees why the
  // criterion stays to confirm. The stored reason is French; the English interface shows its own sentence.
@@ -115,7 +120,7 @@ export function presentObservation(o:StoredObservation,criteria:Criterion[],loca
  // (it says what was read and how far it goes). The stored claim is French; English shows its own sentence.
  else if(isWebPresenceType(o.observation_type)){title=webPresenceTitle(o.observation_type,locale);note=locale==='fr'?o.claim:WEB_PRESENCE_NOTE_EN}
  else if(o.status==='UNKNOWN'){title=t(locale,'evidence.titleUnknown')}
- else {title=t(locale,'evidence.titleGeneric');if(!o.evidence_id)note=t(locale,'evidence.contextNote')}
+ else {title=t(locale,'evidence.titleGeneric')}
  const source=sourceOf(o,locale);
  return {row:o,kind:reviewable&&criterion?'proposal':'context',title,subtitle,criterion:reviewable?criterion:null,statusLabel:status.label,tone:status.tone,note,
   sourceText:source.text,sourceHref:source.href,anchorId:reviewable&&o.evidence_id?evidenceAnchorId(o.evidence_id):null,

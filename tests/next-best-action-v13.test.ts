@@ -1,3 +1,4 @@
+// Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon in the interface — the expected sentences below say « votre cible » / « vos critères ».
 // Next Best Action v1.3 — FIT semantics and GEO safety (canary 2 6XPOS on staging, 2026-10-17: verdict FAIL).
 //  1. UNKNOWN is not NEGATIVE: a partly documented FIT with nothing against it is INCOMPLETE, never "low".
 //  2. Monotonicity: a criterion going from UNKNOWN to verified TRUE never makes the recommended action less favourable.
@@ -85,15 +86,15 @@ test('FIT CASE 6 — 35 TRUE, 65 UNKNOWN, no timing → not qualified LOW_FIT',(
  assert.notEqual(o.rule,'OFF_TARGET');assert.equal(o.recommended_action,'DISMISS','nothing to act on now — the rule says why, without calling the FIT low');
  assert.doesNotMatch(action(o),LOW_WORDING);
  assert.equal(o.rule,'FIT_INCOMPLETE_NO_TIMING','v1.3.x: to document, not rejected');
- assert.equal(action(o),'Les éléments disponibles sont favorables, mais une partie de l’ICP reste non documentée (35 % documenté ; à documenter : Décision d’achat locale, Besoin d’un canal direct, Canal de contact documenté), et aucun élément récent ne justifie une action.');
+ assert.equal(action(o),'Les éléments disponibles sont favorables, mais une partie de vos critères reste non documentée (35 % documenté ; à documenter : Décision d’achat locale, Besoin d’un canal direct, Canal de contact documenté), et aucun élément récent ne justifie une action.');
 });
 
 test('FIT CASE 7 — the INCOMPLETE_FIT explanation names the coverage and the missing information',()=>{
  const o=run({evidence:[ev('target_fit')],signals:[opening(TOULOUSE)]});
- assert.equal(action(o),'Un signal récent existe (Nouvelle implantation, il y a 5 jours). Le compte correspond aux critères vérifiés disponibles, mais seulement 35 % de l’ICP est documenté : des informations supplémentaires sont nécessaires avant une prise de contact.');
+ assert.equal(action(o),'Un signal récent existe (Nouvelle implantation, il y a 5 jours). Le compte correspond aux critères vérifiés disponibles, mais seulement 35 % de vos critères est documenté : des informations supplémentaires sont nécessaires avant une prise de contact.');
  assert.doesNotMatch(action(o),LOW_WORDING);
- assert.ok(o.explanation.unknown.some(s=>s.text==='Critères ICP non documentés (65 % de l’ICP) : Décision d’achat locale, Besoin d’un canal direct, Canal de contact documenté.'));
- assert.match(o.explanation.why_this_account[0]!.text,/FIT vérifié 35\/100, 35 % de l’ICP vérifié/);
+ assert.ok(o.explanation.unknown.some(s=>s.text==='Critères de votre cible non documentés (65 % de vos critères) : Décision d’achat locale, Besoin d’un canal direct, Canal de contact documenté.'));
+ assert.match(o.explanation.why_this_account[0]!.text,/FIT vérifié 35\/100, 35 % de vos critères vérifié/);
 });
 
 test('FIT CASE 8 — a real LOW FIT needs unfavourable information, never only missing information',()=>{

@@ -8,7 +8,8 @@ export const tradeKey=(label:string)=>label.toLowerCase().normalize('NFD').repla
 export type Lead={siren:string;name:string|null;naf:string|null;employee_band:string|null;department:string|null;commune:string|null;kind:string;event_on:string;
  source_url:string;activity:string|null;events:number;reserved:boolean;other_trades:number;lists:number};
 export type LeadProfile={contract_id:string;trade_key:string;trade_label:string;departments:string[];kinds:string[];naf_prefixes:string[];updated_at:string};
-export type LeadPool={profile:LeadProfile;leads:Lead[];waiting_enrichment:number};
+// opposed_hidden (migration 063): companies of the zone left out because they refused prospecting — a count, never a name.
+export type LeadPool={profile:LeadProfile;leads:Lead[];waiting_enrichment:number;opposed_hidden?:number};
 // A reserved lead as one line of the simple delivery form (SIREN;Entreprise;Ville;Source;Lien https).
 export const KIND_SOURCE:Record<string,string>={VENTE_FONDS:'BODACC — vente de fonds',TRANSFERT_SIEGE:'BODACC — transfert de siège',ETABLISSEMENT:'BODACC — nouvel établissement',CREATION:'BODACC — création'};
 const clean=(s:string|null|undefined)=>(s??'').replace(/[;\r\n]+/g,' ').replace(/\s+/g,' ').trim();

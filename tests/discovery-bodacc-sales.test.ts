@@ -26,6 +26,10 @@ function notice(o:{origin?:string;id?:string;category?:string;type?:string;siren
 }
 const input=(o:Partial<{query:string;location:string;categories:string[];max:number}>={})=>DiscoveryInputSchema.parse({project_id:'p',query:o.query??'reprises',location:o.location??'Haute-Garonne (31)',categories:o.categories??[],max_results:o.max??20,optional_filters:{provider:'bodacc_sales'}});
 
+// Owner request (5 Dec. 2026, opposition à la prospection): the buyers' register verdict is injected — every buyer is open here;
+// the rule itself (opposed, unknown) has its own tests in tests/prospecting-opposition.test.ts.
+const OPEN=async(sirens:string[])=>new Map(sirens.map(s=>[s,'PROSPECTABLE' as const]));
+
 test('notice reading — a purchase by a legal entity is kept with its official URL; nothing from the seller or the act text',()=>{
  const r=readSalesNotice(notice());
  assert.ok('notice' in r);
@@ -102,7 +106,7 @@ test('search — keeps purchases of the zone, one candidate per company (its lat
   notice({id:'A4',category:'Mise en activité d\'une société suite à achat'}),notice({id:'A5',type:'pp'}),
   notice({id:'A6',category:'Apport d\'un établissement principal (immatriculation d\'une personne morale, uniquement)'})];
  const {fetchImpl,calls}=bodacc([page]);
- const p=new BodaccSalesProvider({fetch:fetchImpl,now:()=>NOW});
+ const p=new BodaccSalesProvider({consent:OPEN,fetch:fetchImpl,now:()=>NOW});
  const out=await p.searchCompanies(input());
  assert.deepEqual(out.map(n=>[n.id,n.siren]),[['A1','106463037'],['A3','529417271']]);
  assert.equal(p.lastSales!.duplicates,2);
@@ -110,16 +114,16 @@ test('search — keeps purchases of the zone, one candidate per company (its lat
  assert.equal(p.lastSearch!.requests_answered,1);
  assert.equal(calls.length,1,'a short page is the last one');
  for(const c of calls){assert.equal(c.init?.redirect,'error');assert.ok(c.init?.signal)}
- const insurance=await new BodaccSalesProvider({fetch:bodacc([page]).fetchImpl,now:()=>NOW}).searchCompanies(input({query:'assurance'}));
+ const insurance=await new BodaccSalesProvider({consent:OPEN,fetch:bodacc([page]).fetchImpl,now:()=>NOW}).searchCompanies(input({query:'assurance'}));
  assert.deepEqual(insurance.map(n=>n.id),['A3'],'the brief activity filters the businesses bought');
 });
 
 test('search — an unknown zone sends nothing; a BODACC that never answers is an explicit failure (unit given back)',async()=>{
- const none=bodacc([[]]);const p=new BodaccSalesProvider({fetch:none.fetchImpl,now:()=>NOW});
+ const none=bodacc([[]]);const p=new BodaccSalesProvider({consent:OPEN,fetch:none.fetchImpl,now:()=>NOW});
  assert.deepEqual(await p.searchCompanies(input({location:'quelque part'})),[]);
  assert.equal(none.calls.length,0);assert.deepEqual(p.lastSearch!.failure_codes,['BODACC_ZONE_UNMAPPED']);
- await assert.rejects(new BodaccSalesProvider({fetch:bodacc('down').fetchImpl,now:()=>NOW}).searchCompanies(input()),/BODACC_UNAVAILABLE/);
- const http=new BodaccSalesProvider({fetch:bodacc(503).fetchImpl,now:()=>NOW});
+ await assert.rejects(new BodaccSalesProvider({consent:OPEN,fetch:bodacc('down').fetchImpl,now:()=>NOW}).searchCompanies(input()),/BODACC_UNAVAILABLE/);
+ const http=new BodaccSalesProvider({consent:OPEN,fetch:bodacc(503).fetchImpl,now:()=>NOW});
  await assert.rejects(http.searchCompanies(input()),/BODACC_UNAVAILABLE/);
  assert.deepEqual(http.lastSearch!.failure_codes,['HTTP_503']);
 });
@@ -156,7 +160,7 @@ test('a purchase cancelled by a later notice is never a candidate (owner decisio
  const cancel={id:'A202602233148',dateparution:'2026-11-20',typeavis:'annulation',registre:['106463037'],
   parutionavisprecedent:JSON.stringify({nomPublication:'BODACC A',numeroParution:'20260220',dateParution:'2026-11-17',numeroAnnonce:'4824'})};
  const page=[cancel,notice({id:'A202602204824',siren:'106463037',date:'2026-11-17'}),notice({id:'A3',siren:'529417271',name:'AUDITIA GESTION'})];
- const p=new BodaccSalesProvider({fetch:bodacc([page]).fetchImpl,now:()=>NOW});
+ const p=new BodaccSalesProvider({consent:OPEN,fetch:bodacc([page]).fetchImpl,now:()=>NOW});
  assert.deepEqual((await p.searchCompanies(input())).map(n=>n.id),['A3']);
  assert.equal(p.lastSales!.rejected.CANCELLED,1);assert.equal(p.lastSales!.examined,2,'the notice of cancellation itself is not a notice examined');
 });

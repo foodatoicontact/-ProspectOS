@@ -48,6 +48,9 @@ export type ProviderSearchReport={queries_planned:number;requests_sent:number;re
  requests_answered?:number;
  // Register only (audit B3): companies the register counts for this zone and these activities, before the admission rules.
  source_total?:number;
+ // Owner rule (5 Dec. 2026): companies of the zone left out because the register says they refused prospecting — a
+ // count only, shown under the list (« N entreprises de votre zone ont refusé la prospection… »), never a name.
+ opposed_hidden?:number;
  // A teammate's identical search reused (migration 022): its run, who ran it and when — no request was sent.
  reused_from?:{run_id:string;by_email:string|null;started_at:string};
  // Register only: NAF groups asked / queried (after the most-precise reduction), their scope and the admission counts —

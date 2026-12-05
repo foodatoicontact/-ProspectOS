@@ -68,7 +68,7 @@ import {composeRuleBased,withOptOut} from '../../../../src/outreach/compose';
 import {generateOutreachWithAi,type AiGenerateResult} from '../../../../src/outreach/ai-generate';
 import {aiOutreachEnabled,withAiOutreachUsage} from '../../../../src/outreach/ai-switch';
 import {styleOf} from '../../../../src/outreach/style';
-import {OUTREACH_TRANSITIONS,isOutreachAction,allowedFrom,carriesContent,SOURCE_NOT_VERIFIED,isSourceNotVerified} from '../../../../src/outreach/workflow';
+import {OUTREACH_TRANSITIONS,isOutreachAction,allowedFrom,carriesContent,SOURCE_NOT_VERIFIED,isSourceNotVerified,REGISTRY_OPPOSITION,isRegistryOpposition} from '../../../../src/outreach/workflow';
 export const runtime='nodejs';
 export const maxDuration=60;
 export const dynamic='force-dynamic';
@@ -165,7 +165,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // Public registers of one prospect (src/discovery/public-records-api.ts): company register + public procurement awards,
  // gated and metered like "Analyser le site"; its plan unit is released through the privileged client on failure.
  const publicRecordsResponse=await handlePublicRecords(request,path,body,db,json,{requireEntitlement:()=>requireActiveEntitlement(db,user.id),
-  release:()=>releaseCommercialUse(createAdminClient(),user.id,'analysis'),log:event=>console.info(JSON.stringify({component:'public_records',...event}))});if(publicRecordsResponse)return publicRecordsResponse;
+  release:()=>releaseCommercialUse(createAdminClient(),user.id,'analysis'),
+  writeCompanyCache:async rows=>{const {error}=await createAdminClient().rpc('upsert_company_cache',{p_rows:rows});if(error)throw Error('COMPANY_CACHE_UNAVAILABLE')},log:event=>console.info(JSON.stringify({component:'public_records',...event}))});if(publicRecordsResponse)return publicRecordsResponse;
  // Signal Engine (src/signals/api.ts): signals, review, site scan and intent profile. The site scan shares the
  // authorization, audit and plan unit of "Analyser le site"; its audit writer is the server's privileged client.
  const signalsResponse=await handleSignals(request,path,body,db,json,{
@@ -253,6 +254,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  if(resource==='outreach'&&request.method==='POST'){
  await requireActiveEntitlement(db,user.id);
  const p=await checked(db.from('prospects').select('*,evidence(*)').eq('id',body.prospect_id).single());
+ // Owner rule (5 Dec. 2026, migration 063): no message for a company that refused prospecting — nothing generated, no cost.
+ if(p.registry_opposition_at)return json({error:REGISTRY_OPPOSITION.error,code:REGISTRY_OPPOSITION.code},409);
  const project=await checked(db.from('projects').select('*,icps(*)').eq('id',p.project_id).single());
  // Locale only ever picks the fixed human-language template inside generateOutreach — never a new
  // input to scoring or evidence eligibility (both computed identically inside it regardless of locale).
@@ -316,6 +319,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // loser is told plainly to retry, and retrying immediately succeeds (it discards the winner's
  // DRAFT first, exactly like any other regeneration).
  if(insertError.code==='23505')return json({error:'Une autre génération est en cours pour ce prospect. Réessayez.'},409);
+ if(isRegistryOpposition(insertError))return json({error:REGISTRY_OPPOSITION.error,code:REGISTRY_OPPOSITION.code},409);
  throw Error('DATABASE_REQUEST_FAILED');
  }
  if(ux)await recordUxEvent({admin:uxAdmin(),env:process.env,now:()=>new Date(),kind:'outreach_generated',ux,userId:user.id,row:{organization_id:p.organization_id,prospect_id:p.id},outreach:{id:row.id,angle_type:composed.angle?.type,provider:ai?ai.provider:composed.provider}});
@@ -346,7 +350,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // Migration 029: a cited public content or signal that is no longer VERIFIED blocks APPROVED and USED — answered plainly,
  // the message left exactly as it was (never regenerated, no source re-verified here). Any other failure stays generic.
  const {data:changed,error:updateError}=await db.from('outreach').update(patch).eq('id',id).in('status',allowedFrom(action)).select().single();
- if(updateError){if(isSourceNotVerified(updateError))return json({error:SOURCE_NOT_VERIFIED.error,code:SOURCE_NOT_VERIFIED.code},409);throw Error('DATABASE_REQUEST_FAILED')}
+ if(updateError){if(isSourceNotVerified(updateError))return json({error:SOURCE_NOT_VERIFIED.error,code:SOURCE_NOT_VERIFIED.code},409);if(isRegistryOpposition(updateError))return json({error:REGISTRY_OPPOSITION.error,code:REGISTRY_OPPOSITION.code},409);throw Error('DATABASE_REQUEST_FAILED')}
  // Signal Engine S8: a message marked used freezes why the prospect was contacted (best-effort).
  if(action==='USED'&&changed?.prospect_id)await recordContactSnapshot(db,changed.prospect_id,changed.id,'outreach_used');
  if(ux&&UX_KIND_BY_ACTION[action]&&changed)await recordUxEvent({admin:uxAdmin(),env:process.env,now:()=>new Date(),kind:UX_KIND_BY_ACTION[action],ux,userId:user.id,row:{organization_id:changed.organization_id,prospect_id:changed.prospect_id},outreach:{id:changed.id,angle_type:changed.angle?.type,provider:changed.provider}});

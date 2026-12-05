@@ -3,6 +3,7 @@
 // (trade, departments, events, NAF), its pool sorted by the database (business sales and head-office moves first), the
 // reservation (exclusive per trade) and « Préparer la livraison », which fills the simple delivery form with the reserved
 // leads. Every refusal is the server's sentence; after each change the pool is read again.
+import {opposedHiddenLine} from '../../../domain/prospecting-consent.ts';
 import {useCallback,useEffect,useState} from 'react';
 import {LEAD_KINDS,KIND_LABEL,deliveryLines,buildLeadDelivery,type LeadPool} from '../../../leads/model.ts';
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
@@ -59,7 +60,8 @@ export function LeadBase({api,contractId,clientName,onPrepare,onDelivered}:{api:
     {pool.profile.naf_prefixes.length?` · NAF ${pool.profile.naf_prefixes.join(', ')}`:''}</p>
    <div className="pos-ded__actions"><button type="button" className="pos-ded__btn" onClick={()=>setEditing(true)}>Modifier le profil</button></div>
    <p className="pos-ded__muted">{pool.leads.length} lead(s) disponibles sur 60 jours, reprises et transferts d’abord. Entreprises actives, sans opposition à la prospection, jamais une entreprise individuelle.
-    {pool.waiting_enrichment>0?` ${pool.waiting_enrichment} autre(s) attendent leur fiche (enrichissement de nuit).`:''}</p>
+    {pool.waiting_enrichment>0?` ${pool.waiting_enrichment} autre(s) attendent leur fiche (enrichissement de nuit).`:''}
+    {opposedHiddenLine(pool.opposed_hidden??0,'fr')?` ${opposedHiddenLine(pool.opposed_hidden??0,'fr')}`:''}</p>
    {pool.leads.length>0&&<ul className="pos-ded__list" style={{gap:0}}>{pool.leads.map(l=><li key={l.siren}
     style={{display:'grid',gridTemplateColumns:'22px minmax(0,1fr) auto',gap:10,alignItems:'start',padding:'10px 0',borderTop:'1px solid var(--pos-border)'}}>
     <input type="checkbox" disabled={l.reserved} checked={l.reserved||picked.has(l.siren)} aria-label={`Choisir ${l.name??l.siren}`} style={{width:18,height:18,margin:'2px 0 0'}}

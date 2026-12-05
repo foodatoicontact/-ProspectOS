@@ -13,3 +13,7 @@ export const carriesContent=(action:OutreachAction)=>action==='SAVE'||action==='
 // as it was — never regenerated, and no source is re-verified on the user's behalf.
 export const SOURCE_NOT_VERIFIED={code:'OUTREACH_SOURCE_NOT_VERIFIED',error:'Une source utilisée par ce message n’est plus vérifiée. Régénérez le message avant de l’approuver ou de le copier.'} as const;
 export const isSourceNotVerified=(e:unknown):boolean=>/\boutreach_source_not_verified\b/.test(String((e as {message?:unknown}|null|undefined)?.message??''));
+// Owner rule (5 Dec. 2026, migration 063): a company the register marks as opposed to prospecting gets no message — the
+// database refuses to create, approve or copy one (token registry_opposition); the API answers 409 with this sentence.
+export const REGISTRY_OPPOSITION={code:'REGISTRY_OPPOSITION',error:'Cette entreprise a déclaré au registre son opposition à la prospection : aucun message ne peut être préparé.'} as const;
+export const isRegistryOpposition=(e:unknown):boolean=>/\bregistry_opposition\b/.test(String((e as {message?:unknown}|null|undefined)?.message??''));

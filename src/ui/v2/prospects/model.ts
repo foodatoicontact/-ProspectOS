@@ -19,7 +19,10 @@ import type {Locale} from '../../../i18n/locale.ts';
 
 export type FitKind='verified'|'estimated'|'document';
 export type FitBadge={kind:FitKind;label:string;hint:string|null};
-export type ProspectRow={id:string;name:string;initial:string;place:string|null;status:string;statusLabel:string;fit:FitBadge};
+// opposed: the register says the company refused prospecting (migration 063, prospects.registry_opposition_at) — the row
+// stays for the team that added it, marked; its contact tools are off.
+export type ProspectRow={id:string;name:string;initial:string;place:string|null;status:string;statusLabel:string;fit:FitBadge;opposed:boolean};
+export const isRegistryOpposed=(p:Prospect)=>!!(p as Prospect&{registry_opposition_at?:string|null}).registry_opposition_at;
 
 const FIT_LABEL:Record<Locale,Record<FitKind,string>>={
  fr:{verified:'Vérifié',estimated:'Estimé',document:'À documenter'},
@@ -44,7 +47,7 @@ const initialOf=(name:string)=>(name.trim()[0]??'?').toUpperCase();
 
 // One row per prospect the legacy list shows (same `visible` array: same search, same status filter, same order).
 export function prospectRows(visible:readonly Prospect[],criteria:Criterion[],locale:Locale,now:Date):ProspectRow[]{
- return visible.map(p=>({id:p.id,name:p.name,initial:initialOf(p.name),place:p.city?.trim()||null,status:p.status,statusLabel:statusLabel(p.status,locale),
+ return visible.map(p=>({id:p.id,name:p.name,initial:initialOf(p.name),place:p.city?.trim()||null,status:p.status,statusLabel:statusLabel(p.status,locale),opposed:isRegistryOpposed(p),
   fit:(e=>fitBadge(fitDisplay(e),e,locale))(estimateFit(criteria,p.evidence,now))}));
 }
 

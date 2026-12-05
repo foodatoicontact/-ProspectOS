@@ -8,9 +8,14 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {SupabaseDiscoveryRepository,checked} from './repository.ts';
 import {enrichFromPublicRecords,PublicRecordsError,SIREN,type PublicRecordsRepository} from './public-records.ts';
 import {trackAnalysisReservation,releaseOnFailure} from '../server/commercial-usage.ts';
+import {parseCompany} from '../collect/enrich.ts';
+
+// Writes the register's answer to the shared company cache with the server's privileged client (src/server/admin-client.ts):
+// injected by the router, never imported here (the tests inject theirs).
+export type CompanyCacheWriter=(rows:unknown[])=>Promise<unknown>;
 
 type Json=(data:unknown,status?:number)=>Response;
-export type PublicRecordsDeps={requireEntitlement:()=>Promise<unknown>;release:()=>Promise<unknown>;fetch?:typeof fetch;log?:(e:Record<string,string|number|null>)=>void};
+export type PublicRecordsDeps={requireEntitlement:()=>Promise<unknown>;release:()=>Promise<unknown>;writeCompanyCache?:CompanyCacheWriter;fetch?:typeof fetch;log?:(e:Record<string,string|number|null>)=>void};
 const REFUSALS:Record<string,[string,number]>={
  INVALID_SIREN:['Le SIREN doit comporter 9 chiffres.',400],
  COMPANY_NOT_FOUND:['Aucune entreprise ne porte ce SIREN dans le registre.',404],
@@ -31,7 +36,13 @@ export async function handlePublicRecords(request:Request,path:string[],body:unk
   prospectIdentity:async pid=>checked(db.from('prospects').select('id,project_id,name,city').eq('id',pid).single()),
   storedObservations:async pid=>checked(db.from('prospect_observations').select('observation_type,source_url').eq('prospect_id',pid).eq('observation_type','REGISTRY_IDENTITY')),
   projectCriteria:pid=>repo.projectCriteria(pid),consumeAnalysis:pid=>tracked.repo.consumeAnalysis(pid),saveObservations:(pid,o)=>repo.saveObservations(pid,o),
-  fillProspectCity:(pid,city)=>repo.fillProspectCity(pid,city),fillProspectSiren:(pid,siren)=>repo.fillProspectSiren(pid,siren)};
+  fillProspectCity:(pid,city)=>repo.fillProspectCity(pid,city),fillProspectSiren:(pid,siren)=>repo.fillProspectSiren(pid,siren),
+  ...(deps.writeCompanyCache?{syncOpposition:async(pid:string,company:Parameters<NonNullable<PublicRecordsRepository['syncOpposition']>>[1])=>{
+   const row=parseCompany(company.siren,{results:[company]});if(!row)return null;
+   await deps.writeCompanyCache!([row]);
+   const r=await checked(db.rpc('sync_registry_opposition',{p_prospect_id:pid,p_siren:company.siren})) as {opposed?:unknown};
+   return typeof r?.opposed==='boolean'?r.opposed:null;
+  }}:{})};
  try{return json(await releaseOnFailure(()=>enrichFromPublicRecords({repo:records,prospectId:id,siren:parsed.data.siren??null,fetch:deps.fetch,log:deps.log}),tracked.reserved,deps.release))}
  catch(e){
   if(!(e instanceof PublicRecordsError))throw e;

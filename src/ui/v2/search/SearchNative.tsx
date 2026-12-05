@@ -10,6 +10,7 @@ import type {DiscoveryResult} from '../../../discovery/types.ts';
 import type {NoveltyStatus} from '../../../discovery/novelty.ts';
 import {runState,type RunSummary} from '../../../discovery/run-history.ts';
 import {FIXTURE_LABEL} from '../../../discovery/providers/fixture.ts';
+import {opposedHiddenLine} from '../../../domain/prospecting-consent.ts';
 import {nafGroupLabel} from '../../../discovery/registry/naf.ts';
 import type {SearchMode} from '../../../discovery/search-until-new.ts';
 import {searchDoneNote,runDateLabel,runCountsLabel,resultsSummaryLabel,noveltySummaryLabel,runNoveltyLabel,deepStopLabel,passesLabel,
@@ -197,6 +198,8 @@ function Results({m}:{m:DiscoveryView}){
    <p className="pos-sres__muted">{resultsSummaryLabel(locale,m.results.length,m.counts.added,m.counts.ignored,m.counts.unresolved)} — {searchDoneNote(locale,m.results.length,m.form.provider==='fixture'?tr('discovery.fixtureIndependent'):m.form.provider==='registry'?tr('discovery.registryCompanies'):m.form.provider==='bodacc_sales'?saleCompaniesLabel(locale):tr('discovery.candidatePages'))}</p>
   </header>
   {c?.source_total!=null&&c.source_total>m.results.length&&<p className="pos-snote" data-testid="search-source-total">{t.sourceTotal(m.results.length,c.source_total)}</p>}
+  {/* Owner rule (5 Dec. 2026): the companies that refused prospecting are never shown — only how many, discreetly. */}
+  {opposedHiddenLine(c?.opposed_hidden??0,locale)&&<p className="pos-sres__muted" data-testid="search-opposed-hidden">{opposedHiddenLine(c?.opposed_hidden??0,locale)}</p>}
   {c?.reused&&<p role="status" className="pos-snote">{tr('discovery.reusedNote').replace('{email}',c.reused.by_email??tr('discovery.reusedTeammate')).replace('{date}',runDateLabel(locale,c.reused.started_at))}</p>}
   {c?.partial&&<p role="status" className="pos-snote pos-snote--warn"><b>{tr('discovery.partialSearch')}</b>{c.partial.failed_groups.length>0&&<> {tr('discovery.partialGroups')} {c.partial.failed_groups.map(k=>nafGroupLabel(k)??k).join(' · ')}.</>}{c.partial.failure_codes.includes('HTTP_429')&&<> {tr('discovery.partialRateLimited')}</>}</p>}
   {m.hasNovelty&&<div className="pos-snovelty">

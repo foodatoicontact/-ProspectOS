@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {writesBusinessData,BUSINESS_RESOURCES} from '../src/server/read-only.ts';
+const SIGNAL_FIRST=new Set(['signal-discovery-runs','signal-discovery-candidates']);
 import {handleCockpit} from '../src/cockpit/api.ts';
 import {offerLine,canReactivateTrial,TRIAL_REACTIVATION_DAYS,FEED_KINDS,KIND_LABEL,KIND_TONE,FEED_GROUPS,eventSummary} from '../src/cockpit/model.ts';
 
@@ -16,18 +17,21 @@ const read=(p:string)=>readFileSync(new URL(p,import.meta.url),'utf8');
 test('API — every change of business data is gated, reading never is',()=>{
  for(const r of ['projects','icps','prospects','evidence','channels','outreach','analyze-company','discovery-runs','discovery-results','candidates','signals',
   'signal-discovery-runs','signal-discovery-candidates','next-best-actions','public-content','outreach-style','icp-imports'])
-  for(const m of ['POST','PATCH','PUT','DELETE','post'])assert.equal(writesBusinessData(m,[r,'x']),true,`${m} ${r}`);
+  for(const m of ['POST','PATCH','PUT','DELETE','post'])assert.equal(writesBusinessData(m,[r,'x'],SIGNAL_FIRST),true,`${m} ${r}`);
+ // The event-first search's resources are named by the router only (tests/signal-discovery.test.ts 14), and gated there.
+ assert.equal(writesBusinessData('POST',['signal-discovery-runs']),false,'not known outside the router');
+ assert.match(read('../app/api/v1/[...path]/route.ts'),/const SIGNAL_FIRST_RESOURCES:ReadonlySet<string>=new Set\(\['signal-discovery-runs','signal-discovery-candidates'\]\);/);
  for(const r of [...BUSINESS_RESOURCES])for(const m of ['GET','HEAD','OPTIONS'])assert.equal(writesBusinessData(m,[r]),false,`${m} ${r}`);
 });
 test('API — never gated: the account, billing, notifications, app, measurement, demo links, veille dédiée, partners, cockpit, export',()=>{
  for(const r of ['account','billing','notifications','app','product-events','ux-events','zf-events','morning-digest','demo-shares','dedicated','leads',
   'partners','cockpit','organizations','export','tenders','provider-credentials','self-outreach','config',''])
-  for(const m of ['POST','PATCH','DELETE'])assert.equal(writesBusinessData(m,[r]),false,`${m} ${r}`);
+  for(const m of ['POST','PATCH','DELETE'])assert.equal(writesBusinessData(m,[r],SIGNAL_FIRST),false,`${m} ${r}`);
  assert.equal(writesBusinessData('POST',[]),false);
 });
 test('API — wired once, right after the rate limit and before every handler; answered 402 « accès expiré »',()=>{
  const route=read('../app/api/v1/[...path]/route.ts');
- const gate=" if(writesBusinessData(request.method,path))await requireActiveEntitlement(db,user.id);\n";
+ const gate=" if(writesBusinessData(request.method,path,SIGNAL_FIRST_RESOURCES))await requireActiveEntitlement(db,user.id);\n";
  assert.equal(route.split(gate).length,2,'exactly once');
  const at=route.indexOf(gate);
  assert.ok(at>route.indexOf('if(!rate.allowed)')&&at<route.indexOf('const icpImportResponse=await handleIcpImport('),'before the first handler');

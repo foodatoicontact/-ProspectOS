@@ -6,11 +6,14 @@
 // Gated: any method but GET/HEAD on a business resource. Never gated: reading; the account itself (privacy, export,
 // deletion, team), billing (choosing an offer), notifications and app settings, measurement, demo links, the veille
 // dédiée (its own contract), partner and administrator spaces.
+// The router adds the resources of modules only it may name (the event-first search: guard 14 of its own test file).
 export const BUSINESS_RESOURCES:ReadonlySet<string>=new Set([
  'projects','icps','prospects','evidence','channels','outreach','analyze-company',
- 'discovery-runs','discovery-results','candidates','signals','signal-discovery-runs','signal-discovery-candidates',
+ 'discovery-runs','discovery-results','candidates','signals',
  'next-best-actions','public-content','outreach-style','icp-imports',
 ]);
-export function writesBusinessData(method:string,path:readonly string[]):boolean{
- return !['GET','HEAD','OPTIONS'].includes(method.toUpperCase())&&BUSINESS_RESOURCES.has(path[0]??'');
+const NONE:ReadonlySet<string>=new Set();
+export function writesBusinessData(method:string,path:readonly string[],more:ReadonlySet<string>=NONE):boolean{
+ const resource=path[0]??'';
+ return !['GET','HEAD','OPTIONS'].includes(method.toUpperCase())&&(BUSINESS_RESOURCES.has(resource)||more.has(resource));
 }

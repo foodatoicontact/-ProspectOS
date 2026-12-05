@@ -4,7 +4,7 @@
 // Nothing is stored — not on the server, not in the browser (no storage, the sheet lives in this component's state).
 // - LinkedIn: a people-search address built here and opened by the person (src/contact/contact-sheet.ts).
 // - Letter: the message draft, the recipient from the register, the sender typed by the person; copied or printed by
-//   them. It always ends with the STOP line and the register mention. ProspectOS never sends anything.
+//   them. It ends with the written objection mention (no STOP line: digital messages only). ProspectOS never sends anything.
 import {useState} from 'react';
 import {Button,Icon} from '../primitives.tsx';
 import {letterText,letterReady,linkedinSearchUrl,personName,type ContactSheet as Sheet} from '../../../contact/contact-sheet.ts';

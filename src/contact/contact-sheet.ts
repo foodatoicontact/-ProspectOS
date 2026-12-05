@@ -5,9 +5,10 @@
 // never writes anything, and never sends anything.
 //  - LinkedIn: only a search address built here, in the browser, and opened by the person. ProspectOS never calls, reads
 //    or scrapes LinkedIn (tests/registry-contact.test.ts).
-//  - The letter always ends with the draft's right-to-object line (STOP) and the register mention validated by the owner
-//    (provisionally, under review by their lawyer): where the details come from, and how to object to any new letter.
-import {withOptOut} from '../outreach/compose.ts';
+//  - The letter ends with the register mention validated by the owner (provisionally, under review by their lawyer): where
+//    the details come from, and how to object to any new letter, in writing. Owner decision (5 Dec. 2026): the STOP line
+//    (« répondez STOP ») is for digital messages only (e-mail, LinkedIn) — it is taken out of the letter.
+import {OPT_OUT_LINE} from '../outreach/compose.ts';
 import {isBodaccHref} from '../analytics/product-events.ts';
 
 export type ContactPerson={first_names:string;last_name:string;role:string};
@@ -36,15 +37,17 @@ export function linkedinSearchUrl(p:ContactPerson,company:string):string{
 }
 
 export type LetterInput={sheet:ContactSheet;person:ContactPerson|null;sender:string;body:string;locale:Locale;date:Date};
-// The letter, as plain text (copied, or printed by the page's own print stylesheet). The body is the draft, whose STOP
-// line is put back if the person removed it; the register mention always closes the letter.
+// The letter, as plain text (copied, or printed). The body is the draft WITHOUT its STOP line (a digital-message sentence);
+// the written objection mention always closes the letter.
+const STOP_LINES:readonly string[]=[...Object.values(OPT_OUT_LINE.fr),...Object.values(OPT_OUT_LINE.en)];
+export const withoutStopLine=(body:string)=>body.split('\n').filter(l=>!STOP_LINES.includes(l.trim())).join('\n').replace(/\n{3,}/g,'\n\n').trim();
 export function letterText(i:LetterInput):string{
  const sender=i.sender.split('\n').map(clean).filter(Boolean);
  const senderInline=sender.join(', ')||SENDER_PLACEHOLDER[i.locale];
  const attention=i.person?(i.locale==='en'?`For the attention of ${personName(i.person)}, ${clean(i.person.role)}`:`À l’attention de ${personName(i.person)}, ${clean(i.person.role)}`):null;
  const recipient=[i.sheet.name,attention,...(i.sheet.address?[i.sheet.address]:[])].filter((l):l is string=>!!l);
  const day=i.date.toLocaleDateString(i.locale==='en'?'en-GB':'fr-FR',{day:'numeric',month:'long',year:'numeric'});
- const body=withOptOut(i.body.trim(),i.locale);
+ const body=withoutStopLine(i.body);
  return [sender.join('\n'),'',recipient.join('\n'),'',i.locale==='en'?day:`Le ${day}`,'',body,'',LETTER_MENTION[i.locale](senderInline)].join('\n').replace(/^\n+/,'');
 }
 // The letter can leave the page only once it names who to write to in order to object.

@@ -210,7 +210,7 @@ function Outreach({o,locale,busy}:{o:ProspectsOutreach;locale:Locale;busy:boolea
   {o.ai&&<label className="pos-pcheck"><input type="checkbox" checked={o.ai.checked} disabled={busy} onChange={e=>o.ai!.onChange(e.target.checked)}/><span>{o.ai.label}</span></label>}
   {o.error&&<p className="pos-perror" role="alert">{o.error}</p>}
   <div className="pos-pactions">
-   <Button variant="primary" size="md" iconStart="ai" disabled={busy} onClick={o.onGenerate}>{drafted?t.regenerate:t.prepare}</Button>
+   <Button variant="primary" size="md" iconStart="ai" disabled={busy} onClick={o.onGenerate} data-product-event={drafted?undefined:'message_prepare_clicked'}>{drafted?t.regenerate:t.prepare}</Button>
    {drafted&&o.status==='DRAFT'&&o.canSave&&<Button variant="secondary" size="md" disabled={busy} onClick={o.onSave}>{t.save}</Button>}
    {drafted&&o.status==='DRAFT'&&<Button variant="secondary" size="md" iconStart="check" disabled={busy} onClick={o.onApprove}>{t.approve}</Button>}
    {drafted&&o.status==='APPROVED'&&<Button variant="secondary" size="md" disabled={busy} onClick={o.onCopy}>{t.copy}</Button>}

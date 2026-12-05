@@ -122,7 +122,9 @@ test('actions — the record calls the legacy handlers and dialogs; nothing is s
  assert.match(v2,/onChange:setDraft,onGenerate:generate,onSave:saveDraft,onApprove:approveDraft,onCopy:copyApproved\}/);
  assert.match(v2,/onAdd=\{\(\)=>\{setQuickResume\(null\);setModal\(project\?'prospect':mode==='live'\?'quickstart':'project'\)\}\} onExport=\{download\}/);
  assert.match(v2,/\{v2\.ProspectsV2|<v2\.ProspectsV2 /);
- assert.match(page,/<\/Shell>\{overlays\}<\/>\}/,'the legacy dialogs (prospect, evidence, analyze, channel) stay the same, outside the shell');
+ // Owner decision (5 Dec. 2026): the product measurement (src/ui/v2/shell/ProductTracker.tsx, renders nothing) follows the
+ // dialogs; the dialogs themselves stay the same and outside the shell.
+ assert.match(page,/<\/Shell>\{overlays\}\{productTracker\}<\/>\}/,'the legacy dialogs (prospect, evidence, analyze, channel) stay the same, outside the shell');
  const ui=read('../src/ui/v2/prospects/ProspectsV2.tsx');
  assert.doesNotMatch(ui,/fetch\(|api\(|mailto:|\.send\(|navigator\.clipboard/,'no network call, no sending, no copying from the component');
  assert.match(ui,/\{drafted&&o\.status==='APPROVED'&&<Button variant="secondary" size="md" disabled=\{busy\} onClick=\{o\.onCopy\}>/,'copy only once approved');

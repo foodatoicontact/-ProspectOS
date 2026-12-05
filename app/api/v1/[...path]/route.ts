@@ -38,6 +38,7 @@ import {releaseCommercialUse} from '../../../../src/server/commercial-usage';
 import {newInviteToken,inviteTokenHash,isInviteToken,inviteLink,teamError,TEAM_ERRORS} from '../../../../src/server/team';
 import {createAdminClient} from '../../../../src/server/admin-client';
 import {recordUxEvent,handleZfEvent,UX_KIND_BY_ACTION} from '../../../../src/server/ux-events';
+import {handleProductEvent} from '../../../../src/server/product-events';
 import {zeroFrictionTodayEnabledFor,zeroFrictionTodayGate} from '../../../../src/ux/zero-friction';
 import {parseUxHeader,UX_HEADER} from '../../../../src/ux/variant';
 import {createHash} from 'node:crypto';
@@ -351,6 +352,11 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // ZF1 measurement (src/server/ux-events.ts handleZfEvent): closed numeric payload, organization from a project the user
  // can read (RLS), outcome logged. Always 202.
  await handleZfEvent(body,db,user,{admin:uxAdmin,env:process.env,enabled:zeroFrictionTodayGate(process.env),log:line=>console.info(JSON.stringify(line))});
+ return json({accepted:true},202);
+ }
+ if(resource==='product-events'&&request.method==='POST'){
+ // Product measurement (src/server/product-events.ts): anonymous, production included, independent of the A/B. Always 202.
+ await handleProductEvent(body,db,{admin:uxAdmin,now:()=>new Date(),log:line=>console.info(JSON.stringify(line))});
  return json({accepted:true},202);
  }
  if(resource==='ux-events'&&request.method==='POST'){

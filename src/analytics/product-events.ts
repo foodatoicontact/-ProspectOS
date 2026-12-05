@@ -1,0 +1,32 @@
+// Product measurement in production (owner decision, 5 Dec. 2026), independent of the UX A/B experiment: four anonymous
+// usage events — a prospect record opened, the veille opened, a click on « Préparer le message », an official BODACC
+// notice opened. Anonymous: the event carries its kind and the account (organization) it happened in, nothing else — no
+// user, no prospect, no company, no URL, no text. The server (src/server/product-events.ts) decides the organization from
+// a project the user can read; the browser only names the kind and the project.
+export const PRODUCT_KINDS=['prospect_opened','watch_opened','message_prepare_clicked','bodacc_link_opened'] as const;
+export type ProductKind=typeof PRODUCT_KINDS[number];
+// The attribute that marks a button whose click is measured (value: its kind), read by src/ui/v2/shell/ProductTracker.tsx.
+export const PRODUCT_EVENT_ATTRIBUTE='data-product-event';
+export const isProductKind=(k:unknown):k is ProductKind=>typeof k==='string'&&(PRODUCT_KINDS as readonly string[]).includes(k);
+
+// An official BODACC notice: https on bodacc.fr or www.bodacc.fr, nothing else (no look-alike host, no other scheme).
+export function isBodaccHref(href:string|null|undefined):boolean{
+ if(!href)return false;
+ let u:URL;try{u=new URL(href)}catch{return false}
+ return u.protocol==='https:'&&(u.hostname==='bodacc.fr'||u.hostname==='www.bodacc.fr');
+}
+
+// One tracker per page session. A record counts once per prospect and the veille once per visit of its screen, so a
+// re-render never inflates the figures; a click (« Préparer le message », a BODACC link) counts each time it happens.
+// The prospect id only dedupes in the browser: it is never sent.
+export type ProductSend=(kind:ProductKind,projectId:string)=>void;
+export function createProductTracker(send:ProductSend){
+ const seen=new Set<string>();let inWatch=false;
+ return {
+  recordOpened(projectId:string,prospectId:string){const key=`${projectId}:${prospectId}`;if(!projectId||!prospectId||seen.has(key))return false;seen.add(key);send('prospect_opened',projectId);return true},
+  view(projectId:string,view:string){const now=view==='dedicated';const entered=now&&!inWatch;inWatch=now;if(entered&&projectId)send('watch_opened',projectId);return entered},
+  prepareClicked(projectId:string){if(!projectId)return false;send('message_prepare_clicked',projectId);return true},
+  linkClicked(projectId:string,href:string|null|undefined){if(!projectId||!isBodaccHref(href))return false;send('bodacc_link_opened',projectId);return true},
+ };
+}
+export type ProductTracker=ReturnType<typeof createProductTracker>;

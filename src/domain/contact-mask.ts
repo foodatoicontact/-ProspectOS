@@ -11,15 +11,19 @@ export const EMAIL_MASK='[e-mail masqué]' as const;
 // digits, letters or a hyphen (a SIRET, a UUID, an identifier), so registry numbers and identifiers stay intact.
 export const PHONE_RE=/(?:\+33\s*(?:\(0\)\s*)?|(?<![0-9A-Za-z-])(?:0033\s*|0))[1-9](?:[ .-]?[0-9]{2}){4}(?![0-9])/g;
 export const EMAIL_RE=/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
+// Owner decision (5 Dec. 2026, PR WhatsApp, migration 066): a WhatsApp link that carries a number is a phone number —
+// wa.me/33612345678, wa.me/+33…, wa.me/0612…, api.whatsapp.com/send?phone=…, whatsapp://send?phone=…, with or without
+// the country code. The whole link is masked; a link without a number (wa.me/message/…) stays.
+export const WHATSAPP_RE=/(?:https?:\/\/)?(?:www\.)?(?:wa\.me\/|(?:api\.whatsapp\.com\/send\/?|whatsapp:\/\/send\/?)\?(?:[^\s"'<>&]*&)*phone=)(?:\+|%2[Bb])?[0-9]{6,15}(?![0-9])/gi;
 
 export function maskContacts(text:string):string;
 export function maskContacts(text:string|null):string|null;
 export function maskContacts(text:string|null|undefined):string|null|undefined;
 export function maskContacts(text:string|null|undefined):string|null|undefined{
  if(typeof text!=='string'||!text)return text;
- return text.replace(EMAIL_RE,EMAIL_MASK).replace(PHONE_RE,PHONE_MASK);
+ return text.replace(WHATSAPP_RE,PHONE_MASK).replace(EMAIL_RE,EMAIL_MASK).replace(PHONE_RE,PHONE_MASK);
 }
-export const hasContactData=(text:string|null|undefined)=>typeof text==='string'&&(new RegExp(PHONE_RE.source).test(text)||new RegExp(EMAIL_RE.source).test(text));
+export const hasContactData=(text:string|null|undefined)=>typeof text==='string'&&(new RegExp(WHATSAPP_RE.source,'i').test(text)||new RegExp(PHONE_RE.source).test(text)||new RegExp(EMAIL_RE.source).test(text));
 
 // Any JSON value (a provider payload, observation metadata): every string inside is masked, keys and shape kept.
 export function maskContactsDeep<T>(value:T):T{

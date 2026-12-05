@@ -9,7 +9,7 @@ import {lineKind,rejectionReason} from './match-context.ts';
 import {extractIcpConceptProposals} from './icp-concepts.ts';
 import {extractIntentObservation,intentLayerUnderstands} from './icp-intents.ts';
 import {officialAddressIn} from './address.ts';
-import {PHONE_PUBLISHED,PHONE_PUBLISHED_CLAIM} from '../../domain/contact-mask.ts';
+import {PHONE_PUBLISHED,PHONE_PUBLISHED_CLAIM,WHATSAPP_RE} from '../../domain/contact-mask.ts';
 import {eventDateIn,isHistorical,isResolved,negatedBefore,eventDateLabel} from './event-time.ts';
 // Sector-agnostic extraction: works from the project's own ICP labels instead of any hardcoded vertical.
 // A criterion never seen at compile time can still receive a proposal as long as it exists in the ICP passed in.
@@ -23,7 +23,8 @@ export function extractGenericObservations(ctx:ObservationContext,criteria:Crite
  // channel (see findContactChannelCriterion). Any other criterion never receives a value from a bare
  // phone number — that would be exactly the hazardous "any phone -> any criterion" shortcut this
  // module must avoid. When the ICP defines no such criterion, the phone stays a contextual note.
- const phone=text.match(PHONE_PATTERN)?.[0];
+ // A WhatsApp link with a number shown on the page is a phone number too (owner decision, 5 Dec. 2026, migration 066).
+ const phone=text.match(PHONE_PATTERN)?.[0]??text.match(new RegExp(WHATSAPP_RE.source,'i'))?.[0];
  const contactCriterion=phone?findContactChannelCriterion(criteria):null;
  const attachPhoneTo=contactCriterion&&!covered.has(contactCriterion.key)?contactCriterion:null;
  // The postal address the analyzed site publishes: a sourced observation (no criterion, no value). The analysis

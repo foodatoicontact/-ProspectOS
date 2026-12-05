@@ -71,3 +71,4 @@ jobs:
       - run: npm run test:prospecting-opposition-db
       - run: npm run test:phone-lookup-db
       - run: npm run test:no-contact-data-db
+      - run: npm run test:whatsapp-mask-db

@@ -2,7 +2,7 @@
 // Product measurement in the signed-in v2 app (src/analytics/product-events.ts). Renders nothing. It reports a record
 // opened and the veille opened from the screen it is given; and, from one click listener on the page (capture phase, so
 // every screen is covered without wiring each one), a click on an element marked data-product-event (« Préparer le
-// message ») and an official BODACC notice opened from any link. Fire and forget: a failure is ignored.
+// message », and the contact sheet's actions of PR B1) and an official BODACC notice opened from any link. Fire and forget: a failure is ignored.
 import {useEffect,useMemo,useRef} from 'react';
 import {createProductTracker,PRODUCT_EVENT_ATTRIBUTE} from '../../../analytics/product-events.ts';
 
@@ -18,7 +18,10 @@ export function ProductTracker({api,projectId,view,recordId}:{api:Api;projectId:
    if(e.type==='auxclick'&&e.button!==1)return; // a middle click opens the link; a right click does not
    const el=e.target instanceof Element?e.target:null;if(!el)return;
    const marked=el.closest(`[${PRODUCT_EVENT_ATTRIBUTE}]`);
-   if(marked&&e.type==='click'&&marked.getAttribute(PRODUCT_EVENT_ATTRIBUTE)==='message_prepare_clicked'&&!(marked as HTMLButtonElement).disabled)tracker.prepareClicked(projectRef.current);
+   const marker=marked?.getAttribute(PRODUCT_EVENT_ATTRIBUTE);
+   if(marked&&e.type==='click'&&marker==='message_prepare_clicked'&&!(marked as HTMLButtonElement).disabled)tracker.prepareClicked(projectRef.current);
+   // PR B1: the contact sheet, a LinkedIn search, a letter copied or printed (a link also counts on a middle click).
+   else if(marked&&marker!=='message_prepare_clicked'&&(e.type==='click'||marked.tagName==='A')&&!(marked as HTMLButtonElement).disabled)tracker.clicked(projectRef.current,marker);
    const a=el.closest('a[href]');if(a)tracker.linkClicked(projectRef.current,a.getAttribute('href'));
   };
   document.addEventListener('click',onClick,true);document.addEventListener('auxclick',onClick,true);

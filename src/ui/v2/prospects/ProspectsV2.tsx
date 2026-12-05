@@ -66,7 +66,9 @@ export type ProspectsOutreach={draft:string;status:string;description:string;ang
 export type ProspectRecord={prospect:Prospect;criteria:Criterion[];scored:Scored;estimate:FitEstimate;fit:FitDisplay;summary:ReviewSummary;intent:{score:number;estimated:{score:number}}|null;
  back:{label:string;onBack:()=>void};badge:string|null;note:string|null;statuses:readonly string[];
  onStatus:(v:string)=>void;onAddEvidence:()=>void;onAnalyze:()=>void;onAddChannel:()=>void;onVerify:(e:Evidence)=>void;onReview:(anchor:string)=>void;
- observations:ReactNode;signals:ReactNode;publicContent:ReactNode;outreach:ProspectsOutreach;history:{text:string;at:string}[]};
+ observations:ReactNode;signals:ReactNode;publicContent:ReactNode;outreach:ProspectsOutreach;history:{text:string;at:string}[];
+ // PR B1, « Joindre le décideur » (ContactSheet.tsx): a company that may be prospected and is identified in the register.
+ contact?:ReactNode};
 export type ProspectsV2Props={locale:Locale;busy:boolean;
  visible:Prospect[];total:number;criteria:Criterion[];statuses:readonly string[];
  query:string;onQuery:(v:string)=>void;filter:string;onFilter:(v:string)=>void;onOpen:(id:string)=>void;
@@ -260,6 +262,7 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
      <div className="pos-island">{r.observations}</div>
     </Section>
     <Outreach o={r.outreach} locale={locale} busy={busy} opposed={opposed}/>
+    {!opposed&&r.contact}
    </div>
    <aside className="pos-prec__side" aria-label={t.action}>
     <Section id="pos-prec-decision" title={t.decision}>

@@ -99,7 +99,10 @@ test('observations — each fact under the criterion whose intent names it, or a
  for(const o of obs){ObservationSchema.parse(o);assert.ok(o.observation_type.length<=60);assert.equal(o.source_type,'public_directory');assert.equal(o.status,'OBSERVED')}
  const by=(c:string|null)=>obs.filter(o=>o.criterion===c);
  assert.deepEqual(by('target_fit').map(o=>[o.value,o.source_excerpt]),[[true,'Tranche d\'effectif salarié (INSEE, 2024) : 20 à 49 salariés']]);
- assert.deepEqual(by('contactability').map(o=>o.source_excerpt),['Président du conseil d’administration : NICOLAS PASCUAL'],'a management office only — never a board member or an auditor');
+ // Owner decision (5 Dec. 2026, PR B1 decision 4): the « décideur » observation keeps its proof WITHOUT any name — the
+ // names are read live by the contact sheet and never stored. Still a management office only (never a board member or an auditor).
+ assert.deepEqual(by('contactability').map(o=>o.source_excerpt),['Dirigeant personne physique inscrit au registre (Président du conseil d’administration)'],'a management office only — never a board member or an auditor');
+ assert.ok(!obs.some(o=>/PASCUAL|NICOLAS|YANG/i.test(`${o.source_excerpt} ${o.claim} ${o.observation_type}`)),'no executive name in any observation');
  assert.equal(by('need_fit').length,3);assert.ok(by('need_fit').every(o=>o.value===true&&o.source_excerpt.startsWith('Marché public notifié le ')));
  assert.equal(by('commercial_signal').length,3,'one reference per distinct buyer');
  assert.deepEqual(by(null).map(o=>o.observation_type),['REGISTRY_IDENTITY','REGISTRY_HEADQUARTERS','DECP_SUMMARY']);

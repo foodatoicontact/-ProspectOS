@@ -68,8 +68,8 @@ try {
     // and the counts are unchanged.
     await sql(`insert into public.channels(organization_id,prospect_id,kind,value,created_at) values ($1,$2,'linkedin','https://www.linkedin.com/in/exemple',${ago}),($1,$2,'whatsapp','https://wa.me/message/EXEMPLE',${ago}),($1,$2,'website','https://exemple.fr',${ago})`, [ORG, id]);
     await sql(`insert into public.evidence(organization_id,prospect_id,criterion,value,status,created_at) values ($1,$2,'c',true,'NOT_VERIFIED',${ago})`, [ORG, id]);
-    await sql(`insert into public.outreach_contacts(organization_id,project_id,prospect_id,contact_name,contact_role,role_source_url,email,email_source,email_source_url,email_source_excerpt,created_at)
-      values ($1,$2,$3,'Jean Dupont','Gérant','https://exemple.fr/equipe',$4,'company_website','https://exemple.fr/contact','Écrivez à '||$4,${ago})`, [ORG, PRJ, id, `j.dupont-${id.slice(-1)}@exemple.fr`]);
+    // Owner decision (5 Dec. 2026, migration 067): prospecting e-mail is removed with its contacts table — the purge keeps
+    // its rule for channels; there is no outreach contact left to seed.
   }
   // Activity 1 year ago on OLD_EVENT through its audit trail only.
   await sql(`insert into public.events(organization_id,prospect_id,actor_id,kind,created_at) values ($1,$2,$3,'channels.update',now()-interval '1 year')`, [ORG, OLD_EVENT, A]);
@@ -94,10 +94,10 @@ try {
     assert.deepEqual(Object.keys(report).sort(), ['contact_requests', 'inactive_contacts', 'partner_applications', 'prospect_lists', 'public_events', 'signals']);
   });
   await check('CONTACTS: after 3 years without activity, people\'s details go; the company website, the record and its evidence stay', async () => {
-    assert.deepEqual(report.inactive_contacts, { prospects: 1, channels: 2, contacts: 1 });
+    assert.deepEqual(report.inactive_contacts, { prospects: 1, channels: 2 });
     const left = (await sql(`select prospect_id,kind from public.channels order by prospect_id,kind`)).rows.map(r => `${r.prospect_id.slice(-1)}:${r.kind}`);
     assert.deepEqual(left, ['1:website', '2:linkedin', '2:website', '2:whatsapp', '3:linkedin', '3:website', '3:whatsapp']);
-    assert.deepEqual((await sql(`select prospect_id from public.outreach_contacts order by 1`)).rows.map(r => r.prospect_id), [RECENT, OLD_EVENT]);
+    assert.equal((await sql(`select to_regclass('public.outreach_contacts') t`)).rows[0].t, null, 'no outreach contact table any more (067)');
     assert.equal((await sql(`select count(*)::int n from public.prospects`)).rows[0].n, 3, 'no prospect is deleted');
     assert.equal((await sql(`select count(*)::int n from public.evidence`)).rows[0].n, 3, 'no evidence is deleted');
   });

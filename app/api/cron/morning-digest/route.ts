@@ -2,8 +2,8 @@ import {createAdminClient} from '../../../../src/server/admin-client';
 import {cronAuthorized} from '../../../../src/signals/monitor';
 import {digestSecret,morningDigestAvailable} from '../../../../src/digest/morning';
 import {runMorningDigest} from '../../../../src/digest/send';
-import {smtpConfig} from '../../../../src/self-outreach/config';
-import {smtpTransportFrom} from '../../../../src/self-outreach/transport';
+import {smtpConfig} from '../../../../src/mail/config';
+import {smtpTransportFrom} from '../../../../src/mail/transport';
 import {SITE_URL} from '../../../../src/domain/seo';
 import {EDITOR} from '../../../../src/domain/legal';
 // Morning recap (migration 040, src/digest) — daily, after the signals monitoring (vercel.json crons). Vercel Cron calls

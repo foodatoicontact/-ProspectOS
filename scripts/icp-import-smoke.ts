@@ -2,7 +2,7 @@
 // on a local file (text, PDF or DOCX), printed: the profile, each value with its source and confidence, the missing
 // questions, the real token usage and its cost. Nothing is written to icp_imports or any profile; nothing is sent.
 //
-// The same allow-list as the operator's other runs (docs/SELF_OUTREACH.md §8): the organization passed with --org must be
+// The same allow-list as the operator's other runs (SELF_OUTREACH_ORG_IDS): the organization passed with --org must be
 // in SELF_OUTREACH_ORG_IDS — ProspectOS's own organization, never a customer's. Its BYOK key is NOT used: the platform's
 // own AI_PROVIDER / AI_MODEL / AI_API_KEY pay. When the server's Supabase variables are present, the cost is read from the
 // pricing table (resolve_provider_cost); the run itself is not written to the cost ledger (it belongs to no user).
@@ -16,7 +16,8 @@ import {ingestFile,ingestText,IngestError,INGEST_MESSAGES,sniff,type Ingested} f
 import {structureIcp,StructureIcpError,ICP_MAX_TOKENS,type IcpUsage} from '../src/server/ai.ts';
 import {missingQuestions} from '../src/domain/icp/missing.ts';
 import {countByCategory,isPartialSource} from '../src/domain/icp/normalize.ts';
-import {selfOutreachOrganizations} from '../src/self-outreach/config.ts';
+// The operator allow-list (ProspectOS's own organizations), read from SELF_OUTREACH_ORG_IDS as before.
+const selfOutreachOrganizations=(env:Record<string,string|undefined>)=>(env.SELF_OUTREACH_ORG_IDS??'').split(',').map(s=>s.trim().toLowerCase()).filter(s=>/^[0-9a-f-]{36}$/.test(s));
 
 const args=process.argv.slice(2);
 const at=args.indexOf('--org');const org=(at>=0?args[at+1]:'')?.trim().toLowerCase()??'';

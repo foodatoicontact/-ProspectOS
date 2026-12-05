@@ -2,8 +2,8 @@ import {randomUUID} from 'node:crypto';
 import {createAdminClient} from '../../../../src/server/admin-client';
 import {cronAuthorized} from '../../../../src/signals/monitor';
 import {checkSaleQuality,alertText,type Week} from '../../../../src/collect/sale-quality';
-import {smtpConfig} from '../../../../src/self-outreach/config';
-import {smtpTransportFrom} from '../../../../src/self-outreach/transport';
+import {smtpConfig} from '../../../../src/mail/config';
+import {smtpTransportFrom} from '../../../../src/mail/transport';
 // Weekly check of the BODACC sale sort (migration 054, src/collect/sale-quality.ts) — Mondays (vercel.json crons), after the
 // night's collection. Same authorization as the other jobs. The result is always logged (counts only); when something is
 // off it is logged as a warning and, if OPS_ALERT_EMAIL and the SMTP configuration are set, mailed to that address.

@@ -1,15 +1,15 @@
 import {randomUUID} from 'node:crypto';
 import {PROSPECT_REQUEST_TO,createThrottle,notificationMail,parseProspectRequest} from '../../../../src/domain/prospect-request';
-import {smtpConfig} from '../../../../src/self-outreach/config';
+import {smtpConfig} from '../../../../src/mail/config';
 import {createAdminClient} from '../../../../src/server/admin-client';
 import {hitForAddress} from '../../../../src/server/rate-limit';
-import {smtpTransportFrom} from '../../../../src/self-outreach/transport';
+import {smtpTransportFrom} from '../../../../src/mail/transport';
 
 // "3 prospects de votre zone" (src/domain/prospect-request.ts). Owner decision (26 nov. 2026): the request is stored for the
 // administrator's cockpit (public.contact_requests through the server function submit_contact_request, migration 056;
 // deleted after 12 months) and emailed to ProspectOS's own mailbox: the recipient is a constant, nothing is ever sent to the
-// requester. It reuses the SMTP configuration of the self-outreach engine for this single internal notification; the
-// prospecting transport itself stays behind its two flags in the cron route. Same-origin form posts only, small bodies, a
+// requester. It uses the transactional SMTP configuration (src/mail) for this single internal notification; nothing
+// is ever sent to a prospect (prospecting e-mail removed, migration 067). Same-origin form posts only, small bodies, a
 // honeypot, a burst throttle. Answered as received when it was stored or emailed (either is enough to answer it).
 export const dynamic='force-dynamic';
 export const runtime='nodejs';

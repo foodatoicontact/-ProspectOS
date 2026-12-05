@@ -100,7 +100,7 @@ test('display — a row written before 065 never shows its number; no « Informa
 
 test('interface — no « ICP » in any dictionary value, in the recommendations\' sentences nor in the API\'s messages',()=>{
  for(const [name,dict] of [['fr',fr],['en',en]] as const)for(const [k,v] of Object.entries(dict))assert.doesNotMatch(String(v),/\bICP\b/,`${name} ${k}`);
- for(const f of ['../src/nba/engine.ts','../src/nba/today.ts','../src/server/user-declared.ts','../app/api/v1/[...path]/route.ts','../src/self-outreach/score.ts','../src/discovery/strategies/generic.ts','../src/discovery/strategies/icp-intents.ts']){
+ for(const f of ['../src/nba/engine.ts','../src/nba/today.ts','../src/server/user-declared.ts','../app/api/v1/[...path]/route.ts','../src/discovery/strategies/generic.ts','../src/discovery/strategies/icp-intents.ts']){
   const code=read(f).split('\n').filter(l=>!/^\s*(\/\/|\*)/.test(l)).join('\n');
   // Only the human-language strings: quoted or template text that contains a space (identifiers and keys never do).
   // A sentence a person reads: « ICP » next to French words (a pattern that recognizes a stored sentence is not one).

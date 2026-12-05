@@ -2,8 +2,8 @@
 // already holds the acceptance). The SMTP transport is built here only when the existing SMTP configuration is complete;
 // without it nothing is sent and the event is logged. Never called by the general API route for anything else.
 import {randomUUID} from 'node:crypto';
-import {smtpConfig} from '../self-outreach/config.ts';
-import {smtpTransportFrom} from '../self-outreach/transport.ts';
+import {smtpConfig} from '../mail/config.ts';
+import {smtpTransportFrom} from '../mail/transport.ts';
 import {SITE_URL} from '../domain/seo.ts';
 import {EDITOR} from '../domain/legal.ts';
 import {dedicatedNotifyEmail,type Env} from './flag.ts';

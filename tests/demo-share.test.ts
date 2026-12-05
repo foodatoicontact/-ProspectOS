@@ -8,7 +8,7 @@ import {DemoViewSchema,demoCompanies,officialLink} from '../src/demo-share/view.
 import {renderDemoPage,renderDemoUnavailable,frenchDate} from '../src/demo-share/page.ts';
 import {handleDemoShares} from '../src/demo-share/api.ts';
 import {firstViewEmail,notifyFirstView} from '../src/demo-share/notify.ts';
-import {MockTransport} from '../src/self-outreach/transport.ts';
+import {MockTransport} from '../src/mail/transport.ts';
 import {robotsPolicy} from '../src/domain/seo.ts';
 
 const read=(p:string)=>readFileSync(new URL(p,import.meta.url),'utf8');

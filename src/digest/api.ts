@@ -5,7 +5,7 @@
 import {z} from 'zod';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {morningDigestAvailable} from './morning.ts';
-import type {Env} from '../self-outreach/config.ts';
+import type {Env} from '../mail/config.ts';
 
 type Json=(data:unknown,status?:number)=>Response;
 const Body=z.object({enabled:z.boolean()}).strict();

@@ -91,8 +91,8 @@ test('route and schedule: GET only, only the Authorization header is read; daily
  assert.doesNotMatch(route,/export async function (POST|PATCH|PUT|DELETE)|request\.(json|text)\(|searchParams/);
  assert.match(route,/cronAuthorized\(request\.headers\.get\('authorization'\),process\.env\.CRON_SECRET\)/);
  const vercel=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));
- // The signals job keeps its single daily schedule. The other entry is the Self-Outreach daily job (approved 2026-10-26,
- // pinned in tests/self-outreach.test.ts); no other job may appear.
+ // The signals job keeps its single daily schedule; no other job may appear than those listed. Owner decision (5 Dec. 2026,
+ // migration 067): the Self-Outreach daily job is removed with prospecting e-mail.
  assert.deepEqual(vercel.crons.filter((c:any)=>c.path==='/api/cron/signals'),[{path:'/api/cron/signals',schedule:'17 5 * * *'}]);
  // 1 nov. 2026: the morning recap job (migration 040, approved by Kevin) runs after the monitoring; it sends nothing
  // unless MORNING_DIGEST_ENABLED, its secret and the SMTP configuration are set (tests/morning-digest.test.ts).
@@ -115,7 +115,7 @@ test('route and schedule: GET only, only the Authorization header is read; daily
  // 30 nov. 2026 (Owner decision, migration 061, plan BODACC step 3): the figures of the « Créations d'entreprises » pages,
  // two runs a night (/api/cron/creations/1–2) — each zone computed at most once a day and stored in public.creation_figures;
  // the pages read nothing else.
- assert.deepEqual(vercel.crons.map((c:any)=>c.path).sort(),['/api/cron/bodacc-quality','/api/cron/cockpit','/api/cron/collect','/api/cron/creations/1','/api/cron/creations/2','/api/cron/dedicated-statements','/api/cron/enrich/1','/api/cron/enrich/2','/api/cron/enrich/3','/api/cron/morning-digest','/api/cron/partner-statements','/api/cron/retention','/api/cron/sales-backfill/1','/api/cron/sales-backfill/2','/api/cron/self-outreach','/api/cron/signals']);
+ assert.deepEqual(vercel.crons.map((c:any)=>c.path).sort(),['/api/cron/bodacc-quality','/api/cron/cockpit','/api/cron/collect','/api/cron/creations/1','/api/cron/creations/2','/api/cron/dedicated-statements','/api/cron/enrich/1','/api/cron/enrich/2','/api/cron/enrich/3','/api/cron/morning-digest','/api/cron/partner-statements','/api/cron/retention','/api/cron/sales-backfill/1','/api/cron/sales-backfill/2','/api/cron/signals']);
  const src=await readFile(new URL('../src/signals/monitor.ts',import.meta.url),'utf8');
  assert.doesNotMatch(src,/linkedin|anthropic|openai/i);
 });

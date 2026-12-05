@@ -1,4 +1,4 @@
-import type {MailTransport} from '../self-outreach/transport.ts';
+import type {MailTransport} from '../mail/transport.ts';
 import {eur,monthLabel} from './model.ts';
 import {EMAIL_INSTALL_LINE} from '../pwa/copy.ts';
 // Monthly job of the veille dédiée (migration 043): on the 1st (and every day after, idempotent) the statements of the

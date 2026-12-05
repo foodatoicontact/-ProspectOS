@@ -2,7 +2,7 @@
 // new signals, sends one email when there is something new, records the result. A failed send is not recorded as sent:
 // the same signals are offered again the next morning. An SMTP authorization problem stops the batch at once.
 import {randomUUID} from 'node:crypto';
-import type {MailTransport} from '../self-outreach/transport.ts';
+import type {MailTransport} from '../mail/transport.ts';
 import {digestEmail,parisDayStart,unsubscribeUrl,type DigestSignal} from './morning.ts';
 
 export type Rpc=(name:string,args:Record<string,unknown>)=>Promise<unknown>;

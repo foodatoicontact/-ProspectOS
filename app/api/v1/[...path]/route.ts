@@ -39,6 +39,7 @@ import {newInviteToken,inviteTokenHash,isInviteToken,inviteLink,teamError,TEAM_E
 import {createAdminClient} from '../../../../src/server/admin-client';
 import {recordUxEvent,handleZfEvent,UX_KIND_BY_ACTION} from '../../../../src/server/ux-events';
 import {handleProductEvent} from '../../../../src/server/product-events';
+import {writesBusinessData} from '../../../../src/server/read-only';
 import {zeroFrictionTodayEnabledFor,zeroFrictionTodayGate} from '../../../../src/ux/zero-friction';
 import {parseUxHeader,UX_HEADER} from '../../../../src/ux/variant';
 import {createHash} from 'node:crypto';
@@ -113,6 +114,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // UX A/B (src/ux/variant.ts): a presentation label for analytics only, never read by any check below.
  const ux=parseUxHeader(request.headers.get(UX_HEADER));
  const uxAdmin=()=>{try{return createAdminClient()}catch{return null}};
+ // Fin d'essai en lecture seule (src/server/read-only.ts, migration 062): an ended access reads its data but changes none of it.
+ if(writesBusinessData(request.method,path))await requireActiveEntitlement(db,user.id);
  // ICP import (src/icp-import/api.ts, docs/ICP_IMPORT.md): a file arrives as the raw body (≤ 4 MiB) and pasted text up to
  // 50 000 characters — both read there with their own limits, BEFORE the generic JSON read below (20 000 characters).
  const icpImportResponse=await handleIcpImport(request,path,db,json,{enabled:icpImportEnabled(process.env),userId:user.id,now:Date.now,

@@ -90,7 +90,7 @@ test('wiring — the route always answers 202, outside the A/B, without an entit
  const page=read('../app/page.tsx');const at=page.indexOf(' if(v2){');
  assert.doesNotMatch(page.slice(0,at),/ProductTracker|product-events/,'the legacy screens are unchanged');
  assert.match(page.slice(at),/const productTracker=mode==='live'&&token&&projectId&&<v2\.ProductTracker api=\{api\} projectId=\{projectId\} view=\{view\} recordId=\{current&&v2Record===current\.id\?current\.id:null\}\/>;/);
- assert.match(page.slice(at),/<\/Shell>\{overlays\}\{productTracker\}<\/>\}/);
+ assert.match(page.slice(at),/<\/Shell>\{overlays\}\{productTracker\}(\{trialEnded\})?<\/>\}/);
  assert.match(read('../src/ui/v2/shell/AppShell.tsx'),/export \{ProductTracker\} from '\.\/ProductTracker\.tsx';/);
  assert.equal(PRODUCT_EVENT_ATTRIBUTE,'data-product-event');
  assert.match(read('../src/ui/v2/prospects/ProspectsV2.tsx'),/onClick=\{o\.onGenerate\} data-product-event=\{drafted\?undefined:'message_prepare_clicked'\}>\{drafted\?t\.regenerate:t\.prepare\}/,'« Préparer le message » only, not « Régénérer »');

@@ -165,3 +165,5 @@ export {DedicatedNotice} from '../dedicated/DedicatedNotice.tsx';
 export {PwaLayer} from '../pwa/PwaLayer.tsx';
 // The notification centre (migration 044).
 export {NotificationBell} from './NotificationBell.tsx';
+// Product measurement (src/analytics/product-events.ts): anonymous usage events, production included; renders nothing.
+export {ProductTracker} from './ProductTracker.tsx';

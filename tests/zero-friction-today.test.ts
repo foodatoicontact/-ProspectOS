@@ -219,7 +219,8 @@ test('11 — commercial copy is NOT changed by ZF1 (the trial stays as on main u
   // Owner decision (14 nov. 2026, /tarifs): the « Libre-service ou veille dédiée » section and two price questions added to
   // its FAQ (its date is already set aside with the title and description). Those lines alone are removed before comparing.
   const watch=(t:string)=>t.replace(/      \{h2:'Libre-service ou veille dédiée[\s\S]*?\n      \]\},\n/,'')
-   .replace(/      \{q:'(?:Quelle différence entre un abonnement et la veille dédiée|Comment est fixé le prix de la veille dédiée) \?'[^\n]*\n/g,'');
+   // Owner request (5 Dec. 2026): the « Quelle différence avec Sales Navigator ? » question, set aside the same way.
+   .replace(/      \{q:'(?:Quelle différence entre un abonnement et la veille dédiée|Comment est fixé le prix de la veille dédiée|Quelle différence avec Sales Navigator) \?'[^\n]*\n/g,'');
   const logiciel=(t:string)=>t.split("  {\n    slug:'logiciel-prospection-b2b'")[0]!
    .replace(/ Le fonctionnement du logiciel, ses sources officielles et son tarif sont détaillés sur la page \[logiciel de prospection B2B\]\(\/logiciel-prospection-b2b\)\./,'')
    .replace(/related:\['(?:logiciel-prospection-b2b','qualifier-un-prospect-b2b','lead-scoring'|qualifier-un-prospect-b2b','prioriser-liste-prospects','lead-scoring'),'prospection-ia'\]/,'RELATED_PROSPECTION_B2B');

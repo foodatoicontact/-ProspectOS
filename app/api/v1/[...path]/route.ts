@@ -67,6 +67,9 @@ import {selfOutreachEnabledForAny} from '../../../../src/self-outreach/config';
 import {composeRuleBased,withOptOut,withRegistrySource,registrySourceSentence} from '../../../../src/outreach/compose';
 import {latestBodaccDate} from '../../../../src/contact/contact-sheet';
 import {handleContactSheet} from '../../../../src/contact/contact-api';
+import {handlePhone} from '../../../../src/contact/phone-api';
+import {googlePlacesConfig} from '../../../../src/contact/google-places';
+import {recordProductEvent} from '../../../../src/server/product-events';
 import {generateOutreachWithAi,type AiGenerateResult} from '../../../../src/outreach/ai-generate';
 import {aiOutreachEnabled,withAiOutreachUsage} from '../../../../src/outreach/ai-switch';
 import {styleOf} from '../../../../src/outreach/style';
@@ -173,6 +176,17 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // never stored; refused for a company that may not be prospected. A reading: no entitlement, no plan unit.
  const contactResponse=await handleContactSheet(request,path,db,json,{writeCompanyCache:async rows=>{const {error}=await createAdminClient().rpc('upsert_company_cache',{p_rows:rows});if(error)throw Error('COMPANY_CACHE_UNAVAILABLE')},
   log:event=>console.info(JSON.stringify(event))});if(contactResponse)return contactResponse;
+ // « Afficher le téléphone » (PR B2, src/contact/phone-api.ts): the official site, then Google Places only once its key is
+ // set (absent = off, silently). Only a number shown is counted (migration 064); the number is never stored nor logged.
+ const google=googlePlacesConfig(process.env);
+ const phoneResponse=await handlePhone(request,path,db,json,{
+  fetchPage:(url,policy)=>safeFetch(url,{...policy,respectRobots:true,maxBytes:500000,timeoutMs:10000,maxRedirects:3,forbidHttpsDowngrade:true}),
+  google:google?{config:google,fetch,take:async max=>{const {data,error}=await createAdminClient().rpc('google_places_take',{p_max:max});if(error)throw Error('GOOGLE_CEILING_UNAVAILABLE');return data===true},
+   placeId:{get:async siren=>{const {data}=await createAdminClient().from('company_places').select('place_id').eq('siren',siren).maybeSingle();return (data as {place_id?:string}|null)?.place_id??null},
+    set:async(siren,id)=>{await createAdminClient().from('company_places').upsert({siren,place_id:id,checked_at:new Date().toISOString()})}}}:null,
+  writeCompanyCache:async rows=>{const {error}=await createAdminClient().rpc('upsert_company_cache',{p_rows:rows});if(error)throw Error('COMPANY_CACHE_UNAVAILABLE')},
+  event:(kind,project)=>recordProductEvent({kind,project_id:project},db,{admin:uxAdmin,now:()=>new Date()}),
+  log:event=>console.info(JSON.stringify(event))});if(phoneResponse)return phoneResponse;
  // Signal Engine (src/signals/api.ts): signals, review, site scan and intent profile. The site scan shares the
  // authorization, audit and plan unit of "Analyser le site"; its audit writer is the server's privileged client.
  const signalsResponse=await handleSignals(request,path,body,db,json,{

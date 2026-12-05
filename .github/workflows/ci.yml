@@ -69,3 +69,4 @@ jobs:
       - run: npm run test:icp-rollback-db
       - run: npm run test:trial-end-db
       - run: npm run test:prospecting-opposition-db
+      - run: npm run test:phone-lookup-db

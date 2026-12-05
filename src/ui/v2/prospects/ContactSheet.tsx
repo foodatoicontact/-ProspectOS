@@ -7,6 +7,7 @@
 //   them. It ends with the written objection mention (no STOP line: digital messages only). ProspectOS never sends anything.
 import {useState} from 'react';
 import {Button,Icon} from '../primitives.tsx';
+import {PhoneBlock} from './PhoneBlock.tsx';
 import {letterText,letterReady,linkedinSearchUrl,personName,type ContactSheet as Sheet} from '../../../contact/contact-sheet.ts';
 
 type Locale='fr'|'en';
@@ -45,6 +46,7 @@ export function ContactSheet({api,prospectId,draft,locale,disabled}:{api:Api;pro
  if(!sheet)return <section className="pos-psec" aria-labelledby="pos-prec-contact" data-testid="record-contact">
   <div className="pos-psec__head"><h3 id="pos-prec-contact" className="pos-psec__title">{t.title}</h3></div>
   <p className="pos-psec__intro">{t.intro}</p>
+  <PhoneBlock api={api} prospectId={prospectId} locale={locale} disabled={disabled}/>
   {error&&<p className="pos-perror" role="alert" data-testid="contact-error">{error}</p>}
   <div className="pos-pactions"><Button variant="secondary" size="md" disabled={disabled||loading} onClick={load} data-product-event="contact_sheet_viewed">{loading?t.loading:error?t.retry:t.show}</Button></div>
  </section>;
@@ -55,6 +57,7 @@ export function ContactSheet({api,prospectId,draft,locale,disabled}:{api:Api;pro
   <div className="pos-psec__head"><h3 id="pos-prec-contact" className="pos-psec__title">{t.title}</h3>
    <div className="pos-psec__actions"><a className="pos-btn pos-btn--quiet pos-btn--sm" href={sheet.source_url} target="_blank" rel="noopener noreferrer"><span className="pos-btn__label">{t.registry}</span><Icon name="external" size={14}/></a></div></div>
   <p className="pos-psec__intro">{t.intro}</p>
+  <PhoneBlock api={api} prospectId={prospectId} locale={locale} disabled={disabled}/>
   {sheet.people.length?<ul className="pos-pchannels" data-testid="contact-people">{sheet.people.map((p,i)=><li key={i}><b>{personName(p)}</b><span>{p.role}</span>
    <a href={linkedinSearchUrl(p,sheet.name)} target="_blank" rel="noopener noreferrer" data-product-event="linkedin_search_opened" title={t.linkedinNote}>{t.linkedin}<Icon name="external" size={14}/></a></li>)}</ul>
    :<p className="pos-psec__muted">{t.noPeople}</p>}

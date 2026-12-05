@@ -37,7 +37,7 @@ type Fetch=typeof fetch;
 type SireneDirigeant={type_dirigeant?:string|null;nom?:string|null;prenoms?:string|null;qualite?:string|null};
 export type SireneCompany={siren:string;nom_complet?:string|null;nom_raison_sociale?:string|null;sigle?:string|null;statut_diffusion?:string|null;opposition_diffusion_commerciale?:boolean|null;
  etat_administratif?:string|null;activite_principale?:string|null;date_creation?:string|null;tranche_effectif_salarie?:string|null;annee_tranche_effectif_salarie?:string|null;
- dirigeants?:SireneDirigeant[]|null;siege?:{siret?:string|null;adresse?:string|null;libelle_commune?:string|null;departement?:string|null;commune?:string|null;region?:string|null;liste_enseignes?:string[]|null;nom_commercial?:string|null}|null};
+ dirigeants?:SireneDirigeant[]|null;siege?:{siret?:string|null;adresse?:string|null;libelle_commune?:string|null;code_postal?:string|null;departement?:string|null;commune?:string|null;region?:string|null;liste_enseignes?:string[]|null;nom_commercial?:string|null}|null};
 export type DecpRow={uid?:string|null;titulaire_id?:string|null;titulaire_typeIdentifiant?:string|null;titulaire_nom?:string|null;acheteur_nom?:string|null;
  objet?:string|null;procedure?:string|null;dateNotification?:string|null;donneesActuelles?:boolean|null};
 
@@ -59,7 +59,7 @@ const candidateOf=(c:SireneCompany):RegistryCandidate=>({siren:c.siren,name:name
 // Legal-form words never decide an identity: "SA La Garonne" is the same name as "SOC LA GARONNE" only to a person.
 const LEGAL=/^(?:sa|sas|sasu|sarl|eurl|sci|scop|snc|soc|societe|ste|ets|etablissements|groupe)\s+|\s+(?:sa|sas|sasu|sarl|eurl|sci|scop|snc)$/g;
 export const comparableName=(s:string)=>normText(s).replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim().replace(LEGAL,'').trim();
-function namesOf(c:SireneCompany):string[]{return [c.nom_raison_sociale,c.nom_complet,c.sigle,c.siege?.nom_commercial,...(c.siege?.liste_enseignes??[])].filter((v):v is string=>!!v?.trim()).map(comparableName)}
+export function namesOf(c:SireneCompany):string[]{return [c.nom_raison_sociale,c.nom_complet,c.sigle,c.siege?.nom_commercial,...(c.siege?.liste_enseignes??[])].filter((v):v is string=>!!v?.trim()).map(comparableName)}
 
 // The SIREN of the prospect: the one given, else the one an earlier identification recorded, else a name match
 // that is exact (legal form aside), unique, and in the prospect's city when one is known. Never a best guess.

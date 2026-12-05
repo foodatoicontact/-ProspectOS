@@ -28,9 +28,10 @@ function fakes(o:{project?:boolean;count?:number;countError?:boolean;insertError
 const deps=(f:ReturnType<typeof fakes>)=>({admin:f.admin,now:()=>NOW});
 
 // Owner decision (5 Dec. 2026, PR B1 plan, point 6): the contact sheet's four kinds are added; still a closed list.
-test('the eight kinds, nothing else',()=>{
+// Owner decision (5 Dec. 2026, PR B2): « téléphone affiché » — found on the site, found on Google, not found.
+test('the eleven kinds, nothing else',()=>{
  assert.deepEqual([...PRODUCT_KINDS],['prospect_opened','watch_opened','message_prepare_clicked','bodacc_link_opened',
-  'contact_sheet_viewed','linkedin_search_opened','letter_copied','letter_printed']);
+  'contact_sheet_viewed','linkedin_search_opened','letter_copied','letter_printed','phone_found_site','phone_found_google','phone_not_found']);
 });
 
 for(const kind of PRODUCT_KINDS)test(`server — ${kind}: one anonymous row, organization from the RLS-read project`,async()=>{

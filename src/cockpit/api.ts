@@ -8,7 +8,7 @@
 //   POST cockpit/pipeline/<id> {stage,version}           one move; a stale version → 409, the screen reloads
 import {z} from 'zod';
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {FEED_KINDS,PIPELINE_STAGES} from './model.ts';
+import {FEED_KINDS,PIPELINE_STAGES,TRIAL_REACTIVATION_DAYS} from './model.ts';
 import {stripeDashboard,type InvoiceReader} from './clients.ts';
 type Json=(value:unknown,status?:number)=>Response;
 const day=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>!Number.isNaN(Date.parse(`${v}T00:00:00Z`)));
@@ -19,6 +19,8 @@ function refusal(error:{message?:string;code?:string},json:Json):Response{
  if(/admin_client_not_found/.test(String(error.message??'')))return json({error:'Organisation introuvable.',code:'NOT_FOUND'},404);
  if(/admin_request_not_found/.test(String(error.message??'')))return json({error:'Demande introuvable (supprimée après 12 mois ?).',code:'NOT_FOUND'},404);
  if(/admin_pipeline_conflict/.test(String(error.message??'')))return json({error:'Ce statut a changé entre-temps : le tableau est rechargé.',code:'CONFLICT'},409);
+ if(/trial_reactivation_not_trial/.test(String(error.message??'')))return json({error:'Seul un essai peut être réactivé : ce compte a une offre payante ou aucune offre.',code:'NOT_A_TRIAL'},409);
+ if(/trial_reactivation_revoked/.test(String(error.message??'')))return json({error:'Cet essai a été retiré : il ne se réactive pas depuis le cockpit.',code:'TRIAL_REVOKED'},409);
  if(error.code==='22023'||error.code==='22007'||error.code==='22008')return json({error:'Filtres invalides.',code:'INVALID'},422);
  throw Error('DATABASE_REQUEST_FAILED');
 }
@@ -56,6 +58,11 @@ export async function handleCockpit(request:Request,path:string[],db:SupabaseCli
    const p=Note.safeParse(body);if(!p.success)return json({error:'Note vide ou trop longue (2 000 caractères au plus).',code:'INVALID'},422);
    const {data,error}=await db.rpc('admin_add_note',{p_org:id,p_body:p.data.body});
    return error?refusal(error,json):json(data,201);
+  }
+  // Fin d'essai (migration 062): reactivate the owner's trial for 14 days; the database checks the administrator and the plan.
+  if(request.method==='POST'&&path.length===4&&path[3]==='reactivate-trial'){
+   const {data,error}=await db.rpc('admin_reactivate_trial',{p_org:id,p_days:TRIAL_REACTIVATION_DAYS});
+   return error?refusal(error,json):json(data);
   }
   return json({error:'Route ou action non disponible'},404);
  }

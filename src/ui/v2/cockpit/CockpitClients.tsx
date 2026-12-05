@@ -3,7 +3,7 @@
 // Stripe billing (dashboard links, invoices read now), its veille dédiée, its partner of origin, the administrator's notes
 // (timestamped, append-only) and its latest events. Mobile first (390 px): the list, then the sheet in place of it.
 import {useCallback,useEffect,useState} from 'react';
-import {KIND_LABEL,KIND_TONE,eventSummary,when,offerLine,clientDay as day,CLIENT_PLAN_LABEL as PLAN_LABEL,STATUS_LABEL,SUB_LABEL,INVOICE_LABEL,DED_LABEL,type FeedEvent} from '../../../cockpit/model.ts';
+import {KIND_LABEL,KIND_TONE,eventSummary,when,offerLine,canReactivateTrial,TRIAL_REACTIVATION_DAYS,clientDay as day,CLIENT_PLAN_LABEL as PLAN_LABEL,STATUS_LABEL,SUB_LABEL,INVOICE_LABEL,DED_LABEL,type FeedEvent} from '../../../cockpit/model.ts';
 import type {InvoiceLine} from '../../../cockpit/clients.ts';
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
 export type ClientRow={id:string;name:string;created_at:string;owner_email:string|null;plan:string|null;status:string|null;expires_at:string|null;seats:number|null;
@@ -31,7 +31,7 @@ export function ClientList(p:{rows:ClientRow[];total:number;query:string;busy:bo
   <ul className="pos-ded__list" aria-label="Organisations">
    {p.rows.map(c=><li key={c.id}><button type="button" className="pos-cockpit__event pos-cockpit__row" onClick={()=>p.onOpen(c.id)}>
     <span className="pos-ded__itemtop"><span className="pos-ded__name">{c.name}</span><span className="pos-cockpit__time">{day(c.created_at)}</span></span>
-    <span className="pos-cockpit__summary">{offerLine(c.plan,c.status,c.expires_at)}{c.cancel_at_period_end?' · résiliation demandée':''}{c.subscription_status==='past_due'?' · paiement en retard':''}</span>
+    <span className="pos-cockpit__summary">{offerLine(c.plan,c.status,c.expires_at,Date.now())}{c.cancel_at_period_end?' · résiliation demandée':''}{c.subscription_status==='past_due'?' · paiement en retard':''}</span>
     <span className="pos-ded__meta">{c.members} membre{c.members>1?'s':''} · activité {c.last_activity?day(c.last_activity):'aucune'}{c.partner?` · partenaire ${c.partner}`:''}{c.dedicated?` · veille ${DED_LABEL[c.dedicated]??c.dedicated}`:''}{c.notes?` · ${c.notes} note${c.notes>1?'s':''}`:''}</span>
    </button></li>)}
   </ul>
@@ -39,7 +39,7 @@ export function ClientList(p:{rows:ClientRow[];total:number;query:string;busy:bo
  </div>;
 }
 
-export function ClientSheetView({s,busy,onBack,onNote}:{s:ClientSheet;busy:boolean;onBack:()=>void;onNote:(body:string)=>Promise<boolean>}){
+export function ClientSheetView({s,busy,onBack,onNote,onReactivate}:{s:ClientSheet;busy:boolean;onBack:()=>void;onNote:(body:string)=>Promise<boolean>;onReactivate?:()=>Promise<void>}){
  const [note,setNote]=useState('');
  const e=s.entitlement,b=s.billing,u=s.usage;
  return <div className="pos-ded pos-cockpit">
@@ -48,7 +48,9 @@ export function ClientSheetView({s,busy,onBack,onNote}:{s:ClientSheet;busy:boole
   <p className="pos-ded__muted">Créée le {day(s.organization.created_at)} · {s.organization.members} membre{s.organization.members>1?'s':''}{s.organization.owner_email?` · ${s.organization.owner_email}`:''}</p>
 
   <section className="pos-ded__card" aria-label="Offre"><h3>Offre</h3>
-   <p>{offerLine(e?.plan??null,e?.status??null,e?.expires_at??null)}</p>
+   <p>{offerLine(e?.plan??null,e?.status??null,e?.expires_at??null,Date.now())}</p>
+   {canReactivateTrial(e)&&onReactivate&&<div className="pos-ded__actions"><button type="button" className="pos-ded__btn" disabled={busy}
+    onClick={()=>{if(window.confirm(`Réactiver l’essai de ${s.organization.name} pour ${TRIAL_REACTIVATION_DAYS} jours ?`))void onReactivate()}}>Réactiver l’essai {TRIAL_REACTIVATION_DAYS} jours</button></div>}
    {e&&<p className="pos-ded__meta">Depuis le {day(e.starts_at)}{e.seats?` · ${e.seats} siège${e.seats>1?'s':''}`:''}</p>}
   </section>
 
@@ -115,9 +117,13 @@ export function CockpitClients({api}:{api:Api}){
  const addNote=async(body:string)=>{if(!sheet)return false;setBusy(true);setError('');
   try{await api(`cockpit/clients/${sheet.organization.id}/notes`,'POST',{body});setSheet(await api(`cockpit/clients/${sheet.organization.id}`));return true}
   catch(e){setError(e instanceof Error?e.message:'Action impossible pour le moment.');return false}finally{setBusy(false)}};
+ // Fin d'essai (migration 062): 14 more days of trial for the owner; the sheet is read again to show the new end date.
+ const reactivate=async()=>{if(!sheet)return;setBusy(true);setError('');
+  try{await api(`cockpit/clients/${sheet.organization.id}/reactivate-trial`,'POST',{});setSheet(await api(`cockpit/clients/${sheet.organization.id}`))}
+  catch(e){setError(e instanceof Error?e.message:'Action impossible pour le moment.')}finally{setBusy(false)}};
  return <>
   {error&&<div className="pos-ded" style={{paddingBottom:0}}><p className="pos-ded__note pos-ded__note--error" role="alert">{error}</p></div>}
-  {sheet?<ClientSheetView s={sheet} busy={busy} onBack={()=>{setSheet(null);load(query,0)}} onNote={addNote}/>
+  {sheet?<ClientSheetView s={sheet} busy={busy} onBack={()=>{setSheet(null);load(query,0)}} onNote={addNote} onReactivate={reactivate}/>
    :<ClientList rows={rows} total={total} query={query} busy={busy} onQuery={setQuery} onOpen={open} onMore={()=>load(query,rows.length)}/>}
  </>;
 }

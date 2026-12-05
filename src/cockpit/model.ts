@@ -3,24 +3,27 @@
 export const FEED_KINDS=['SIGNUP','TRIAL_ENDED','INVOICE_PAID','PLAN_CHANGED','CANCELLATION','PAYMENT_FAILED','WATCH_REQUEST',
  'PROSPECT_REQUEST','PARTNER_APPLIED','PARTNER_CREATED','COMMISSION_DUE','COLLECT_FAILED',
  // ProspectOS installable (migration 057).
- 'INSTALL_PROMPT_SHOWN','INSTALL_PROMPT_REFUSED','APP_INSTALLED','PUSH_ENABLED'] as const;
+ 'INSTALL_PROMPT_SHOWN','INSTALL_PROMPT_REFUSED','APP_INSTALLED','PUSH_ENABLED',
+ // Fin d'essai (migration 062): a trial reactivated by the administrator.
+ 'TRIAL_REACTIVATED'] as const;
 export type FeedKind=typeof FEED_KINDS[number];
 export const KIND_LABEL:Record<FeedKind,string>={
  SIGNUP:'Inscription',TRIAL_ENDED:'Fin d’essai',INVOICE_PAID:'Facture payée',PLAN_CHANGED:'Changement d’offre',CANCELLATION:'Résiliation',
  PAYMENT_FAILED:'Paiement échoué',WATCH_REQUEST:'Demande de veille',PROSPECT_REQUEST:'Demande « 3 prospects »',PARTNER_APPLIED:'Candidature partenaire',
  PARTNER_CREATED:'Partenaire inscrit',COMMISSION_DUE:'Commission due',COLLECT_FAILED:'Échec de collecte',
  INSTALL_PROMPT_SHOWN:'Invitation affichée',INSTALL_PROMPT_REFUSED:'Invitation refusée',APP_INSTALLED:'App installée',PUSH_ENABLED:'Notifications activées',
+ TRIAL_REACTIVATED:'Essai réactivé',
 };
 // Tone of the badge: what needs action now (danger), money in (success), the rest (neutral).
 export const KIND_TONE:Record<FeedKind,'danger'|'success'|'accent'|'neutral'>={
  SIGNUP:'accent',TRIAL_ENDED:'neutral',INVOICE_PAID:'success',PLAN_CHANGED:'accent',CANCELLATION:'danger',PAYMENT_FAILED:'danger',
  WATCH_REQUEST:'accent',PROSPECT_REQUEST:'accent',PARTNER_APPLIED:'neutral',PARTNER_CREATED:'neutral',COMMISSION_DUE:'danger',COLLECT_FAILED:'danger',
- INSTALL_PROMPT_SHOWN:'neutral',INSTALL_PROMPT_REFUSED:'neutral',APP_INSTALLED:'success',PUSH_ENABLED:'success',
+ INSTALL_PROMPT_SHOWN:'neutral',INSTALL_PROMPT_REFUSED:'neutral',APP_INSTALLED:'success',PUSH_ENABLED:'success',TRIAL_REACTIVATED:'accent',
 };
 // The filter chips: a few groups rather than twelve chips on a phone.
 export const FEED_GROUPS:readonly {key:string;label:string;kinds:readonly FeedKind[]}[]=[
  {key:'requests',label:'Demandes',kinds:['WATCH_REQUEST','PROSPECT_REQUEST']},
- {key:'accounts',label:'Comptes',kinds:['SIGNUP','TRIAL_ENDED']},
+ {key:'accounts',label:'Comptes',kinds:['SIGNUP','TRIAL_ENDED','TRIAL_REACTIVATED']},
  {key:'billing',label:'Facturation',kinds:['INVOICE_PAID','PLAN_CHANGED','CANCELLATION','PAYMENT_FAILED']},
  {key:'partners',label:'Partenaires',kinds:['PARTNER_APPLIED','PARTNER_CREATED','COMMISSION_DUE']},
  {key:'ops',label:'Collecte',kinds:['COLLECT_FAILED']},
@@ -42,6 +45,7 @@ export function eventSummary(e:FeedEvent):string{
  switch(e.kind){
   case 'SIGNUP':return org;
   case 'TRIAL_ENDED':return `${org} — essai terminé`;
+  case 'TRIAL_REACTIVATED':return `${org} — essai réactivé ${typeof e.detail.days==='number'?`${e.detail.days} jours`:''}`.trim();
   case 'INVOICE_PAID':return `${org} — offre ${plan(e.detail.plan)}`;
   case 'PAYMENT_FAILED':return `${org} — offre ${plan(e.detail.plan)}, ${STRIPE_STATUS[String(e.detail.status)]??s(e.detail.status)??'statut inconnu'}`;
   case 'PLAN_CHANGED':return e.detail.from?`${org} — ${plan(e.detail.from)} → ${plan(e.detail.to)}`:`${org} — souscription ${plan(e.detail.to)}`;
@@ -68,10 +72,16 @@ export const SUB_LABEL:Record<string,string>={active:'active',past_due:'paiement
 export const INVOICE_LABEL:Record<string,string>={paid:'payée',open:'à payer',draft:'brouillon',void:'annulée',uncollectible:'irrécouvrable'};
 export const DED_LABEL:Record<string,string>={PROPOSED:'proposée',ACTIVE:'active',TERMINATED:'résiliée'};
 export const clientDay=(iso:string|null|undefined)=>iso?new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeZone:'Europe/Paris'}).format(new Date(iso)):'—';
-export function offerLine(plan:string|null,status:string|null,expires:string|null){
+// With `now` (the screens pass it), an access whose end date has passed says so (migration 062: the stored status stays ACTIVE,
+// the end is read from the date, as the server does): « Essai · expiré le 6 oct. 2026 ».
+export function offerLine(plan:string|null,status:string|null,expires:string|null,now?:number){
  if(!plan)return 'Aucune offre';
+ if(now!==undefined&&status==='ACTIVE'&&expires&&plan!=='INTERNAL'&&new Date(expires).getTime()<=now)return `${CLIENT_PLAN_LABEL[plan]??plan} · expiré le ${clientDay(expires)}`;
  return `${CLIENT_PLAN_LABEL[plan]??plan} · ${STATUS_LABEL[status??'']??status??'—'}${expires&&plan!=='INTERNAL'?` · jusqu’au ${clientDay(expires)}`:''}`;
 }
+// The cockpit's « Réactiver l'essai 14 jours » (admin_reactivate_trial, migration 062): a trial only (never a paid plan), not revoked.
+export const TRIAL_REACTIVATION_DAYS=14;
+export const canReactivateTrial=(e:{plan:string;status:string}|null|undefined)=>!!e&&e.plan==='BETA'&&e.status!=='REVOKED';
 
 
 // Écran Pipeline (migration 060): the requests of the two public forms, in six columns. Pure, shared by the screen and tests.

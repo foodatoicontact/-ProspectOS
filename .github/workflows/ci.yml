@@ -67,3 +67,4 @@ jobs:
       - run: npm run test:db
       - run: npm run test:icp-import-db
       - run: npm run test:icp-rollback-db
+      - run: npm run test:trial-end-db

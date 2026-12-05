@@ -469,7 +469,9 @@ export default function Home(){
      linkedin:(()=>{const c=current.channels?.find(c=>c.kind==='linkedin'&&c.verified&&safeLink(c.value));return c?safeLink(c.value):null})(),
      style:<StyleProfilePanel organizationId={current.organization_id} mode={mode} api={api} locale={locale} disabled={busy}/>,
      onChange:setDraft,onGenerate:generate,onSave:saveDraft,onApprove:approveDraft,onCopy:copyApproved},
-    history:events}:null}/>
+    history:events,
+    // PR B1: the register's contact sheet, for a company identified by its SIREN (the server refuses any other case).
+    contact:mode==='live'&&(current as {siren?:string|null}).siren?<v2.ContactSheet key={`contact:${current.id}`} api={api} prospectId={current.id} draft={draft} locale={locale==='en'?'en':'fr'} disabled={busy}/>:null}:null}/>
    // UI-5B: Recherche 2.0 — the same DiscoveryPanel (same element and props as the legacy screen) in the v2 envelope.
    :view==='discovery'&&project?<v2.SearchV2 locale={locale} top={<>{banners}{mode==='live'&&<v2.TendersPanel key={`tenders-${project.id}`} locale={locale} projectId={project.id} token={token} onUnauthorized={()=>{work(logout)}}/>}</>} notice={notice} onDismissNotice={()=>setNotice('')} paywall={v2Paywall}
    panel={<DiscoveryPanel key={`${mode}:${projectId}:${discoveryMount}`} prefill={discoveryPrefill?.projectId===projectId?discoveryPrefill:discoveryPrefillFromIcp(criteria)} onPrefillUsed={()=>setDiscoveryPrefill(null)} projectId={projectId} projectName={project.name} offer={project.offer} criteria={criteria} mode={mode} api={api} locale={locale} existing={all} activeRunId={discoveryRuns[projectId]??null} onActiveRunChange={id=>{applyHistory(planRunChange(history.state,projectId,id));setDiscoveryRuns(m=>{const next={...m};if(id)next[projectId]=id;else delete next[projectId];return next})}} onOpenProspect={openFromDiscovery} onProjectChanged={()=>{if(mode==='live')void syncDiscoveryEvidence()}} onAdded={p=>{setProspects(ps=>[...ps.filter(x=>x.id!==p.id),p]);openFromDiscovery(p.id);if(mode==='live')syncDiscoveryEvidence()}} view={m=><v2.SearchNative m={m} onEditTargeting={()=>v2Navigate('settings')}/>}/>}/>

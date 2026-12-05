@@ -3,10 +3,16 @@
 // notice opened. Anonymous: the event carries its kind and the account (organization) it happened in, nothing else — no
 // user, no prospect, no company, no URL, no text. The server (src/server/product-events.ts) decides the organization from
 // a project the user can read; the browser only names the kind and the project.
-export const PRODUCT_KINDS=['prospect_opened','watch_opened','message_prepare_clicked','bodacc_link_opened'] as const;
+export const PRODUCT_KINDS=['prospect_opened','watch_opened','message_prepare_clicked','bodacc_link_opened',
+ // PR B1 (owner decision, 5 Dec. 2026): « Joindre le décideur » — the register's contact sheet shown, a LinkedIn search
+ // opened, a letter copied or printed. Still a kind and an account, nothing else (no person, no company, no text).
+ 'contact_sheet_viewed','linkedin_search_opened','letter_copied','letter_printed'] as const;
 export type ProductKind=typeof PRODUCT_KINDS[number];
 // The attribute that marks a button whose click is measured (value: its kind), read by src/ui/v2/shell/ProductTracker.tsx.
 export const PRODUCT_EVENT_ATTRIBUTE='data-product-event';
+// The kinds counted from a click on an element marked with PRODUCT_EVENT_ATTRIBUTE (each click counts).
+export const CLICK_KINDS=['message_prepare_clicked','contact_sheet_viewed','linkedin_search_opened','letter_copied','letter_printed'] as const satisfies readonly ProductKind[];
+export const isClickKind=(k:unknown):k is typeof CLICK_KINDS[number]=>typeof k==='string'&&(CLICK_KINDS as readonly string[]).includes(k);
 export const isProductKind=(k:unknown):k is ProductKind=>typeof k==='string'&&(PRODUCT_KINDS as readonly string[]).includes(k);
 
 // An official BODACC notice: https on bodacc.fr or www.bodacc.fr, nothing else (no look-alike host, no other scheme).
@@ -26,6 +32,7 @@ export function createProductTracker(send:ProductSend){
   recordOpened(projectId:string,prospectId:string){const key=`${projectId}:${prospectId}`;if(!projectId||!prospectId||seen.has(key))return false;seen.add(key);send('prospect_opened',projectId);return true},
   view(projectId:string,view:string){const now=view==='dedicated';const entered=now&&!inWatch;inWatch=now;if(entered&&projectId)send('watch_opened',projectId);return entered},
   prepareClicked(projectId:string){if(!projectId)return false;send('message_prepare_clicked',projectId);return true},
+  clicked(projectId:string,kind:unknown){if(!projectId||!isClickKind(kind))return false;send(kind,projectId);return true},
   linkClicked(projectId:string,href:string|null|undefined){if(!projectId||!isBodaccHref(href))return false;send('bodacc_link_opened',projectId);return true},
  };
 }

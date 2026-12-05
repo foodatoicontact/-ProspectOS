@@ -7,7 +7,7 @@
 //    names it (icp-intents.ts: headcount, public procurement, public reference, decision maker) or kept as context;
 //  - nothing is VERIFIED here: each proposal waits for a human, exactly as a page excerpt does.
 // Personal data: a non-diffusible company (statut_diffusion other than "O") yields neither its executives nor its
-// address; an executive's date of birth is never read. Only fixed hosts are called, with bounded size and time.
+// address; an executive's date of birth is never read, and no executive's name is ever saved (owner decision, 5 Dec. 2026). Only fixed hosts are called, with bounded size and time.
 import {createHash} from 'node:crypto';
 import type {Criterion} from '../domain/core.ts';
 import {ObservationSchema,type Observation} from './types.ts';
@@ -28,7 +28,7 @@ export const DECP_ROWS=(resource:string)=>`https://tabular-api.data.gouv.fr/api/
 const SIRENE_TITLE='Registre des entreprises (INSEE Sirene / RNE)';
 const DECP_TITLE='Données essentielles de la commande publique (data.gouv.fr)';
 // The procurement API filters an unindexed column slowly: only the indexed exact SIRET is queried, with more time.
-const REQUEST_TIMEOUT_MS=10000,DECP_TIMEOUT_MS=25000,MAX_RESPONSE_BYTES=2_000_000,DECP_PAGE=50,DECP_YEARS=5,AWARDS_PER_CRITERION=3,EXECUTIVES=2,CANDIDATES=5;
+const REQUEST_TIMEOUT_MS=10000,DECP_TIMEOUT_MS=25000,MAX_RESPONSE_BYTES=2_000_000,DECP_PAGE=50,DECP_YEARS=5,AWARDS_PER_CRITERION=3,CANDIDATES=5;
 export const SIREN=/^\d{9}$/;
 
 export class PublicRecordsError extends Error{candidates:RegistryCandidate[];constructor(code:string,candidates:RegistryCandidate[]=[]){super(code);this.candidates=candidates}}
@@ -120,6 +120,12 @@ const withIntent=(criteria:Criterion[],id:string)=>criteria.filter(c=>intentsFor
 // auditor is not one), highest office first.
 const OFFICE=[/president(?! du conseil de surveillance)/,/gerant/,/directeur general/,/directrice generale/,/president du conseil/,/directeur|directrice/];
 const officeRank=(q:string)=>{const n=normText(q);const i=OFFICE.findIndex(r=>r.test(n));return i<0?OFFICE.length:i};
+// The executives a person may write to: natural persons holding an office, highest first (never a legal person, never the
+// auditor). Names stay in memory: the caller decides (the observations keep none; the contact sheet shows them, live).
+export function executivesOf(company:SireneCompany,max:number):Array<{nom:string;prenoms:string;qualite:string}>{
+ return (company.dirigeants??[]).filter(d=>d.type_dirigeant==='personne physique'&&d.nom?.trim()&&d.qualite?.trim()&&officeRank(d.qualite)<OFFICE.length)
+  .sort((a,b)=>officeRank(a.qualite!)-officeRank(b.qualite!)).slice(0,max).map(d=>({nom:d.nom!.trim(),prenoms:(d.prenoms??'').trim(),qualite:d.qualite!.trim()}));
+}
 
 export function registryObservations(company:SireneCompany,awards:{rows:DecpRow[];url:string},criteria:Criterion[],now=new Date()):Observation[]{
  const collected=now.toISOString(),expires=new Date(+now+90*86400000).toISOString();
@@ -151,14 +157,16 @@ export function registryObservations(company:SireneCompany,awards:{rows:DecpRow[
   }
   if(!placed)out.push(make('sirene','REGISTRY_HEADCOUNT',null,null,excerpt,'Effectif au registre',.8));
  }
- // Executives (diffusible companies only, never one that refused prospecting; natural persons; the date of birth is never read).
+ // Decision maker (owner decision, 5 Dec. 2026): the register lists a natural person in office. The observation says so
+ // WITHOUT any name — the names are read live by the contact sheet (src/contact/contact-api.ts) and never stored. Only
+ // for a diffusible company that did not refuse prospecting; the date of birth is never read.
  if(reachable){
-  const people=(company.dirigeants??[]).filter(d=>d.type_dirigeant==='personne physique'&&d.nom&&d.qualite&&officeRank(d.qualite)<OFFICE.length).sort((a,b)=>officeRank(a.qualite!)-officeRank(b.qualite!)).slice(0,EXECUTIVES);
-  const targets=withIntent(criteria,'DECISION_MAKER');
-  for(const d of people){
-   const excerpt=`${d.qualite} : ${[d.prenoms,d.nom].filter(Boolean).join(' ')}`;
-   if(targets.length)for(const c of targets)out.push(make('sirene',`REGISTRY_EXECUTIVE:${c.key}:${short(excerpt)}`,c.key,true,excerpt,'Dirigeant inscrit au registre des entreprises',.7));
-   else out.push(make('sirene',`REGISTRY_EXECUTIVE:${short(excerpt)}`,null,null,excerpt,'Dirigeant inscrit au registre des entreprises',.7));
+  const top=executivesOf(company,1)[0];
+  if(top){
+   const excerpt=`Dirigeant personne physique inscrit au registre (${top.qualite})`;
+   const targets=withIntent(criteria,'DECISION_MAKER');
+   if(targets.length)for(const c of targets)out.push(make('sirene',`REGISTRY_EXECUTIVE:${c.key}`,c.key,true,excerpt,'Dirigeant personne physique inscrit au registre des entreprises',.7));
+   else out.push(make('sirene','REGISTRY_EXECUTIVE',null,null,excerpt,'Dirigeant personne physique inscrit au registre des entreprises',.7));
   }
  }
  // Public procurement: each award is a dated, official fact. A criterion about tenders gets the latest awards; a

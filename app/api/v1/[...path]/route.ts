@@ -64,7 +64,9 @@ import {handleOutreachIntelligence,PUBLIC_CONTENT_COLUMNS} from '../../../../src
 import {handleNextBestActions,nextBestActionEnabled} from '../../../../src/nba/api';
 import {handleSelfOutreach} from '../../../../src/self-outreach/api';
 import {selfOutreachEnabledForAny} from '../../../../src/self-outreach/config';
-import {composeRuleBased,withOptOut} from '../../../../src/outreach/compose';
+import {composeRuleBased,withOptOut,withRegistrySource,registrySourceSentence} from '../../../../src/outreach/compose';
+import {latestBodaccDate} from '../../../../src/contact/contact-sheet';
+import {handleContactSheet} from '../../../../src/contact/contact-api';
 import {generateOutreachWithAi,type AiGenerateResult} from '../../../../src/outreach/ai-generate';
 import {aiOutreachEnabled,withAiOutreachUsage} from '../../../../src/outreach/ai-switch';
 import {styleOf} from '../../../../src/outreach/style';
@@ -167,6 +169,10 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  const publicRecordsResponse=await handlePublicRecords(request,path,body,db,json,{requireEntitlement:()=>requireActiveEntitlement(db,user.id),
   release:()=>releaseCommercialUse(createAdminClient(),user.id,'analysis'),
   writeCompanyCache:async rows=>{const {error}=await createAdminClient().rpc('upsert_company_cache',{p_rows:rows});if(error)throw Error('COMPANY_CACHE_UNAVAILABLE')},log:event=>console.info(JSON.stringify({component:'public_records',...event}))});if(publicRecordsResponse)return publicRecordsResponse;
+ // « Joindre le décideur » (PR B1, src/contact/contact-api.ts): executives and head office read live from the register,
+ // never stored; refused for a company that may not be prospected. A reading: no entitlement, no plan unit.
+ const contactResponse=await handleContactSheet(request,path,db,json,{writeCompanyCache:async rows=>{const {error}=await createAdminClient().rpc('upsert_company_cache',{p_rows:rows});if(error)throw Error('COMPANY_CACHE_UNAVAILABLE')},
+  log:event=>console.info(JSON.stringify(event))});if(contactResponse)return contactResponse;
  // Signal Engine (src/signals/api.ts): signals, review, site scan and intent profile. The site scan shares the
  // authorization, audit and plan unit of "Analyser le site"; its audit writer is the server's privileged client.
  const signalsResponse=await handleSignals(request,path,body,db,json,{
@@ -271,7 +277,11 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  const publicContent=await db.from('prospect_public_content').select(PUBLIC_CONTENT_COLUMNS).eq('prospect_id',p.id).eq('status','VERIFIED').limit(50).then(r=>r.error?[]:r.data??[],()=>[]);
  const styleRow=await db.from('outreach_style_profiles').select('*').eq('organization_id',p.organization_id).limit(1).then(r=>r.error?null:(r.data??[])[0]??null,()=>null);
  const styleProfileId:string|null=styleRow?.id??null;
- const composed=composeRuleBased({name:p.name,offer:project.offer,criteria:projectCriteria(project.icps),evidence:p.evidence,signals,profile:intentProfile,publicContent,now:new Date(),locale:draftLocale,style:styleOf(styleRow),optOut:true});
+ // PR B1 (owner decision, 5 Dec. 2026): a company identified in the register is told where its details come from — the
+ // register, with the date of its latest BODACC notice when one of its signals is one (best effort: none → no date).
+ const registrySource=typeof p.siren==='string'&&/^\d{9}$/.test(p.siren)?{bodacc_date:await db.from('signals').select('source_url,event_date,published_at').eq('prospect_id',p.id).neq('status','REJECTED').limit(200)
+  .then(r=>latestBodaccDate(r.error?[]:r.data??[]),()=>null)}:null;
+ const composed=composeRuleBased({name:p.name,offer:project.offer,criteria:projectCriteria(project.icps),evidence:p.evidence,signals,profile:intentProfile,publicContent,now:new Date(),locale:draftLocale,registrySource,style:styleOf(styleRow),optOut:true});
  // O1/O2 — AI only when the user asks for it (body.ai === true): one attempt = one "AI outreach" unit, reserved before the
  // provider call (reserve_ai_outreach, migration 028); its rule-based fallback is the same attempt. Nothing possible before
  // the reservation (AI not configured, BYOK broken, no unit) → the rule-based message, 0 unit. The model gets only the
@@ -302,6 +312,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
   });
  }
  // The manual draft always ends with the right-to-object line (audit R2): the rule-based text carries it, an AI text gets it here.
+ // PR B1: an AI text of a company identified in the register gets the same source line as the rule-based one, before STOP.
+ if(ai&&registrySource)ai={...ai,text:withRegistrySource(ai.text,registrySourceSentence(draftLocale,draftLocale==='fr'&&styleOf(styleRow).address_mode==='tu'?'tu':'vous',registrySource.bodacc_date))};
  const text=ai?withOptOut(ai.text,draftLocale,draftLocale==='fr'&&styleOf(styleRow).address_mode==='tu'?'tu':'vous'):composed.text;
  // At most one live DRAFT per prospect: a regeneration supersedes the previous one instead of
  // leaving an ambiguous pile of undecided drafts. Already-decided rows (APPROVED/USED/DISCARDED)

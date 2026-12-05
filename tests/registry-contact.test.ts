@@ -3,7 +3,8 @@
 //   browser storage); the « décideur » observation keeps its proof without any name;
 // - only for a company that may be prospected: public data, active, a legal person, no opposition (unknown → nothing);
 // - LinkedIn: a people-search address built in the browser and opened by the person — ProspectOS never calls LinkedIn;
-// - every B1 output carries the STOP line and the source sentence (draft) or the register mention (letter);
+// - the draft (a digital message) carries the STOP line and the source sentence; the letter carries the written objection
+//   mention and NO STOP line (Owner decision, 5 Dec. 2026);
 // - nothing is ever sent.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -100,18 +101,21 @@ test('LinkedIn: a people search, never a profile, never fetched — built from t
 });
 
 const SHEET:ContactSheet={siren:'552100554',name:'GARAGE DU PORT',address:'12 RUE DU PORT 33000 BORDEAUX',people:[{first_names:'ANNE',last_name:'DUPONT-LEROY',role:'Président'}],source_url:'https://annuaire-entreprises.data.gouv.fr/entreprise/552100554'};
-test('letter: recipient from the register, the draft as body, always the STOP line and the register mention',()=>{
- const body='Bonjour,\n\nJe vous écris au sujet de votre activité.';
+// Owner decision (5 Dec. 2026): the STOP line is for digital messages only (e-mail, LinkedIn); the letter keeps the written
+// objection mention « Vous pouvez vous opposer à tout nouveau courrier en écrivant à [adresse de l'expéditeur] ».
+test('letter: recipient from the register, the draft as body without its STOP line, always the written objection mention',()=>{
+ const body=`Bonjour,\n\nJe vous écris au sujet de votre activité.\n\n${OPT_OUT_LINE.fr.vous}`;
  const sender='Kevin Exemple\n3 place du Marché\n31000 Toulouse';
  const t=letterText({sheet:SHEET,person:SHEET.people[0],sender,body,locale:'fr',date:new Date('2026-12-05T10:00:00Z')});
  assert.ok(t.startsWith('Kevin Exemple\n3 place du Marché\n31000 Toulouse\n\nGARAGE DU PORT\nÀ l’attention de Anne Dupont-Leroy, Président\n12 RUE DU PORT 33000 BORDEAUX\n\nLe 5 décembre 2026'),t);
- assert.ok(t.includes(OPT_OUT_LINE.fr.vous),'the STOP line is put back when the draft lost it');
+ assert.ok(!/STOP/.test(t),'no STOP line in a letter');assert.ok(t.includes('Je vous écris au sujet de votre activité.\n\nVos coordonnées proviennent'),t);
  assert.ok(t.endsWith(LETTER_MENTION.fr('Kevin Exemple, 3 place du Marché, 31000 Toulouse')));
  assert.equal(LETTER_MENTION.fr('X'),'Vos coordonnées proviennent du registre public des entreprises. Vous pouvez vous opposer à tout nouveau courrier en écrivant à X.');
  const none=letterText({sheet:SHEET,person:null,sender:'',body,locale:'fr',date:new Date()});
  assert.ok(none.endsWith(LETTER_MENTION.fr(SENDER_PLACEHOLDER.fr)));assert.doesNotMatch(none,/Dupont/i,'no person chosen → the company only');
  assert.equal(letterReady('',body),false);assert.equal(letterReady('abc',body),false);assert.equal(letterReady(sender,''),false);assert.equal(letterReady(sender,body),true);
- assert.ok(letterText({sheet:SHEET,person:null,sender,body,locale:'en',date:new Date()}).includes(OPT_OUT_LINE.en.vous));
+ const en=letterText({sheet:SHEET,person:null,sender,body:`Hello,\n\nText.\n\n${OPT_OUT_LINE.en.vous}`,locale:'en',date:new Date()});
+ assert.ok(!/STOP/.test(en)&&en.endsWith(LETTER_MENTION.en('Kevin Exemple, 3 place du Marché, 31000 Toulouse')));
 });
 
 const BASE={name:'GARAGE DU PORT',offer:'Nous entretenons les flottes de véhicules des entreprises.',criteria:[{key:'icp',label:'Cible',weight:100}],evidence:[],signals:[],profile:null,publicContent:[],now:new Date('2026-12-05T10:00:00Z')};

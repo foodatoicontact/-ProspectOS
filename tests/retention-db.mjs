@@ -63,7 +63,10 @@ try {
   for (const [id, when] of [[OLD, ago], [RECENT, "now()-interval '2 years'"], [OLD_EVENT, ago]])
     await sql(`insert into public.prospects(id,organization_id,project_id,name,created_at,updated_at) values ($1,$2,$3,'Société',${when},${when})`, [id, ORG, PRJ]);
   for (const id of [OLD, RECENT, OLD_EVENT]) {
-    await sql(`insert into public.channels(organization_id,prospect_id,kind,value,created_at) values ($1,$2,'email','jean.dupont@exemple.fr',${ago}),($1,$2,'phone','0102030405',${ago}),($1,$2,'website','https://exemple.fr',${ago})`, [ORG, id]);
+    // Owner decision (5 Dec. 2026, PR D1, migration 065): a channel can no longer be a phone or an e-mail; the personal
+    // channels seeded here are a LinkedIn page and a WhatsApp link — the retention rule (everything but the website goes)
+    // and the counts are unchanged.
+    await sql(`insert into public.channels(organization_id,prospect_id,kind,value,created_at) values ($1,$2,'linkedin','https://www.linkedin.com/in/exemple',${ago}),($1,$2,'whatsapp','https://wa.me/message/EXEMPLE',${ago}),($1,$2,'website','https://exemple.fr',${ago})`, [ORG, id]);
     await sql(`insert into public.evidence(organization_id,prospect_id,criterion,value,status,created_at) values ($1,$2,'c',true,'NOT_VERIFIED',${ago})`, [ORG, id]);
     await sql(`insert into public.outreach_contacts(organization_id,project_id,prospect_id,contact_name,contact_role,role_source_url,email,email_source,email_source_url,email_source_excerpt,created_at)
       values ($1,$2,$3,'Jean Dupont','Gérant','https://exemple.fr/equipe',$4,'company_website','https://exemple.fr/contact','Écrivez à '||$4,${ago})`, [ORG, PRJ, id, `j.dupont-${id.slice(-1)}@exemple.fr`]);
@@ -93,7 +96,7 @@ try {
   await check('CONTACTS: after 3 years without activity, people\'s details go; the company website, the record and its evidence stay', async () => {
     assert.deepEqual(report.inactive_contacts, { prospects: 1, channels: 2, contacts: 1 });
     const left = (await sql(`select prospect_id,kind from public.channels order by prospect_id,kind`)).rows.map(r => `${r.prospect_id.slice(-1)}:${r.kind}`);
-    assert.deepEqual(left, ['1:website', '2:email', '2:phone', '2:website', '3:email', '3:phone', '3:website']);
+    assert.deepEqual(left, ['1:website', '2:linkedin', '2:website', '2:whatsapp', '3:linkedin', '3:website', '3:whatsapp']);
     assert.deepEqual((await sql(`select prospect_id from public.outreach_contacts order by 1`)).rows.map(r => r.prospect_id), [RECENT, OLD_EVENT]);
     assert.equal((await sql(`select count(*)::int n from public.prospects`)).rows[0].n, 3, 'no prospect is deleted');
     assert.equal((await sql(`select count(*)::int n from public.evidence`)).rows[0].n, 3, 'no evidence is deleted');

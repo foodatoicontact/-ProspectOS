@@ -77,7 +77,9 @@ try {
   const g1 = await prospect(orgA, shared, 'GARAGE UN', { demo: { department: '95', sells_vehicles: true, is_new: true } });
   await prospect(orgA, shared, 'GARAGE DEUX', { demo: { department: '77' } });
   await prospect(orgA, shared, 'GARAGE REJETE', { status: 'REJECTED' });
-  await as(A, `insert into public.channels(organization_id,prospect_id,kind,value) values($1,$2,'phone','0102030405')`, [orgA, g1]);
+  // Owner decision (5 Dec. 2026, PR D1, migration 065): a channel can no longer be a phone; the seeded channel is a
+  // contact form — the check below (no channel copied into a demo) is unchanged.
+  await as(A, `insert into public.channels(organization_id,prospect_id,kind,value) values($1,$2,'form','https://golf.example/contact')`, [orgA, g1]);
   await prospect(orgA, other, 'SECRET DE A');
   await prospect(orgB, foreign, 'SECRET DE B');
 

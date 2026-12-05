@@ -49,9 +49,11 @@ export const ICPS: Record<BenchmarkSite['icp'], Criterion[]> = {
 // What a sentence supporting each criterion must look like (right criterion, right sentence).
 export const EXCERPT_PATTERNS: Record<string, RegExp> = {
  s_activity: /cours|s[ée]ance/i, s_schedule: /planning|hebdomadaire|tous les jours|lundi|semaine/i, s_booking: /r[ée]serv|inscri/i,
- s_contact: /\d{2}[ .]\d{2}|@|contact/i, s_discipline: /pilates|yoga/i, s_events: /communaut|comp[ée]tition|tournoi|[ée]v[ée]nement/i,
+ // Owner decision (5 Dec. 2026, PR D1): a phone number or an e-mail address is masked in every excerpt — the masked
+ // mention (« [numéro masqué] », « [e-mail masqué] ») is the same contact evidence.
+ s_contact: /\d{2}[ .]\d{2}|@|contact|\[(?:numéro|e-mail) masqué\]/i, s_discipline: /pilates|yoga/i, s_events: /communaut|comp[ée]tition|tournoi|[ée]v[ée]nement/i,
  p_capacity: /terrain/i, p_events: /tournoi|[ée]v[ée]nement/i, p_booking: /r[ée]serv/i, p_activity: /partie|session|jeu/i,
- p_contact: /\d{2}[ .]\d{2}|@|contact/i, p_offer: /offert|offre|abonnement|tarif|€/i,
+ p_contact: /\d{2}[ .]\d{2}|@|contact|\[(?:numéro|e-mail) masqué\]/i, p_offer: /offert|offre|abonnement|tarif|€/i,
 };
 
 export const SITES: BenchmarkSite[] = [

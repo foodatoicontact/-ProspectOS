@@ -1,3 +1,5 @@
+// Owner decision (5 Dec. 2026, PR D1): the analysis says a page publishes a phone number (PHONE_PUBLISHED, the number masked)
+// and never stores the number — the former PHONE_RAW type. The mapping rules checked below are unchanged.
 // A company's public switchboard phone, contact@ e-mail or contact form is a documented contact CHANNEL,
 // never an identifiable decision-maker. Only a named person or a precise decision role may be proposed for
 // "Contact décisionnaire identifiable" — and only as a proposal a human must confirm (0 point before).
@@ -38,7 +40,7 @@ for(const key of KEYS){
   assert.equal(p[0].status,'INFERRED');
  });
  test(`[${key}] 5 — the generic phone stays documented as a contextual note`,()=>{
-  const phone=extract(['Tél : 05 55 00 00 00'],[DM(key)]).find(o=>o.observation_type==='PHONE_RAW');
+  const phone=extract(['Tél : 05 55 00 00 00'],[DM(key)]).find(o=>o.observation_type==='PHONE_PUBLISHED');
   assert.ok(phone);assert.equal(phone.criterion,null);assert.equal(phone.value,null);
  });
  test(`[${key}] 6/7 — no point without human validation: score 0/100, confirmation required`,()=>{
@@ -57,5 +59,5 @@ test('a real contact-channel criterion still receives the phone (unchanged)',()=
  const c:Criterion={key:'contactability',label:'Contact professionnel joignable',weight:20};
  assert.equal(isContactChannelCriterion(c),true);
  const obs=extract(['Tél : 05 55 00 00 00'],[c]);
- assert.equal(attached(obs,'contactability')[0]?.observation_type,'PHONE_RAW');
+ assert.equal(attached(obs,'contactability')[0]?.observation_type,'PHONE_PUBLISHED');
 });

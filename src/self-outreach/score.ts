@@ -14,10 +14,10 @@ export function outreachScore(o:Opportunity,signal:{id:string;status:string}|nul
  const p=o.scores.fit.profile;
  const fit=p.verified_score,intent=o.scores.intent.score,timing=o.scores.timing.score,evidence_quality=o.scores.evidence_quality.score;
  const parts:[keyof typeof OUTREACH_WEIGHTS,number,string][]=[
-  ['fit',fit,p.verified_positive_weight>0?`Critères ICP vérifiés : ${p.supporting.join(', ')} (${p.verified_coverage} % de l’ICP vérifié).`:'Aucun critère ICP vérifié : le FIT vérifié vaut 0.'],
-  ['timing',timing,o.scores.timing.lines.length?o.scores.timing.lines.map(l=>l.label).join(' ; '):'Aucun signal récent qui compte pour cet ICP.'],
+  ['fit',fit,p.verified_positive_weight>0?`Critères de votre cible vérifiés : ${p.supporting.join(', ')} (${p.verified_coverage} % de vos critères vérifié).`:'Aucun critère de votre cible vérifié : le FIT vérifié vaut 0.'],
+  ['timing',timing,o.scores.timing.lines.length?o.scores.timing.lines.map(l=>l.label).join(' ; '):'Aucun signal récent qui compte pour votre cible.'],
   ['intent',intent,intent>0?'Intention mesurée par le moteur d’intention à partir des signaux vérifiés de ce compte.':'Aucune intention mesurée sur les signaux vérifiés de ce compte.'],
-  ['evidence_quality',evidence_quality,'Confiance de la source du signal × revue humaine, et part de l’ICP couverte par des preuves vérifiées.'],
+  ['evidence_quality',evidence_quality,'Confiance de la source du signal × revue humaine, et part de vos critères couverte par des preuves vérifiées.'],
  ];
  const lines=parts.map(([component,value,why])=>({component,value,weight:OUTREACH_WEIGHTS[component],points:Math.round(value*OUTREACH_WEIGHTS[component]*10)/10,why}));
  const outreach=Math.max(0,Math.min(100,Math.round(lines.reduce((t,l)=>t+l.value*l.weight,0))));

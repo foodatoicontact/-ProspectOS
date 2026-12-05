@@ -1,3 +1,4 @@
+// Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon in the interface — the expected sentences below say « votre cible » / « vos critères ».
 // UI-4 — USER_DECLARED: an ICP criterion completed from what a person knows, WITHOUT a source (migration 033).
 // USER_DECLARED ≠ VERIFIED: it may move the ESTIMATED FIT (manual confidence 0.7), never the verified score or coverage,
 // never CONTACT, never OFF_TARGET, never a quote in a message. API contract (closed body, author from the session),
@@ -19,6 +20,7 @@ import {selectAngle} from '../src/outreach/angle.ts';
 import {cardOf,type TodayRow} from '../src/nba/today.ts';
 import {todayV2} from '../src/ui/v2/today/model.ts';
 import {evidenceStatusLabel,declaredValueLabel} from '../src/i18n/labels.ts';
+import {reworded} from './helpers/plain-icp.ts';
 
 const ROOT=new URL('..',import.meta.url);
 const read=(p:string)=>readFileSync(new URL(p,ROOT),'utf8');
@@ -80,7 +82,7 @@ test('API — author imposed server-side: the closed body refuses any author, so
  assert.equal((await handleUserDeclared(body(),fakeDb().db,null,NOW)).status,401);
 });
 test('API — criterion outside the project ICP refused; a prospect the caller cannot read is not found; failures are named',async()=>{
- const out=fakeDb();assert.deepEqual(await handleUserDeclared(body({criterion:'budget'}),out.db,{id:USER},NOW),{status:400,body:{error:'Critère hors ICP'}});assert.equal(out.inserts.length,0);
+ const out=fakeDb();assert.deepEqual(await handleUserDeclared(body({criterion:'budget'}),out.db,{id:USER},NOW),{status:400,body:{error:'Critère absent de votre cible'}});assert.equal(out.inserts.length,0);
  const noIcp=fakeDb({criteria:null});assert.equal((await handleUserDeclared(body(),noIcp.db,{id:USER},NOW)).status,400);
  const hidden=fakeDb({prospect:null});assert.equal((await handleUserDeclared(body(),hidden.db,{id:USER},NOW)).status,404);assert.equal(hidden.inserts.length,0);
  assert.equal((await handleUserDeclared(body(),fakeDb({insertError:{message:'x'}}).db,{id:USER},NOW)).status,500);
@@ -92,7 +94,8 @@ test('API — the route sends USER_DECLARED to its own contract; the sourced pat
  assert.match(route,/!safeLink\(String\(body\.source_url\?\?''\)\)\|\|typeof body\.excerpt!=='string'\|\|!body\.excerpt\.trim\(\)\|\|body\.excerpt\.length>1500\|\|!\['VERIFIED','NOT_VERIFIED','CONTRADICTED','INFERRED_UNCONFIRMED'\]\.includes\(body\.status\)/);
  const main=execSync('git show 2f4dfa3:app/api/v1/[...path]/route.ts',{cwd:ROOT,encoding:'utf8'});
  const sourced=(t:string)=>t.slice(t.indexOf(" if(typeof body.criterion!=='string'||typeof body.value!=='boolean'"),t.indexOf(" if(resource==='channels'"));
- assert.equal(sourced(route),sourced(main),'sourced evidence path byte-identical to main');
+ // Owner decision (5 Dec. 2026, PR D1): the refusal says « Critère absent de votre cible » — the only change.
+ assert.equal(sourced(route),reworded(sourced(main)),'sourced evidence path byte-identical to main (one sentence reworded)');
 });
 
 // ------------------------------------------------------------ FIT semantics
@@ -189,7 +192,8 @@ test('no regression — without any declaration, estimate and NBA outputs equal 
   const inp=input({evidence,signals:sig as NbaSignal[]});
   assert.deepEqual(strip(estimateFit(ICP,evidence,NOW)),strip(m.fit.estimateFit(ICP,evidence,NOW)));
   assert.deepEqual(estimateFit(ICP,evidence,NOW).declarations,[],'no declaration: empty identity');
-  assert.deepEqual(strip(buildOpportunity(inp)),strip(m.engine.buildOpportunity(inp)));
+  // Owner decision (5 Dec. 2026, PR D1): main's sentences with « ICP » reworded — nothing else may differ.
+  assert.deepEqual(strip(buildOpportunity(inp)),reworded(strip(m.engine.buildOpportunity(inp))));
   assert.equal(buildOpportunity(inp).fingerprint,m.engine.buildOpportunity(inp).fingerprint,'fingerprint strictly identical to main');
   cases++;
  }

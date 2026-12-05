@@ -2,6 +2,7 @@ import {load,type CheerioAPI} from 'cheerio';
 import {createHash} from 'node:crypto';
 import type {Criterion,Evidence} from '../domain/core.ts';
 import {ObservationSchema,type Observation} from './types.ts';
+import {maskContacts} from '../domain/contact-mask.ts';
 import {extractRestaurantObservations,isRestaurantPresetActive,RESTAURANT_PRESET_KEYS} from './strategies/restaurant.ts';
 import {extractGenericObservations} from './strategies/generic.ts';
 // What a page states the organization IS, where a site states it: its <title>, its meta and Open Graph title /
@@ -34,7 +35,9 @@ export class ObservationService {
  $('br').replaceWith('\n');$('p,div,li,section,h1,h2,h3,footer,address').append('\n');
  const text=$('body').text().replace(/[ \t]+/g,' ').trim();const lines=text.split(/[\n]+|(?<=[.!?])\s+/).map(s=>s.trim()).filter(Boolean);
  const hash=createHash('sha256').update(text).digest('hex');const collected=now.toISOString(),expires=new Date(+now+90*86400000).toISOString();
- const make=(criterion:Observation['criterion'],type:string,excerpt:string,value:boolean|null,status:Observation['status'],claim:string,confidence:number):Observation=>ObservationSchema.parse({criterion,observation_type:type,claim,value,status,source_url:url,source_title:title,source_excerpt:excerpt.slice(0,500),source_type:sourceType,confidence,collected_at:collected,expires_at:expires,content_hash:hash});
+ // PR D1 (owner decision, 5 Dec. 2026): no phone number and no e-mail address leaves the page — every excerpt, claim and
+ // title is masked here (src/domain/contact-mask.ts); the database masks again (migration 065).
+ const make=(criterion:Observation['criterion'],type:string,excerpt:string,value:boolean|null,status:Observation['status'],claim:string,confidence:number):Observation=>ObservationSchema.parse({criterion,observation_type:type,claim:maskContacts(claim),value,status,source_url:url,source_title:maskContacts(title),source_excerpt:maskContacts(excerpt).slice(0,500),source_type:sourceType,confidence,collected_at:collected,expires_at:expires,content_hash:hash});
  const ctx={lines,text,identity,make};
  const criteriaKeys=new Set(criteria.map(c=>c.key));
  const presetActive=isRestaurantPresetActive(criteriaKeys);

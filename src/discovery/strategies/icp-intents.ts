@@ -86,7 +86,7 @@ const activity:Intent={
   if(criterion.named.length){
    // A target activity from a structured source must appear, in an activity context of the sentence.
    const m=namedPattern(criterion.named).exec(n);
-   return m&&ACTIVITY_CONTEXT.test(n.replace(namedPattern(criterion.named),' '))?{reason:`Le site présente une activité cible (« ${m[1].trim()} », ${criterion.namedSource==='label'?'nommée dans le critère':'catégorie de la règle ICP'})`,confidence:.55}:null;
+   return m&&ACTIVITY_CONTEXT.test(n.replace(namedPattern(criterion.named),' '))?{reason:`Le site présente une activité cible (« ${m[1].trim()} », ${criterion.namedSource==='label'?'nommée dans le critère':'catégorie d’une règle de votre cible'})`,confidence:.55}:null;
   }
   if(new RegExp(`${W}(premier|premiere|1er|1ere) (cours|seance|lecon|session|entrainement|partie|atelier)`).test(n))return {reason:'Le site invite à un premier cours ou une première séance',confidence:.55};
   if(new RegExp(`${W}(prenez|reservez|essayez|decouvrez|rejoignez|inscrivez-vous a|inscrivez vous a) (votre |vos |un |une |nos |le |la |les |des )?(${ACT_NOUN})${E}`).test(n))return {reason:'Le site invite à suivre un cours ou une séance',confidence:.55};

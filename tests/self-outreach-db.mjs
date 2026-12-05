@@ -2,6 +2,8 @@
 // human approval, suppression (opt-out, hard bounce, manual) checked at every step, duplicates, the atomic daily cap
 // and claim, lease expiry → UNCERTAIN (never re-sent), bounded retry, idempotent inbound matching, reply → follow-ups
 // stopped. Fictitious companies, .example domains. Nothing is sent: there is no transport here.
+// Owner decision (5 Dec. 2026, PR D1, migration 065): suppressions are stored as prospectos_private.suppression_key(address)
+// (sha256), so the lookups below go through that key; every refusal still blocks the address.
 // Run: node --experimental-strip-types tests/self-outreach-db.mjs
 import {strict as assert} from 'node:assert';
 import {readFile,readdir} from 'node:fs/promises';
@@ -129,7 +131,7 @@ try{
   const k=await candidate(await prospect('Hotel'),'claire@hotel.example');await approve(k.message_id);
   const [m]=await claim();await complete(m,'BOUNCED','SMTP_550');
   assert.equal((await cand(k.candidate.id)).status,'BOUNCED');
-  assert.equal((await one(sql(`select reason from public.outreach_suppressions where email='claire@hotel.example'`))).reason,'HARD_BOUNCE');
+  assert.equal((await one(sql(`select reason from public.outreach_suppressions where email=prospectos_private.suppression_key('claire@hotel.example')`))).reason,'HARD_BOUNCE');
  });
  await check('I — duplicates: same company or contact twice in a campaign, or one contact active twice, are refused',async()=>{
   const pr=await prospect('India');const k=await candidate(pr,'claire@india.example');
@@ -193,10 +195,10 @@ try{
   const k=await candidate(await prospect('November'),'claire@november.example');await approve(k.message_id);const [m]=await claim();await complete(m,'SENT');
   await service(`select public.record_outreach_inbound($1::jsonb)`,[JSON.stringify({mailbox_key:'<dsn1@mail.example>',from_email:'mailer-daemon@mail.example',is_dsn:true,dsn_status:'5.1.1',dsn_recipient:'claire@november.example',references_ids:[],proposed_outcome:'BOUNCE'})]);
   assert.equal((await cand(k.candidate.id)).status,'BOUNCED');
-  assert.equal((await one(sql(`select reason from public.outreach_suppressions where email='claire@november.example'`))).reason,'HARD_BOUNCE');
+  assert.equal((await one(sql(`select reason from public.outreach_suppressions where email=prospectos_private.suppression_key('claire@november.example')`))).reason,'HARD_BOUNCE');
   const k2=await candidate(await prospect('Oscar'),'claire@oscar.example');await approve(k2.message_id);const [m2]=await claim();await complete(m2,'SENT');
   await service(`select public.record_outreach_inbound($1::jsonb)`,[JSON.stringify({mailbox_key:'<u1@mail.example>',from_email:'claire@oscar.example',in_reply_to:(await msgOf(k2.candidate.id)).rfc_message_id,references_ids:[],proposed_outcome:'UNSUBSCRIBE'})]);
-  assert.equal((await one(sql(`select reason from public.outreach_suppressions where email='claire@oscar.example'`))).reason,'OPT_OUT');
+  assert.equal((await one(sql(`select reason from public.outreach_suppressions where email=prospectos_private.suppression_key('claire@oscar.example')`))).reason,'OPT_OUT');
  });
  await check('M — tenant isolation and RLS: another organization reads nothing and writes nothing; clients cannot write tables',async()=>{
   const k=await candidate(await prospect('Papa'),'claire@papa.example');
@@ -212,7 +214,10 @@ try{
   await refused(()=>as(undefined,`select public.outreach_is_suppressed('a@b.example')`),/permission denied/,'anon lookup');
   await refused(()=>as(A,`select public.outreach_is_suppressed('a@b.example')`),/permission denied/,'member lookup');
   await refused(()=>as(B,`select public.outreach_is_suppressed('a@b.example')`),/permission denied/,'other member lookup');
-  const suppressed=(await one(sql(`select email from public.outreach_suppressions order by email limit 1`))).email;
+  // Owner decision (5 Dec. 2026, PR D1, migration 065): the list keeps only an unreadable key (sha256), never the address;
+  // the server still recognises a suppressed address, whatever its case or spaces.
+  assert.match((await one(sql(`select email from public.outreach_suppressions order by email limit 1`))).email,/^sha256:[0-9a-f]{64}$/,'stored as a key');
+  const suppressed='claire@golf.example';
   assert.equal((await service(`select public.outreach_is_suppressed($1) s`,[suppressed])).rows[0].s,true,'server sees a suppression');
   assert.equal((await service(`select public.outreach_is_suppressed($1) s`,[' '+suppressed.toUpperCase()+' '])).rows[0].s,true,'normalized');
   assert.equal((await service(`select public.outreach_is_suppressed('nobody@never.example') s`)).rows[0].s,false);
@@ -287,7 +292,7 @@ try{
   // The global suppression keeps working for a removed organization: an unsubscribe reply reaches the list.
   const m=await msgOf(kB.candidate.id);
   await service(`select public.record_outreach_inbound($1::jsonb)`,[JSON.stringify({mailbox_key:'<zulu1@mail.example>',from_email:'zoe@zulu.example',subject:'Re',in_reply_to:m.rfc_message_id,references_ids:[],received_at:new Date().toISOString(),auto_submitted:false,is_dsn:false,body_excerpt:'Désinscrivez-moi, merci.',proposed_outcome:'UNSUBSCRIBE'})]);
-  assert.equal((await one(sql(`select reason from public.outreach_suppressions where email='zoe@zulu.example'`))).reason,'OPT_OUT','unsubscribe reaches the global list');
+  assert.equal((await one(sql(`select reason from public.outreach_suppressions where email=prospectos_private.suppression_key('zoe@zulu.example')`))).reason,'OPT_OUT','unsubscribe reaches the global list');
   // The list itself: never readable or writable by a client; the policy helper answers only about the caller's own organizations.
   for(const r of [undefined,A,B]){
    await refused(()=>as(r,`select count(*) from prospectos_private.self_outreach_organizations`),/permission denied/,`read list as ${r??'anon'}`);
@@ -313,7 +318,7 @@ try{
  await check('N — outcome UNSUBSCRIBE by a person → suppression; metrics funnel counts',async()=>{
   const k=await candidate(await prospect('Quebec'),'claire@quebec.example');
   await as(A,`select public.set_outreach_outcome($1,'UNSUBSCRIBE',null)`,[k.candidate.id]);
-  assert.equal((await one(sql(`select reason from public.outreach_suppressions where email='claire@quebec.example'`))).reason,'OPT_OUT');
+  assert.equal((await one(sql(`select reason from public.outreach_suppressions where email=prospectos_private.suppression_key('claire@quebec.example')`))).reason,'OPT_OUT');
   const x=(await as(A,`select public.outreach_metrics($1) m`,[pa])).rows[0].m;
   assert.ok(x.sent>=1&&x.replied>=1&&x.bounce>=1&&x.unsubscribe>=1,JSON.stringify(x));assert.ok(x.by_signal_type.HIRING_SDR);assert.ok(x.by_score_band['75-89']);
  });

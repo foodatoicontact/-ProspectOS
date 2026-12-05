@@ -97,7 +97,8 @@ test('evidence first: an unreviewed signal never triggers CONTACT (WATCH, to ver
  const unknown=buildOpportunity(input(85,{evidence:[]}));
  assert.equal(unknown.scores.fit.basis,'unknown');assert.equal(unknown.scores.fit.score,null);
  assert.equal(unknown.recommended_action,'DISMISS');assert.equal(unknown.rule,'FIT_UNKNOWN_NO_TIMING');
- assert.ok(unknown.explanation.unknown.some(s=>/ICP inconnue/.test(s.text)));
+ // Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon — the same statement in plain words.
+ assert.ok(unknown.explanation.unknown.some(s=>/Adéquation à votre cible inconnue/.test(s.text)));
 });
 
 test('weak evidence: a search snippet weighs less than a job board; the evidence quality score says so',()=>{

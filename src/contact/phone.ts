@@ -25,6 +25,13 @@ export function normalizeFrenchPhone(raw:string):string|null{
  if(/^089/.test(d))return null;// premium rate (0890–0899)
  return d;
 }
+// « https://wa.me/33612345678 », « wa.me/+33… », « api.whatsapp.com/send?phone=0612… », « …phone=612345678 » → « 0612345678 ».
+export function whatsappNumber(link:string):string|null{
+ const m=link.match(/^(?:https?:\/\/)?(?:www\.)?(?:wa\.me\/|(?:api\.whatsapp\.com\/send\/?|whatsapp:\/\/send\/?)\?(?:[^\s"'<>&]*&)*phone=)(?:\+|%2[Bb])?([0-9]{6,15})(?![0-9])/i);
+ if(!m)return null;let d=m[1];
+ if(d.startsWith('33'))d='0'+d.slice(2);else if(/^[1-9]\d{8}$/.test(d))d='0'+d;
+ return normalizeFrenchPhone(d);
+}
 export const displayPhone=(n:string)=>n.replace(/(\d{2})(?=\d)/g,'$1 ').trim();
 export const isMobile=(n:string)=>/^0[67]/.test(n);
 
@@ -45,6 +52,9 @@ export function phonesOf(html:string):{structured:string[];links:Map<string,numb
   visit(data,0);
  }
  for(const m of html.matchAll(/href\s*=\s*["']\s*tel:([^"']{4,40})["']/gi)){const n=normalizeFrenchPhone(decode(m[1]));if(n)links.set(n,(links.get(n)??0)+1)}
+ // A WhatsApp link with a number (wa.me/33…, api.whatsapp.com/send?phone=…) is the company's number too (owner decision,
+ // 5 Dec. 2026): it is read here, on request, like a `tel:` link — and masked anywhere it would be stored (066).
+ for(const m of html.matchAll(/href\s*=\s*["']([^"']{8,300})["']/gi)){const n=whatsappNumber(decode(m[1]));if(n)links.set(n,(links.get(n)??0)+1)}
  return {structured,links};
 }
 

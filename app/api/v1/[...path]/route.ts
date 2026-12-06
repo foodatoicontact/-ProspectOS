@@ -2,6 +2,7 @@ import {z} from 'zod';
 import {handleDiscovery} from '../../../../src/discovery/api';
 import {handlePublicRecords} from '../../../../src/discovery/public-records-api';
 import {legalNoticeStep} from '../../../../src/discovery/legal-notice';
+import {registryCreationRefusal} from '../../../../src/discovery/registry-creation';
 import {handleMorningDigest} from '../../../../src/digest/api';
 import {projectCriteria} from '../../../../src/domain/relations';
 import {authenticatedDb} from '../../../../src/server/db';
@@ -249,7 +250,11 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  if(request.method==='POST'){
  if(typeof body.name!=='string'||!body.name.trim()||body.name.length>160||!safeLink(String(body.website??'')))return json({error:'Nom et URL HTTP(S) requis'},400);
  const project=await checked(db.from('projects').select('*').eq('id',body.project_id).single());
- return json(await checked(db.from('prospects').insert({project_id:project.id,organization_id:project.organization_id,name:body.name.trim(),website:body.website,city:String(body.city??'').slice(0,120),status:'À analyser'}).select().single()),201);
+ // Migration 068: a record from the register's address gets its SIREN at once; the same SIREN in the project, a sole
+ // trader or a ceased company is refused with the reason (and the existing record, for a SIREN already taken).
+ const created=await db.from('prospects').insert({project_id:project.id,organization_id:project.organization_id,name:body.name.trim(),website:body.website,city:String(body.city??'').slice(0,120),status:'À analyser'}).select().single();
+ const refusal=registryCreationRefusal(created.error);if(refusal)return json(refusal,409);
+ return json(await checked(Promise.resolve(created)),201);
  }
  if(request.method==='PATCH'&&id){if(!STATUSES.includes(body.status))return json({error:'Statut invalide'},400);const updated=await checked(db.from('prospects').update({status:body.status}).eq('id',id).select().single());
  // Signal Engine S8: moving a prospect to "Contacté" freezes why it was contacted (best-effort, never blocks the change).

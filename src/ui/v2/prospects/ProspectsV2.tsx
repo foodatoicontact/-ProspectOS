@@ -16,7 +16,7 @@ import type {FitDisplay} from '../../../domain/score-display.ts';
 import type {ReviewSummary} from '../../../components/evidence-presentation.ts';
 import {statusLabel,outreachStatusLabel} from '../../../i18n/labels.ts';
 import {Button,Icon,StatusBadge} from '../primitives.tsx';
-import {prospectRows,isRegistryOpposed,isUnidentified,workingList,IGNORED_STATUS,fitBadge,criteriaView,situationOf,advancedOf,type ProspectRow,type CriterionView,type EvidenceItem,type FitKind} from './model.ts';
+import {prospectRows,isRegistryOpposed,registryExclusionOf,isUnidentified,workingList,IGNORED_STATUS,fitBadge,criteriaView,situationOf,advancedOf,type ProspectRow,type CriterionView,type EvidenceItem,type FitKind} from './model.ts';
 
 export const PROSPECTS_TEXT:Record<Locale,{
  title:string;export:string;add:string;createProject:string;search:string;searchPlaceholder:string;filter:string;all:string;hiddenIgnored:(n:number)=>string;showIgnored:string;count:(n:number,total:number)=>string;
@@ -205,10 +205,10 @@ function Section({id,title,children,actions,className}:{id:string;title:string;c
  </section>;
 }
 
-function Outreach({o,locale,busy,opposed,unidentified}:{o:ProspectsOutreach;locale:Locale;busy:boolean;opposed:boolean;unidentified:boolean}){
+function Outreach({o,locale,busy,opposed,unidentified,opposedNote}:{o:ProspectsOutreach;locale:Locale;busy:boolean;opposed:boolean;unidentified:boolean;opposedNote?:string}){
  const t=PROSPECTS_TEXT[locale];const drafted=!!o.draft;
  // Owner rule (5 Dec. 2026): a company that refused prospecting gets no message — the tools are off, the database refuses too.
- if(opposed)return <Section id="pos-prec-message" title={t.message}><p className="pos-psec__muted" role="note" data-testid="record-outreach-opposed">{t.opposedNote}</p></Section>;
+ if(opposed)return <Section id="pos-prec-message" title={t.message}><p className="pos-psec__muted" role="note" data-testid="record-outreach-opposed">{opposedNote??t.opposedNote}</p></Section>;
  // Owner decision (5 Dec. 2026, PR D1): no SIREN, no check of the opposition — no message until the company is identified.
  if(unidentified)return <Section id="pos-prec-message" title={t.message}><p className="pos-psec__muted" role="note" data-testid="record-outreach-unidentified">{t.unidentifiedNote}</p></Section>;
  return <Section id="pos-prec-message" title={t.message} actions={<span className="pos-pdraft__status">{outreachStatusLabel(drafted?o.status:'DRAFT',locale)}</span>}>
@@ -238,7 +238,7 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
  useEffect(()=>{heading.current?.focus({preventScroll:true});window.scrollTo?.({top:0})},[pr.id]);
  const view=criteriaView(r.scored.breakdown,r.estimate,r.summary,pr,locale);
  const fit=fitBadge(r.fit,r.estimate,locale);const site=safeLink(pr.website);
- const opposed=isRegistryOpposed(pr);
+ const opposed=isRegistryOpposed(pr);const exclusion=registryExclusionOf(pr,locale);
  const unidentified=!opposed&&isUnidentified(pr);
  const channels=pr.channels??[];const best=bestChannel(channels);
  return <article className="pos-prec" aria-labelledby="pos-prec-name" data-testid="prospect-record">
@@ -248,7 +248,7 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
    <div className="pos-prec__id">
     <h2 id="pos-prec-name" ref={heading} tabIndex={-1} className="pos-prec__name">{pr.name}</h2>
     <p className="pos-prec__meta">{pr.city?.trim()||t.placeUnknown}{site&&<> · <a href={site} target="_blank" rel="noreferrer">{t.website}<Icon name="external" size={14}/></a></>}</p>
-    <p className="pos-prec__tags"><span className="pos-pstatus">{statusLabel(pr.status,locale)}</span>{r.badge&&<span className="pos-pstatus pos-pstatus--muted">{r.badge}</span>}{opposed&&<span className="pos-pstatus pos-pstatus--muted" data-testid="record-opposed" title={t.opposedNote}>{t.opposed}</span>}{unidentified&&<span className="pos-pstatus pos-pstatus--muted" data-testid="record-unidentified" title={t.unidentifiedNote}>{t.unidentified}</span>}</p>
+    <p className="pos-prec__tags"><span className="pos-pstatus">{statusLabel(pr.status,locale)}</span>{r.badge&&<span className="pos-pstatus pos-pstatus--muted">{r.badge}</span>}{opposed&&<span className="pos-pstatus pos-pstatus--muted" data-testid="record-opposed" title={exclusion?.note??t.opposedNote}>{exclusion?.label??t.opposed}</span>}{unidentified&&<span className="pos-pstatus pos-pstatus--muted" data-testid="record-unidentified" title={t.unidentifiedNote}>{t.unidentified}</span>}</p>
    </div>
   </header>
   <Section id="pos-prec-situation" title={t.situation} className="pos-psec--lead">
@@ -267,7 +267,7 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
      <h4 className="pos-psec__sub">{t.observations}</h4>
      <div className="pos-island">{r.observations}</div>
     </Section>
-    <Outreach o={r.outreach} locale={locale} busy={busy} opposed={opposed} unidentified={unidentified}/>
+    <Outreach o={r.outreach} locale={locale} busy={busy} opposed={opposed} unidentified={unidentified} opposedNote={exclusion?.note}/>
     {!opposed&&!unidentified&&r.contact}
    </div>
    <aside className="pos-prec__side" aria-label={t.action}>

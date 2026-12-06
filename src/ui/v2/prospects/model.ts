@@ -27,6 +27,24 @@ export type ProspectRow={id:string;name:string;initial:string;place:string|null;
 // opposition to prospecting cannot be checked, so no message, letter or phone until it is identified (PR D2).
 export const isUnidentified=(p:Prospect)=>!/^\d{9}$/.test(String((p as Prospect&{siren?:string|null}).siren??''));
 export const isRegistryOpposed=(p:Prospect)=>!!(p as Prospect&{registry_opposition_at?:string|null}).registry_opposition_at;
+// Migration 068 (owner decision, 6 Dec. 2026): the register's exclusion carries its reason; registry_opposition_at follows
+// it for every reason, so the contact tools stay off whatever the reason. The label says which one.
+export type RegistryExclusion='OPPOSED'|'SOLE_TRADER'|'CEASED'|'UNKNOWN_STATUS';
+const EXCLUSION_LABEL:Record<Locale,Record<RegistryExclusion,[string,string]>>={
+ fr:{OPPOSED:['Opposition au registre','Le registre indique que cette entreprise a refusé la prospection commerciale. Sa fiche reste visible pour vous, mais ProspectOS ne prépare aucun message et ne la surveille pas.'],
+  SOLE_TRADER:['Entreprise individuelle','Le registre indique une entreprise individuelle : jamais un prospect. Sa fiche reste visible pour vous, mais ProspectOS ne prépare aucun message et ne la surveille pas.'],
+  CEASED:['Entreprise cessée','Le registre indique que cette entreprise a cessé son activité. Sa fiche reste visible pour vous, mais ProspectOS ne prépare aucun message et ne la surveille pas.'],
+  UNKNOWN_STATUS:['Statut inconnu au registre','Le registre ne confirme pas que cette entreprise est active. Sa fiche reste visible pour vous, mais ProspectOS ne prépare aucun message et ne la surveille pas.']},
+ en:{OPPOSED:['Opposed to prospecting (register)','The register says this company refused commercial prospecting. Its record stays here for you, but ProspectOS prepares no message for it and does not monitor it.'],
+  SOLE_TRADER:['Sole trader','The register lists a sole trader: never a prospect. Its record stays here for you, but ProspectOS prepares no message for it and does not monitor it.'],
+  CEASED:['Ceased trading','The register says this company ceased trading. Its record stays here for you, but ProspectOS prepares no message for it and does not monitor it.'],
+  UNKNOWN_STATUS:['Status unknown (register)','The register does not confirm this company is active. Its record stays here for you, but ProspectOS prepares no message for it and does not monitor it.']}};
+export function registryExclusionOf(p:Prospect,locale:Locale):{label:string;note:string}|null{
+ if(!isRegistryOpposed(p))return null;
+ const r=(p as Prospect&{registry_exclusion?:string|null}).registry_exclusion;
+ const [label,note]=EXCLUSION_LABEL[locale][(r&&r in EXCLUSION_LABEL[locale]?r:'OPPOSED') as RegistryExclusion];
+ return {label,note};
+}
 
 const FIT_LABEL:Record<Locale,Record<FitKind,string>>={
  fr:{verified:'Vérifié',estimated:'Estimé',document:'À documenter'},

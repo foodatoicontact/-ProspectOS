@@ -11,16 +11,19 @@ import type {ZfKind} from '../../../server/ux-events.ts';
 import type {Locale} from '../../../i18n/locale.ts';
 import {Button,Chip,ChipGroup,Icon,StatusBadge} from '../primitives.tsx';
 import {ContextPanel} from '../panels.tsx';
-import {todayV2,type V2Card,type V2Signal} from './model.ts';
+import {todayV2,IDENTIFY_TEXT,type V2Card,type V2Signal} from './model.ts';
+import {PublicRecordsControl} from '../../../components/PublicRecordsControl.tsx';
 import {MorningDigestToggle} from './MorningDigestToggle.tsx';
 
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
 type Filter='contact'|'verify'|'watch';
-type PanelMode='why'|'complete'|'verify'|'declare';
+type PanelMode='why'|'complete'|'verify'|'declare'|'identify';
 // criteria: the project's ICP (key + label), for a declaration without a source (UI-4).
 export type TodayV2Props={projectId:string;api:Api;locale:Locale;dirty:boolean;onCleaned:()=>void;onOpenProspect:(id:string)=>void;criteria:{key:string;label:string}[];
  track:(k:ZfKind)=>void;onSearch:()=>void;notice:string;onDismissNotice:()=>void;
- paywall:{text:string;action:string;onAction:()=>void;onDismiss:()=>void}|null};
+ paywall:{text:string;action:string;onAction:()=>void;onDismiss:()=>void}|null;
+ // « Votre cible » (owner decision, 6 Dec. 2026): where the empty day sends the person.
+ onTarget?:()=>void};
 
 export const TODAY_TEXT:Record<Locale,{
  filters:string;contact:string;verify:string;watch:string;why:string;whyTitle:string;completeTitle:string;verifyTitle:string;
@@ -29,7 +32,8 @@ export const TODAY_TEXT:Record<Locale,{
  completeIntro:string;openRecord:string;declare:string;emptyTitle:string;emptyBody:string;search:string;creations:string;
  declareTitle:string;declareCriterion:string;declareValue:string;declareMet:string;declareNotMet:string;declareNote:string;declareNoteHint:string;
  declareWarning:string;declareSave:string;declareSaved:string;declareError:string;declaredByYou:string;declaredNotMet:string;estimatedToCheck:string;
- filteredEmpty:Record<Filter,string>;showAll:string;signalPrefix:string;close:string;dismiss:string;toDocument:string}>={
+ filteredEmpty:Record<Filter,string>;showAll:string;signalPrefix:string;close:string;dismiss:string;toDocument:string;
+ noContactTitle:string;noContactAction:string;identifyHint:string;identifySearch:string}>={
  fr:{filters:'Filtrer les recommandations',contact:'à contacter',verify:'à vérifier',watch:'en veille',why:'Voir pourquoi',
   whyTitle:'Pourquoi cette recommandation ?',completeTitle:'Que manque-t-il pour décider ?',verifyTitle:'Vérifier le signal',
   source:'Source',freshness:'Fraîcheur',place:'Localisation',sourceSays:'Ce que dit la source',favourable:'Ce qui correspond déjà',
@@ -45,7 +49,9 @@ export const TODAY_TEXT:Record<Locale,{
   declaredByYou:'Déclaré par vous',declaredNotMet:'Déclaré non rempli par vous',estimatedToCheck:'Estimé, à vérifier',
   emptyTitle:'Aucune entreprise à contacter aujourd’hui.',emptyBody:'Une journée normale : rien n’est forcé. Une nouvelle recherche peut faire apparaître de nouveaux signaux.',
   search:'Lancer une recherche',creations:'Voir les entreprises créées ce mois-ci dans votre département',filteredEmpty:{contact:'Aucune entreprise à contacter aujourd’hui.',verify:'Aucune entreprise à vérifier.',watch:'Aucune entreprise en veille à afficher.'},
-  showAll:'Tout afficher',signalPrefix:'Signal : ',close:'Fermer',dismiss:'Fermer le message',toDocument:'À documenter'},
+  showAll:'Tout afficher',signalPrefix:'Signal : ',close:'Fermer',dismiss:'Fermer le message',toDocument:'À documenter',
+  noContactTitle:'Réglez votre cible pour recevoir vos premières entreprises',noContactAction:'Régler votre cible',
+  identifyHint:'Choisissez la bonne entreprise parmi celles du registre. Rien n’est enregistré tant que vous n’avez pas choisi.',identifySearch:'Voir les entreprises du registre'},
  en:{filters:'Filter recommendations',contact:'to contact',verify:'to verify',watch:'watching',why:'See why',
   whyTitle:'Why this recommendation?',completeTitle:'What is missing to decide?',verifyTitle:'Check the signal',
   source:'Source',freshness:'Freshness',place:'Location',sourceSays:'What the source says',favourable:'Already matching',
@@ -61,7 +67,9 @@ export const TODAY_TEXT:Record<Locale,{
   declaredByYou:'Declared by you',declaredNotMet:'Declared not met by you',estimatedToCheck:'Estimated, to check',
   emptyTitle:'No company to contact today.',emptyBody:'A normal day: nothing is forced. A new search can bring new signals.',
   search:'Run a search',creations:'See this month’s new businesses in your French department',filteredEmpty:{contact:'No company to contact today.',verify:'No company to verify.',watch:'No watched company to show.'},
-  showAll:'Show all',signalPrefix:'Signal: ',close:'Close',dismiss:'Dismiss message',toDocument:'To document'},
+  showAll:'Show all',signalPrefix:'Signal: ',close:'Close',dismiss:'Dismiss message',toDocument:'To document',
+  noContactTitle:'Set your target to receive your first companies',noContactAction:'Set your target',
+  identifyHint:'Pick the right company among those of the register. Nothing is saved until you choose.',identifySearch:'See the companies of the register'},
 };
 
 function SignalLine({s,prefix,id}:{s:V2Signal;prefix:string;id?:string}){
@@ -175,7 +183,23 @@ function Level3({card,locale}:{card:V2Card;locale:Locale}){
  </div>;
 }
 
-export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,criteria,track,onSearch,notice,onDismissNotice,paywall}:TodayV2Props){
+// Owner decision (6 Dec. 2026): the companies not identified yet are never listed one by one — one folded block, its count,
+// and for each one the same plain sentence and « Identifier l'entreprise », which opens the register's candidates.
+function IdentifyBlock({cards,locale,busy,onIdentify}:{cards:V2Card[];locale:Locale;busy:boolean;onIdentify:(c:V2Card)=>void}){
+ const [open,setOpen]=useState(false);const x=IDENTIFY_TEXT[locale];
+ if(!cards.length)return null;
+ return <section className="pos-identify pos-card" data-testid="today-identify">
+  <button type="button" className="pos-disclosure" aria-expanded={open} aria-controls="pos-identify-list" onClick={()=>setOpen(!open)}>
+   <span>{x.block(cards.length)}</span><Icon name="chevron-down" size={18} className={open?'pos-disclosure__open':undefined}/></button>
+  <ul id="pos-identify-list" className="pos-identify__list" hidden={!open}>{open&&cards.map(c=><li key={c.id} className="pos-identify__item">
+   <p className="pos-identify__name">{c.name}</p>
+   <p className="pos-identify__body">{c.explanation}</p>
+   <Button variant="primary" size="sm" disabled={busy} onClick={()=>onIdentify(c)} data-action="IDENTIFY">{c.action.label}</Button>
+  </li>)}</ul>
+ </section>;
+}
+
+export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,criteria,track,onSearch,notice,onDismissNotice,paywall,onTarget}:TodayV2Props){
  const t=TODAY_TEXT[locale];const tr=(k:TKey)=>translate(locale,k);
  const [rows,setRows]=useState<TodayRow[]|null>(null);const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading');
  const [filter,setFilter]=useState<Filter|null>(null);
@@ -195,7 +219,7 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
  useEffect(()=>{if(mounted.current&&!dirty)return;if(!mounted.current)track('ZF_TODAY_VIEWED');mounted.current=true;void load(dirty?'data_changed':'open')},[projectId,dirty]);// eslint-disable-line react-hooks/exhaustive-deps
  const model=rows?todayV2(rows,locale):null;
  useEffect(()=>{if(model&&model.total>0)track('ZF_FIRST_RECOMMENDATION_VISIBLE')},[rows]);// eslint-disable-line react-hooks/exhaustive-deps
- const current=panel&&model?[...model.cards,...model.watched].find(c=>c.id===panel.id)??null:null;
+ const current=panel&&model?[...model.cards,...model.watched,...model.identify].find(c=>c.id===panel.id)??null:null;
  useEffect(()=>{if(panel&&model&&!current)setPanel(null)},[panel,model,current]);
 
  const openPanel=(c:V2Card,mode:PanelMode)=>{setAdvanced(false);setDeclareError('');setPanel({id:c.id,mode});if(mode==='why')track('ZF_WHY_OPENED')};
@@ -203,6 +227,7 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
  const act=(c:V2Card)=>{
   if(c.action.kind==='VERIFY_SIGNAL'&&c.action.signalId){openPanel(c,'verify');return}
   if(c.action.kind==='VERIFY_INFORMATION'){openPanel(c,'complete');return}
+  if(c.action.kind==='IDENTIFY'){openPanel(c,'identify');return}
   track('ZF_FIRST_MEANINGFUL_ACTION');onOpenProspect(c.prospectId);
  };
  const review=async(c:V2Card,decision:'verify'|'reject')=>{
@@ -222,13 +247,13 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
  };
  const toggle=(f:Filter)=>(on:boolean)=>setFilter(on?f:null);
  const visible=!model?[]:filter==='watch'?model.watched:model.cards.filter(c=>!filter||c.section===filter);
- const panelTitle=panel?.mode==='complete'?t.completeTitle:panel?.mode==='verify'?t.verifyTitle:panel?.mode==='declare'?t.declareTitle:t.whyTitle;
+ const panelTitle=panel?.mode==='identify'?IDENTIFY_TEXT[locale].title:panel?.mode==='complete'?t.completeTitle:panel?.mode==='verify'?t.verifyTitle:panel?.mode==='declare'?t.declareTitle:t.whyTitle;
 
  return <div className="pos-today">
   <div className="pos-today__main">
    <header className="pos-today__head">
     <h2 className="pos-today__title">{tr('today.title')}</h2>
-    {model&&<ChipGroup label={t.filters} variant="segmented">
+    {model&&model.counts.contact>0&&<ChipGroup label={t.filters} variant="segmented">
      <Chip tone="contact" count={model.counts.contact} pressed={filter==='contact'} onPressedChange={toggle('contact')}>{t.contact}</Chip>
      <Chip tone="verify" count={model.counts.verify} pressed={filter==='verify'} onPressedChange={toggle('verify')}>{t.verify}</Chip>
      <Chip tone="watch" count={model.counts.watched} pressed={filter==='watch'} onPressedChange={toggle('watch')}>{t.watch}</Chip>
@@ -242,15 +267,18 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
    {(note||notice)&&<div className="pos-banner" role="status"><p>{note||notice}</p><button type="button" className="pos-iconbtn" aria-label={t.dismiss} onClick={()=>{setNote('');onDismissNotice()}}><Icon name="close" size={18}/></button></div>}
    {status==='loading'&&!model&&<div className="pos-today__skeleton" role="status" aria-label={tr('today.loading')}><span/><span/></div>}
    {status==='error'&&<div className="pos-banner pos-banner--error" role="alert"><p>{tr('today.error')}</p><Button size="sm" variant="secondary" onClick={()=>void load('open')}>{tr('today.retry')}</Button></div>}
-   {model&&model.total===0&&<div className="pos-empty pos-card"><p className="pos-empty__title">{t.emptyTitle}</p><p className="pos-empty__body">{t.emptyBody}</p>
-    <Button size="sm" variant="secondary" iconStart="search" onClick={onSearch}>{t.search}</Button>
+   {/* Owner decision (6 Dec. 2026): no company to contact = a useful empty day, never a list of companies waiting. */}
+   {model&&model.counts.contact===0&&<div className="pos-empty pos-card" data-testid="today-no-contact"><p className="pos-empty__title">{t.noContactTitle}</p>
+    {onTarget?<Button size="sm" variant="primary" onClick={onTarget}>{t.noContactAction}</Button>
+     :<Button size="sm" variant="secondary" iconStart="search" onClick={onSearch}>{t.search}</Button>}
     {/* The public company-creation barometer: a source of fresh companies to search for, opened beside the app. */}
     <a className="pos-empty__link" href="/creations-entreprises" target="_blank" rel="noopener">{t.creations} <span aria-hidden="true">↗</span></a></div>}
-   {model&&model.total>0&&visible.length===0&&filter&&<div className="pos-empty pos-card"><p className="pos-empty__title">{t.filteredEmpty[filter]}</p>
+   {model&&model.counts.contact>0&&visible.length===0&&filter&&<div className="pos-empty pos-card"><p className="pos-empty__title">{t.filteredEmpty[filter]}</p>
     <Button size="sm" variant="secondary" onClick={()=>setFilter(null)}>{t.showAll}</Button></div>}
-   {visible.length>0&&<ol className="pos-today__list">
+   {model&&model.counts.contact>0&&visible.length>0&&<ol className="pos-today__list">
     {visible.map(c=><Card key={c.id} card={c} locale={locale} busy={busy} onAct={act} onWhy={x=>openPanel(x,'why')} whyOpen={panel?.id===c.id&&panel.mode==='why'}/>)}
    </ol>}
+   {model&&<IdentifyBlock cards={model.identify} locale={locale} busy={busy} onIdentify={c=>openPanel(c,'identify')}/>}
    {/* Morning recap (migration 040): the member's own opt-in, shown only where the server can send it. */}
    <MorningDigestToggle api={api} locale={locale}/>
   </div>
@@ -278,6 +306,12 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
    </div>}
    {current&&panel?.mode==='declare'&&<DeclareForm key={current.id} card={current} criteria={criteria} locale={locale} busy={busy} error={declareError}
     onSubmit={v=>void declare(current,v)}/>}
+   {current&&panel?.mode==='identify'&&<div className="pos-complete" data-testid="today-identify-panel">
+    <p className="pos-panel__name">{current.name}</p>
+    <p className="pos-complete__intro">{t.identifyHint}</p>
+    <PublicRecordsControl prospectId={current.prospectId} api={api} locale={locale} disabled={busy} onBusyChange={setBusy} buttonLabel={t.identifySearch} hideHint
+     onSaved={async()=>{track('ZF_FIRST_MEANINGFUL_ACTION');setPanel(null);await load('data_changed')}}/>
+   </div>}
    {current&&panel?.mode==='verify'&&<div className="pos-verify" data-testid="today-verify">
     <p className="pos-panel__name">{current.name}</p>
     {current.signal&&<SignalLine s={current.signal} prefix={t.signalPrefix}/>}

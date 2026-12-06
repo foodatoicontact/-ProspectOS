@@ -5,13 +5,13 @@
 import {useState} from 'react';
 import {AppShell} from '../shell/AppShell.tsx';
 import {TodayV2} from './TodayV2.tsx';
-import {CANARY_ROWS,ALL_STATES_ROWS,BENCH_CRITERIA} from './fixture.ts';
+import {CANARY_ROWS,ALL_STATES_ROWS,DEMO_ROWS,BENCH_CRITERIA} from './fixture.ts';
 import type {ZfKind} from '../../../server/ux-events.ts';
 
-const SETS={canary:CANARY_ROWS,all:ALL_STATES_ROWS,empty:[]} as const;
+const SETS={canary:CANARY_ROWS,all:ALL_STATES_ROWS,empty:[],demo:DEMO_ROWS} as const;
 type SetKey=keyof typeof SETS;
-const PROJECTS=[{id:'6xpos',name:'6XPOS — Nouvelles ouvertures CHR Occitanie'},{id:'bench',name:'Banc Today 2.0 (tous les états)'},{id:'empty',name:'Projet sans recommandation'}];
-const SET_OF:Record<string,SetKey>={'6xpos':'canary',bench:'all',empty:'empty'};
+const PROJECTS=[{id:'6xpos',name:'6XPOS — Nouvelles ouvertures CHR Occitanie'},{id:'bench',name:'Banc Today 2.0 (tous les états)'},{id:'empty',name:'Projet sans recommandation'},{id:'demo',name:'Démo — écran Aujourd’hui (fictif)'}];
+const SET_OF:Record<string,SetKey>={'6xpos':'canary',bench:'all',empty:'empty',demo:'demo'};
 
 export function TodayBench({initialSet}:{initialSet:SetKey}){
  const [projectId,setProjectId]=useState(Object.keys(SET_OF).find(k=>SET_OF[k]===initialSet)??'6xpos');
@@ -26,7 +26,7 @@ export function TodayBench({initialSet}:{initialSet:SetKey}){
   screen={<>
    <TodayV2 key={projectId} projectId={projectId} api={api} locale="fr" dirty={false} onCleaned={()=>{}} onOpenProspect={id=>setOpened(id)} criteria={BENCH_CRITERIA}
     track={k=>setEvents(e=>e.includes(k)?e:[...e,k])} onSearch={()=>setOpened('search')} notice={opened?`Banc : ouverture de « ${opened} » (dans l’app, la fiche s’ouvre).`:''}
-    onDismissNotice={()=>setOpened('')} paywall={null}/>
+    onDismissNotice={()=>setOpened('')} paywall={null} onTarget={()=>setOpened('Votre cible')}/>
    <p className="pos-visually-hidden" data-testid="bench-events">{events.join(' ')}</p>
   </>}>{null}</AppShell>;
 }

@@ -67,7 +67,9 @@ function ActionItem({row,m}:{row:ActionRow;m:ActionsView}){
  const [copied,setCopied]=useState('');
  const copy=async(text:string,key:string)=>{try{await navigator.clipboard.writeText(text);setCopied(key)}catch{setCopied('')}};
  const tone=ACTION_TONE[row.recommended_action]??'wait';
- const what=row.primary_kind==='conversation'?tr('nba.publicConversation'):typeLabel(row.primary_signal_type,locale)??tr('nba.noSignal');
+ // Owner rule (6 Dec. 2026): no type of event without an https link to its source (same rule as Today, eventSourceUrl).
+ const sourced=row.explanation.why_now.some(s=>s.refs.some(r=>{try{const u=new URL(r.source_url??'');return u.protocol==='https:'&&u.hostname.includes('.')}catch{return false}}));
+ const what=!sourced?tr('nba.noSignal'):row.primary_kind==='conversation'?tr('nba.publicConversation'):typeLabel(row.primary_signal_type,locale)??tr('nba.noSignal');
  const age=row.signal_age_days===null?null:row.signal_age_days<=0?tr('nba.today'):tr('nba.daysAgo').replace('{n}',String(row.signal_age_days));
  const why=row.explanation.why_now[0];const p=row.prepared_content;
  return <li className={`pos-aitem pos-aitem--${tone}`}>

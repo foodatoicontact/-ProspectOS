@@ -29,11 +29,11 @@ export const TODAY_TEXT:Record<Locale,{
  filters:string;contact:string;verify:string;watch:string;why:string;whyTitle:string;completeTitle:string;verifyTitle:string;
  source:string;freshness:string;place:string;sourceSays:string;favourable:string;missing:string;verified:string;undocumented:string;
  nothingVerified:string;nothingMissing:string;advanced:string;advancedNote:string;scores:string;rule:string;evidence:string;provenance:string;
- completeIntro:string;openRecord:string;declare:string;emptyTitle:string;emptyBody:string;search:string;creations:string;
+ completeIntro:string;openRecord:string;declare:string;emptyTitle:string;emptyBody:string;search:string;
  declareTitle:string;declareCriterion:string;declareValue:string;declareMet:string;declareNotMet:string;declareNote:string;declareNoteHint:string;
  declareWarning:string;declareSave:string;declareSaved:string;declareError:string;declaredByYou:string;declaredNotMet:string;estimatedToCheck:string;
  filteredEmpty:Record<Filter,string>;showAll:string;signalPrefix:string;close:string;dismiss:string;toDocument:string;
- noContactTitle:string;noContactAction:string;identifyHint:string;identifySearch:string}>={
+ noContactTitle:string;noContactBody:string;noContactAction:string;preview:(n:number)=>string;identifyHint:string;identifySearch:string}>={
  fr:{filters:'Filtrer les recommandations',contact:'à contacter',verify:'à vérifier',watch:'en veille',why:'Voir pourquoi',
   whyTitle:'Pourquoi cette recommandation ?',completeTitle:'Que manque-t-il pour décider ?',verifyTitle:'Vérifier le signal',
   source:'Source',freshness:'Fraîcheur',place:'Localisation',sourceSays:'Ce que dit la source',favourable:'Ce qui correspond déjà',
@@ -48,9 +48,11 @@ export const TODAY_TEXT:Record<Locale,{
   declareSaved:'Information enregistrée. Elle vient de vous : elle n’est pas une preuve vérifiée.',declareError:'L’information n’a pas pu être enregistrée.',
   declaredByYou:'Déclaré par vous',declaredNotMet:'Déclaré non rempli par vous',estimatedToCheck:'Estimé, à vérifier',
   emptyTitle:'Aucune entreprise à contacter aujourd’hui.',emptyBody:'Une journée normale : rien n’est forcé. Une nouvelle recherche peut faire apparaître de nouveaux signaux.',
-  search:'Lancer une recherche',creations:'Voir les entreprises créées ce mois-ci dans votre département',filteredEmpty:{contact:'Aucune entreprise à contacter aujourd’hui.',verify:'Aucune entreprise à vérifier.',watch:'Aucune entreprise en veille à afficher.'},
+  search:'Lancer une recherche',filteredEmpty:{contact:'Aucune entreprise à contacter aujourd’hui.',verify:'Aucune entreprise à vérifier.',watch:'Aucune entreprise en veille à afficher.'},
   showAll:'Tout afficher',signalPrefix:'Signal : ',close:'Fermer',dismiss:'Fermer le message',toDocument:'À documenter',
-  noContactTitle:'Réglez votre cible pour recevoir vos premières entreprises',noContactAction:'Régler votre cible',
+  noContactTitle:'Collez l’adresse de votre site, on vous montre vos premières entreprises',
+  noContactBody:'En quelques secondes : les entreprises qui viennent de déménager, d’être reprises ou de fusionner autour de vous, et que vous pouvez contacter.',
+  noContactAction:'Voir mes entreprises',preview:n=>n===1?'1 entreprise contactable dans votre département ce mois-ci':`${n.toLocaleString('fr-FR')} entreprises contactables dans votre département ce mois-ci`,
   identifyHint:'Choisissez la bonne entreprise parmi celles du registre. Rien n’est enregistré tant que vous n’avez pas choisi.',identifySearch:'Voir les entreprises du registre'},
  en:{filters:'Filter recommendations',contact:'to contact',verify:'to verify',watch:'watching',why:'See why',
   whyTitle:'Why this recommendation?',completeTitle:'What is missing to decide?',verifyTitle:'Check the signal',
@@ -66,9 +68,11 @@ export const TODAY_TEXT:Record<Locale,{
   declareSaved:'Information saved. It comes from you: it is not verified evidence.',declareError:'The information could not be saved.',
   declaredByYou:'Declared by you',declaredNotMet:'Declared not met by you',estimatedToCheck:'Estimated, to check',
   emptyTitle:'No company to contact today.',emptyBody:'A normal day: nothing is forced. A new search can bring new signals.',
-  search:'Run a search',creations:'See this month’s new businesses in your French department',filteredEmpty:{contact:'No company to contact today.',verify:'No company to verify.',watch:'No watched company to show.'},
+  search:'Run a search',filteredEmpty:{contact:'No company to contact today.',verify:'No company to verify.',watch:'No watched company to show.'},
   showAll:'Show all',signalPrefix:'Signal: ',close:'Close',dismiss:'Dismiss message',toDocument:'To document',
-  noContactTitle:'Set your target to receive your first companies',noContactAction:'Set your target',
+  noContactTitle:'Paste your website address, we show you your first companies',
+  noContactBody:'In a few seconds: the companies around you that have just moved, been taken over or merged, and that you can contact.',
+  noContactAction:'See my companies',preview:n=>n===1?'1 company you can contact in your department this month':`${n.toLocaleString('en-GB')} companies you can contact in your department this month`,
   identifyHint:'Pick the right company among those of the register. Nothing is saved until you choose.',identifySearch:'See the companies of the register'},
 };
 
@@ -206,6 +210,14 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
  const [panel,setPanel]=useState<{id:string;mode:PanelMode}|null>(null);const [advanced,setAdvanced]=useState(false);
  const [busy,setBusy]=useState(false);const [note,setNote]=useState('');const [declareError,setDeclareError]=useState('');
  const mounted=useRef(false);const declaring=useRef(false);
+ // The confirmed target (watch_profiles, migration 072) and the empty day's count: read once per project, never blocking.
+ const [hasTarget,setHasTarget]=useState(false);const [preview,setPreview]=useState<number|null>(null);
+ useEffect(()=>{let live=true;setHasTarget(false);setPreview(null);
+  api(`projects/${projectId}/watch-profile`).then(r=>{if(live)setHasTarget(!!r?.profile)}).catch(()=>{});
+  api(`projects/${projectId}/home-preview`).then(r=>{if(live&&typeof r?.contactable==='number'&&r?.department)setPreview(r.contactable)}).catch(()=>{});
+  return()=>{live=false}// Read once per project: the page's api wrapper is a new function at every render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[projectId]);
  // Same sequence as TodayPanel: recompute when the server says it is needed (TTL / data change), then read. A failed
  // recomputation never hides the last recommendations.
  const load=async(reason:'open'|'data_changed')=>{
@@ -268,19 +280,23 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
    {status==='loading'&&!model&&<div className="pos-today__skeleton" role="status" aria-label={tr('today.loading')}><span/><span/></div>}
    {status==='error'&&<div className="pos-banner pos-banner--error" role="alert"><p>{tr('today.error')}</p><Button size="sm" variant="secondary" onClick={()=>void load('open')}>{tr('today.retry')}</Button></div>}
    {/* Owner decision (6 Dec. 2026): no company to contact = a useful empty day, never a list of companies waiting. */}
+   {/* Owner decision (6 Dec. 2026, after the Today fix): the empty day stays inside the app — no external link. Its button opens
+       « Votre cible » on the website field; the count comes from watch_preview for the organization's own department, and
+       only when that department is known (nothing otherwise, never a guess). */}
    {model&&model.counts.contact===0&&<div className="pos-empty pos-card" data-testid="today-no-contact"><p className="pos-empty__title">{t.noContactTitle}</p>
+    <p className="pos-empty__body">{t.noContactBody}</p>
+    {preview!==null&&preview>0&&<p className="pos-empty__preview" data-testid="today-home-preview">{t.preview(preview)}</p>}
     {onTarget?<Button size="sm" variant="primary" onClick={onTarget}>{t.noContactAction}</Button>
-     :<Button size="sm" variant="secondary" iconStart="search" onClick={onSearch}>{t.search}</Button>}
-    {/* The public company-creation barometer: a source of fresh companies to search for, opened beside the app. */}
-    <a className="pos-empty__link" href="/creations-entreprises" target="_blank" rel="noopener">{t.creations} <span aria-hidden="true">↗</span></a></div>}
+     :<Button size="sm" variant="secondary" iconStart="search" onClick={onSearch}>{t.search}</Button>}</div>}
    {model&&model.counts.contact>0&&visible.length===0&&filter&&<div className="pos-empty pos-card"><p className="pos-empty__title">{t.filteredEmpty[filter]}</p>
     <Button size="sm" variant="secondary" onClick={()=>setFilter(null)}>{t.showAll}</Button></div>}
    {model&&model.counts.contact>0&&visible.length>0&&<ol className="pos-today__list">
     {visible.map(c=><Card key={c.id} card={c} locale={locale} busy={busy} onAct={act} onWhy={x=>openPanel(x,'why')} whyOpen={panel?.id===c.id&&panel.mode==='why'}/>)}
    </ol>}
    {model&&<IdentifyBlock cards={model.identify} locale={locale} busy={busy} onIdentify={c=>openPanel(c,'identify')}/>}
-   {/* Morning recap (migration 040): the member's own opt-in, shown only where the server can send it. */}
-   <MorningDigestToggle api={api} locale={locale}/>
+   {/* Morning recap (migration 040): the member's own opt-in, shown only where the server can send it. Owner decision
+       (6 Dec. 2026): hidden here until the target is confirmed (a watch profile exists); always in the settings. */}
+   {hasTarget&&<MorningDigestToggle api={api} locale={locale}/>}
   </div>
   <ContextPanel open={!!current} onClose={()=>setPanel(null)} title={panelTitle} locale={locale}>
    {current&&panel?.mode==='why'&&<>

@@ -16,7 +16,11 @@ export const REGISTRY_LABEL='Registre des entreprises — données publiques';
 // Preview). The rule reads NODE_ENV, which every deployed build sets to "production" — not VERCEL_ENV, which this
 // project's functions do not see at run time (docs/ZERO_FRICTION.md, P0 debt): a guard on it would never fire. Local
 // development and the tests keep the source. The no-account demo mode runs it in the browser and is not concerned.
+// Never against the production database, whatever the flag says (owner rule, 6 Dec. 2026: the TEST companies found in
+// production came from this source): same reference as scripts/refuse-production.mjs.
+const PRODUCTION_REF='vptqxhlxwiljfbkybqej';
 export function fixtureProviderAvailable(env:Env):boolean{
+ if([env.NEXT_PUBLIC_SUPABASE_URL,env.SUPABASE_URL].some(v=>typeof v==='string'&&v.toLowerCase().includes(PRODUCTION_REF)))return false;
  const flag=env.DISCOVERY_FIXTURE_ENABLED?.trim().toLowerCase();
  if(flag==='true'||flag==='1')return true;
  if(flag==='false'||flag==='0')return false;

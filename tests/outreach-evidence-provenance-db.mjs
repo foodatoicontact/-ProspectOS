@@ -55,7 +55,9 @@ try{
 
  await check('MIGRATION 036 present and applied on top of every earlier migration',async()=>{assert.ok(target,'a 036_* migration exists');for(const f of after)await db.exec(await readFile(new URL(`../db/migrations/${f}`,import.meta.url),'utf8'))});
  await check('IDEMPOTENT: re-applying 036 changes nothing (one trigger, one function)',async()=>{
-  for(const f of after)await db.exec(await readFile(new URL(`../db/migrations/${f}`,import.meta.url),'utf8'));
+  // Owner decision (5 Dec. 2026, migration 067): the Self-Outreach tables are removed, so the later 037 (which builds on
+  // them) cannot be re-run on top of the full chain; 036 itself is re-applied, exactly as this check states.
+  await db.exec(await readFile(new URL(`../db/migrations/${target}`,import.meta.url),'utf8'));
   assert.equal((await sql(`select count(*)::int n from pg_trigger where tgname='outreach_provenance_guard' and not tgisinternal`)).rows[0].n,1);
   assert.equal((await sql(`select count(*)::int n from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='prospectos_private' and p.proname='guard_outreach_provenance'`)).rows[0].n,1);
  });

@@ -65,8 +65,7 @@ export function fitToMaxChars(text:string,o:{offer:string;locale:'fr'|'en';addre
  for(let n=words.length-1;n>=1;n--){const part=`${words.slice(0,n).join(' ').replace(/[\s,;:.!?…]+$/,'')}…`;if(part.length<MIN_SHORTENED_OFFER)break;if(part.length<=budget)return withOffer(part)}
  return `${head} ${shortClosing}`;
 }
-// The right to object, on its own last line — the same sentence as the automated messages (src/self-outreach/message.ts,
-// OPT_OUT), with its « tu » and English forms. Added to the manual draft only when asked (optOut): the person still edits
+// The right to object, on its own last line, with its « tu » and English forms. Added to the manual draft only when asked (optOut): the person still edits
 // the draft before using it. Never added twice.
 export const OPT_OUT_LINE={fr:{vous:'Si vous ne souhaitez plus recevoir de message de ma part, répondez simplement STOP.',tu:'Si tu ne souhaites plus recevoir de message de ma part, réponds simplement STOP.'},
  en:{vous:'If you would rather not hear from me again, just reply STOP.',tu:'If you would rather not hear from me again, just reply STOP.'}} as const;

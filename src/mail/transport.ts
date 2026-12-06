@@ -1,10 +1,8 @@
-// Self-Outreach email transport — an SMTP abstraction; IONOS is only a configuration of it (host / port / user), never
-// a dependency of the rest of the engine. The real transport can only be built when SELF_OUTREACH_SEND_ENABLED (and
-// SELF_OUTREACH_ENABLED) are on and the SMTP configuration is complete; otherwise createSmtpTransport throws and no
-// code path can send. Errors are reduced to a code: never a server response, a host, a user or a password.
-import {selfOutreachSendEnabled,smtpConfig,type Env,type SmtpConfig} from './config.ts';
-// unsubscribeUrl: a signed one-click link (RFC 8058) offered next to the mailto (the morning recap, src/digest); the
-// prospecting emails keep the mailto alone.
+// Transactional e-mail transport (owner decision, 5 Dec. 2026: only ProspectOS's own users are written to) — an SMTP
+// abstraction; the host is only a configuration of it. Errors are reduced to a code: never a server response, a host, a
+// user or a password.
+import type {SmtpConfig} from './config.ts';
+// unsubscribeUrl: a signed one-click link (RFC 8058) offered next to the mailto (the morning recap, src/digest).
 export type OutgoingMail={to:string;subject:string;text:string;messageId:string;inReplyTo?:string|null;unsubscribeUrl?:string|null};
 // SENT accepted by the server · RETRY not accepted, temporary · FAILED not accepted, permanent · BOUNCED recipient
 // refused · UNCERTAIN the server may have accepted it (never re-sent automatically) · AUTH authorization problem: stop.
@@ -26,11 +24,6 @@ export function classifySmtpError(e:unknown):SendResult{
  return {kind:'UNCERTAIN',code:'SMTP_UNKNOWN'};
 }
 
-export async function createSmtpTransport(env:Env):Promise<MailTransport>{
- if(!selfOutreachSendEnabled(env))throw Error('SEND_DISABLED');
- const cfg=smtpConfig(env);if(!cfg)throw Error('SMTP_NOT_CONFIGURED');
- return smtpTransportFrom(cfg,await import('nodemailer'));
-}
 type Nodemailer={createTransport:(o:Record<string,unknown>)=>{sendMail:(m:Record<string,unknown>)=>Promise<{messageId?:string;rejected?:unknown[];accepted?:unknown[]}>;close:()=>void}};
 export function smtpTransportFrom(cfg:SmtpConfig,nodemailer:Nodemailer|{default:Nodemailer}):MailTransport{
  const nm='createTransport' in nodemailer?nodemailer:nodemailer.default;

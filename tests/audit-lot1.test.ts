@@ -68,7 +68,8 @@ test('B7 — half-empty rules are dropped, real mistakes are refused with the cr
 });
 
 test('R2 — the manual draft ends with the right-to-object line of the automated messages, inside the asked length',()=>{
- const auto=/const OPT_OUT='([^']+)';/.exec(read('src/self-outreach/message.ts'))![1];
+ // Owner decision (5 Dec. 2026, migration 067): the automated messages are removed; their sentence is pinned here as it was.
+ const auto='Si vous ne souhaitez plus recevoir de message de ma part, répondez simplement STOP.';
  assert.equal(OPT_OUT_LINE.fr.vous,auto,'the same sentence as the automated messages');
  const base={name:'ACME',offer:'Nous aidons les équipes commerciales à choisir quels comptes contacter chaque semaine.',criteria:[{key:'icp',label:'Cible',weight:100}],evidence:[],signals:[],profile:null,publicContent:[],now:new Date('2026-11-11T10:00:00Z')};
  const plain=composeRuleBased({...base,locale:'fr'});

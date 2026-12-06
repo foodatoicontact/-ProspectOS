@@ -4,7 +4,7 @@
 // What the email says is what the database holds: new PENDING_REVIEW signals with their official source, never a
 // verdict, never a contact detail, never a person's data. Nothing is sent to someone who did not enable it.
 import {createHmac,timingSafeEqual} from 'node:crypto';
-import {smtpConfig,type Env} from '../self-outreach/config.ts';
+import {smtpConfig,type Env} from '../mail/config.ts';
 
 const on=(v:string|undefined)=>{const x=(v??'').trim().toLowerCase();return x==='true'||x==='1'};
 // The secret that signs unsubscribe links: at least 32 characters, or the feature is off.

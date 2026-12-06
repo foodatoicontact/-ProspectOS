@@ -7,8 +7,8 @@ import {createRateLimiter,clientKey} from '../../../src/demo-share/rate-limit';
 import {DemoViewSchema} from '../../../src/demo-share/view';
 import {renderDemoPage,renderDemoUnavailable} from '../../../src/demo-share/page';
 import {notifyFirstView} from '../../../src/demo-share/notify';
-import {smtpConfig} from '../../../src/self-outreach/config';
-import {smtpTransportFrom} from '../../../src/self-outreach/transport';
+import {smtpConfig} from '../../../src/mail/config';
+import {smtpTransportFrom} from '../../../src/mail/transport';
 import {SITE_URL} from '../../../src/domain/seo';
 // Public demo link (migration 042, src/demo-share): a read-only page of ONE project's companies, opened without an
 // account by whoever holds the link. The token is checked on the server by its SHA-256, with expiry and revocation; an

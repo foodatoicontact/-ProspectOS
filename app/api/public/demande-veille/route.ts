@@ -1,10 +1,10 @@
 import {randomUUID} from 'node:crypto';
 import {PROSPECT_REQUEST_TO,createThrottle,cleanLine} from '../../../../src/domain/prospect-request';
 import {parseWatchRequest} from '../../../../src/domain/watch-request';
-import {smtpConfig} from '../../../../src/self-outreach/config';
+import {smtpConfig} from '../../../../src/mail/config';
 import {createAdminClient} from '../../../../src/server/admin-client';
 import {hitForAddress} from '../../../../src/server/rate-limit';
-import {smtpTransportFrom} from '../../../../src/self-outreach/transport';
+import {smtpTransportFrom} from '../../../../src/mail/transport';
 import {sendPendingPush,COCKPIT_URL} from '../../../../src/cockpit/dispatch';
 
 // « Demander un devis » de veille dédiée (src/domain/watch-request.ts, owner decision 26 nov. 2026), replacing the mailto.

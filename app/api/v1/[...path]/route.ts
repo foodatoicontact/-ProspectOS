@@ -62,8 +62,6 @@ import {DEFAULT_CRITERIA,OUTREACH_STATUSES,validateCriteria,generateOutreach,sco
 import {STATUSES} from '../../../../src/domain/statuses';
 import {handleOutreachIntelligence,PUBLIC_CONTENT_COLUMNS} from '../../../../src/outreach/api';
 import {handleNextBestActions,nextBestActionEnabled} from '../../../../src/nba/api';
-import {handleSelfOutreach} from '../../../../src/self-outreach/api';
-import {selfOutreachEnabledForAny} from '../../../../src/self-outreach/config';
 import {composeRuleBased,withOptOut,withRegistrySource,registrySourceSentence} from '../../../../src/outreach/compose';
 import {latestBodaccDate} from '../../../../src/contact/contact-sheet';
 import {handleContactSheet} from '../../../../src/contact/contact-api';
@@ -217,7 +215,6 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  const morningDigestResponse=await handleMorningDigest(request,path,body,db,json,{env:process.env,userId:user.id});if(morningDigestResponse)return morningDigestResponse;
  // Demo links (src/demo-share/api.ts, migration 042): owner-only create / list / revoke, and the copy after sign-up.
  const demoShareResponse=await handleDemoShares(request,path,body,db,json);if(demoShareResponse)return demoShareResponse;
- const selfOutreachResponse=await handleSelfOutreach(request,path,body,db,json,{env:process.env,now:()=>new Date(),requireEntitlement:()=>requireActiveEntitlement(db,user.id)});if(selfOutreachResponse)return selfOutreachResponse;
  const checked=async(query:PromiseLike<any>)=>{const {data,error}=await query;if(error)throw Error('DATABASE_REQUEST_FAILED');return data};
  if(resource==='organizations'){
  if(request.method==='GET')return json(await checked(db.from('organizations').select('*')));
@@ -524,9 +521,6 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
   next_best_action_enabled:nextBestActionEnabled(process.env),
   // ZF org canary: the organization of the account's own membership (resolved above), never one the client sends.
   zero_friction_today_enabled:zeroFrictionTodayEnabledFor(process.env,membership?.organization_id??null),
-  // Self-Outreach: the flag AND one of the account's own organizations in SELF_OUTREACH_ORG_IDS. Not only the workspace
-  // chosen above (a team membership wins there): the routes and the database then check each project's organization.
-  self_outreach_enabled:selfOutreachEnabledForAny(process.env,memberships.map((m:any)=>m.organization_id)),
   // Veille dédiée (migration 043): the flag, and whether this account has a contract to follow (RLS: its own) — the
   // administrator's dashboard is shown from the INTERNAL entitlement above.
   dedicated_tracking:await dedicatedTrackingFor(db),

@@ -39,8 +39,6 @@ jobs:
       - run: npm run test:commercial-quotas-db
       - run: npm run test:stripe-billing-db
       - run: npm run test:public-records-db
-      - run: npm run test:self-outreach-db
-      - run: npm run test:outreach-booking-db
       - run: npm run test:bodacc-sales-db
       - run: npm run test:morning-digest-db
       - run: npm run test:demo-shares-db
@@ -72,3 +70,4 @@ jobs:
       - run: npm run test:phone-lookup-db
       - run: npm run test:no-contact-data-db
       - run: npm run test:whatsapp-mask-db
+      - run: npm run test:remove-email-prospecting-db

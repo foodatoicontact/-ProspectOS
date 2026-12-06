@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {digestEmail,digestSecret,morningDigestAvailable,parisDayStart,unsubscribeToken,unsubscribeUrl,verifyUnsubscribe,MAX_SIGNALS_IN_EMAIL,type DigestSignal} from '../src/digest/morning.ts';
 import {runMorningDigest} from '../src/digest/send.ts';
-import {MockTransport,smtpTransportFrom,type SendResult} from '../src/self-outreach/transport.ts';
+import {MockTransport,smtpTransportFrom,type SendResult} from '../src/mail/transport.ts';
 
 const read=(p:string)=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
 const SECRET='s'.repeat(40);

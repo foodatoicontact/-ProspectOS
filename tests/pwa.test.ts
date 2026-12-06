@@ -131,5 +131,6 @@ test('e-mails — one line in the veille opening e-mail; no other e-mail is adde
  const m=acceptanceEmails({label:'Veille',organization:'Org',trial_starts_on:'2026-12-01',version:1,sha256:'x',accepted_at:'2026-11-26',userEmail:'a@b.fr'},'https://prospectos.fr');
  assert.ok(m.client.text.includes(EMAIL_INSTALL_LINE));assert.ok(!m.admin.text.includes(EMAIL_INSTALL_LINE),'the administrator\'s copy does not need it');
  assert.match(EMAIL_INSTALL_LINE,/https:\/\/prospectos\.fr\/installer-application$/);
- for(const f of ['src/digest/morning.ts','src/self-outreach/worker.ts','src/demo-share/notify.ts'])assert.doesNotMatch(read(f),/EMAIL_INSTALL_LINE|installer-application/,f);
+ // Owner decision (5 Dec. 2026, migration 067): the prospecting worker is removed; the two remaining e-mail writers stay checked.
+ for(const f of ['src/digest/morning.ts','src/demo-share/notify.ts'])assert.doesNotMatch(read(f),/EMAIL_INSTALL_LINE|installer-application/,f);
 });

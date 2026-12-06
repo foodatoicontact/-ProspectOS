@@ -24,6 +24,13 @@ const DEDICATED_FRAGMENTS=[
  "dedicated:mode==='live'&&dedicatedAccess.client?()=>{setV2Nav(null);setView('dedicated');setFromList(false)}:null,dedicatedPending:dedicatedAccess.proposals+dedicatedAccess.statements,dedicatedAdmin:mode==='live'&&dedicatedAccess.enabled&&entitlementPlan==='INTERNAL'?()=>{setV2Nav(null);setView('dedicated-admin');setFromList(false)}:null,",
  "   :view==='dedicated'&&mode==='live'&&dedicatedAccess.client?<v2.DedicatedClient api={api} token={token}/>\n   :view==='dedicated-admin'&&mode==='live'&&dedicatedAccess.enabled&&entitlementPlan==='INTERNAL'?<v2.DedicatedAdmin api={api}/>\n",
 ];
+// Owner decision (5 Dec. 2026, migration 067): prospecting e-mail is removed, so app/page.tsx no longer carries the
+// Self-Outreach fragments above. The v2 account-menu fragment of the veille dédiée then closes the menu's props itself
+// (« …:null}} » instead of « …:null,selfOutreach:… »): the same fragment is first stripped with its leading comma
+// instead of its trailing one — both leave « onResetDemo:resetDemo}} », so every pin compares exactly the same baseline.
+const LAST=DEDICATED_FRAGMENTS[3];
+if(!LAST.startsWith('dedicated:')||!LAST.endsWith(':null,'))throw Error('the veille dédiée account-menu fragment moved');
+DEDICATED_FRAGMENTS.splice(3,0,','+LAST.slice(0,-1));
 // Programme partenaires (migration 052, owner request 25 nov. 2026) is set aside the same way: the flag and helper imports,
 // the field state, the optional code sent with the sign-up, and the « Code partenaire » field of the sign-up card — all
 // behind NEXT_PUBLIC_PARTNERS_ENABLED (off: the card and the sign-up call are exactly main's).

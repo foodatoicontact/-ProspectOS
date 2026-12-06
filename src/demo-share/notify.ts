@@ -1,4 +1,4 @@
-import type {MailTransport} from '../self-outreach/transport.ts';
+import type {MailTransport} from '../mail/transport.ts';
 // First real opening of a demo link: one plain-text email to the person who created it (their own sign-in address,
 // returned once by record_demo_share_view). Nothing about the visitor is sent — no address, no device: only that the
 // link was opened, for which project, and when. Without SMTP configuration nothing is sent; the link list in the

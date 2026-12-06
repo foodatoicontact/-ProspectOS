@@ -14,7 +14,7 @@ import type {Locale} from '../../../i18n/locale.ts';
 
 export type V2Signal={kind:'signal'|'conversation';type:string;place:string|null;age:string|null};
 export type V2ActionTone='contact'|'primary';
-export type V2Action={kind:PrimaryAction['kind'];label:string|null;tone:V2ActionTone|null;signalId:string|null};
+export type V2Action={kind:PrimaryAction['kind']|'IDENTIFY';label:string|null;tone:V2ActionTone|null;signalId:string|null};
 export type V2Card={
  id:string;prospectId:string;name:string;initial:string;section:TodaySection;status:UiStatus;
  signal:V2Signal|null;explanation:string;note:string|null;action:V2Action;
@@ -26,7 +26,28 @@ export type V2Card={
 };
 // watched: what the "en veille" chip counts (ZF1.1: WATCH with nothing to do + WAIT) — the cards that filter shows.
 // counts.document: accounts "à documenter" (v1.3.x, hidden.document) — a plain count, never a card nor a filter.
-export type V2Today={cards:V2Card[];watched:V2Card[];counts:{contact:number;verify:number;engage:number;watched:number;document:number};total:number};
+// identify (owner decision, 6 Dec. 2026): the companies not identified yet (no SIREN) — never listed one by one among the
+// cards, one folded block « N entreprises à identifier »; counts.identify is its size, never added to another count.
+export type V2Today={cards:V2Card[];watched:V2Card[];identify:V2Card[];counts:{contact:number;verify:number;engage:number;watched:number;document:number;identify:number};total:number};
+
+// Owner decision (6 Dec. 2026): the card of a company not identified yet — plain words, no jargon (tests/today-demo-fix.test.ts).
+export const IDENTIFY_TEXT:Record<Locale,{body:string;action:string;block:(n:number)=>string;open:string;title:string}>={
+ fr:{body:'On n’a pas encore identifié cette entreprise avec certitude. Confirmez-la en un clic pour débloquer le contact.',action:'Identifier l’entreprise',
+  block:n=>n===1?'1 entreprise à identifier':`${n} entreprises à identifier`,open:'Identifier',title:'Identifier l’entreprise'},
+ en:{body:'We have not identified this company with certainty yet. Confirm it in one click to unlock contact.',action:'Identify the company',
+  block:n=>n===1?'1 company to identify':`${n} companies to identify`,open:'Identify',title:'Identify the company'},
+};
+// A company is « to identify » when its record is known to have no SIREN (a row read before the SIREN was selected — no
+// siren key at all — keeps its card).
+export const toIdentify=(r:TodayRow)=>!!r.prospects&&'siren' in r.prospects&&!r.prospects.siren;
+// Owner rule (6 Dec. 2026): no type of event is ever shown without a verifiable source and a link to it — the https link
+// of the statement that carries the signal (an official notice: BODACC, SIRENE…; or the page it was read on).
+export function eventSourceUrl(r:TodayRow):string|null{
+ for(const s of r.explanation.why_now)for(const ref of s.refs){
+  if((ref.kind==='signal'||ref.kind==='public_content')&&ref.source_url){try{const u=new URL(ref.source_url);if(u.protocol==='https:'&&u.hostname.includes('.'))return u.href}catch{/* not a link */}}
+ }
+ return null;
+}
 
 const ACTION_KEY:Record<Exclude<PrimaryAction['kind'],'NONE'>,TKey>={PREPARE_MESSAGE:'today.action.prepare',OPEN_CONVERSATION:'today.action.conversation',
  VERIFY_SIGNAL:'today.action.verifySignal',VERIFY_INFORMATION:'today.action.completeInfo'};
@@ -43,6 +64,7 @@ export function sourceLabel(u:string|null):string|null{
 }
 
 function signalOf(r:TodayRow,locale:Locale):V2Signal|null{
+ if(!eventSourceUrl(r))return null;
  const age=ageText(r.signal_age_days,locale);
  const place=r.primary_detail?.place?placeName(r.primary_detail.place):null;
  if(r.primary_kind==='conversation')return {kind:'conversation',type:locale==='fr'?'Conversation publique':'Public conversation',place:null,age};
@@ -64,12 +86,13 @@ function noteOf(c:TodayCard,locale:Locale):string|null{
 export function v2CardOf(c:TodayCard,r:TodayRow,locale:Locale):V2Card{
  const profile=r.scores?.fit?.profile;
  const kind=c.primary.kind;
- const action:V2Action={kind,label:kind==='NONE'?null:translate(locale,ACTION_KEY[kind]),
-  tone:kind==='NONE'?null:kind==='PREPARE_MESSAGE'?'contact':'primary',signalId:c.primary.signalId??null};
+ const identify=toIdentify(r);
+ const action:V2Action=identify?{kind:'IDENTIFY',label:IDENTIFY_TEXT[locale].action,tone:'primary',signalId:null}
+  :{kind,label:kind==='NONE'?null:translate(locale,ACTION_KEY[kind]),tone:kind==='NONE'?null:kind==='PREPARE_MESSAGE'?'contact':'primary',signalId:c.primary.signalId??null};
  const src=c.proof?.url??null;
  return {
   id:c.id,prospectId:c.prospectId,name:c.name,initial:(c.name.trim()[0]??'?').toUpperCase(),section:c.section,status:statusForSection(c.section),
-  signal:signalOf(r,locale),explanation:c.whyCompany,note:noteOf(c,locale),action,
+  signal:signalOf(r,locale),explanation:identify?IDENTIFY_TEXT[locale].body:c.whyCompany,note:identify?null:noteOf(c,locale),action,
   level2:{source:src||c.proof?{label:sourceLabel(src)??(locale==='fr'?'source non liée':'no linked source'),url:safeUrl(src)}:null,proof:c.proof?.text??null,
    freshness:c.details.timing,place:c.details.place,favourable:c.details.favourable,missing:c.details.missing,
    favourableItems:c.details.favourable.map(label=>({label,basis:c.details.declared.includes(label)?'declared':c.details.verified===null?'legacy':c.details.verified.includes(label)?'verified':'estimated'})),
@@ -87,11 +110,16 @@ export function v2CardOf(c:TodayCard,r:TodayRow,locale:Locale):V2Card{
 export function todayV2(rows:TodayRow[],locale:Locale):V2Today{
  const m=buildTodayModel(rows);
  const byId=new Map(rows.map(r=>[r.id,r]));
- const cards=SECTION_ORDER.flatMap(s=>m.sections[s].map(c=>v2CardOf(c,byId.get(c.id)!,locale)));
+ const all=SECTION_ORDER.flatMap(s=>m.sections[s].map(c=>v2CardOf(c,byId.get(c.id)!,locale)));
+ // The companies to identify leave the list (one folded block); the cards « à contacter » always come first (SECTION_ORDER).
+ const identify=all.filter(c=>c.action.kind==='IDENTIFY');
+ const cards=all.filter(c=>c.action.kind!=='IDENTIFY');
  // WAIT never takes space in the default view (ZF1), but the "en veille" filter must show every company its chip counts:
  // the WATCH cards with nothing to do, then the PENDING WAIT rows in the engine's own ranking (same order as buildTodayModel).
  const waiting=rows.filter(r=>r.state==='PENDING'&&r.recommended_action==='WAIT')
-  .sort((a,b)=>b.opportunity_score-a.opportunity_score||a.prospect_id.localeCompare(b.prospect_id)).map(r=>v2CardOf(cardOf(r),r,locale));
+  .sort((a,b)=>b.opportunity_score-a.opportunity_score||a.prospect_id.localeCompare(b.prospect_id)).map(r=>v2CardOf(cardOf(r),r,locale))
+  .filter(c=>c.action.kind!=='IDENTIFY');
  const watched=[...cards.filter(c=>c.section==='watch'),...waiting];
- return {cards,watched,counts:{contact:m.sections.contact.length,verify:m.sections.verify.length,engage:m.sections.engage.length,watched:m.watched,document:m.hidden.document},total:m.total};
+ const n=(s:TodaySection)=>cards.filter(c=>c.section===s).length;
+ return {cards,watched,identify,counts:{contact:n('contact'),verify:n('verify'),engage:n('engage'),watched:watched.length,document:m.hidden.document,identify:identify.length},total:cards.length};
 }

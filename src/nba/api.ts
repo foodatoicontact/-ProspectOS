@@ -79,7 +79,7 @@ async function rpc(query:PromiseLike<any>){
 }
 // "Aujourd'hui" (ZF1) also reads the stored scores (the FIT profile: what supports, what is missing).
 const HOME_COLUMNS_EXTRA=',scores,computed_at';
-const QUEUE_COLUMNS='id,project_id,prospect_id,recommended_action,rule,state,opportunity_score,fit_score,fit_basis,intent_score,timing_score,freshness_score,evidence_quality_score,primary_kind,primary_signal_type,primary_evidence_status,signal_age_days,primary_detail,target,explanation,prepared_content,computed_at,expires_at,snoozed_until,human_action,outcome,prospects(name,city,website,status)';
+const QUEUE_COLUMNS='id,project_id,prospect_id,recommended_action,rule,state,opportunity_score,fit_score,fit_basis,intent_score,timing_score,freshness_score,evidence_quality_score,primary_kind,primary_signal_type,primary_evidence_status,signal_age_days,primary_detail,target,explanation,prepared_content,computed_at,expires_at,snoozed_until,human_action,outcome,prospects(name,city,website,status,siren)';
 
 // Everything the engine needs for the project's prospects, read as the member (RLS).
 async function loadProject(db:SupabaseClient,projectId:string){

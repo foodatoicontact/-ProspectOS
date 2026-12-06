@@ -443,7 +443,7 @@ export default function Home(){
    onBetaAnalytics:()=>{setV2Nav(null);setView('beta-analytics');setFromList(false);work(loadBetaAnalytics)},onSignOut:()=>work(logout),onResetDemo:resetDemo,dedicated:mode==='live'&&dedicatedAccess.client?()=>{setV2Nav(null);setView('dedicated');setFromList(false)}:null,dedicatedPending:dedicatedAccess.proposals+dedicatedAccess.statements,dedicatedAdmin:mode==='live'&&dedicatedAccess.enabled&&entitlementPlan==='INTERNAL'?()=>{setV2Nav(null);setView('dedicated-admin');setFromList(false)}:null}}
   screen={view==='today'&&mode==='live'&&zfOn&&project?<v2.TodayV2 key={`today-v2-${projectId}`} projectId={projectId} api={api} locale={locale} dirty={todayDirty} onCleaned={()=>setTodayDirty(false)} criteria={criteria}
    onOpenProspect={id=>{setSelected(id);setV2Record(id);setFromDiscovery(false);setFromList(false);setView('prospects')}} track={k=>zfSession.current?.emit(k)} onSearch={()=>v2Navigate('search')}
-   notice={notice} onDismissNotice={()=>setNotice('')} paywall={v2Paywall}/>
+   notice={notice} onDismissNotice={()=>setNotice('')} paywall={v2Paywall} onTarget={()=>v2Navigate('settings')}/>
    // UI-5A: Prospects 2.0 — the same list (visible: same search, filter, order), the same record, handlers and dialogs.
    :view==='prospects'&&!showQuickStart?<v2.ProspectsV2 locale={locale} busy={busy} visible={visible} total={all.length} criteria={criteria} statuses={STATUSES}
    query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} focusId={v2Focus}

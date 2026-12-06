@@ -22,7 +22,9 @@ export const PUBLIC_RECORDS_TEXT={
   busy:'Reading the registers…'},
 } as const;
 
-export function PublicRecordsControl({prospectId,api,locale,disabled,onBusyChange,onSaved}:{prospectId:string;api:Api;locale:Locale;disabled:boolean;onBusyChange:(active:boolean)=>void;onSaved:()=>Promise<void>}){
+// buttonLabel / hideHint: the « Identifier l'entreprise » panel of Today 2.0 (owner decision, 6 Dec. 2026) words the same
+// action for a person who only wants to confirm which company it is; nothing else changes.
+export function PublicRecordsControl({prospectId,api,locale,disabled,onBusyChange,onSaved,buttonLabel,hideHint}:{prospectId:string;api:Api;locale:Locale;disabled:boolean;onBusyChange:(active:boolean)=>void;onSaved:()=>Promise<void>;buttonLabel?:string;hideHint?:boolean}){
  const t=PUBLIC_RECORDS_TEXT[locale];
  const [busy,setBusy]=useState(false),[note,setNote]=useState(''),[error,setError]=useState(''),[candidates,setCandidates]=useState<Candidate[]|null>(null),[siren,setSiren]=useState('');
  async function run(chosen?:string){
@@ -39,8 +41,8 @@ export function PublicRecordsControl({prospectId,api,locale,disabled,onBusyChang
   finally{setBusy(false);onBusyChange(false)}
  }
  return <div className="public-records">
-  <div className="actions"><button disabled={busy||disabled} onClick={()=>run()}>{busy?t.busy:t.button}</button></div>
-  <p className="muted">{t.hint}</p>
+  <div className="actions"><button disabled={busy||disabled} onClick={()=>run()}>{busy?t.busy:buttonLabel??t.button}</button></div>
+  {!hideHint&&<p className="muted">{t.hint}</p>}
   {candidates&&<div className="public-records-choice" role="group" aria-label={t.choose}>
    <p>{t.choose}</p>
    {candidates.length===0&&<p className="muted">{t.none}</p>}

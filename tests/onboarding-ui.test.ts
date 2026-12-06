@@ -1,0 +1,22 @@
+// PR C, step C1 — « Votre cible » (src/ui/v2/onboarding/WatchSetup.tsx). Owner decision (6 Dec. 2026): the screen speaks
+// plainly — never the words ICP, NAF nor poids — it offers « C'est bon » and « Modifier », the two fallbacks (free phrase,
+// three questions) and lets the person choose among candidates (never chosen for them); it is mounted in the v2 shell.
+import test from 'node:test';
+import {strict as assert} from 'node:assert';
+import {readFileSync} from 'node:fs';
+const read=(p:string)=>readFileSync(new URL(p,import.meta.url),'utf8');
+const code=(s:string)=>s.split('\n').filter(l=>!l.trim().startsWith('//')).join('\n');
+test('the screen never shows ICP, NAF nor poids',()=>{
+ const src=code(read('../src/ui/v2/onboarding/WatchSetup.tsx'));
+ assert.doesNotMatch(src,/\b(ICP|NAF|APE)\b|poids|pond[ée]ration/i);
+});
+test('the screen: paste the site, choose a candidate, confirm or change, two fallbacks',()=>{
+ const src=read('../src/ui/v2/onboarding/WatchSetup.tsx');
+ for(const s of ['Collez l’adresse de votre site','Laquelle est votre entreprise ?','C’est bon','Modifier','Je vends … à … dans …','Trois questions','sur 30 jours',
+  'elles refusent la prospection','jamais une entreprise individuelle'])assert.ok(src.includes(s),s);
+ assert.match(src,/onboarding\/candidate/);assert.match(src,/watch-preview/);assert.match(src,/watch-profile/);
+});
+test('mounted in the v2 shell, in the « cible » view',()=>{
+ assert.match(read('../src/ui/v2/shell/AppShell.tsx'),/export \{WatchSetup\} from '\.\.\/onboarding\/WatchSetup\.tsx';/);
+ assert.match(read('../app/page.tsx'),/view==='icp'&&mode==='live'&&project&&<v2\.WatchSetup key=\{`watch-\$\{project\.id\}`\} projectId=\{project\.id\} token=\{token\}\/>/);
+});

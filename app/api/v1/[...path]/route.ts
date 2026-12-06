@@ -17,6 +17,8 @@ import {dedicatedTrackingEnabled} from '../../../../src/dedicated/flag';
 import {notifyAcceptance} from '../../../../src/dedicated/send';
 import {handleNotifications} from '../../../../src/notifications/api';
 import {handleLeads} from '../../../../src/leads/api';
+import {handleOnboarding} from '../../../../src/onboarding/api';
+import {onboardingDeps} from '../../../../src/onboarding/server';
 import {handlePartners} from '../../../../src/partners/api';
 import {handleCockpit} from '../../../../src/cockpit/api';
 import {stripeInvoiceReader} from '../../../../src/cockpit/clients';
@@ -147,6 +149,10 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  const leadsResponse=await handleLeads(request,path,db,json,{enabled:dedicatedTrackingEnabled(process.env)});
  if(leadsResponse&&request.method==='POST'&&leadsResponse.ok)await sendQueuedWebPush(createAdminClient());
  if(leadsResponse)return leadsResponse;
+ // Entrée d'un nouveau client (PR C, C1, src/onboarding/api.ts): the client's site → its trade → the companies proposed;
+ // the watch profile is protected by the database (migration 072: members of the project's organization only).
+ const onboardingResponse=await handleOnboarding(request,path,db,json,onboardingDeps());
+ if(onboardingResponse)return onboardingResponse;
  // Programme partenaires (migration 052, src/partners/api.ts): the partner space and the administrator's dashboard, behind
  // NEXT_PUBLIC_PARTNERS_ENABLED; the database checks the partner and the administrator.
  const partnersResponse=await handlePartners(request,path,db,json,{enabled:partnersEnabledIn(process.env),origin:appOrigin(request)});

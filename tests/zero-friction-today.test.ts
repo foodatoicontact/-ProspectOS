@@ -148,7 +148,14 @@ test('8 — advanced details keep every explanation statement and its provenance
 // ------------------------------------------------------------ 9 engine untouched
 test('9 — NBA v1.3 decisions unchanged: registry, content and core identical to a54539d; configuration and rules identical but for the v1.3.x NOT_ENOUGH split',()=>{
  const at=(f:string,rev?:string)=>execSync(rev?`git show ${rev}:${f}`:`cat ${f}`,{cwd:new URL('..',import.meta.url),encoding:'utf8'});
- for(const f of ['src/nba/registry.ts','src/geo/model.ts','src/domain/core.ts'])assert.equal(at(f),at(f,'a54539d'),f);
+ for(const f of ['src/geo/model.ts','src/domain/core.ts'])assert.equal(at(f),at(f,'a54539d'),f);
+ // Owner decision (6 Dec. 2026, labels « Transfert de siège » / « Reprise de fonds »): the registry gains exactly two
+ // entries for official BODACC notices, with the weight, decay and affinity of the entries they fell into before
+ // (tests/bodacc-labels.test.ts proves no classification changes but the name). Remove exactly those and the file is
+ // a54539d's, byte for byte.
+ const unlabelled=(t:string)=>t.replace("'NEW_EXECUTIVE','TRANSFERT_SIEGE','REPRISE_FONDS','NEW_LOCATION',","'NEW_EXECUTIVE','NEW_LOCATION',")
+  .replace(/ \/\/ Owner decision \(6 Dec\. 2026\): an official BODACC notice[\s\S]*?label:\{fr:'Reprise de fonds',en:'Business takeover'\}\},\n/,'');
+ assert.equal(unlabelled(at('src/nba/registry.ts')),at('src/nba/registry.ts','a54539d'),'src/nba/registry.ts');
  // NBA date fix (docs/NEXT_BEST_ACTION.md): the only change to content.ts is that a source's stored date is also given
  // spelled as the draft writes it ("6 octobre" next to "2026-10-06"), so a source dated the 1st–9th of a month is no
  // longer refused by the fact guard. Undo exactly that and the file is a54539d's, byte for byte.

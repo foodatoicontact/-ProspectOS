@@ -64,7 +64,9 @@ const LABELLED:Array<[NumberLabel,RegExp]>=[
 ];
 const VAT=/\b(?:tva|vat)\b[^\n]{0,50}?\bFR[ . ]?([0-9]{2})[ . ]?([0-9](?:[ . ]?[0-9]){8})(?![0-9])/gi;
 const lastIndex=(re:RegExp,s:string)=>{let i=-1;re.lastIndex=0;for(const m of s.matchAll(re))i=m.index!;return i};
-const lineOf=(text:string,at:number)=>{const a=text.lastIndexOf('\n',at)+1,b=text.indexOf('\n',at);return text.slice(a,b<0?undefined:b).slice(0,500)};
+// The excerpt kept as the source: the label and the number exactly as the page writes them, nothing else — never the
+// rest of the line, which often names a person (the publisher, the director of publication). Owner rule, 6 Dec. 2026.
+const excerptOf=(label:NumberLabel,number:string)=>`${label} ${number.replace(/[\s\u00a0\u202f]+/g,' ').trim()}`.slice(0,40);
 export function inProviderBlock(text:string,at:number):boolean{
  const before=text.slice(Math.max(0,at-CONTEXT),at);
  return lastIndex(PROVIDER,before)>lastIndex(PUBLISHER,before);
@@ -73,20 +75,20 @@ export function inProviderBlock(text:string,at:number):boolean{
 // Every labelled registry number of a page's text: kept (valid, the publisher's) or rejected (with its reason).
 export function registryNumbers(text:string):{found:FoundNumber[];rejected:Rejected[]}{
  const found:FoundNumber[]=[],rejected:Rejected[]=[];
- const take=(label:NumberLabel,siren:string|null,at:number)=>{
+ const take=(label:NumberLabel,siren:string|null,at:number,number:string)=>{
   if(!siren||!validSiren(siren)){rejected.push({label,reason:'INVALID_KEY',siren:null});return}
   if(HOSTING_SIRENS[siren]){rejected.push({label,reason:'HOSTING_SIREN',siren});return}
   if(inProviderBlock(text,at)){rejected.push({label,reason:'PROVIDER_BLOCK',siren});return}
-  found.push({siren,label,excerpt:lineOf(text,at)});
+  found.push({siren,label,excerpt:excerptOf(label,number)});
  };
  for(const [label,re] of LABELLED)for(const m of text.matchAll(re)){
   const d=m[1].replace(/\D/g,'');
   const siren=d.length===14?(validSiret(d)?d.slice(0,9):null):d.length===9?d:null;
-  take(label,label==='SIRET'&&d.length!==14?null:siren,m.index!);
+  take(label,label==='SIRET'&&d.length!==14?null:siren,m.index!,m[1]);
  }
  for(const m of text.matchAll(VAT)){
   const key=Number(m[1]),siren=m[2].replace(/\D/g,'');
-  take('TVA',validSiren(siren)&&vatKey(siren)===key?siren:null,m.index!);
+  take('TVA',validSiren(siren)&&vatKey(siren)===key?siren:null,m.index!,m[0].slice(m[0].search(/FR[ . ]?[0-9]{2}[ . ]?[0-9]/i)));
  }
  return {found,rejected};
 }

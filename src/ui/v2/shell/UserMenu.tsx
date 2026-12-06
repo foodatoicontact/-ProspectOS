@@ -9,7 +9,7 @@ import type {Locale} from '../../../i18n/locale.ts';
 import {clearAllDrafts} from '../../../icp-import/client.ts';
 
 export type UserMenuProps={
- mode:'live'|'demo';email:string;internal:boolean;busy:boolean;locale:Locale;onLocale:(l:Locale)=>void;
+ mode:'live'|'demo';email:string;displayName?:string|null;internal:boolean;busy:boolean;locale:Locale;onLocale:(l:Locale)=>void;
  onAccount:()=>void;onTeam:()=>void;onOfferTarget:()=>void;onSources:()=>void;onPrivacy:()=>void;
  onBetaAnalytics:()=>void;onSignOut:()=>void;onResetDemo:()=>void;
  // Veille dédiée (migration 043): the client's follow-up space / the administrator's dashboard. Absent or null = no entry.

@@ -99,8 +99,8 @@ test('flag ON — same screens, banners and dialogs; no sidebar, topbar, marketi
  // The ICP import (docs/ICP_IMPORT.md) is the only element the v2 shell adds to the shared workspace, on « Offre et cible ».
  // Owner decision (6 Dec. 2026, PR C step C1): « Votre cible » (src/ui/v2/onboarding/WatchSetup.tsx) comes first on the same
  // view, before the ICP import — the client's site → its trade → the companies proposed. Nothing else is added.
- // Owner decision (6 Dec. 2026, after the Today fix): « Votre cible » also offers the morning recap.
- assert.match(v2,/<div className=\{contentClass\}>\{banners\}(?:\{view==='icp'&&mode==='live'&&project&&<v2\.WatchSetup key=\{`watch-\$\{project\.id\}`\} projectId=\{project\.id\} token=\{token\}\/>\}\{view==='icp'&&mode==='live'&&project&&<v2\.MorningDigestToggle api=\{api\} locale=\{locale\}\/>\}\{view==='icp'&&mode==='live'&&project&&<v2\.IcpImport [\s\S]*?\/>\})?\{workspace\}<\/div><\/Shell>\{overlays\}/);
+ // Owner decision (6 Dec. 2026, after the Today fix): « Votre cible » also offers the morning recap and the display name.
+ assert.match(v2,/<div className=\{contentClass\}>\{banners\}(?:\{view==='icp'&&mode==='live'&&project&&<v2\.WatchSetup key=\{`watch-\$\{project\.id\}`\} projectId=\{project\.id\} token=\{token\}\/>\}\{view==='icp'&&mode==='live'&&project&&<v2\.MorningDigestToggle api=\{api\} locale=\{locale\}\/>\}\{view==='icp'&&mode==='live'&&project&&auth&&<v2\.DisplayNameField [\s\S]*?\/>\}\{view==='icp'&&mode==='live'&&project&&<v2\.IcpImport [\s\S]*?\/>\})?\{workspace\}<\/div><\/Shell>\{overlays\}/);
  assert.match(v2,/internal:entitlementPlan==='INTERNAL'/);
  assert.match(v2,/onSignOut:\(\)=>work\(logout\)/);
  assert.match(v2,/onSelect:selectProject/);

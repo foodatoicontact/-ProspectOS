@@ -90,9 +90,8 @@ try {
     await co('700000001'); await co('700000002');
     assert.equal((await preview([], ['75020'])).events.TRANSFERT.contactable, 1);
     await refused(() => preview([], ['7502']), /watch_preview_invalid/, 'a malformed postal code');
-    const old = (await as(A, `select public.watch_preview($1,$2,$3,$4,$5,30) r`, [project, ['56.10'], ['75'], [], ['TRANSFERT']])).rows[0].r;
-    assert.equal(old.events.TRANSFERT.contactable, 2, 'the 6-argument relay of 072 still answers');
-    await refused(() => as(undefined, `select public.watch_preview($1,$2,$3,$4,$5,30) r`, [project, ['56.10'], ['75'], [], ['TRANSFERT']]), /permission denied/i, 'anon used the relay');
+    // Owner decision (6 Dec. 2026): the 6-argument relay of 073 is dropped by 074 once the new code is live — checked in
+    // tests/watch-preview-relay-db.mjs (with and without 074).
     await refused(() => preview([], Array.from({ length: 61 }, (_, i) => String(75001 + i))), /watch_preview_invalid/, '61 postal codes');
   });
   await check('the backfill bookkeeping is for the server only', async () => {

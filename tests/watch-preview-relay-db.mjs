@@ -1,0 +1,62 @@
+// Migration 074 — the 6-argument watch_preview relay kept by 073 for the code deployed before its merge is dropped
+// (owner decision, 6 Dec. 2026); the 7-argument function is unchanged and still answers, for members only.
+// WITHOUT_074=1 runs the checks without the migration: they must fail.
+import { strict as assert } from 'node:assert';
+import { readFile, readdir } from 'node:fs/promises';
+import { PGlite } from '@electric-sql/pglite';
+
+const db = new PGlite();
+const sql = (t, p = []) => db.query(t, p);
+async function as(user, text, params = []) {
+  await sql('reset role');
+  await sql("select set_config('request.jwt.claim.sub', $1, false)", [user ?? '']);
+  await sql(`set role ${user === undefined ? 'anon' : user === 'service' ? 'service_role' : 'authenticated'}`);
+  try { return await sql(text, params); } finally { await sql('reset role'); }
+}
+const results = [];
+const check = async (n, f) => { try { await f(); results.push([n, 'PASS', '']); } catch (e) { results.push([n, 'FAIL', String(e?.message ?? e).split('\n')[0].slice(0, 300)]); } };
+async function refused(op, pattern, what) {
+  let msg = null; try { await op(); } catch (e) { msg = String(e.message); }
+  if (msg === null) throw Error(`BYPASS: ${what}`);
+  if (!pattern.test(msg)) throw Error(`refused for the wrong reason (${msg})`);
+}
+const A = '00000000-0000-4000-8000-000000000001';
+const KEY = k => k.repeat(64).slice(0, 64);
+
+try {
+  await db.exec(`create role anon nologin;create role authenticated nologin;create role service_role nologin bypassrls;create schema auth;
+    create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb not null default '{}'::jsonb);
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+    grant usage on schema auth,public to anon,authenticated,service_role;grant execute on function auth.uid() to anon,authenticated,service_role;`);
+  await db.exec(await readFile(new URL('../db/schema.sql', import.meta.url), 'utf8'));
+  const files = (await readdir(new URL('../db/migrations/', import.meta.url))).filter(f => f.endsWith('.sql')).sort()
+    .filter(f => !(process.env.WITHOUT_074 && f.startsWith('074_')));
+  for (const f of files) await db.exec(await readFile(new URL(`../db/migrations/${f}`, import.meta.url), 'utf8'));
+
+  await sql(`insert into auth.users(id,email,email_confirmed_at) values($1,'a@exemple.test',now())`, [A]);
+  await sql(`insert into public.account_entitlements(user_id,plan,status,starts_at,expires_at,updated_at) values($1,'BETA','ACTIVE',now()-interval '1 day',now()+interval '30 days',now())`, [A]);
+  const org = (await as(A, `select public.create_organization('A') id`)).rows[0].id;
+  const project = (await sql(`insert into public.projects(organization_id,name) values($1,'Projet A') returning id`, [org])).rows[0].id;
+  const sigs = async () => (await sql(`select p.oid::regprocedure::text s from pg_proc p where p.proname='watch_preview' order by 1`)).rows.map(r => r.s);
+
+  await check('only the 7-argument watch_preview remains', async () => {
+    assert.deepEqual(await sigs(), ['watch_preview(uuid,text[],text[],text[],text[],text[],integer)']);
+  });
+  await check('the 6-argument call is refused, the 7-argument one answers for a member', async () => {
+    await refused(() => as(A, `select public.watch_preview($1,$2,$3,$4,$5,30) r`, [project, ['56.10'], ['77'], [], ['TRANSFERT']]), /does not exist/i, 'the relay still answers');
+    const r = (await as(A, `select public.watch_preview($1,$2,$3,$4,$5,$6,30) r`, [project, ['56.10'], ['77'], [], [], ['TRANSFERT']])).rows[0].r;
+    assert.deepEqual(r, { days: 30, events: {} });
+    await refused(() => as(undefined, `select public.watch_preview($1,$2,$3,$4,$5,$6,30) r`, [project, ['56.10'], ['77'], [], [], ['TRANSFERT']]), /permission denied/i, 'anon');
+  });
+  await check('the code calls the 7-argument function only', async () => {
+    const api = await readFile(new URL('../src/onboarding/api.ts', import.meta.url), 'utf8');
+    assert.match(api, /db\.rpc\('watch_preview',\{p_project:b,p_naf:naf,p_departments:p\.data\.departments,p_communes:p\.data\.communes,p_postal_codes:p\.data\.postal_codes,p_events:p\.data\.events,p_days:30\}\)/);
+    assert.equal((api.match(/rpc\('watch_preview'/g) ?? []).length, 1);
+  });
+} catch (e) {
+  results.push(['SETUP', 'FAIL', String(e?.message ?? e).split('\n')[0].slice(0, 300)]);
+}
+for (const [n, s, m] of results) console.log(`${s} ${n}${m ? ' — ' + m : ''}`);
+const failed = results.filter(r => r[1] === 'FAIL').length;
+console.log(`\n${results.length - failed}/${results.length} passed`);
+process.exit(failed ? 1 : 0);

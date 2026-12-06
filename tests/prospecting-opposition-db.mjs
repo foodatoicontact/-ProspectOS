@@ -128,8 +128,11 @@ try {
     const shown = page.prospects.map(p => p.name);
     assert.ok(!shown.includes('OPPOSEE SAS') && shown.includes('OUVERTE SAS'), `shown: ${shown}`);
     const copy = (await as(B, `select public.claim_demo_share($1) c`, [t])).rows[0].c;
-    const copied = (await as(B, `select name from public.prospects where project_id=$1`, [copy.project_id])).rows.map(r => r.name);
-    assert.ok(!copied.includes('OPPOSEE SAS') && copied.includes('OUVERTE SAS'), `copied: ${copied}`);
+    // Owner decision (6 Dec. 2026, migration 068): the copy carries the SIREN and the exclusion of each record — the
+    // opposed record is copied STILL MARKED (contact off), never as an open prospect.
+    const copied = (await as(B, `select name,registry_opposition_at is not null f from public.prospects where project_id=$1`, [copy.project_id])).rows;
+    assert.ok(copied.some(r => r.name === 'OUVERTE SAS' && !r.f), `copied: ${JSON.stringify(copied)}`);
+    assert.ok(copied.filter(r => r.name === 'OPPOSEE SAS').every(r => r.f), `an opposed record copied unmarked: ${JSON.stringify(copied)}`);
   });
 
   await check('CLEARING: the cache says open again → the record with that SIREN is cleared and monitoring resumes', async () => {

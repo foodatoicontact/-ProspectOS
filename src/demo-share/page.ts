@@ -77,7 +77,7 @@ export function renderDemoPage(view:DemoView,o:{token:string;nonce:string;author
 <div class="eyebrow">Démo en lecture seule</div><h1>${esc(view.project.name)}</h1>
 ${view.target?`<p class="target"><span class="k">Cible</span>${esc(view.target)}</p>`:''}
 <div class="kpis">${kpis}</div></header>
-<main>${n?list:'<p class="empty">Cette démo ne contient pas encore d’entreprise.</p>'}
+<main>${n?list:'<p class="empty">Cette démo ne contient pas encore d’entreprise.</p>'}${view.excluded_opposed?`<p class="empty" data-testid="demo-excluded">${view.excluded_opposed} ${view.excluded_opposed>1?'entreprises écartées':'entreprise écartée'} (inscrite${view.excluded_opposed>1?'s':''} contre la prospection)</p>`:''}
 <p class="note">Chaque ligne vient d’une source publique officielle, avec son lien. Aucun numéro de téléphone ni e-mail n’est fourni : ProspectOS n’en invente pas. Les accroches sont des propositions à vérifier avant tout contact.</p></main></div>
 <div class="cta"><a id="keep" href="/#inscription">Créer mon compte et garder ces résultats</a><small>Les entreprises ci-dessus seront copiées dans votre compte.</small></div>
 <script nonce="${esc(o.nonce)}">document.getElementById('keep').addEventListener('click',function(){try{localStorage.setItem('prospectos-demo-claim-v1',JSON.stringify({token:${JSON.stringify(o.token)},savedAt:Date.now()}))}catch(e){}});</script>

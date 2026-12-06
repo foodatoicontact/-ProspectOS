@@ -16,6 +16,8 @@ const Prospect=z.object({name:z.string(),city:z.string().nullable().optional(),s
 export const DemoViewSchema=z.object({
  project:z.object({name:z.string()}),target:z.string().nullable().optional(),expires_at:z.string().optional(),
  prospects:z.array(Prospect).default([]),
+ // Migration 068: how many companies of the project were left out because they refused prospecting — a count, never a name.
+ excluded_opposed:z.number().int().min(0).default(0),
 });
 export type DemoView=z.infer<typeof DemoViewSchema>;
 export type DemoCompany={name:string;city:string|null;department:string|null;activity:string|null;signalType:string|null;signalLabel:string|null;

@@ -72,3 +72,4 @@ jobs:
       - run: npm run test:no-contact-data-db
       - run: npm run test:whatsapp-mask-db
       - run: npm run test:remove-email-prospecting-db
+      - run: npm run test:registry-exclusion-db

@@ -82,8 +82,9 @@ try {
   const profile = (org, project) => [project, org, 'SITE', '989875547', 'v1-2026-12-06', 'securite-incendie',
     JSON.stringify([{ key: 'restaurants', naf: ['56.10', '56.30'] }]), JSON.stringify({ departments: ['77'], radius_km: 30 }), ['TRANSFERT', 'ETABLISSEMENT', 'REPRISE']];
   const insert = `insert into public.watch_profiles(project_id,organization_id,source,client_siren,table_version,trade_key,targets,zone,events) values($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9)`;
-  const preview = (u, project, naf, deps, communes, events) =>
-    as(u, `select public.watch_preview($1,$2,$3,$4,$5,30) r`, [project, naf, deps, communes, events]).then(r => r.rows[0].r);
+  // 073 added the postal codes of the arrondissements (Paris, Lyon, Marseille) and the domiciliation count per event.
+  const preview = (u, project, naf, deps, communes, events, postal = []) =>
+    as(u, `select public.watch_preview($1,$2,$3,$4,$5,$6,30) r`, [project, naf, deps, communes, postal, events]).then(r => r.rows[0].r);
 
   await check('a member of the owning organization writes, reads, changes and deletes the profile', async () => {
     await as(A, insert, profile(orgA, pA));
@@ -108,16 +109,16 @@ try {
   });
   await check('watch_preview: rule 068, zone by department or commune, counts only', async () => {
     const r = await preview(A, pA, ['56.10', '56.30'], ['77'], ['93|noisy le grand'], ['TRANSFERT']);
-    assert.deepEqual(r.events, { TRANSFERT: { contactable: 2, opposed_hidden: 1 } });
+    assert.deepEqual(r.events, { TRANSFERT: { contactable: 2, opposed_hidden: 1, domiciliation: 0 } });
     assert.ok(!JSON.stringify(r).match(/\d{9}|Société/), 'a SIREN or a name left the database');
   });
   await check('watch_preview: the absorbed company is never a lead, an ambiguous merger is left out', async () => {
     const r = await preview(A, pA, ['47'], ['77'], [], ['FUSION']);
-    assert.deepEqual(r.events, { FUSION: { contactable: 1, opposed_hidden: 0 } });
+    assert.deepEqual(r.events, { FUSION: { contactable: 1, opposed_hidden: 0, domiciliation: 0 } });
   });
   await check('watch_preview: the buyer and the selling company, never a natural person', async () => {
     const r = await preview(A, pA, ['56.10'], ['77'], [], ['REPRISE', 'CEDANT']);
-    assert.deepEqual(r.events, { REPRISE: { contactable: 1, opposed_hidden: 0 }, CEDANT: { contactable: 1, opposed_hidden: 0 } });
+    assert.deepEqual(r.events, { REPRISE: { contactable: 1, opposed_hidden: 0, domiciliation: 0 }, CEDANT: { contactable: 1, opposed_hidden: 0, domiciliation: 0 } });
   });
   await check('watch_preview: refused outside the project\'s organization, anonymous, or with a bad request', async () => {
     await refused(() => preview(B, pA, ['56.10'], ['77'], [], ['TRANSFERT']), /Project access required/, 'B previewed A\'s project');

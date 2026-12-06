@@ -83,5 +83,21 @@ test('zone: communes within 30 km of an establishment, folded as the database fo
  assert.equal(foldCommune('Crèvecœur-en-Brie'),'crevec ur en brie');
  const z=communesWithin([{nom:'Meaux',codeDepartement:'77',centre:{coordinates:[2.8877,48.9601]}},{nom:'Provins',codeDepartement:'77',centre:{coordinates:[3.2995,48.5594]}},
   {nom:'Noisy-le-Grand',codeDepartement:'93',centre:{coordinates:[2.5532,48.8366]}}],[{lat:48.9247,lon:2.7203}]);
- assert.deepEqual(z,['77|meaux','93|noisy le grand']);
+ assert.deepEqual(z,{communes:['77|meaux','93|noisy le grand'],postal_codes:[]});
+});
+test('C1-bis: Paris, Lyon and Marseille by arrondissement — only those within 30 km, by postal code (guard)',()=>{
+ const centre=[{lat:48.9247,lon:2.7203}];
+ const paris={nom:'Paris',code:'75056',codeDepartement:'75',centre:{coordinates:[2.347,48.8589] as [number,number]}};
+ const arr=[{nom:'Paris 20e Arrondissement',code:'75120',codeDepartement:'75',codesPostaux:['75020'],centre:{coordinates:[2.4011,48.8637] as [number,number]}},
+  {nom:'Paris 16e Arrondissement',code:'75116',codeDepartement:'75',codesPostaux:['75016','75116'],centre:{coordinates:[2.2620,48.8604] as [number,number]}}];
+ const z=communesWithin([paris],centre,30,arr);
+ assert.deepEqual(z,{communes:[],postal_codes:['75020']},'Paris as a whole is never taken; the 16e is beyond 30 km');
+ assert.deepEqual(communesWithin([{nom:'Lyon',codeDepartement:'69',centre:{coordinates:[4.835,45.758]}}],[{lat:45.76,lon:4.84}],30,[]).communes,[]);
+});
+test('C1-bis: a trade that is not recognised gives no proposal (Protec Minéral: 81.29B, one word « nettoyage »)',()=>{
+ assert.equal(decideTrade('81.29B','protec mineral nettoyage et traitement des mineraux').kind,'UNKNOWN');
+ // One word counts when the register code says the same trade.
+ const v=decideTrade('81.21Z','nettoyage de bureaux');assert.equal(v.kind,'AGREED');
+ // Two words of the dictionary, no code: proposed, to be confirmed.
+ assert.equal(decideTrade(null,'nettoyage et entretien de locaux').kind,'CONFIRM');
 });

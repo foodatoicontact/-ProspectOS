@@ -8,11 +8,11 @@ import {useEffect,useState} from 'react';
 
 type Target={key:string;label:string;priority?:number;by_default:boolean};
 type Ev={key:string;label:string;why:string};
-type Zone={departments:string[];communes:string[];radius_km:number;centre_label:string|null;label?:string};
+type Zone={departments:string[];communes:string[];postal_codes?:string[];radius_km:number;centre_label:string|null;label?:string};
 type Proposal={trade_key:string;label:string;status:'VALIDE'|'A_VALIDER';sentence?:string;targets:Target[];events:Ev[];zone?:Zone};
 type Client={siren:string;name:string;city:string|null;department:string|null}|null;
 type Candidate={siren:string;name:string;city:string|null;department:string|null};
-type Counts={days:number;events:Record<string,{contactable:number;opposed_hidden:number}>};
+type Counts={days:number;events:Record<string,{contactable:number;opposed_hidden:number;first?:number;second?:number;domiciliation?:number}>};
 type Answer={outcome:string;reason?:string;client?:Client;trade?:{decision:string};proposals?:Proposal[];candidates?:Candidate[]};
 
 const CSS=`
@@ -56,18 +56,19 @@ export function WatchSetup({projectId,token,website}:{projectId:string;token:str
  const run=async(f:()=>Promise<void>)=>{setBusy(true);setError(null);try{await f()}catch(e){setError((e as Error).message)}finally{setBusy(false)}};
  const choose=(p:Proposal)=>{setPick(p);setTargets(p.targets.filter(t=>t.by_default).map(t=>t.key));setEvents(p.events.map(e=>e.key));setSaved(false)};
  const receive=(a:Answer,src:typeof source)=>{setAnswer(a);setSource(src);setCounts(null);const ps=a.proposals??[];if(ps.length===1)choose(ps[0]!);else setPick(null)};
- const zone=():Zone=>pick?.zone??{departments:dep?[dep]:[],communes:[],radius_km:0,centre_label:null};
+ const zone=():Zone=>{const z=pick?.zone;return z&&(z.departments.length||z.communes.length||z.postal_codes?.length)?z:{departments:dep?[dep]:[],communes:[],postal_codes:[],radius_km:0,centre_label:null}};
+ const hasZone=(z:Zone)=>z.departments.length+z.communes.length+(z.postal_codes?.length??0)>0;
  useEffect(()=>{
-  if(!pick||!targets.length||!events.length)return;const z=zone();if(!z.departments.length&&!z.communes.length)return;
+  if(!pick||!targets.length||!events.length)return;const z=zone();if(!hasZone(z))return;
   let live=true;
-  call(`projects/${projectId}/watch-preview`,{method:'POST',body:JSON.stringify({trade_key:pick.trade_key,targets,departments:z.departments,communes:z.communes,events})})
+  call(`projects/${projectId}/watch-preview`,{method:'POST',body:JSON.stringify({trade_key:pick.trade_key,targets,departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events})})
    .then(d=>{if(live)setCounts(d as Counts)}).catch(()=>{if(live)setCounts(null)});
   return ()=>{live=false};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[pick,targets.join(),events.join(),dep]);
  const save=()=>run(async()=>{const z=zone();
   await call(`projects/${projectId}/watch-profile`,{method:'PUT',body:JSON.stringify({source,client_siren:answer?.client?.siren??null,trade_key:pick!.trade_key,targets,
-   departments:z.departments,communes:z.communes,events,radius_km:z.radius_km,centre_label:z.centre_label})});setSaved(true);setEditing(false)});
+   departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events,radius_km:z.radius_km,centre_label:z.centre_label})});setSaved(true);setEditing(false)});
  const toggle=(list:string[],set:(v:string[])=>void,k:string)=>set(list.includes(k)?list.filter(x=>x!==k):[...list,k]);
  const ordered=pick?pick.events.filter(e=>events.includes(e.key)):[];
 
@@ -103,13 +104,15 @@ export function WatchSetup({projectId,token,website}:{projectId:string;token:str
   {pick&&<div className="card">
    {pick.sentence&&!editing&&<p className="sentence">{answer?.client&&<>Nous avons retrouvé <b>{answer.client.name}</b>. </>}{pick.sentence}</p>}
    {pick.status==='A_VALIDER'&&<p className="note">Ce métier est nouveau dans nos propositions : dites-nous si elles vous conviennent.</p>}
-   {(!pick.zone||(!pick.zone.departments.length&&!pick.zone.communes.length))&&<div className="row"><label>Votre département<input inputMode="numeric" maxLength={3} value={dep} onChange={e=>setDep(e.target.value.toUpperCase())} placeholder="69"/></label></div>}
+   {(!pick.zone||!hasZone(pick.zone))&&<div className="row"><label>Votre département<input inputMode="numeric" maxLength={3} value={dep} onChange={e=>setDep(e.target.value.toUpperCase())} placeholder="69"/></label></div>}
    <ul>{ordered.map(e=>{const c=counts?.events[e.key];return <li key={e.key}><span><span className="count">{c?c.contactable:'…'}</span> {c&&c.contactable>1?'entreprises':'entreprise'} sur 30 jours · {e.label}</span>
+    {c&&c.second!=null&&c.second>0&&<span className="note">dont {c.first} parmi les entreprises que vous visez en premier, puis {c.second} parmi les suivantes</span>}
+    {c&&!!c.domiciliation&&<span className="note">{c.domiciliation} {c.domiciliation>1?'s’installent':'s’installe'} probablement dans une domiciliation : {c.domiciliation>1?'elles passent':'elle passe'} après les autres.</span>}
     <span className="why">{e.why}</span>{c&&c.opposed_hidden>0&&<span className="note">{c.opposed_hidden} autres écartées : elles refusent la prospection.</span>}</li>})}</ul>
    <p className="note">Nous ne vous proposons que des sociétés actives qui acceptent d’être contactées, jamais une entreprise individuelle.</p>
-   {editing&&<><h3>Les entreprises proposées</h3>{pick.targets.map(t=><label className="check" key={t.key}><input type="checkbox" checked={targets.includes(t.key)} onChange={()=>toggle(targets,setTargets,t.key)}/>{t.label}{!t.by_default&&<span className="tag">en option</span>}</label>)}
+   {editing&&<><h3>Les entreprises proposées</h3>{[...pick.targets].sort((a,b)=>(a.priority??1)-(b.priority??1)).map(t=><label className="check" key={t.key}><input type="checkbox" checked={targets.includes(t.key)} onChange={()=>toggle(targets,setTargets,t.key)}/>{t.label}{t.priority===2&&t.by_default&&<span className="tag">ensuite</span>}{!t.by_default&&<span className="tag">en option</span>}</label>)}
     <h3>Ce qui vient de leur arriver</h3>{pick.events.map(e=><label className="check" key={e.key}><input type="checkbox" checked={events.includes(e.key)} onChange={()=>toggle(events,setEvents,e.key)}/>{e.label}</label>)}</>}
-   <div className="row"><button className="primary" disabled={busy||!targets.length||!events.length||(!zone().departments.length&&!zone().communes.length)} onClick={save}>{saved?'Enregistré':'C’est bon'}</button>
+   <div className="row"><button className="primary" disabled={busy||!targets.length||!events.length||!hasZone(zone())} onClick={save}>{saved?'Enregistré':'C’est bon'}</button>
     <button onClick={()=>setEditing(!editing)}>{editing?'Fermer':'Modifier'}</button></div>
   </div>}
  </section>;

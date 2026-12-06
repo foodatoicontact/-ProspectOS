@@ -16,6 +16,9 @@ import {ingestFile,ingestText,IngestError,INGEST_MESSAGES,sniff,type Ingested} f
 import {structureIcp,StructureIcpError,ICP_MAX_TOKENS,type IcpUsage} from '../src/server/ai.ts';
 import {missingQuestions} from '../src/domain/icp/missing.ts';
 import {countByCategory,isPartialSource} from '../src/domain/icp/normalize.ts';
+import {refuseProduction} from './refuse-production.mjs';
+// Never against the production database (owner rule, 6 Dec. 2026): refused before anything runs.
+try{refuseProduction('Smoke test ICP')}catch(e){console.error((e as Error).message);process.exit(1)}
 // The operator allow-list (ProspectOS's own organizations), read from SELF_OUTREACH_ORG_IDS as before.
 const selfOutreachOrganizations=(env:Record<string,string|undefined>)=>(env.SELF_OUTREACH_ORG_IDS??'').split(',').map(s=>s.trim().toLowerCase()).filter(s=>/^[0-9a-f-]{36}$/.test(s));
 

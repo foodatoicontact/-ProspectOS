@@ -51,7 +51,10 @@ try {
   await check('the code calls the 7-argument function only', async () => {
     const api = await readFile(new URL('../src/onboarding/api.ts', import.meta.url), 'utf8');
     assert.match(api, /db\.rpc\('watch_preview',\{p_project:b,p_naf:naf,p_departments:p\.data\.departments,p_communes:p\.data\.communes,p_postal_codes:p\.data\.postal_codes,p_events:p\.data\.events,p_days:30\}\)/);
-    assert.equal((api.match(/rpc\('watch_preview'/g) ?? []).length, 1);
+    // Owner decision (6 Dec. 2026, after the Today fix): a second call, the empty day's count — 7 arguments as well.
+    assert.match(api, /db\.rpc\('watch_preview',\{p_project:b,p_naf:\[\],p_departments:\[department\],p_communes:\[\],p_postal_codes:\[\],p_events:HOME_EVENTS,p_days:30\}\)/);
+    assert.equal((api.match(/rpc\('watch_preview'/g) ?? []).length, 2);
+    for (const m of api.matchAll(/rpc\('watch_preview',\{([^}]*)\}/g)) assert.equal(m[1].split(',').filter(x => /^p_[a-z_]+:/.test(x)).length, 7, m[1]);
   });
 } catch (e) {
   results.push(['SETUP', 'FAIL', String(e?.message ?? e).split('\n')[0].slice(0, 300)]);

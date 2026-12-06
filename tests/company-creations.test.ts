@@ -334,10 +334,11 @@ test('routes — on-demand ISR, no register call at build for zones, a build-onl
  assert.ok(home.indexOf('pos-home__barometer')>home.indexOf('data-testid="home-cta"'),'below the trial call to action, never above it');
 });
 
-test('app — the logged-in space links the barometer: "Aujourd’hui" empty state and the account menu, opened beside the app',()=>{
+test('app — the logged-in space links the barometer from the account menu, opened beside the app',()=>{
+ // Owner decision (6 Dec. 2026, after #144): the empty « Aujourd’hui » no longer links the barometer — an internal count
+ // replaces it (tests/today-empty-state.test.ts). The account menu keeps its link.
  const today=read('src/ui/v2/today/TodayV2.tsx');
- assert.match(today,/<a className="pos-empty__link" href="\/creations-entreprises" target="_blank" rel="noopener">\{t\.creations\}/);
- assert.match(today,/creations:'Voir les entreprises créées ce mois-ci dans votre département'/);
+ assert.doesNotMatch(today,/creations-entreprises/);
  const menu=read('src/ui/v2/shell/UserMenu.tsx');
  assert.match(menu,/<a className="pos-menu__item" href="\/creations-entreprises" target="_blank" rel="noopener" onClick=\{p\.onDone\}>/,'the menu closes, the app stays open');
  assert.match(menu,/creations:'Créations d’entreprises'/);

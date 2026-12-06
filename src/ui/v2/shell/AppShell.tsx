@@ -15,6 +15,7 @@ import {Popover} from './Popover.tsx';
 import {ProjectList,PROJECT_TEXT,type ProjectSwitcherProps} from './ProjectSwitcher.tsx';
 import {UserMenuContent,MENU_TEXT,type UserMenuProps} from './UserMenu.tsx';
 import {NAV_ICON,NAV_LABEL,PRIMARY_NAV,SECONDARY_NAV,type NavKey} from './nav.ts';
+import {avatarInitials} from './display-name.ts';
 import type {IconName} from '../icons.ts';
 import type {Locale} from '../../../i18n/locale.ts';
 
@@ -42,7 +43,8 @@ const SHELL_TEXT:Record<Locale,{skip:string;primary:string;secondary:string;home
 function Mark(){
  return <span className="pos-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M8 19V5h5a4 4 0 0 1 0 8H8"/><circle cx="17.5" cy="17.5" r="1.6"/></svg></span>;
 }
-const initials=(s:string)=>s.split(/[\s@._-]+/).filter(Boolean).slice(0,2).map(x=>x[0]!.toUpperCase()).join('')||'?';
+// Owner decision (6 Dec. 2026): the display name first, the sign-in email when it is empty (src/ui/v2/shell/display-name.ts).
+const initials=(a:{email:string;displayName?:string|null})=>avatarInitials(a.displayName,a.email);
 
 function NavButton({k,current,locale,onNavigate,variant}:{k:NavKey;current:NavKey|null;locale:Locale;onNavigate:(k:NavKey)=>void;variant:'side'|'bottom'}){
  const on=current===k;
@@ -68,7 +70,7 @@ export function TopBar({locale,project,account,projectOpen,menuOpen,onProject,on
   <ProjectTrigger p={project} locale={locale} open={projectOpen} onOpen={onProject} triggerRef={projectRef} variant="top"/>
   {bell}
   <button ref={menuRef} type="button" className="pos-avatar" aria-haspopup="dialog" aria-expanded={menuOpen} aria-label={MENU_TEXT[locale].trigger} onClick={onMenu}>
-   {account.mode==='live'?initials(account.email):<Icon name="declared" size={18}/>}
+   {account.mode==='live'?initials(account):<Icon name="declared" size={18}/>}
   </button>
  </header>;
 }
@@ -104,7 +106,7 @@ export function SideNav({locale,current,onNavigate,project,account,projectOpen,m
     <UserMenuContent {...account} locale={locale} onDone={onCloseMenu}/>
    </Popover>
    <button ref={menuRef} type="button" className="pos-account" aria-haspopup="dialog" aria-expanded={menuOpen} aria-label={MENU_TEXT[locale].trigger} onClick={onMenu}>
-    <span className="pos-avatar pos-avatar--static" aria-hidden="true">{account.mode==='live'?initials(account.email):<Icon name="declared" size={18}/>}</span>
+    <span className="pos-avatar pos-avatar--static" aria-hidden="true">{account.mode==='live'?initials(account):<Icon name="declared" size={18}/>}</span>
     <span className="pos-account__name">{account.mode==='live'?account.email:MENU_TEXT[locale].demo}</span>
     <Icon name="chevron-up-down" size={16}/>
    </button>
@@ -171,4 +173,7 @@ export {ProductTracker} from './ProductTracker.tsx';
 // Fin d'essai (migration 062): the full screen, then the read-only bar.
 export {TrialEnded} from './TrialEnded.tsx';
 // « Votre cible » (PR C, C1): the client's site → its trade → the companies proposed, confirmed in plain words.
-export {WatchSetup} from '../onboarding/WatchSetup.tsx';
+export {WatchSetup,requestSiteFocus} from '../onboarding/WatchSetup.tsx';
+export {DisplayNameField} from './DisplayNameField.tsx';
+export {displayNameFromToken} from './display-name.ts';
+export {MorningDigestToggle} from '../today/MorningDigestToggle.tsx';

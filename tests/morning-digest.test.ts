@@ -119,7 +119,9 @@ test('wiring — cron guarded and gated, account route, unsubscribe page, Today 
  assert.match(unsub,/export async function POST[^]*?admin\.rpc\('unsubscribe_morning_digest',\{p_user:user\}\)/);
  const toggle=read('src/ui/v2/today/MorningDigestToggle.tsx');
  assert.match(toggle,/if\(!state\|\|\(!state\.available&&!state\.enabled\)\)return null;/);
- assert.match(read('src/ui/v2/today/TodayV2.tsx'),/<MorningDigestToggle api=\{api\} locale=\{locale\}\/>/);
+ // Owner decision (6 Dec. 2026): on « Aujourd'hui » only once the target is confirmed; always offered in the settings.
+ assert.match(read('src/ui/v2/today/TodayV2.tsx'),/\{hasTarget&&<MorningDigestToggle api=\{api\} locale=\{locale\}\/>\}/);
+ assert.match(read('app/page.tsx'),/\{view==='icp'&&mode==='live'&&project&&<v2\.MorningDigestToggle api=\{api\} locale=\{locale\}\/>\}/);
  const privacy=read('app/confidentialite/page.tsx');
  assert.match(privacy,/3\.7 Récap du matin \(si vous l’activez\)/);
  assert.match(privacy,/Envoi du récap du matin<\/b> — votre consentement/);

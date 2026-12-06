@@ -5,6 +5,7 @@
 import {useCallback,useEffect,useState} from 'react';
 import {KIND_LABEL,KIND_TONE,eventSummary,when,offerLine,canReactivateTrial,TRIAL_REACTIVATION_DAYS,clientDay as day,CLIENT_PLAN_LABEL as PLAN_LABEL,STATUS_LABEL,SUB_LABEL,INVOICE_LABEL,DED_LABEL,type FeedEvent} from '../../../cockpit/model.ts';
 import type {InvoiceLine} from '../../../cockpit/clients.ts';
+import {CockpitActivation} from './CockpitActivation.tsx';
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
 export type ClientRow={id:string;name:string;created_at:string;owner_email:string|null;plan:string|null;status:string|null;expires_at:string|null;seats:number|null;
  subscription_status:string|null;cancel_at_period_end:boolean;members:number;last_activity:string|null;partner:string|null;dedicated:string|null;notes:number};
@@ -20,7 +21,7 @@ export type ClientSheet={organization:{id:string;name:string;created_at:string;o
 
 const money=(cents:number,currency:string)=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:currency.toUpperCase()}).format(cents/100);
 
-export function ClientList(p:{rows:ClientRow[];total:number;query:string;busy:boolean;onQuery:(q:string)=>void;onOpen:(id:string)=>void;onMore:()=>void}){
+export function ClientList(p:{rows:ClientRow[];total:number;query:string;busy:boolean;onQuery:(q:string)=>void;onOpen:(id:string)=>void;onMore:()=>void;tests?:ReadonlySet<string>}){
  const [q,setQ]=useState(p.query);
  return <div className="pos-ded pos-cockpit">
   <h2>Clients</h2>
@@ -32,14 +33,15 @@ export function ClientList(p:{rows:ClientRow[];total:number;query:string;busy:bo
    {p.rows.map(c=><li key={c.id}><button type="button" className="pos-cockpit__event pos-cockpit__row" onClick={()=>p.onOpen(c.id)}>
     <span className="pos-ded__itemtop"><span className="pos-ded__name">{c.name}</span><span className="pos-cockpit__time">{day(c.created_at)}</span></span>
     <span className="pos-cockpit__summary">{offerLine(c.plan,c.status,c.expires_at,Date.now())}{c.cancel_at_period_end?' · résiliation demandée':''}{c.subscription_status==='past_due'?' · paiement en retard':''}</span>
-    <span className="pos-ded__meta">{c.members} membre{c.members>1?'s':''} · activité {c.last_activity?day(c.last_activity):'aucune'}{c.partner?` · partenaire ${c.partner}`:''}{c.dedicated?` · veille ${DED_LABEL[c.dedicated]??c.dedicated}`:''}{c.notes?` · ${c.notes} note${c.notes>1?'s':''}`:''}</span>
+    <span className="pos-ded__meta">{c.members} membre{c.members>1?'s':''} · activité {c.last_activity?day(c.last_activity):'aucune'}{c.partner?` · partenaire ${c.partner}`:''}{c.dedicated?` · veille ${DED_LABEL[c.dedicated]??c.dedicated}`:''}{c.notes?` · ${c.notes} note${c.notes>1?'s':''}`:''}{p.tests?.has(c.id)?' · compte de test':''}</span>
    </button></li>)}
   </ul>
   {p.rows.length<p.total&&<div className="pos-ded__actions"><button type="button" className="pos-ded__btn" disabled={p.busy} onClick={p.onMore}>{p.busy?'Chargement…':'Plus d’organisations'}</button></div>}
  </div>;
 }
 
-export function ClientSheetView({s,busy,onBack,onNote,onReactivate}:{s:ClientSheet;busy:boolean;onBack:()=>void;onNote:(body:string)=>Promise<boolean>;onReactivate?:()=>Promise<void>}){
+export function ClientSheetView({s,busy,onBack,onNote,onReactivate,testAccount,onTestAccount}:{s:ClientSheet;busy:boolean;onBack:()=>void;onNote:(body:string)=>Promise<boolean>;onReactivate?:()=>Promise<void>;
+ testAccount?:boolean;onTestAccount?:(test:boolean)=>Promise<void>}){
  const [note,setNote]=useState('');
  const e=s.entitlement,b=s.billing,u=s.usage;
  return <div className="pos-ded pos-cockpit">
@@ -63,6 +65,13 @@ export function ClientSheetView({s,busy,onBack,onNote,onReactivate}:{s:ClientShe
    </div>
    <p className="pos-ded__meta">{u.searches} recherches en tout · dernière activité {u.last_activity?when(u.last_activity):'aucune'}</p>
   </section>
+
+  {onTestAccount&&<section className="pos-ded__card" aria-label="Mesures"><h3>Mesures</h3>
+   <p>{testAccount?'Compte de test : exclu de toutes les mesures (indicateur 48 h, statistiques).':'Compté dans les mesures.'}</p>
+   <div className="pos-ded__actions"><button type="button" className="pos-ded__btn" disabled={busy} aria-pressed={!!testAccount}
+    onClick={()=>void onTestAccount(!testAccount)}>{testAccount?'Ne plus traiter comme compte de test':'Marquer comme compte de test'}</button></div>
+   <p className="pos-ded__meta">Chaque changement laisse une note datée ci-dessous.</p>
+  </section>}
 
   <section className="pos-ded__card" aria-label="Facturation"><h3>Facturation Stripe</h3>
    {!b?<p className="pos-ded__muted">Aucun client Stripe : jamais passé par le paiement.</p>:<>
@@ -109,6 +118,10 @@ export function ClientSheetView({s,busy,onBack,onNote,onReactivate}:{s:ClientShe
 export function CockpitClients({api}:{api:Api}){
  const [rows,setRows]=useState<ClientRow[]>([]);const [total,setTotal]=useState(0);const [query,setQuery]=useState('');
  const [sheet,setSheet]=useState<ClientSheet|null>(null);const [busy,setBusy]=useState(false);const [error,setError]=useState('');
+ // Étape 1 (migration 071): the test accounts, left out of every measure; refresh re-reads the indicator after a change.
+ const [tests,setTests]=useState<ReadonlySet<string>>(new Set());const [refresh,setRefresh]=useState(0);
+ const loadTests=useCallback(async()=>{try{const d=await api('cockpit/test-accounts');setTests(new Set((d.accounts as {organization_id:string}[]).map(a=>a.organization_id)))}catch{/* the list still shows */}},[api]);
+ useEffect(()=>{void loadTests()},[loadTests]);
  const load=useCallback(async(q:string,offset:number)=>{setBusy(true);setError('');
   try{const d=await api(`cockpit/clients?${new URLSearchParams({q,offset:String(offset)})}`);setRows(r=>offset?[...r,...d.clients]:d.clients);setTotal(d.total)}
   catch(e){setError(e instanceof Error?e.message:'Action impossible pour le moment.')}finally{setBusy(false)}},[api]);
@@ -121,9 +134,14 @@ export function CockpitClients({api}:{api:Api}){
  const reactivate=async()=>{if(!sheet)return;setBusy(true);setError('');
   try{await api(`cockpit/clients/${sheet.organization.id}/reactivate-trial`,'POST',{});setSheet(await api(`cockpit/clients/${sheet.organization.id}`))}
   catch(e){setError(e instanceof Error?e.message:'Action impossible pour le moment.')}finally{setBusy(false)}};
+ const setTestAccount=async(test:boolean)=>{if(!sheet)return;setBusy(true);setError('');
+  try{await api(`cockpit/clients/${sheet.organization.id}/test-account`,'POST',{test});await loadTests();setRefresh(n=>n+1);setSheet(await api(`cockpit/clients/${sheet.organization.id}`))}
+  catch(e){setError(e instanceof Error?e.message:'Action impossible pour le moment.')}finally{setBusy(false)}};
  return <>
   {error&&<div className="pos-ded" style={{paddingBottom:0}}><p className="pos-ded__note pos-ded__note--error" role="alert">{error}</p></div>}
-  {sheet?<ClientSheetView s={sheet} busy={busy} onBack={()=>{setSheet(null);load(query,0)}} onNote={addNote} onReactivate={reactivate}/>
-   :<ClientList rows={rows} total={total} query={query} busy={busy} onQuery={setQuery} onOpen={open} onMore={()=>load(query,rows.length)}/>}
+  {sheet?<ClientSheetView s={sheet} busy={busy} onBack={()=>{setSheet(null);load(query,0)}} onNote={addNote} onReactivate={reactivate}
+    testAccount={tests.has(sheet.organization.id)} onTestAccount={setTestAccount}/>
+   :<><div className="pos-ded pos-cockpit" style={{paddingBottom:0}}><CockpitActivation api={api} refresh={refresh}/></div>
+    <ClientList rows={rows} total={total} query={query} busy={busy} onQuery={setQuery} onOpen={open} onMore={()=>load(query,rows.length)} tests={tests}/></>}
  </>;
 }

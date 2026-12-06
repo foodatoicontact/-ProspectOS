@@ -79,3 +79,4 @@ jobs:
       - run: npm run test:remove-email-prospecting-db
       - run: npm run test:registry-exclusion-db
       - run: npm run test:purge-test-fixtures-db
+      - run: npm run test:measure-test-accounts-db

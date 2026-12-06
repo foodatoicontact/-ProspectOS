@@ -7,12 +7,14 @@ import {useEffect,useMemo,useRef} from 'react';
 import {createProductTracker,PRODUCT_EVENT_ATTRIBUTE} from '../../../analytics/product-events.ts';
 
 type Api=(path:string,method?:string,body?:unknown)=>Promise<unknown>;
-export function ProductTracker({api,projectId,view,recordId}:{api:Api;projectId:string;view:string;recordId:string|null}){
+export function ProductTracker({api,projectId,view,recordId,listSize=0}:{api:Api;projectId:string;view:string;recordId:string|null;listSize?:number}){
  const apiRef=useRef(api);apiRef.current=api;
  const projectRef=useRef(projectId);projectRef.current=projectId;
  const tracker=useMemo(()=>createProductTracker((kind,project)=>{try{void Promise.resolve(apiRef.current('product-events','POST',{kind,project_id:project})).catch(()=>{})}catch{}}),[]);
  useEffect(()=>{if(view==='prospects'&&recordId)tracker.recordOpened(projectId,recordId)},[tracker,projectId,view,recordId]);
  useEffect(()=>{tracker.view(projectId,view)},[tracker,projectId,view]);
+ // Étape 1: the list shown with at least one record, once per project (the first one of the account is what the cockpit reads).
+ useEffect(()=>{tracker.listShown(projectId,view,listSize)},[tracker,projectId,view,listSize]);
  useEffect(()=>{
   const onClick=(e:MouseEvent)=>{
    if(e.type==='auxclick'&&e.button!==1)return; // a middle click opens the link; a right click does not

@@ -134,9 +134,13 @@ test('SQL lists — every list read from the company cache leaves the opposed co
  for(const f of ['admin_lead_pool','sale_sellers'])assert.match(latest(f),/not c\.opposition/,f);
  assert.match(latest('import_prospect_list'),/coalesce\(\(c->>'opposition'\)::boolean,true\)/,'an imported list without the verdict is skipped');
  assert.match(latest('sale_sellers'),/c\.active/,'only active sellers');
- assert.match(latest('morning_digest_signals'),/p\.registry_opposition_at is null/);
- assert.match(latest('read_demo_share'),/q\.registry_opposition_at is null/);
- assert.match(latest('claim_demo_share'),/q\.registry_opposition_at is null/);
+ // Owner decision (6 Dec. 2026, migration 068): the marker is the register's exclusion (any reason, opposition included);
+ // the recap and the demo page leave every excluded record out; the demo copy keeps each record's exclusion (it never
+ // turns an excluded record into an open one) — tests/registry-exclusion-db.mjs proves it on PostgreSQL.
+ assert.match(latest('morning_digest_signals'),/p\.registry_excluded_at is null/);
+ assert.match(latest('read_demo_share'),/q\.registry_excluded_at is null/);
+ assert.match(latest('claim_demo_share'),/registry_exclusion,registry_excluded_at\)\s*values\([^)]*p\.registry_exclusion,p\.registry_excluded_at\)/);
+ assert.match(latest('claim_demo_share'),/set_config\('prospectos\.registry_sync','on',true\)/);
  const m063=read('db/migrations/063_prospecting_opposition.sql');
  assert.match(m063,/create trigger prospects_registry_opposition_lock before insert or update on public\.prospects/);
  assert.match(m063,/create trigger outreach_registry_opposition before insert or update on public\.outreach/);

@@ -170,3 +170,5 @@ export {NotificationBell} from './NotificationBell.tsx';
 export {ProductTracker} from './ProductTracker.tsx';
 // Fin d'essai (migration 062): the full screen, then the read-only bar.
 export {TrialEnded} from './TrialEnded.tsx';
+// « Votre cible » (PR C, C1): the client's site → its trade → the companies proposed, confirmed in plain words.
+export {WatchSetup} from '../onboarding/WatchSetup.tsx';

@@ -1,0 +1,87 @@
+// PR C, step C1 — the trade table v1 frozen by the owner on 6 Dec. 2026 (src/onboarding/target-table.ts), the trade
+// decision (register code × words of the site) and the plain-words confirmation screen.
+// Owner decision (6 Dec. 2026): each trade has its own order of events; cédants removed everywhere except expert-comptable
+// (3rd), gestion de patrimoine (1st) and avocat d'affaires (2nd); restaurants not by default for cleaning; promoters and
+// dealers in property not by default for BTP; the two last trades are « à valider ».
+import test from 'node:test';
+import {strict as assert} from 'node:assert';
+import {TABLE,TABLE_VERSION,tradeByKey,defaultTargets,optionalTargets,EVENT_KEYS} from '../src/onboarding/target-table.ts';
+import {decideTrade,siteWords,tradesByCode} from '../src/onboarding/trade.ts';
+import {proposalSentence,defaultProposal,score,FORBIDDEN_WORDS,zoneLabel} from '../src/onboarding/proposal.ts';
+import {communesWithin,foldCommune} from '../src/onboarding/zone.ts';
+
+const order=(k:string)=>tradeByKey(k)!.events.map(e=>e.key);
+test('table v1: the version and the event order of every trade, as frozen',()=>{
+ assert.equal(TABLE_VERSION,'v1-2026-12-06');
+ assert.deepEqual(Object.fromEntries(TABLE.map(t=>[t.key,t.events.map(e=>e.key)])),{
+  'securite-incendie':['TRANSFERT','ETABLISSEMENT','REPRISE','CREATION','FUSION'],
+  'agence-web-seo':['REPRISE','CREATION','TRANSFERT','ETABLISSEMENT','FUSION'],
+  'nettoyage':['TRANSFERT','ETABLISSEMENT','REPRISE','CREATION','FUSION'],
+  'expert-comptable':['REPRISE','CREATION','CEDANT','FUSION','TRANSFERT','ETABLISSEMENT'],
+  'courtage-assurance':['CREATION','REPRISE','TRANSFERT','ETABLISSEMENT','FUSION'],
+  'btp-second-oeuvre':['REPRISE','TRANSFERT','ETABLISSEMENT','CREATION'],
+  'recrutement-interim':['ETABLISSEMENT','REPRISE','TRANSFERT','FUSION','CREATION'],
+  'immobilier-entreprise':['CREATION','TRANSFERT','ETABLISSEMENT','FUSION'],
+  'fournisseurs-restauration':['REPRISE','CREATION','ETABLISSEMENT'],
+  'gestion-patrimoine':['CEDANT','FUSION','REPRISE'],
+  'avocat-affaires':['FUSION','CEDANT','REPRISE','CREATION'],
+ });
+ assert.deepEqual(TABLE.filter(t=>t.status==='A_VALIDER').map(t=>t.key),['gestion-patrimoine','avocat-affaires']);
+ for(const t of TABLE){assert.equal(new Set(t.events.map(e=>e.key)).size,t.events.length);for(const e of t.events)assert.ok(EVENT_KEYS.includes(e.key)&&e.why.length>20)}
+});
+test('table v1: the phrases given by the owner, word for word',()=>{
+ assert.equal(tradeByKey('immobilier-entreprise')!.events[1]!.why,'Elle quitte son ancien local : un local se libère, et elle a peut-être besoin d’en trouver un autre.');
+ assert.equal(tradeByKey('gestion-patrimoine')!.events[0]!.why,'Le dirigeant vient de vendre son fonds : il a un capital à placer et une société à transformer.');
+});
+test('table v1: targets by default, and those offered under « Modifier »',()=>{
+ const keys=(k:string)=>defaultTargets(tradeByKey(k)!).map(x=>x.key);
+ assert.deepEqual(keys('securite-incendie'),['restaurants','hotels','commerces','entrepots','industrie','ehpad','ecoles','tertiaire']);
+ assert.equal(tradeByKey('securite-incendie')!.targets.find(x=>x.key==='tertiaire')!.priority,2);
+ assert.ok(!keys('nettoyage').includes('restaurants'));assert.deepEqual(optionalTargets(tradeByKey('nettoyage')!).map(x=>x.key),['restaurants']);
+ assert.deepEqual(optionalTargets(tradeByKey('btp-second-oeuvre')!).map(x=>x.key),['promoteurs','marchands']);
+ assert.ok(keys('fournisseurs-restauration').includes('boulangeries'));
+ assert.deepEqual(keys('agence-web-seo'),['commerces','restaurants','artisans','toutes']);
+});
+test('Détec Incendie: 46.69B is shared with the restaurant suppliers — the words of the site decide (guard)',()=>{
+ assert.deepEqual(tradesByCode('46.69B').map(t=>t.key),['securite-incendie','fournisseurs-restauration']);
+ const html='<title>Détec Incendie – Installation & maintenance de sécurité incendie</title><meta name="description" content="Extincteurs, désenfumage, alarme incendie"><h1>Vos équipements incendie installés et vérifiés</h1>';
+ const v=decideTrade('46.69B',siteWords(html));
+ assert.equal(v.kind,'AGREED');assert.equal(v.kind==='AGREED'&&v.trade.key,'securite-incendie');
+ // Code alone: two trades → the client chooses, never chosen for them.
+ const alone=decideTrade('46.69B','');
+ assert.equal(alone.kind,'CHOOSE');
+ // Divergence: the code says cleaning, the site says fire safety → both proposed.
+ const div=decideTrade('81.21Z',siteWords(html));
+ assert.equal(div.kind,'CHOOSE');assert.deepEqual(div.kind==='CHOOSE'&&div.options.map(t=>t.key).sort(),['nettoyage','securite-incendie']);
+ assert.equal(div.kind==='CHOOSE'&&div.reason,'DIVERGENT');
+ assert.equal(decideTrade(null,'').kind,'UNKNOWN');
+});
+test('the confirmation screen speaks plainly: never ICP, NAF nor poids',()=>{
+ const zone={departments:['77'],radius_km:30,centre_label:'Annet-sur-Marne',communes:[]};
+ for(const t of TABLE){
+  const p=defaultProposal(t);
+  const s=proposalSentence({trade:t,city:'Annet-sur-Marne',targets:p.targets,zone,events:p.events});
+  assert.doesNotMatch(s,FORBIDDEN_WORDS,s);
+  for(const e of t.events)assert.doesNotMatch(e.why,FORBIDDEN_WORDS);
+  for(const x of t.targets)assert.doesNotMatch(x.label,FORBIDDEN_WORDS);
+  for(const e of t.events){const r=score({trade:t,event:e.key,targetPriority:1,daysAgo:3,domiciliation:true});for(const l of r.reasons)assert.doesNotMatch(l,FORBIDDEN_WORDS)}
+ }
+ const t=tradeByKey('securite-incendie')!;const p=defaultProposal(t);
+ assert.equal(proposalSentence({trade:t,city:'Annet-sur-Marne',targets:p.targets.slice(0,2),zone,events:['TRANSFERT','REPRISE']}),
+  'Vous êtes dans la sécurité incendie à Annet-sur-Marne. On vous propose les entreprises (restaurants et bars et hôtels) à 30 km autour d’Annet-sur-Marne et dans le département 77, qui viennent de déménager leur siège et reprendre un fonds de commerce.');
+ assert.equal(zoneLabel({departments:['77','93'],radius_km:0,centre_label:null}),'dans les départements 77 et 93');
+});
+test('score: the trade order first, a probable domiciliation lowers it and never excludes',()=>{
+ const t=tradeByKey('securite-incendie')!;
+ const a=score({trade:t,event:'TRANSFERT',targetPriority:1,daysAgo:3}),b=score({trade:t,event:'FUSION',targetPriority:1,daysAgo:3});
+ assert.ok(a.value>b.value);
+ const d=score({trade:t,event:'TRANSFERT',targetPriority:1,daysAgo:3,domiciliation:true});
+ assert.ok(d.value<a.value&&d.value>0);
+ assert.equal(score({trade:t,event:'CEDANT',targetPriority:1,daysAgo:3}).value,0,'an event the trade does not use scores nothing');
+});
+test('zone: communes within 30 km of an establishment, folded as the database folds them',()=>{
+ assert.equal(foldCommune('Crèvecœur-en-Brie'),'crevec ur en brie');
+ const z=communesWithin([{nom:'Meaux',codeDepartement:'77',centre:{coordinates:[2.8877,48.9601]}},{nom:'Provins',codeDepartement:'77',centre:{coordinates:[3.2995,48.5594]}},
+  {nom:'Noisy-le-Grand',codeDepartement:'93',centre:{coordinates:[2.5532,48.8366]}}],[{lat:48.9247,lon:2.7203}]);
+ assert.deepEqual(z,['77|meaux','93|noisy le grand']);
+});

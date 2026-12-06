@@ -1,0 +1,139 @@
+// C1 — the entry of a new client (owner decisions of 6 Dec. 2026). Signed-in users only (the router authenticates); the
+// watch profile itself is protected by the database (migration 072: members of the project's organization only).
+//   POST onboarding/site        {website}           the client's site → identity (or 2–3 candidates) + proposal(s)
+//   POST onboarding/candidate   {siren,website?}    the candidate the person clicked → identity + proposal(s)
+//   POST onboarding/phrase      {text}              secours n°1 « Je vends … à … dans … » → proposal(s)
+//   GET  onboarding/trades                          secours n°2: the trades and their targets, for the three questions
+//   POST projects/<id>/watch-preview {…}            counts of contactable companies per event (30 days), counts only
+//   GET  projects/<id>/watch-profile                the saved profile
+//   PUT  projects/<id>/watch-profile {…}            the confirmed profile (« C'est bon »)
+import {z} from 'zod';
+import type {SupabaseClient} from '@supabase/supabase-js';
+import {TABLE,TABLE_VERSION,EVENT_KEYS,EVENT_LABEL,tradeByKey,type Trade} from './target-table.ts';
+import {decideTrade,tradesByWords,fold,type TradeVerdict} from './trade.ts';
+import {proposalSentence,defaultProposal,zoneLabel,type Zone} from './proposal.ts';
+import {identifyClient,identityBySiren,type ClientIdentity,type IdentifyDeps} from './identify.ts';
+import {communesWithin,ZONE_RADIUS_KM,type Commune} from './zone.ts';
+import {placeNamed} from '../geo/gazetteer.ts';
+
+type Json=(value:unknown,status?:number)=>Response;
+export type OnboardingDeps=IdentifyDeps&{readWords:(website:string)=>Promise<string>;communes:(departments:string[])=>Promise<Commune[]>};
+const uuid=z.string().uuid();
+const Site=z.object({website:z.string().trim().min(4).max(300)}).strict();
+const Candidate=z.object({siren:z.string().regex(/^\d{9}$/),website:z.string().trim().min(4).max(300).optional()}).strict();
+const Phrase=z.object({text:z.string().trim().min(3).max(400)}).strict();
+const Dep=z.string().trim().toUpperCase().regex(/^(\d{2,3}|2[AB])$/);
+const Commune_=z.string().regex(/^(\d{2,3}|2[AB])\|[a-z0-9 ]{1,120}$/);
+const Choice=z.object({trade_key:z.string().regex(/^[a-z0-9-]{1,40}$/),targets:z.array(z.string().regex(/^[a-z-]{1,30}$/)).min(1).max(30),
+ departments:z.array(Dep).max(20),communes:z.array(Commune_).max(3000),events:z.array(z.enum(EVENT_KEYS)).min(1).max(6)}).strict();
+const Profile=Choice.extend({source:z.enum(['SITE','NAME','PHRASE','QUESTIONS']),client_siren:z.string().regex(/^\d{9}$/).nullable(),
+ radius_km:z.number().int().min(0).max(100),centre_label:z.string().trim().max(80).nullable()}).strict();
+
+// The NAF prefixes of the chosen targets (internal, never shown).
+export function targetsOf(trade:Trade,keys:string[]){const s=new Set(keys);return trade.targets.filter(t=>s.has(t.key))}
+const nafOf=(trade:Trade,keys:string[])=>{const t=targetsOf(trade,keys);return t.some(x=>!x.naf.length)?[]:[...new Set(t.flatMap(x=>x.naf))]};
+
+// « ANNET-SUR-MARNE » → « Annet-sur-Marne » (the register writes communes in capitals).
+const SMALL=new Set(['sur','sous','le','la','les','en','de','du','des','aux','au','lès','lez','et','d','l']);
+export const cityName=(s:string)=>s.toLowerCase().split(/([\s'’-]+)/).map((w,i)=>i>0&&SMALL.has(w)?w:w.charAt(0).toUpperCase()+w.slice(1)).join('');
+export async function zoneFor(client:ClientIdentity|null,departments:string[],deps:Pick<OnboardingDeps,'communes'>):Promise<Zone>{
+ const deps_=[...new Set([...(client?.department?[client.department]:[]),...departments])];
+ const centres=(client?.establishments??[]).filter(e=>e.lat!=null&&e.lon!=null).map(e=>({lat:e.lat!,lon:e.lon!}));
+ if(!centres.length)return {departments:deps_,radius_km:0,centre_label:null,communes:[]};
+ // The communes of the client's departments and of those touching the radius (a 30 km ring can cross a border).
+ let communes:string[]=[];
+ try{communes=communesWithin(await deps.communes(deps_),centres,ZONE_RADIUS_KM)}catch{/* geo service down: department only */}
+ return {departments:deps_,radius_km:communes.length?ZONE_RADIUS_KM:0,centre_label:communes.length&&client?.city?cityName(client.city):null,communes};
+}
+// What the confirmation screen shows for one trade.
+export function proposalFor(trade:Trade,client:ClientIdentity|null,zone:Zone){
+ const p=defaultProposal(trade);
+ return {trade_key:trade.key,label:trade.label,status:trade.status,table_version:TABLE_VERSION,
+  sentence:proposalSentence({trade,city:zone.centre_label??client?.city??null,targets:p.targets,zone,events:p.events}),
+  targets:trade.targets.map(t=>({key:t.key,label:t.label,priority:t.priority,by_default:t.byDefault})),
+  events:trade.events.map(e=>({key:e.key,label:EVENT_LABEL[e.key],why:e.why})),
+  zone:{...zone,label:zoneLabel(zone)}};
+}
+const tradesOf=(v:TradeVerdict):Trade[]=>v.kind==='AGREED'||v.kind==='CONFIRM'?[v.trade]:v.kind==='CHOOSE'?v.options:[];
+async function answer(client:ClientIdentity|null,words:string,deps:OnboardingDeps,extra:Record<string,unknown>={}){
+ const verdict=decideTrade(client?.naf??null,words);
+ const zone=await zoneFor(client,[],deps);
+ return {...extra,client:client&&{siren:client.siren,name:client.name,city:client.city,department:client.department,source_url:client.source_url,excerpt:client.excerpt},
+  trade:{decision:verdict.kind,...(verdict.kind==='CHOOSE'?{reason:verdict.reason}:verdict.kind==='CONFIRM'?{from:verdict.from}:{})},
+  proposals:tradesOf(verdict).map(t=>proposalFor(t,client,zone))};
+}
+// Secours n°1: « Je vends [quoi] à [qui] dans [où] » — the same dictionary; the targets named, the department named.
+export function readPhrase(text:string){
+ const f=fold(text);
+ const [, what='', who='', where='']=/^(?:je\s+)?(?:vends|propose|fais|suis)?\s*(.*?)(?:\s+(?:a|aux|pour)\s+(?:des\s+|les\s+)?(.*?))?(?:\s+(?:dans|en|sur|a)\s+(?:le\s+|la\s+|les\s+)?([a-z0-9 ]+))?$/.exec(f)??[];
+ const trades=tradesByWords(what||f).filter((x,_,a)=>x.hits===a[0]!.hits).map(x=>x.trade);
+ const place=where?placeNamed(where):null;
+ const dep=place?.admin_area_level_2?.replace(/^FR-/,'')??(/^\d{2}$/.test(where.trim())?where.trim():null);
+ const named=(trade:Trade)=>who?trade.targets.filter(t=>t.words.some(w=>(' '+who+' ').includes(' '+w+' '))).map(t=>t.key):[];
+ return {trades,department:dep&&/^(\d{2,3}|2[AB])$/.test(dep)?dep:null,named};
+}
+
+export async function handleOnboarding(request:Request,path:string[],db:SupabaseClient,json:Json,deps:OnboardingDeps):Promise<Response|null>{
+ const [a,b,c]=path;
+ const isOnboarding=a==='onboarding',isProject=a==='projects'&&(c==='watch-preview'||c==='watch-profile');
+ if(!isOnboarding&&!isProject)return null;
+ let body:unknown={};
+ if(request.method==='POST'||request.method==='PUT'){const raw=await request.text();if(raw.length>200_000)return json({error:'Corps trop volumineux'},413);try{body=JSON.parse(raw||'{}')}catch{return json({error:'JSON invalide'},400)}}
+ if(isOnboarding){
+  if(b==='trades'&&request.method==='GET')return json({table_version:TABLE_VERSION,trades:TABLE.map(t=>({trade_key:t.key,label:t.label,status:t.status,
+   targets:t.targets.map(x=>({key:x.key,label:x.label,priority:x.priority,by_default:x.byDefault})),events:t.events.map(e=>({key:e.key,label:EVENT_LABEL[e.key],why:e.why}))}))});
+  if(request.method!=='POST')return null;
+  if(b==='site'){
+   const p=Site.safeParse(body);if(!p.success)return json({error:'Indiquez l’adresse de votre site.',code:'INVALID'},422);
+   const r=await identifyClient(p.data.website,deps);
+   if(r.outcome==='IDENTIFIED')return json(await answer(r.client,r.words,deps,{outcome:'IDENTIFIED'}));
+   if(r.outcome==='CANDIDATES')return json({outcome:'CANDIDATES',reason:r.reason,hint:r.hint,
+    candidates:r.candidates.map(x=>({siren:x.siren,name:x.name,city:x.city,department:x.department}))});
+   return json({outcome:'NOT_FOUND',reason:r.reason});
+  }
+  if(b==='candidate'){
+   const p=Candidate.safeParse(body);if(!p.success)return json({error:'Choix invalide.',code:'INVALID'},422);
+   const client=await identityBySiren(p.data.siren,deps.fetch);if(!client)return json({error:'Entreprise introuvable au registre.',code:'NOT_FOUND'},404);
+   let words='';if(p.data.website)try{words=await deps.readWords(p.data.website)}catch{/* site unreadable: the register only */}
+   return json(await answer(client,words,deps,{outcome:'IDENTIFIED'}));
+  }
+  if(b==='phrase'){
+   const p=Phrase.safeParse(body);if(!p.success)return json({error:'Écrivez une phrase comme « Je vends … à … dans … ».',code:'INVALID'},422);
+   const r=readPhrase(p.data.text);
+   const zone:Zone={departments:r.department?[r.department]:[],radius_km:0,centre_label:null,communes:[]};
+   return json({outcome:r.trades.length?'UNDERSTOOD':'NOT_UNDERSTOOD',trade:{decision:r.trades.length===1?'CONFIRM':r.trades.length?'CHOOSE':'UNKNOWN'},
+    proposals:r.trades.map(t=>{const base=proposalFor(t,null,zone);const named=r.named(t);
+     return named.length?{...base,targets:base.targets.map(x=>({...x,by_default:named.includes(x.key)}))}:base})});
+  }
+  return null;
+ }
+ if(!uuid.safeParse(b).success)return json({error:'Identifiant invalide'},400);
+ if(c==='watch-preview'&&request.method==='POST'){
+  const p=Choice.safeParse(body);if(!p.success)return json({error:'Données invalides.',code:'INVALID'},422);
+  const trade=tradeByKey(p.data.trade_key);if(!trade)return json({error:'Métier inconnu.',code:'INVALID'},422);
+  if(!p.data.departments.length&&!p.data.communes.length)return json({error:'Choisissez au moins une zone.',code:'INVALID'},422);
+  const {data,error}=await db.rpc('watch_preview',{p_project:b,p_naf:nafOf(trade,p.data.targets),p_departments:p.data.departments,p_communes:p.data.communes,p_events:p.data.events,p_days:30});
+  if(error){if(/Project access required/.test(error.message))return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);if(error.code==='22023')return json({error:'Données invalides.',code:'INVALID'},422);throw Error('DATABASE_REQUEST_FAILED')}
+  return json(data);
+ }
+ if(c==='watch-profile'&&request.method==='GET'){
+  const {data,error}=await db.from('watch_profiles').select('source,client_siren,table_version,trade_key,targets,zone,events,updated_at').eq('project_id',b).maybeSingle();
+  if(error)throw Error('DATABASE_REQUEST_FAILED');return json({profile:data??null});
+ }
+ if(c==='watch-profile'&&request.method==='PUT'){
+  const p=Profile.safeParse(body);if(!p.success)return json({error:'Données invalides.',code:'INVALID'},422);
+  const trade=tradeByKey(p.data.trade_key);if(!trade)return json({error:'Métier inconnu.',code:'INVALID'},422);
+  const events=p.data.events.filter(e=>trade.events.some(x=>x.key===e));
+  const targets=targetsOf(trade,p.data.targets);
+  if(!events.length||!targets.length)return json({error:'Choisissez au moins une cible et un événement.',code:'INVALID'},422);
+  const {data:project,error:pe}=await db.from('projects').select('id,organization_id').eq('id',b).maybeSingle();
+  if(pe)throw Error('DATABASE_REQUEST_FAILED');if(!project)return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);
+  const row={project_id:b,organization_id:(project as {organization_id:string}).organization_id,source:p.data.source,client_siren:p.data.client_siren,
+   table_version:TABLE_VERSION,trade_key:trade.key,targets:targets.map(t=>({key:t.key,naf:t.naf})),
+   zone:{departments:p.data.departments,communes:p.data.communes,radius_km:p.data.radius_km,centre_label:p.data.centre_label},events,updated_at:new Date().toISOString()};
+  const {error}=await db.from('watch_profiles').upsert(row,{onConflict:'project_id'});
+  if(error){if(error.code==='42501'||/row-level security/.test(error.message))return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);if(error.code==='23514')return json({error:'Données invalides.',code:'INVALID'},422);throw Error('DATABASE_REQUEST_FAILED')}
+  return json({saved:true,table_version:TABLE_VERSION});
+ }
+ return null;
+}

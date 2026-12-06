@@ -6,7 +6,7 @@
 import {z} from 'zod';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {SupabaseDiscoveryRepository,checked} from './repository.ts';
-import {enrichFromPublicRecords,PublicRecordsError,SIREN,type PublicRecordsRepository} from './public-records.ts';
+import {enrichFromPublicRecords,PublicRecordsError,SIREN,type PublicRecordsRepository,type LegalNoticeStep} from './public-records.ts';
 import {trackAnalysisReservation,releaseOnFailure} from '../server/commercial-usage.ts';
 import {parseCompany} from '../collect/enrich.ts';
 
@@ -15,7 +15,8 @@ import {parseCompany} from '../collect/enrich.ts';
 export type CompanyCacheWriter=(rows:unknown[])=>Promise<unknown>;
 
 type Json=(data:unknown,status?:number)=>Response;
-export type PublicRecordsDeps={requireEntitlement:()=>Promise<unknown>;release:()=>Promise<unknown>;writeCompanyCache?:CompanyCacheWriter;fetch?:typeof fetch;log?:(e:Record<string,string|number|null>)=>void};
+// legalNotice (D2): the prospect's own legal notice read before the name search (src/discovery/legal-notice.ts), injected by the router.
+export type PublicRecordsDeps={requireEntitlement:()=>Promise<unknown>;release:()=>Promise<unknown>;writeCompanyCache?:CompanyCacheWriter;fetch?:typeof fetch;log?:(e:Record<string,string|number|null>)=>void;legalNotice?:LegalNoticeStep};
 const REFUSALS:Record<string,[string,number]>={
  INVALID_SIREN:['Le SIREN doit comporter 9 chiffres.',400],
  COMPANY_NOT_FOUND:['Aucune entreprise ne porte ce SIREN dans le registre.',404],
@@ -33,7 +34,7 @@ export async function handlePublicRecords(request:Request,path:string[],body:unk
  await deps.requireEntitlement();
  const repo=new SupabaseDiscoveryRepository(db);const tracked=trackAnalysisReservation(repo);
  const records:PublicRecordsRepository={
-  prospectIdentity:async pid=>checked(db.from('prospects').select('id,project_id,name,city').eq('id',pid).single()),
+  prospectIdentity:async pid=>checked(db.from('prospects').select('id,project_id,name,city,website,siren').eq('id',pid).single()),
   storedObservations:async pid=>checked(db.from('prospect_observations').select('observation_type,source_url').eq('prospect_id',pid).eq('observation_type','REGISTRY_IDENTITY')),
   projectCriteria:pid=>repo.projectCriteria(pid),consumeAnalysis:pid=>tracked.repo.consumeAnalysis(pid),saveObservations:(pid,o)=>repo.saveObservations(pid,o),
   fillProspectCity:(pid,city)=>repo.fillProspectCity(pid,city),fillProspectSiren:(pid,siren)=>repo.fillProspectSiren(pid,siren),
@@ -43,7 +44,7 @@ export async function handlePublicRecords(request:Request,path:string[],body:unk
    const r=await checked(db.rpc('sync_registry_opposition',{p_prospect_id:pid,p_siren:company.siren})) as {opposed?:unknown};
    return typeof r?.opposed==='boolean'?r.opposed:null;
   }}:{})};
- try{return json(await releaseOnFailure(()=>enrichFromPublicRecords({repo:records,prospectId:id,siren:parsed.data.siren??null,fetch:deps.fetch,log:deps.log}),tracked.reserved,deps.release))}
+ try{return json(await releaseOnFailure(()=>enrichFromPublicRecords({repo:records,prospectId:id,siren:parsed.data.siren??null,fetch:deps.fetch,log:deps.log,legalNotice:deps.legalNotice}),tracked.reserved,deps.release))}
  catch(e){
   if(!(e instanceof PublicRecordsError))throw e;
   // Not a failure: the person chooses the company (nothing was consumed nor saved).

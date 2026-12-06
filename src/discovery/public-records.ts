@@ -240,7 +240,8 @@ export function takeoverObservations(notices:SalesNotice[],criteria:Criterion[],
   source_excerpt:clip(excerpt,500),source_type:'public_directory',confidence:.9,collected_at:collected,expires_at:expires,content_hash:hash(`BODACC_TAKEOVER:${c.key}|${n.id}`).slice(0,64)}));
 }
 export type PublicRecordsRepository={
- prospectIdentity(id:string):Promise<{id:string;project_id:string;name:string;city:string|null}>;
+ // website and siren (D2): optional, read when the route selects them.
+ prospectIdentity(id:string):Promise<{id:string;project_id:string;name:string;city:string|null;website?:string|null;siren?:string|null}>;
  storedObservations(id:string):Promise<Array<{observation_type:string;source_url:string}>>;
  projectCriteria(projectId:string):Promise<Criterion[]>;
  consumeAnalysis(id:string):Promise<void>;
@@ -264,11 +265,27 @@ export function registryCity(company:SireneCompany):string|null{
 // Identify, then read both registers, then save. The plan unit is reserved only once the company is identified
 // (a question back to the person costs nothing); a register that fails after that releases it (route: releaseOnFailure).
 // The procurement data is optional: when it cannot be read, the company register's facts are still saved.
-export async function enrichFromPublicRecords(d:{repo:PublicRecordsRepository;prospectId:string;siren?:string|null;fetch?:Fetch;now?:Date;log?:(e:Record<string,string|number|null>)=>void}){
+// D2 (owner decision, 6 Dec. 2026): before the name search, the prospect's own legal notice (src/discovery/legal-notice.ts).
+// A number it publishes that the register confirms (one company, equal name) identifies the company; several matching
+// numbers, or a number of another name, are candidates the person chooses from; nothing found → the name search as before.
+export type LegalNoticeStep=(p:{name:string;city:string|null;website:string|null})=>Promise<
+ {outcome:'IDENTIFIED'|'EXCLUDED';company:SireneCompany;source:{url:string;excerpt:string;label:string}}|{outcome:'CANDIDATES';reason:string;candidates:RegistryCandidate[]}|{outcome:'NOT_FOUND'}>;
+export function legalNoticeObservation(company:SireneCompany,source:{url:string;excerpt:string;label:string},now=new Date()):Observation{
+ return ObservationSchema.parse({criterion:null,observation_type:'LEGAL_NOTICE_SIREN',claim:clip(`SIREN ${company.siren} publié par le site (${source.label}), confirmé au registre`,1000),value:null,status:'OBSERVED',
+  source_url:source.url,source_title:'Mentions légales du site',source_excerpt:clip(source.excerpt,500),source_type:'official_website',confidence:.9,
+  collected_at:now.toISOString(),expires_at:new Date(+now+365*86400000).toISOString(),content_hash:hash(`LEGAL_NOTICE_SIREN|${company.siren}|${source.url}`).slice(0,64)});
+}
+export async function enrichFromPublicRecords(d:{repo:PublicRecordsRepository;prospectId:string;siren?:string|null;fetch?:Fetch;now?:Date;log?:(e:Record<string,string|number|null>)=>void;legalNotice?:LegalNoticeStep}){
  const fetchImpl=d.fetch??fetch,now=d.now??new Date(),start=Date.now();
  const p=await d.repo.prospectIdentity(d.prospectId);
- const known=d.siren?null:knownSirenOf(await d.repo.storedObservations(d.prospectId));
- const company=await resolveCompany({name:p.name,city:p.city,siren:d.siren,knownSiren:known},fetchImpl);
+ const known=d.siren?null:knownSirenOf(await d.repo.storedObservations(d.prospectId))??(p.siren&&SIREN.test(p.siren)?p.siren:null);
+ let fromNotice:{company:SireneCompany;source:{url:string;excerpt:string;label:string}}|null=null;
+ if(!d.siren&&!known&&d.legalNotice&&p.website?.trim()){
+  const id=await d.legalNotice({name:p.name,city:p.city,website:p.website});
+  if(id.outcome==='IDENTIFIED'||id.outcome==='EXCLUDED')fromNotice=id;
+  else if(id.outcome==='CANDIDATES'&&id.reason!=='NAME_ONLY')throw new PublicRecordsError('REGISTRY_IDENTITY_REQUIRED',id.candidates.slice(0,CANDIDATES));
+ }
+ const company=fromNotice?.company??await resolveCompany({name:p.name,city:p.city,siren:d.siren,knownSiren:known},fetchImpl);
  const criteria=await d.repo.projectCriteria(p.project_id);
  await d.repo.consumeAnalysis(d.prospectId);
  let awards={rows:[] as DecpRow[],url:DECP_ROWS(DECP_RESOURCE_DEFAULT)},procurement:'ok'|'unavailable'='ok';
@@ -277,7 +294,7 @@ export async function enrichFromPublicRecords(d:{repo:PublicRecordsRepository;pr
  else procurement='unavailable';
  let sales:SalesNotice[]=[];
  if(takeoverCriteria(criteria).length)try{sales=await fetchSalesBySiren(company.siren,fetchImpl,now)}catch{/* The BODACC did not answer: the takeover criterion stays open. */}
- const observations=[...registryObservations(company,awards,criteria,now),...locationObservations(company,criteria,now),...takeoverObservations(sales,criteria,now)];
+ const observations=[...(fromNotice?[legalNoticeObservation(company,fromNotice.source,now)]:[]),...registryObservations(company,awards,criteria,now),...locationObservations(company,criteria,now),...takeoverObservations(sales,criteria,now)];
  const saved=await d.repo.saveObservations(d.prospectId,observations);
  // "Localisation à confirmer" on a card whose own site publishes no full postal address: the identified company's
  // headquarters commune (the REGISTRY_HEADQUARTERS row just saved is its source). Best effort, empty city only.

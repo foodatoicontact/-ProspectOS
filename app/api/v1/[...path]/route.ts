@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {handleDiscovery} from '../../../../src/discovery/api';
 import {handlePublicRecords} from '../../../../src/discovery/public-records-api';
+import {legalNoticeStep} from '../../../../src/discovery/legal-notice';
 import {handleMorningDigest} from '../../../../src/digest/api';
 import {projectCriteria} from '../../../../src/domain/relations';
 import {authenticatedDb} from '../../../../src/server/db';
@@ -170,7 +171,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // gated and metered like "Analyser le site"; its plan unit is released through the privileged client on failure.
  const publicRecordsResponse=await handlePublicRecords(request,path,body,db,json,{requireEntitlement:()=>requireActiveEntitlement(db,user.id),
   release:()=>releaseCommercialUse(createAdminClient(),user.id,'analysis'),
-  writeCompanyCache:async rows=>{const {error}=await createAdminClient().rpc('upsert_company_cache',{p_rows:rows});if(error)throw Error('COMPANY_CACHE_UNAVAILABLE')},log:event=>console.info(JSON.stringify({component:'public_records',...event}))});if(publicRecordsResponse)return publicRecordsResponse;
+  writeCompanyCache:async rows=>{const {error}=await createAdminClient().rpc('upsert_company_cache',{p_rows:rows});if(error)throw Error('COMPANY_CACHE_UNAVAILABLE')},log:event=>console.info(JSON.stringify({component:'public_records',...event})),legalNotice:legalNoticeStep()});if(publicRecordsResponse)return publicRecordsResponse;
  // « Joindre le décideur » (PR B1, src/contact/contact-api.ts): executives and head office read live from the register,
  // never stored; refused for a company that may not be prospected. A reading: no entitlement, no plan unit.
  const contactResponse=await handleContactSheet(request,path,db,json,{writeCompanyCache:async rows=>{const {error}=await createAdminClient().rpc('upsert_company_cache',{p_rows:rows});if(error)throw Error('COMPANY_CACHE_UNAVAILABLE')},

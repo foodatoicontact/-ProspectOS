@@ -36,9 +36,13 @@ export type TradeVerdict=
  |{kind:'CHOOSE';options:Trade[];reason:'DIVERGENT'|'AMBIGUOUS'}
  |{kind:'CONFIRM';trade:Trade;from:'CODE'|'WORDS'}
  |{kind:'UNKNOWN'};
+// C1-bis (owner decision, 6 Dec. 2026): a trade that is not recognised gives no proposal. A site naming a trade by one word
+// only (« nettoyage » on a stone-treatment site) does not make it that trade: one word counts only when the register code
+// says the same; otherwise at least MIN_SITE_HITS distinct words of the dictionary are needed.
+export const MIN_SITE_HITS=2;
 export function decideTrade(naf:string|null|undefined,words:string):TradeVerdict{
  const byCode=tradesByCode(naf);
- const byWords=tradesByWords(words);
+ const byWords=tradesByWords(words).filter(x=>x.hits>=MIN_SITE_HITS||byCode.includes(x.trade));
  const top=byWords.filter(x=>x.hits===byWords[0]?.hits).map(x=>x.trade);
  // The words name one trade the code also allows → agreed (this is how 46.69B + « incendie » gives Sécurité incendie).
  if(top.length===1&&byCode.includes(top[0]!))return {kind:'AGREED',trade:top[0]!};

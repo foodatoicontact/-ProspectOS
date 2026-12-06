@@ -10,11 +10,18 @@ export function km(a:Point,b:Point):number{
  const h=Math.sin(r(b.lat-a.lat)/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(r(b.lon-a.lon)/2)**2;
  return 2*R*Math.asin(Math.sqrt(h));
 }
-export type Commune={nom:string;codeDepartement:string;centre?:{coordinates:[number,number]}|null};
-// Pure: the communes of the given lists within the radius of any centre.
-export function communesWithin(communes:Commune[],centres:Point[],radius=ZONE_RADIUS_KM):string[]{
- const out=new Set<string>();
- for(const c of communes){const xy=c.centre?.coordinates;if(!xy)continue;
-  if(centres.some(p=>km(p,{lat:xy[1],lon:xy[0]})<=radius))out.add(`${c.codeDepartement}|${foldCommune(c.nom)}`)}
- return [...out].sort();
+export type Commune={nom:string;code?:string;codeDepartement:string;codesPostaux?:string[];centre?:{coordinates:[number,number]}|null};
+// C1-bis (owner decision, 6 Dec. 2026): Paris, Lyon and Marseille are one commune each, but 30 km from a client in Seine-et-
+// Marne reaches the east of Paris, not all of it. These three cities are taken by municipal arrondissement — each kept when
+// its own centre lies within the radius — and compared by postal code (the BODACC gives one for every notice).
+export const SPLIT_CITIES:Readonly<Record<string,string>>=Object.freeze({'75056':'paris','69123':'lyon','13055':'marseille'});
+const split=(c:Commune)=>(c.code&&SPLIT_CITIES[c.code])||(['75|paris','69|lyon','13|marseille'].includes(`${c.codeDepartement}|${foldCommune(c.nom)}`));
+const within=(c:Commune,centres:Point[],radius:number)=>{const xy=c.centre?.coordinates;return !!xy&&centres.some(p=>km(p,{lat:xy[1],lon:xy[0]})<=radius)};
+// Pure: the communes within the radius of any centre ('dep|nom plié'), and the postal codes of the arrondissements of Paris,
+// Lyon and Marseille within it.
+export function communesWithin(communes:Commune[],centres:Point[],radius=ZONE_RADIUS_KM,arrondissements:Commune[]=[]):{communes:string[];postal_codes:string[]}{
+ const out=new Set<string>(),cps=new Set<string>();
+ for(const c of communes)if(!split(c)&&within(c,centres,radius))out.add(`${c.codeDepartement}|${foldCommune(c.nom)}`);
+ for(const a of arrondissements)if(within(a,centres,radius))for(const cp of a.codesPostaux??[])if(/^\d{5}$/.test(cp))cps.add(cp);
+ return {communes:[...out].sort(),postal_codes:[...cps].sort()};
 }

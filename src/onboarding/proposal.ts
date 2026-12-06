@@ -8,7 +8,7 @@ export const FORBIDDEN_WORDS=/\b(ICP|NAF|APE|poids|pond[ée]ration|weight)\b/i;
 export const de=(w:string)=>/^[aeiouyàâéèêîôûh]/i.test(w)?`d’${w}`:`de ${w}`;
 const list=(xs:string[])=>xs.length<=1?(xs[0]??''):`${xs.slice(0,-1).join(', ')} et ${xs[xs.length-1]}`;
 
-export type Zone={departments:string[];radius_km:number;centre_label:string|null;communes:string[]};
+export type Zone={departments:string[];radius_km:number;centre_label:string|null;communes:string[];postal_codes:string[]};
 export function zoneLabel(z:Pick<Zone,'departments'|'radius_km'|'centre_label'>):string{
  const deps=z.departments.length?`dans ${z.departments.length>1?'les départements':'le département'} ${list(z.departments)}`:'';
  const ring=z.centre_label&&z.radius_km>0?`à ${z.radius_km} km autour ${de(z.centre_label)}`:'';

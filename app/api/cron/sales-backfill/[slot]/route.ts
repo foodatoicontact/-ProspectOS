@@ -1,6 +1,7 @@
 import {createAdminClient} from '../../../../../src/server/admin-client';
 import {cronAuthorized} from '../../../../../src/signals/monitor';
 import {runSalesBackfill} from '../../../../../src/collect/sales-backfill';
+import {runAddressBackfill} from '../../../../../src/collect/address-backfill';
 import {publicEventsEnabled} from '../../../../../src/collect/config';
 // The sales history (migration 058, src/collect/sales-backfill.ts) — two runs a night (vercel.json: /api/cron/sales-backfill/1
 // and /2, one schedule each), each reading again a few BODACC « vente » days of the last 180 days, until all are read. Same
@@ -24,8 +25,10 @@ export async function GET(request:Request,context:{params:Promise<{slot:string}>
  const started=Date.now();
  try{
   const report=await runSalesBackfill(rpc,fetchJson,{at:new Date(),limit:12,deadline:started+55000,now:Date.now});
-  console.info(JSON.stringify({event:'sales_backfill',slot,...report}));
-  return json({slot,...report});
+  // Migration 073: then the address fingerprints of the last 35 days, in the time left.
+  const addresses=await runAddressBackfill(rpc,fetchJson,{at:new Date(),limit:8,deadline:started+55000,now:Date.now});
+  console.info(JSON.stringify({event:'sales_backfill',slot,...report,addresses:addresses.days}));
+  return json({slot,...report,addresses:addresses.days});
  }catch{
   try{await admin.rpc('record_collect_failure',{p_job:`sales-backfill-${slot}`,p_code:'SALES_BACKFILL_FAILED'})}catch{}
   return json({error:'Rattrapage momentanément indisponible.',code:'SALES_BACKFILL_FAILED'},500)}

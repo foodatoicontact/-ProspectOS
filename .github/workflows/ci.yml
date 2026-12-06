@@ -27,6 +27,7 @@ jobs:
         with:
           node-version: '22'
           cache: 'npm'
+      - run: node scripts/refuse-production.mjs CI
       - run: npm ci
       - run: npm test
       - run: npm run typecheck

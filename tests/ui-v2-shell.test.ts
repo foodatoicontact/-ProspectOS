@@ -97,7 +97,9 @@ test('flag ON — same screens, banners and dialogs; no sidebar, topbar, marketi
  assert.ok(v2.length>0);
  assert.doesNotMatch(v2,/sidebar|topbar|page-heading|page\.eyebrow|page\.title|nav\.liveTopbar|nav\.demoTopbar|humanTitle/);
  // The ICP import (docs/ICP_IMPORT.md) is the only element the v2 shell adds to the shared workspace, on « Offre et cible ».
- assert.match(v2,/<div className=\{contentClass\}>\{banners\}(?:\{view==='icp'&&mode==='live'&&project&&<v2\.IcpImport [\s\S]*?\/>\})?\{workspace\}<\/div><\/Shell>\{overlays\}/);
+ // Owner decision (6 Dec. 2026, PR C step C1): « Votre cible » (src/ui/v2/onboarding/WatchSetup.tsx) comes first on the same
+ // view, before the ICP import — the client's site → its trade → the companies proposed. Nothing else is added.
+ assert.match(v2,/<div className=\{contentClass\}>\{banners\}(?:\{view==='icp'&&mode==='live'&&project&&<v2\.WatchSetup key=\{`watch-\$\{project\.id\}`\} projectId=\{project\.id\} token=\{token\}\/>\}\{view==='icp'&&mode==='live'&&project&&<v2\.IcpImport [\s\S]*?\/>\})?\{workspace\}<\/div><\/Shell>\{overlays\}/);
  assert.match(v2,/internal:entitlementPlan==='INTERNAL'/);
  assert.match(v2,/onSignOut:\(\)=>work\(logout\)/);
  assert.match(v2,/onSelect:selectProject/);

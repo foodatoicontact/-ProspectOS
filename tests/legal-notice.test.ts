@@ -119,6 +119,25 @@ test('no SIREN is ever invented: an unknown number, no number, no site → never
  assert.equal(byName.outcome,'CANDIDATES');if(byName.outcome==='CANDIDATES')assert.equal(byName.reason,'NAME_ONLY');
 });
 
+// Owner decision (6 Dec. 2026): the excerpt kept as the source is the label and the number only — never the rest of
+// the line, which often names a person (publisher, director of publication).
+test('excerpt: label + number only, never a person\'s name or the rest of the line',()=>{
+ const sp=(s:string)=>`${s.slice(0,3)} ${s.slice(3,6)} ${s.slice(6)}`;
+ const page=pageText(legal(`<p>Éditeur : SAS Jean Dupont – MG ELEC, SIREN : ${sp(S1)}, directeur de la publication : Jean Dupont</p>`+
+  `<p>Marie Martin, gérante — SIRET ${siret(S2)} — RCS Créteil Marie Martin ${S2}</p><p>Paul Durand, TVA intracommunautaire FR ${String(vatKey(S3)).padStart(2,'0')} ${S3} (Paul Durand)</p>`));
+ const found=registryNumbers(page).found;
+ assert.deepEqual(found.map(f=>f.siren).sort(),[S1,S2,S2,S3].sort());
+ for(const f of found){
+  assert.match(f.excerpt,/^(SIREN|SIRET|RCS|TVA) (FR ?)?[0-9][0-9 .]*$/,f.excerpt);
+  assert.doesNotMatch(f.excerpt,/Dupont|Jean|Marie|Martin|Paul|Durand|SAS|MG ELEC|gérant|directeur|Créteil/i,f.excerpt);
+  assert.ok(f.excerpt.length<=40);
+ }
+ assert.deepEqual(found.find(f=>f.label==='SIREN')!.excerpt,`SIREN ${sp(S1)}`);
+ assert.deepEqual(found.find(f=>f.label==='TVA')!.excerpt,`TVA FR ${String(vatKey(S3)).padStart(2,'0')} ${S3}`);
+ // The source code keeps no whole-line excerpt helper.
+ assert.doesNotMatch(readFileSync(new URL('../src/discovery/legal-notice.ts',import.meta.url),'utf8'),/lineOf|lastIndexOf\('\\n'/);
+});
+
 test('legal-notice links: on the site itself only',()=>{
  const html='<a href="/mentions-legales">Mentions légales</a><a href="https://cds.example/infos">Informations légales</a><a href="https://agence.example/mentions">Mentions légales</a><a href="/contact">Contact</a>';
  assert.deepEqual(legalNoticeLinks(html,'https://www.cds.example/'),['https://www.cds.example/mentions-legales','https://cds.example/infos']);

@@ -12,7 +12,7 @@ import {DECAY} from '../domain/intent.ts';
 import type {SignalType} from '../signals/types.ts';
 
 export const COMMERCIAL_SIGNAL_TYPES=['HIRING_FIRST_SALES','HIRING_HEAD_OF_SALES','HIRING_SDR','HIRING_BDR','HIRING_AE','PIPELINE_BUILDING',
- 'COMMERCIAL_ACCELERATION','PUBLIC_COMMERCIAL_NEED','PROCUREMENT','FUNDRAISING','NEW_MARKET','NEW_EXECUTIVE','NEW_LOCATION','EXPANSION',
+ 'COMMERCIAL_ACCELERATION','PUBLIC_COMMERCIAL_NEED','PROCUREMENT','FUNDRAISING','NEW_MARKET','NEW_EXECUTIVE','TRANSFERT_SIEGE','REPRISE_FONDS','NEW_LOCATION','EXPANSION',
  'PRODUCT_LAUNCH','PARTNERSHIP_EXPANSION','MANUAL_SIGNAL','OTHER'] as const;
 export type CommercialSignalType=typeof COMMERCIAL_SIGNAL_TYPES[number];
 // contact: the signal can justify a direct approach; watch: worth following, never enough alone to contact.
@@ -80,6 +80,17 @@ export const REGISTRY:readonly RegistryEntry[]=[
   terms:/\binternational\b|\bnouveaux? marches?\b|\bs'implante (en|aux|au)\b|\bexport\b|\bnew market\b|\bexpands? (to|into)\b/,
   targetRoles:['CEO','Head of Growth','Business Development'],label:{fr:'Nouveau marché',en:'New market'}},
  {type:'NEW_EXECUTIVE',base:['leadership_change'],need:'contextual',timingWeight:0.75,affinity:'contact',targetRoles:['CEO','CRO','VP Sales'],label:{fr:'Nouveau dirigeant',en:'New executive'}},
+ // Owner decision (6 Dec. 2026): an official BODACC notice is named for what it is, « Transfert de siège » / « Reprise de
+ // fonds », instead of the generic « Nouvelle implantation » / « Autre signal ». Labels ONLY: timing weight, decay and
+ // affinity are those of the entry each notice fell into before (NEW_LOCATION, OTHER), so no decision changes here —
+ // eligibility per trade and the 30-day window are a separate, planned engine change. Words: the ones
+ // src/signals/providers/bodacc.ts reads to classify a move (a creation stays « Nouvelle implantation »).
+ {type:'TRANSFERT_SIEGE',base:['new_site'],sourceTypes:['legal_announcement'],need:'contextual',timingWeight:0.6,affinity:'contact',
+  terms:/\btransfert (du|de) siege\b|\bnouvelle adresse du siege\b|\bsiege social transfere\b|\bnouveau siege\b/,
+  targetRoles:['CEO','Founder'],label:{fr:'Transfert de siège',en:'Head office move'}},
+ // A purchase notice (« Ventes et cessions », src/domain/bodacc-purchase.ts): the signal is the BUYER's (the repreneur).
+ {type:'REPRISE_FONDS',base:['acquisition'],sourceTypes:['legal_announcement'],need:'contextual',timingWeight:0.4,affinity:'watch',
+  targetRoles:[],label:{fr:'Reprise de fonds',en:'Business takeover'}},
  {type:'NEW_LOCATION',base:['new_site'],need:'contextual',timingWeight:0.6,affinity:'contact',targetRoles:['CEO','Founder'],label:{fr:'Nouvelle implantation',en:'New location'}},
  {type:'EXPANSION',base:['expansion'],need:'contextual',timingWeight:0.65,affinity:'contact',targetRoles:['CEO','Head of Growth'],label:{fr:'Expansion',en:'Expansion'}},
  {type:'PRODUCT_LAUNCH',base:['product_launch'],need:'contextual',timingWeight:0.55,affinity:'watch',targetRoles:['Head of Growth','CEO'],label:{fr:'Lancement de produit',en:'Product launch'}},

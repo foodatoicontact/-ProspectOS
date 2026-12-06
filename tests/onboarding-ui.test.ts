@@ -17,6 +17,7 @@ test('the screen: paste the site, choose a candidate, confirm or change, two fal
  assert.match(src,/onboarding\/candidate/);assert.match(src,/watch-preview/);assert.match(src,/watch-profile/);
 });
 test('mounted in the v2 shell, in the « cible » view',()=>{
- assert.match(read('../src/ui/v2/shell/AppShell.tsx'),/export \{WatchSetup\} from '\.\.\/onboarding\/WatchSetup\.tsx';/);
+ // Owner decision (6 Dec. 2026, after the Today fix): the shell also exports requestSiteFocus (« Voir mes entreprises »).
+ assert.match(read('../src/ui/v2/shell/AppShell.tsx'),/export \{WatchSetup,requestSiteFocus\} from '\.\.\/onboarding\/WatchSetup\.tsx';/);
  assert.match(read('../app/page.tsx'),/view==='icp'&&mode==='live'&&project&&<v2\.WatchSetup key=\{`watch-\$\{project\.id\}`\} projectId=\{project\.id\} token=\{token\}\/>/);
 });

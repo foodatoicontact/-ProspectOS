@@ -62,7 +62,9 @@ test('4 — the card of a company without SIREN: the owner\'s sentence and butto
  for(const l of ['fr','en'] as const){const x=IDENTIFY_TEXT[l];
   for(const t of [x.body,x.action,x.block(3),x.open,x.title])assert.doesNotMatch(t,JARGON,`${l}: ${t}`);}
  const ui=read('src/ui/v2/today/TodayV2.tsx');
- for(const t of ['Réglez votre cible pour recevoir vos premières entreprises','Choisissez la bonne entreprise parmi celles du registre. Rien n’est enregistré tant que vous n’avez pas choisi.','Voir les entreprises du registre'])
+ // Owner decision (6 Dec. 2026, after #144): the empty day's title became « Collez l’adresse de votre site, on vous montre vos
+ // premières entreprises » (guarded in tests/today-empty-state.test.ts).
+ for(const t of ['Collez l’adresse de votre site, on vous montre vos premières entreprises','Choisissez la bonne entreprise parmi celles du registre. Rien n’est enregistré tant que vous n’avez pas choisi.','Voir les entreprises du registre'])
   {assert.ok(ui.includes(t),t);assert.doesNotMatch(t,JARGON,t)}
 });
 
@@ -75,5 +77,6 @@ test('3 — the screen: no list while nothing is to contact, the empty state lea
  assert.match(ui,/<IdentifyBlock cards=\{model\.identify\}/);
  assert.match(ui,/const \[open,setOpen\]=useState\(false\)/,'the block starts folded');
  assert.match(ui,/<PublicRecordsControl prospectId=\{current\.prospectId\}/,'« Identifier » opens the register\'s candidates');
- assert.match(read('app/page.tsx'),/paywall=\{v2Paywall\} onTarget=\{\(\)=>v2Navigate\('settings'\)\}\/>/,'« Votre cible » is the settings screen (view icp)');
+ // Owner decision (6 Dec. 2026, after #144): the button also asks « Votre cible » to focus the website field.
+ assert.match(read('app/page.tsx'),/paywall=\{v2Paywall\} onTarget=\{\(\)=>\{v2\.requestSiteFocus\(\);v2Navigate\('settings'\)\}\}\/>/,'« Votre cible » is the settings screen (view icp)');
 });

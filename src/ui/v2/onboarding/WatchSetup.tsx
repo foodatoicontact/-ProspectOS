@@ -4,7 +4,12 @@
 // [événements]. », with, for each event, how many contactable companies the last 30 days brought. « C'est bon » saves the
 // profile; « Modifier » opens the targets and events. Fallbacks: a free phrase (« Je vends … à … dans … »), then three
 // questions with clickable examples. Never the words ICP, NAF or poids (tests/onboarding-ui.test.ts). French only for now.
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
+
+// Owner decision (6 Dec. 2026): « Voir mes entreprises » on the empty « Aujourd'hui » opens this screen straight on the website
+// field. A one-shot request: the next WatchSetup to mount focuses the field, then forgets it.
+let focusSiteNext=false;
+export function requestSiteFocus(){focusSiteNext=true}
 
 type Target={key:string;label:string;priority?:number;by_default:boolean};
 type Ev={key:string;label:string;why:string};
@@ -47,6 +52,8 @@ export function WatchSetup({projectId,token,website}:{projectId:string;token:str
   const d=await r.json().catch(()=>({}));if(!r.ok)throw Error((d as {error?:string}).error??'Une erreur est survenue. Réessayez.');return d;
  };
  const [site,setSite]=useState(website??'');const [phrase,setPhrase]=useState('');
+ const siteField=useRef<HTMLInputElement>(null);
+ useEffect(()=>{if(!focusSiteNext)return;focusSiteNext=false;const el=siteField.current;if(el){el.scrollIntoView({block:'center'});el.focus()}},[]);
  const [answer,setAnswer]=useState<Answer|null>(null);const [pick,setPick]=useState<Proposal|null>(null);
  const [targets,setTargets]=useState<string[]>([]);const [events,setEvents]=useState<string[]>([]);
  const [counts,setCounts]=useState<Counts|null>(null);const [editing,setEditing]=useState(false);
@@ -75,7 +82,7 @@ export function WatchSetup({projectId,token,website}:{projectId:string;token:str
  return <section className="watch" aria-label="Votre cible"><style>{CSS}</style>
   {!pick&&!answer?.candidates&&fallback===0&&<div className="card"><h2>Votre cible</h2>
    <p className="lead">Collez l’adresse de votre site : nous retrouvons votre entreprise et vous proposons les entreprises qui ont besoin de vous en ce moment.</p>
-   <div className="row"><input type="url" inputMode="url" placeholder="https://www.votre-site.fr" value={site} onChange={e=>setSite(e.target.value)} aria-label="Adresse de votre site"/>
+   <div className="row"><input ref={siteField} type="url" inputMode="url" placeholder="https://www.votre-site.fr" value={site} onChange={e=>setSite(e.target.value)} aria-label="Adresse de votre site"/>
     <button className="primary" disabled={busy||site.trim().length<4} onClick={()=>run(async()=>{const a=await call('onboarding/site',{method:'POST',body:JSON.stringify({website:site.trim()})}) as Answer;
      if(a.outcome==='NOT_FOUND'){setError(NOT_FOUND[a.reason??'']??NOT_FOUND.NO_MATCH);setFallback(1);return}receive(a,'SITE')})}>{busy?'Lecture…':'Continuer'}</button></div>
    <button className="link" onClick={()=>setFallback(1)}>Je n’ai pas de site</button></div>}

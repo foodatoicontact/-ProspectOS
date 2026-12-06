@@ -18,6 +18,8 @@ import {placeNamed} from '../geo/gazetteer.ts';
 
 type Json=(value:unknown,status?:number)=>Response;
 type Preview={days:number;events:Record<string,{contactable:number;opposed_hidden:number;domiciliation?:number}>};
+// The events the empty « Aujourd'hui » counts: moved, taken over, merged (its subtitle says exactly these three).
+export const HOME_EVENTS=['TRANSFERT','REPRISE','FUSION'];
 class Refusal extends Error{response:Response;constructor(r:Response){super('refused');this.response=r}}
 export type OnboardingDeps=IdentifyDeps&{readWords:(website:string)=>Promise<string>;communes:(departments:string[])=>Promise<Commune[]>;arrondissements?:()=>Promise<Commune[]>};
 const uuid=z.string().uuid();
@@ -79,7 +81,7 @@ export function readPhrase(text:string){
 
 export async function handleOnboarding(request:Request,path:string[],db:SupabaseClient,json:Json,deps:OnboardingDeps):Promise<Response|null>{
  const [a,b,c]=path;
- const isOnboarding=a==='onboarding',isProject=a==='projects'&&(c==='watch-preview'||c==='watch-profile');
+ const isOnboarding=a==='onboarding',isProject=a==='projects'&&(c==='watch-preview'||c==='watch-profile'||c==='home-preview');
  if(!isOnboarding&&!isProject)return null;
  let body:unknown={};
  if(request.method==='POST'||request.method==='PUT'){const raw=await request.text();if(raw.length>200_000)return json({error:'Corps trop volumineux'},413);try{body=JSON.parse(raw||'{}')}catch{return json({error:'JSON invalide'},400)}}
@@ -130,6 +132,28 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
     return [k,{...v,first:f,second:v.contactable-f}]}));
    return json({days:all.days,events});
   }catch(e){if(e instanceof Refusal)return e.response;throw e}
+ }
+ // Owner decision (6 Dec. 2026) — the empty « Aujourd'hui »: « X entreprises contactables dans votre département ce mois-ci »,
+ // inside the app (no external link). The organization's department is the one of its own company, as the register gives it
+ // for the SIREN a member confirmed on « Votre cible » (watch_profiles.client_siren, any project of the organization). Unknown
+ // → nothing (department null), never a guess. The number: the companies that moved, were taken over or merged these 30 days
+ // in that department and that can be contacted (rule 068), summed over the three events — a company counted under two of
+ // them in the same month is counted twice (rare; watch_preview returns its counts per event). Counts only, never a name.
+ if(c==='home-preview'&&request.method==='GET'){
+  const none=()=>json({department:null,contactable:null});
+  const {data:project,error:pe}=await db.from('projects').select('organization_id').eq('id',b).maybeSingle();
+  if(pe)throw Error('DATABASE_REQUEST_FAILED');if(!project)return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);
+  const {data:own,error:oe}=await db.from('watch_profiles').select('client_siren').eq('organization_id',(project as {organization_id:string}).organization_id)
+   .not('client_siren','is',null).order('updated_at',{ascending:false}).limit(1).maybeSingle();
+  if(oe)throw Error('DATABASE_REQUEST_FAILED');
+  const siren=(own as {client_siren:string|null}|null)?.client_siren;if(!siren)return none();
+  let department:string|null=null;
+  try{department=(await identityBySiren(siren,deps.fetch))?.department??null}catch{return none()}
+  if(!department||!/^(\d{2,3}|2[AB])$/.test(department))return none();
+  const {data,error}=await db.rpc('watch_preview',{p_project:b,p_naf:[],p_departments:[department],p_communes:[],p_postal_codes:[],p_events:HOME_EVENTS,p_days:30});
+  if(error){if(/Project access required/.test(error.message))return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);throw Error('DATABASE_REQUEST_FAILED')}
+  const events=(data as Preview).events??{};
+  return json({department,contactable:HOME_EVENTS.reduce((n,k)=>n+(events[k]?.contactable??0),0)});
  }
  if(c==='watch-profile'&&request.method==='GET'){
   const {data,error}=await db.from('watch_profiles').select('source,client_siren,table_version,trade_key,targets,zone,events,updated_at').eq('project_id',b).maybeSingle();

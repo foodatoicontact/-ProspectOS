@@ -65,3 +65,11 @@ test('profile: the events the trade does not use are dropped, the table version 
  assert.equal(r.status,200);assert.deepEqual(row.events,['TRANSFERT']);assert.deepEqual(row.targets,[{key:'restaurants',naf:['56.10','56.30']}]);
  assert.equal(row.table_version,'v1-2026-12-06');assert.equal(row.organization_id,'org');
 });
+test('C1-bis: priority targets before the secondary ones — the counts say how many of each',async()=>{
+ const calls:any[]=[];const id='00000000-0000-4000-8000-000000000001';
+ const db={rpc:async(_fn:string,a:any)=>{calls.push(a);const first=a.p_naf.length===2;
+  return {data:{days:30,events:{TRANSFERT:{contactable:first?60:266,opposed_hidden:first?55:206}}},error:null}}};
+ const r=await run(`projects/${id}/watch-preview`,{trade_key:'securite-incendie',targets:['restaurants','tertiaire'],departments:['77'],communes:[],postal_codes:['75020'],events:['TRANSFERT']},deps([],[]),db);
+ assert.equal(r.status,200);assert.equal(calls.length,2);assert.deepEqual(calls[1].p_naf,['56.10','56.30']);assert.deepEqual(calls[0].p_postal_codes,['75020']);
+ assert.deepEqual(r.body.events.TRANSFERT,{contactable:266,opposed_hidden:206,first:60,second:206});
+});

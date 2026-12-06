@@ -15,12 +15,15 @@ import {classifySale,type SaleRule,type SaleKind} from '../domain/bodacc-purchas
 import {countRules} from './sale-quality.ts';
 import {previousNoticeId} from '../domain/bodacc-notice.ts';
 import {sellerOf} from '../domain/bodacc-seller.ts';
+import {addressKey} from '../domain/address-key.ts';
 export type EventKind='CREATION'|'ETABLISSEMENT'|'TRANSFERT_SIEGE'|'VENTE_FONDS'|'FUSION'|'APPORT'|'VENTE_JUDICIAIRE'|'INDETERMINE';
 export const SALE_KIND_EVENT:Record<SaleKind,EventKind>={PURCHASE:'VENTE_FONDS',MERGER:'FUSION',CONTRIBUTION:'APPORT',FORCED_SALE:'VENTE_JUDICIAIRE',UNDETERMINED:'INDETERMINE'};
 export type PublicEvent={source_id:string;kind:EventKind;siren:string;name:string|null;published_on:string;department:string|null;commune:string|null;
  postal_code:string|null;activity:string|null;source_url:string;sale_rule?:SaleRule;
  // The seller of a sale (migration 058, src/domain/bodacc-seller.ts): 'PM' with its SIREN, 'PP' alone, or 'UNKNOWN'.
- seller_kind?:'PM'|'PP'|'UNKNOWN';seller_siren?:string};
+ seller_kind?:'PM'|'PP'|'UNKNOWN';seller_siren?:string;
+ // The fingerprint of the head-office address of a creation or a move (migration 073, src/domain/address-key.ts) — never the address.
+ address_key?:string};
 export type Supersession={target_source_id:string;status:'ANNULEE'|'RECTIFIEE';by_source_id:string;by_url:string};
 export const BODACC_EXPORT='https://bodacc-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/annonces-commerciales/exports/json';
 export const FAMILIES=['creation','modification','vente'] as const;
@@ -74,7 +77,8 @@ export function parseBodacc(rows:Raw[],family:Family):{events:PublicEvent[];supe
   const dep=str(r.numerodepartement).toUpperCase(),cp=str(r.cp);
   events.push({source_id:id,kind,siren,name:(str(p.denomination)||str(r.commercant)).slice(0,200)||null,published_on:day,
    department:/^(\d{2,3}|2[AB])$/.test(dep)?dep:null,commune:str(r.ville).slice(0,120)||null,postal_code:/^\d{5}$/.test(cp)?cp:null,
-   activity:(str(etab.activite)||str(p.activite)).replace(/\s+/g,' ').slice(0,500)||null,source_url:url.slice(0,500),...(saleRule?{sale_rule:saleRule}:{}),...seller});
+   activity:(str(etab.activite)||str(p.activite)).replace(/\s+/g,' ').slice(0,500)||null,source_url:url.slice(0,500),...(saleRule?{sale_rule:saleRule}:{}),...seller,
+   ...(kind==='CREATION'||kind==='TRANSFERT_SIEGE'?((k)=>k?{address_key:k}:{})(addressKey(obj(p.adresseSiegeSocial))):{})});
  }
  return {events,supersessions,skippedPersons,skippedNotPurchase,saleRules:countRules(rules)};
 }

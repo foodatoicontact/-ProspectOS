@@ -17,7 +17,9 @@ import {communesWithin,ZONE_RADIUS_KM,type Commune} from './zone.ts';
 import {placeNamed} from '../geo/gazetteer.ts';
 
 type Json=(value:unknown,status?:number)=>Response;
-export type OnboardingDeps=IdentifyDeps&{readWords:(website:string)=>Promise<string>;communes:(departments:string[])=>Promise<Commune[]>};
+type Preview={days:number;events:Record<string,{contactable:number;opposed_hidden:number;domiciliation?:number}>};
+class Refusal extends Error{response:Response;constructor(r:Response){super('refused');this.response=r}}
+export type OnboardingDeps=IdentifyDeps&{readWords:(website:string)=>Promise<string>;communes:(departments:string[])=>Promise<Commune[]>;arrondissements?:()=>Promise<Commune[]>};
 const uuid=z.string().uuid();
 const Site=z.object({website:z.string().trim().min(4).max(300)}).strict();
 const Candidate=z.object({siren:z.string().regex(/^\d{9}$/),website:z.string().trim().min(4).max(300).optional()}).strict();
@@ -25,7 +27,7 @@ const Phrase=z.object({text:z.string().trim().min(3).max(400)}).strict();
 const Dep=z.string().trim().toUpperCase().regex(/^(\d{2,3}|2[AB])$/);
 const Commune_=z.string().regex(/^(\d{2,3}|2[AB])\|[a-z0-9 ]{1,120}$/);
 const Choice=z.object({trade_key:z.string().regex(/^[a-z0-9-]{1,40}$/),targets:z.array(z.string().regex(/^[a-z-]{1,30}$/)).min(1).max(30),
- departments:z.array(Dep).max(20),communes:z.array(Commune_).max(3000),events:z.array(z.enum(EVENT_KEYS)).min(1).max(6)}).strict();
+ departments:z.array(Dep).max(20),communes:z.array(Commune_).max(3000),postal_codes:z.array(z.string().regex(/^\d{5}$/)).max(60).default([]),events:z.array(z.enum(EVENT_KEYS)).min(1).max(6)}).strict();
 const Profile=Choice.extend({source:z.enum(['SITE','NAME','PHRASE','QUESTIONS']),client_siren:z.string().regex(/^\d{9}$/).nullable(),
  radius_km:z.number().int().min(0).max(100),centre_label:z.string().trim().max(80).nullable()}).strict();
 
@@ -36,14 +38,16 @@ const nafOf=(trade:Trade,keys:string[])=>{const t=targetsOf(trade,keys);return t
 // « ANNET-SUR-MARNE » → « Annet-sur-Marne » (the register writes communes in capitals).
 const SMALL=new Set(['sur','sous','le','la','les','en','de','du','des','aux','au','lès','lez','et','d','l']);
 export const cityName=(s:string)=>s.toLowerCase().split(/([\s'’-]+)/).map((w,i)=>i>0&&SMALL.has(w)?w:w.charAt(0).toUpperCase()+w.slice(1)).join('');
-export async function zoneFor(client:ClientIdentity|null,departments:string[],deps:Pick<OnboardingDeps,'communes'>):Promise<Zone>{
+export async function zoneFor(client:ClientIdentity|null,departments:string[],deps:Pick<OnboardingDeps,'communes'|'arrondissements'>):Promise<Zone>{
  const deps_=[...new Set([...(client?.department?[client.department]:[]),...departments])];
  const centres=(client?.establishments??[]).filter(e=>e.lat!=null&&e.lon!=null).map(e=>({lat:e.lat!,lon:e.lon!}));
- if(!centres.length)return {departments:deps_,radius_km:0,centre_label:null,communes:[]};
- // The communes of the client's departments and of those touching the radius (a 30 km ring can cross a border).
- let communes:string[]=[];
- try{communes=communesWithin(await deps.communes(deps_),centres,ZONE_RADIUS_KM)}catch{/* geo service down: department only */}
- return {departments:deps_,radius_km:communes.length?ZONE_RADIUS_KM:0,centre_label:communes.length&&client?.city?cityName(client.city):null,communes};
+ if(!centres.length)return {departments:deps_,radius_km:0,centre_label:null,communes:[],postal_codes:[]};
+ // The communes of the client's departments and of those touching the radius (a 30 km ring can cross a border); Paris, Lyon and
+ // Marseille by arrondissement (C1-bis).
+ let ring={communes:[] as string[],postal_codes:[] as string[]};
+ try{ring=communesWithin(await deps.communes(deps_),centres,ZONE_RADIUS_KM,deps.arrondissements?await deps.arrondissements():[])}catch{/* geo service down: department only */}
+ const any=ring.communes.length+ring.postal_codes.length>0;
+ return {departments:deps_,radius_km:any?ZONE_RADIUS_KM:0,centre_label:any&&client?.city?cityName(client.city):null,...ring};
 }
 // What the confirmation screen shows for one trade.
 export function proposalFor(trade:Trade,client:ClientIdentity|null,zone:Zone){
@@ -100,7 +104,7 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   if(b==='phrase'){
    const p=Phrase.safeParse(body);if(!p.success)return json({error:'Écrivez une phrase comme « Je vends … à … dans … ».',code:'INVALID'},422);
    const r=readPhrase(p.data.text);
-   const zone:Zone={departments:r.department?[r.department]:[],radius_km:0,centre_label:null,communes:[]};
+   const zone:Zone={departments:r.department?[r.department]:[],radius_km:0,centre_label:null,communes:[],postal_codes:[]};
    return json({outcome:r.trades.length?'UNDERSTOOD':'NOT_UNDERSTOOD',trade:{decision:r.trades.length===1?'CONFIRM':r.trades.length?'CHOOSE':'UNKNOWN'},
     proposals:r.trades.map(t=>{const base=proposalFor(t,null,zone);const named=r.named(t);
      return named.length?{...base,targets:base.targets.map(x=>({...x,by_default:named.includes(x.key)}))}:base})});
@@ -111,10 +115,21 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
  if(c==='watch-preview'&&request.method==='POST'){
   const p=Choice.safeParse(body);if(!p.success)return json({error:'Données invalides.',code:'INVALID'},422);
   const trade=tradeByKey(p.data.trade_key);if(!trade)return json({error:'Métier inconnu.',code:'INVALID'},422);
-  if(!p.data.departments.length&&!p.data.communes.length)return json({error:'Choisissez au moins une zone.',code:'INVALID'},422);
-  const {data,error}=await db.rpc('watch_preview',{p_project:b,p_naf:nafOf(trade,p.data.targets),p_departments:p.data.departments,p_communes:p.data.communes,p_events:p.data.events,p_days:30});
-  if(error){if(/Project access required/.test(error.message))return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);if(error.code==='22023')return json({error:'Données invalides.',code:'INVALID'},422);throw Error('DATABASE_REQUEST_FAILED')}
-  return json(data);
+  if(!p.data.departments.length&&!p.data.communes.length&&!p.data.postal_codes.length)return json({error:'Choisissez au moins une zone.',code:'INVALID'},422);
+  // C1-bis: priority targets before the secondary ones — the total, then the priority targets alone; secondary = the rest.
+  const preview=async(naf:string[])=>{
+   const {data,error}=await db.rpc('watch_preview',{p_project:b,p_naf:naf,p_departments:p.data.departments,p_communes:p.data.communes,p_postal_codes:p.data.postal_codes,p_events:p.data.events,p_days:30});
+   if(error){if(/Project access required/.test(error.message))throw new Refusal(json({error:'Projet introuvable.',code:'NOT_FOUND'},404));if(error.code==='22023')throw new Refusal(json({error:'Données invalides.',code:'INVALID'},422));throw Error('DATABASE_REQUEST_FAILED')}
+   return data as Preview;
+  };
+  try{
+   const chosen=targetsOf(trade,p.data.targets),first=chosen.filter(t=>t.priority===1);
+   const all=await preview(nafOf(trade,p.data.targets));
+   const prio=first.length&&first.length<chosen.length?await preview(nafOf(trade,first.map(t=>t.key))):all;
+   const events=Object.fromEntries(Object.entries(all.events).map(([k,v])=>{const f=Math.min(v.contactable,first.length?(prio.events[k]?.contactable??0):0);
+    return [k,{...v,first:f,second:v.contactable-f}]}));
+   return json({days:all.days,events});
+  }catch(e){if(e instanceof Refusal)return e.response;throw e}
  }
  if(c==='watch-profile'&&request.method==='GET'){
   const {data,error}=await db.from('watch_profiles').select('source,client_siren,table_version,trade_key,targets,zone,events,updated_at').eq('project_id',b).maybeSingle();
@@ -130,7 +145,7 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   if(pe)throw Error('DATABASE_REQUEST_FAILED');if(!project)return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);
   const row={project_id:b,organization_id:(project as {organization_id:string}).organization_id,source:p.data.source,client_siren:p.data.client_siren,
    table_version:TABLE_VERSION,trade_key:trade.key,targets:targets.map(t=>({key:t.key,naf:t.naf})),
-   zone:{departments:p.data.departments,communes:p.data.communes,radius_km:p.data.radius_km,centre_label:p.data.centre_label},events,updated_at:new Date().toISOString()};
+   zone:{departments:p.data.departments,communes:p.data.communes,postal_codes:p.data.postal_codes,radius_km:p.data.radius_km,centre_label:p.data.centre_label},events,updated_at:new Date().toISOString()};
   const {error}=await db.from('watch_profiles').upsert(row,{onConflict:'project_id'});
   if(error){if(error.code==='42501'||/row-level security/.test(error.message))return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);if(error.code==='23514')return json({error:'Données invalides.',code:'INVALID'},422);throw Error('DATABASE_REQUEST_FAILED')}
   return json({saved:true,table_version:TABLE_VERSION});

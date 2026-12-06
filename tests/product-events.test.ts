@@ -29,9 +29,10 @@ const deps=(f:ReturnType<typeof fakes>)=>({admin:f.admin,now:()=>NOW});
 
 // Owner decision (5 Dec. 2026, PR B1 plan, point 6): the contact sheet's four kinds are added; still a closed list.
 // Owner decision (5 Dec. 2026, PR B2): « téléphone affiché » — found on the site, found on Google, not found.
-test('the eleven kinds, nothing else',()=>{
+// Owner decision (6 Dec. 2026, étape 1): « première liste affichée » — list_viewed.
+test('the twelve kinds, nothing else',()=>{
  assert.deepEqual([...PRODUCT_KINDS],['prospect_opened','watch_opened','message_prepare_clicked','bodacc_link_opened',
-  'contact_sheet_viewed','linkedin_search_opened','letter_copied','letter_printed','phone_found_site','phone_found_google','phone_not_found']);
+  'contact_sheet_viewed','linkedin_search_opened','letter_copied','letter_printed','phone_found_site','phone_found_google','phone_not_found','list_viewed']);
 });
 
 for(const kind of PRODUCT_KINDS)test(`server — ${kind}: one anonymous row, organization from the RLS-read project`,async()=>{
@@ -84,6 +85,17 @@ test('browser — a record counts once per prospect, the veille once per visit, 
  assert.ok(sent.every(s=>s.length===2&&s[1]===PROJECT),'only a kind and the project');
 });
 
+test('browser — the list counts once per project and session, only on the prospects screen and only when it shows a record',()=>{
+ const sent:any[]=[];const t=createProductTracker((k,p)=>sent.push([k,p]));
+ assert.equal(t.listShown(PROJECT,'prospects',0),false,'an empty list is not a list shown');
+ assert.equal(t.listShown(PROJECT,'today',3),false,'another screen');
+ assert.equal(t.listShown('','prospects',3),false);
+ assert.equal(t.listShown(PROJECT,'prospects',3),true);assert.equal(t.listShown(PROJECT,'prospects',4),false,'once per project and session');
+ assert.equal(t.listShown('00000000-0000-4000-8000-000000000002','prospects',1),true,'another project');
+ assert.deepEqual(sent.map(s=>s[0]),['list_viewed','list_viewed']);
+ assert.ok(sent.every(s=>s.length===2),'a kind and the project, never the size or a record');
+});
+
 test('wiring — the route always answers 202, outside the A/B, without an entitlement check; v2 shell only',()=>{
  const route=read('../app/api/v1/[...path]/route.ts');
  const block=route.slice(route.indexOf("if(resource==='product-events'"),route.indexOf("if(resource==='ux-events'"));
@@ -92,7 +104,8 @@ test('wiring — the route always answers 202, outside the A/B, without an entit
  assert.doesNotMatch(block,/uxAbEnabled|parseUxHeader|\bux\b&&|requireActiveEntitlement/,'production included, never gated by the experiment or the plan');
  const page=read('../app/page.tsx');const at=page.indexOf(' if(v2){');
  assert.doesNotMatch(page.slice(0,at),/ProductTracker|product-events/,'the legacy screens are unchanged');
- assert.match(page.slice(at),/const productTracker=mode==='live'&&token&&projectId&&<v2\.ProductTracker api=\{api\} projectId=\{projectId\} view=\{view\} recordId=\{current&&v2Record===current\.id\?current\.id:null\}\/>;/);
+ // Owner decision (6 Dec. 2026, étape 1): the tracker also receives the size of the list shown (a number, never the records).
+ assert.match(page.slice(at),/const productTracker=mode==='live'&&token&&projectId&&<v2\.ProductTracker api=\{api\} projectId=\{projectId\} view=\{view\} recordId=\{current&&v2Record===current\.id\?current\.id:null\} listSize=\{prospects\.length\}\/>;/);
  assert.match(page.slice(at),/<\/Shell>\{overlays\}\{productTracker\}(\{trialEnded\})?<\/>\}/);
  assert.match(read('../src/ui/v2/shell/AppShell.tsx'),/export \{ProductTracker\} from '\.\/ProductTracker\.tsx';/);
  assert.equal(PRODUCT_EVENT_ATTRIBUTE,'data-product-event');

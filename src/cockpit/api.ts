@@ -6,6 +6,9 @@
 //   POST cockpit/clients/<id>/notes {body}                a timestamped note (append-only)
 //   GET cockpit/pipeline?kinds=WATCH                     the requests of the two public forms, by stage (migration 060)
 //   POST cockpit/pipeline/<id> {stage,version}           one move; a stale version → 409, the screen reloads
+//   GET cockpit/activation?days=30                       the 48-hour indicator (migration 071): counts only
+//   GET cockpit/test-accounts                            the organizations marked « compte de test » (ids and dates)
+//   POST cockpit/clients/<id>/test-account {test}        mark or unmark a test account (left out of every measure)
 import {z} from 'zod';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {FEED_KINDS,PIPELINE_STAGES,TRIAL_REACTIVATION_DAYS} from './model.ts';
@@ -33,8 +36,21 @@ const uuid=z.string().uuid();
 const Note=z.object({body:z.string().trim().min(1).max(2000)}).strict();
 const Move=z.object({stage:z.enum(PIPELINE_STAGES),version:z.number().int().min(0).max(1_000_000)}).strict();
 const REQUEST_KINDS=['PROSPECTS','WATCH'] as const;
+// Étape 1 (migration 071): the indicator's periods and the test-account switch.
+export const ACTIVATION_DAYS=[7,30,90] as const;
+const TestAccount=z.object({test:z.boolean()}).strict();
 export async function handleCockpit(request:Request,path:string[],db:SupabaseClient,json:Json,deps:{invoices?:InvoiceReader}={}):Promise<Response|null>{
  if(path[0]!=='cockpit')return null;
+ if(path[1]==='activation'&&request.method==='GET'&&path.length===2){
+  const days=Number(new URL(request.url).searchParams.get('days')??'30');
+  if(!(ACTIVATION_DAYS as readonly number[]).includes(days))return json({error:'Période invalide (7, 30 ou 90 jours).',code:'INVALID'},422);
+  const {data,error}=await db.rpc('admin_activation',{p_days:days});
+  return error?refusal(error,json):json(data);
+ }
+ if(path[1]==='test-accounts'&&request.method==='GET'&&path.length===2){
+  const {data,error}=await db.rpc('admin_test_accounts');
+  return error?refusal(error,json):json({accounts:data});
+ }
  if(path[1]==='clients'){
   if(request.method==='GET'&&path.length===2){
    const q=new URL(request.url).searchParams;const query=(q.get('q')??'').trim().slice(0,80);const offset=Math.max(0,Math.min(100000,Number(q.get('offset'))||0));
@@ -58,6 +74,13 @@ export async function handleCockpit(request:Request,path:string[],db:SupabaseCli
    const p=Note.safeParse(body);if(!p.success)return json({error:'Note vide ou trop longue (2 000 caractères au plus).',code:'INVALID'},422);
    const {data,error}=await db.rpc('admin_add_note',{p_org:id,p_body:p.data.body});
    return error?refusal(error,json):json(data,201);
+  }
+  // Étape 1 (migration 071): a test account is left out of every measure; the database checks the administrator and notes it.
+  if(request.method==='POST'&&path.length===4&&path[3]==='test-account'){
+   let body:unknown;try{body=JSON.parse((await request.text())||'{}')}catch{return json({error:'JSON invalide'},400)}
+   const p=TestAccount.safeParse(body);if(!p.success)return json({error:'Choix invalide.',code:'INVALID'},422);
+   const {data,error}=await db.rpc('admin_set_test_account',{p_org:id,p_test:p.data.test});
+   return error?refusal(error,json):json(data);
   }
   // Fin d'essai (migration 062): reactivate the owner's trial for 14 days; the database checks the administrator and the plan.
   if(request.method==='POST'&&path.length===4&&path[3]==='reactivate-trial'){

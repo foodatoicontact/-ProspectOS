@@ -23,7 +23,7 @@
 --    - evidence named by a REVOKED row is no longer readable by members (RLS tenant_read): every score, list, the engine
 --      and the outreach guard (security invoker, 036) stop counting it — the journal keeps its copy;
 --    - prospectos_private.notice_revoked(signal): the outreach guard refuses to approve a message citing a revoked notice;
---      the engine reads the notice as « à vérifier » again (src/notices/state.ts).
+--      the engine reads the notice as « à vérifier » again (withNoticeState, src/notices/rules.ts).
 -- 5. Locks: evidence created by a confirmation can never be updated or deleted; a confirmed notice's signal can never be
 --    changed or deleted (review_signal reset/reject included) — the journal is the only way.
 -- Nothing else changes: other evidence keeps its current rules (the observation review is a separate decision).

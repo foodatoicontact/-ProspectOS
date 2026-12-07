@@ -489,7 +489,7 @@ export default function Home(){
    :view==='dedicated'&&mode==='live'&&dedicatedAccess.client?<v2.DedicatedClient api={api} token={token}/>
    :view==='dedicated-admin'&&mode==='live'&&dedicatedAccess.enabled&&entitlementPlan==='INTERNAL'?<v2.DedicatedAdmin api={api}/>
    :undefined}>
-  <div className={contentClass}>{banners}{view==='icp'&&project&&<v2.TargetScreen key={`cible-${project.id}`} live={mode==='live'} projectId={project.id} token={token} api={api} locale={locale}
+  <div className={contentClass}>{banners}{view==='icp'&&project&&<v2.TargetScreen key={`cible-${project.id}`} live={mode==='live'} projectId={project.id} token={token} api={api} locale={locale} onConfirmed={m=>{setNotice(m);v2Navigate('today')}}
    advanced={<>{mode==='live'&&<v2.IcpImport key={project.id} locale={locale} projectId={project.id} token={token} onUnauthorized={()=>{work(logout)}}
    onValidated={()=>{work(async()=>{const rows=await api('projects');setProjects(rows.map((p:any)=>({...p,criteria:projectCriteria(p.icps)})))})}}/>}<v2.AdvancedTarget locale={locale} offer={offer} onOffer={setOffer} criteria={weights} busy={busy} canSave={!!project}
     onUpdate={updateCriterion} onRemove={removeCriterion} onAdd={addCriterion} onTargetRules={updateTargetFitRules} onNeedSignals={updateNeedFitSignals} onSave={saveIcp}/></>}/>}{view==='icp'?<>{v2.withoutLegacyForm(workspace)}</>:workspace}</div>{mode==='live'&&auth&&<v2.AccountDisplayName open={modal==='account'} initial={v2.displayNameFromToken(token)} locale={locale} save={async n=>{const {error}=await auth.auth.updateUser({data:{display_name:n}});if(error)throw error;await auth.auth.refreshSession()}}/>}</Shell>{overlays}{productTracker}{trialEnded}</>}

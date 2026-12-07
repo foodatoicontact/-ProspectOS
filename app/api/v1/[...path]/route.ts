@@ -154,7 +154,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  if(leadsResponse)return leadsResponse;
  // Entrée d'un nouveau client (PR C, C1, src/onboarding/api.ts): the client's site → its trade → the companies proposed;
  // the watch profile is protected by the database (migration 072: members of the project's organization only).
- const onboardingResponse=await handleOnboarding(request,path,db,json,onboardingDeps());
+ const onboardingResponse=await handleOnboarding(request,path,db,json,{...onboardingDeps(),
+  event:(kind,project)=>recordProductEvent({kind,project_id:project},db,{admin:uxAdmin,now:()=>new Date()})});
  if(onboardingResponse)return onboardingResponse;
  // Programme partenaires (migration 052, src/partners/api.ts): the partner space and the administrator's dashboard, behind
  // NEXT_PUBLIC_PARTNERS_ENABLED; the database checks the partner and the administrator.

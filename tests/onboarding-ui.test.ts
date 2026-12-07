@@ -23,5 +23,6 @@ test('mounted in the v2 shell, in the « cible » view',()=>{
  assert.match(read('../src/ui/v2/shell/AppShell.tsx'),/export \{WatchSetup,requestSiteFocus\} from '\.\.\/onboarding\/WatchSetup\.tsx';/);
  // Owner decision (2026-12-07): « Votre cible » is mounted by TargetScreen (the old manual form behind « Réglages avancés »).
  assert.match(read('../app/page.tsx'),/view==='icp'&&project&&<v2\.TargetScreen key=\{`cible-\$\{project\.id\}`\} live=\{mode==='live'\} projectId=\{project\.id\} token=\{token\}/);
- assert.match(read('../src/ui/v2/onboarding/TargetScreen.tsx'),/\{live&&<WatchSetup projectId=\{projectId\} token=\{token\} onPhase=\{onPhase\}\/>\}/);
+ // Owner decision (2026-12-07, fixed « C'est bon » bar): after « C'est bon » the page says « Votre cible est enregistrée » and goes to Aujourd'hui.
+ assert.match(read('../src/ui/v2/onboarding/TargetScreen.tsx'),/\{live&&<WatchSetup projectId=\{projectId\} token=\{token\} onPhase=\{onPhase\} onConfirmed=\{\(\)=>onConfirmed\?\.\(t\.saved\)\}\/>\}/);
 });

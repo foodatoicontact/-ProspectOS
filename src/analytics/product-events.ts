@@ -12,7 +12,10 @@ export const PRODUCT_KINDS=['prospect_opened','watch_opened','message_prepare_cl
  'phone_found_site','phone_found_google','phone_not_found',
  // Étape 1 (owner decision, 6 Dec. 2026): the prospects list shown with at least one record — once per project and page
  // session; the cockpit's 48-hour indicator (migration 071) reads the account's first one.
- 'list_viewed'] as const;
+ 'list_viewed',
+ // « Votre cible » (owner decision, 7 Dec. 2026): the confirmation screen shown with figures (the browser, once per screen),
+ // the profile saved (the server, which knows the outcome). Many proposed and few confirmed must show on the cockpit.
+ 'cible_proposee','cible_confirmee'] as const;
 export type ProductKind=typeof PRODUCT_KINDS[number];
 // The attribute that marks a button whose click is measured (value: its kind), read by src/ui/v2/shell/ProductTracker.tsx.
 export const PRODUCT_EVENT_ATTRIBUTE='data-product-event';

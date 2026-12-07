@@ -30,9 +30,12 @@ const deps=(f:ReturnType<typeof fakes>)=>({admin:f.admin,now:()=>NOW});
 // Owner decision (5 Dec. 2026, PR B1 plan, point 6): the contact sheet's four kinds are added; still a closed list.
 // Owner decision (5 Dec. 2026, PR B2): « téléphone affiché » — found on the site, found on Google, not found.
 // Owner decision (6 Dec. 2026, étape 1): « première liste affichée » — list_viewed.
-test('the twelve kinds, nothing else',()=>{
+// Owner decision (2026-12-07): « cible_proposee » (the confirmation screen shown with figures) and « cible_confirmee » (the
+// profile saved) — still a kind and an account, nothing else.
+test('the fourteen kinds, nothing else',()=>{
  assert.deepEqual([...PRODUCT_KINDS],['prospect_opened','watch_opened','message_prepare_clicked','bodacc_link_opened',
-  'contact_sheet_viewed','linkedin_search_opened','letter_copied','letter_printed','phone_found_site','phone_found_google','phone_not_found','list_viewed']);
+  'contact_sheet_viewed','linkedin_search_opened','letter_copied','letter_printed','phone_found_site','phone_found_google','phone_not_found','list_viewed',
+  'cible_proposee','cible_confirmee']);
 });
 
 for(const kind of PRODUCT_KINDS)test(`server — ${kind}: one anonymous row, organization from the RLS-read project`,async()=>{

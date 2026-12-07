@@ -177,3 +177,5 @@ export {WatchSetup,requestSiteFocus} from '../onboarding/WatchSetup.tsx';
 export {DisplayNameField} from './DisplayNameField.tsx';
 export {displayNameFromToken} from './display-name.ts';
 export {MorningDigestToggle} from '../today/MorningDigestToggle.tsx';
+// « Confirmer l'entreprise » (migration 075): the official notices of the record, one-click confirmation, append-only journal.
+export {NoticeConfirm} from '../prospects/NoticeConfirm.tsx';

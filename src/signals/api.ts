@@ -9,6 +9,7 @@ import {OfficialSiteSignalProvider,type SiteFetcher} from './providers/site.ts';
 import {BodaccSignalProvider,sirenOf} from './providers/bodacc.ts';
 import {scoreIntent,type IntentSignal} from '../domain/intent.ts';
 import {feedbackReport} from '../domain/feedback.ts';
+import {withNoticeState} from '../notices/rules.ts';
 import {intentProfileOf} from './context.ts';
 import {resolveAnalysisAuthorization,type AcceptedDiscoveryResult,type AnalysisAuthorization} from '../discovery/analysis-authorization.ts';
 import {analysisFailureCode} from '../discovery/services.ts';
@@ -111,7 +112,10 @@ export async function handleSignals(request:Request,path:string[],body:Record<st
  const prospect=await checked(db.from('prospects').select('id,name,website,city,project_id,organization_id').eq('id',id).single());
  const now=deps.now();
  if(action==='signals'&&method==='GET'){
-  const rows=await checked(db.from('signals').select(SIGNAL_COLUMNS).eq('prospect_id',id).order('observed_at',{ascending:false}).limit(200));
+  const stored=await checked(db.from('signals').select(SIGNAL_COLUMNS).eq('prospect_id',id).order('observed_at',{ascending:false}).limit(200));
+  // Migration 075: a revoked official notice reads « à vérifier » again (the row is untouched; the journal decides).
+  const notices=(stored??[]).filter((r:{provider?:string})=>r.provider==='bodacc').map((r:{id:string})=>r.id);
+  const rows=notices.length?withNoticeState(stored,(await checked(db.from('notice_reviews').select('signal_id,action,seq,evidence_ids').in('signal_id',notices)))??[]):stored;
   const profile=await profileOf(db,prospect.project_id);
   // Which sources a scan can read for this prospect (the UI enables its button from this, never guesses).
   const accepted=await checked(db.from('discovery_results').select('provider,raw_payload').eq('prospect_id',id).eq('status','accepted'));

@@ -1,0 +1,59 @@
+# Migration history check (owner decision, 7 Dec. 2026): compares the fingerprint of every migration file with the one
+# recorded on STAGING (-ProspectOS-staging, ggilyurgopsjrpnvxovl), so a migration applied with another text, or a file
+# edited after it was applied, is detected at once. Read-only: one SELECT in a read-only transaction, nothing written.
+#
+# Runs on every push to main, every pull request that touches a migration (same repository only), once a day and on demand.
+# Pull requests use pull_request_target: the workflow and the comparison script come from the BASE branch (trusted); the
+# PR's files are only read as data (their md5), never executed — a branch cannot bring its own script next to the secret.
+# The job runs in the GitHub Environment "prospectos-staging", the only place SUPABASE_STAGING_DB_URL lives.
+name: Migration history
+on:
+  push:
+    branches: [main]
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+    paths: ['db/migrations/**', 'db/schema.sql', 'scripts/migration-history-legacy.json']
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: migration-history-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare-with-staging:
+    if: github.repository == 'foodatoicontact/-ProspectOS' && (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: prospectos-staging
+    steps:
+      - name: Checkout the comparison script (base branch, trusted)
+        uses: actions/checkout@v4
+        with:
+          path: tool
+          persist-credentials: false
+      - name: Checkout the migrations to compare (read as data only)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: target
+          fetch-depth: 1
+          persist-credentials: false
+      - name: PostgreSQL client
+        run: psql --version || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+      - name: Read the staging history (read-only)
+        env:
+          SUPABASE_STAGING_DB_URL: ${{ secrets.SUPABASE_STAGING_DB_URL }}
+        run: |
+          echo "::add-mask::$SUPABASE_STAGING_DB_URL"
+          [[ "$SUPABASE_STAGING_DB_URL" == *ggilyurgopsjrpnvxovl* ]] || { echo "::error::the URL is not the staging project"; exit 1; }
+          [[ "$SUPABASE_STAGING_DB_URL" != *vptqxhlxwiljfbkybqej* ]] || { echo "::error::the URL mentions the production project"; exit 1; }
+          PGCONNECT_TIMEOUT=15 PGOPTIONS="-c default_transaction_read_only=on" psql "$SUPABASE_STAGING_DB_URL" -X -q -v ON_ERROR_STOP=1 -tA -F $'\t' \
+            -c "select name, case when statements is null then 'NULL' else md5(array_to_string(statements,'')) end from supabase_migrations.schema_migrations where name ~ '^[0-9]{3}_' order by name" \
+            > "$RUNNER_TEMP/history.tsv"
+          echo "$(wc -l < "$RUNNER_TEMP/history.tsv") records read."
+      - name: Compare every migration file with its staging record
+        env:
+          MODE: ${{ github.event_name == 'pull_request_target' && 'pr' || 'main' }}
+        run: node tool/scripts/check-migration-history.mjs target "$RUNNER_TEMP/history.tsv" "--mode=$MODE"

@@ -34,7 +34,10 @@ test('wired: the shell uses it for the avatar, the settings let the member chang
  assert.doesNotMatch(shell,/initials\(account\.email\)/);
  const page=read('app/page.tsx');const v2=page.slice(page.indexOf(' if(v2){'));
  assert.match(v2,/email:userEmail,displayName:v2\.displayNameFromToken\(token\),/);
- assert.match(v2,/<v2\.DisplayNameField initial=\{v2\.displayNameFromToken\(token\)\} locale=\{locale\} save=\{async n=>\{const \{error\}=await auth\.auth\.updateUser\(\{data:\{display_name:n\}\}\);if\(error\)throw error;await auth\.auth\.refreshSession\(\)\}\}\/>/);
+ // Owner decision (2026-12-07): « Nom affiché » is in the account settings (the account dialog), not on « Votre cible ».
+ assert.doesNotMatch(v2,/<v2\.DisplayNameField /);
+ assert.match(read('src/ui/v2/shell/AccountDisplayName.tsx'),/document\.querySelector\('\[role="dialog"\]\[aria-labelledby="account-title"\]'\)/);
+ assert.match(v2,/\{mode==='live'&&auth&&<v2\.AccountDisplayName open=\{modal==='account'\} initial=\{v2\.displayNameFromToken\(token\)\} locale=\{locale\} save=\{async n=>\{const \{error\}=await auth\.auth\.updateUser\(\{data:\{display_name:n\}\}\);if\(error\)throw error;await auth\.auth\.refreshSession\(\)\}\}\/>/);
  assert.doesNotMatch(page.slice(0,page.indexOf(' if(v2){')),/display_name|DisplayName/,'the legacy part is untouched');
  const field=read('src/ui/v2/shell/DisplayNameField.tsx');
  assert.match(field,/label:'Nom affiché'/);

@@ -4,7 +4,13 @@
 // [événements]. », with, for each event, how many contactable companies the last 30 days brought. « C'est bon » saves the
 // profile; « Modifier » opens the targets and events. Fallbacks: a free phrase (« Je vends … à … dans … »), then three
 // questions with clickable examples. Never the words ICP, NAF or poids (tests/onboarding-ui.test.ts). French only for now.
+// Owner decisions (7 Dec. 2026, tests/cible-screen.test.ts): the total in large type right after the sentence — « X entreprises
+// à contacter autour de vous ce mois-ci », each company once (watch_preview's `total`, 077; hidden while the database does not
+// give it, never a sum that could count a company twice); an event whose source is not connected yet (src/onboarding/
+// event-sources.ts) is not shown at all; no « … » nor empty number anywhere; a saved profile is shown again on return; the
+// screen tells its host where the person is (onPhase) so the old manual form and the morning recap follow.
 import {useEffect,useRef,useState} from 'react';
+import {eventHasSource} from '../../../onboarding/event-sources.ts';
 
 // Owner decision (6 Dec. 2026): « Voir mes entreprises » on the empty « Aujourd'hui » opens this screen straight on the website
 // field. A one-shot request: the next WatchSetup to mount focuses the field, then forgets it.
@@ -17,7 +23,7 @@ type Zone={departments:string[];communes:string[];postal_codes?:string[];radius_
 type Proposal={trade_key:string;label:string;status:'VALIDE'|'A_VALIDER';sentence?:string;targets:Target[];events:Ev[];zone?:Zone};
 type Client={siren:string;name:string;city:string|null;department:string|null}|null;
 type Candidate={siren:string;name:string;city:string|null;department:string|null};
-type Counts={days:number;events:Record<string,{contactable:number;opposed_hidden:number;first?:number;second?:number;domiciliation?:number}>};
+type Counts={days:number;total?:number;events:Record<string,{contactable:number;opposed_hidden:number;first?:number;second?:number;domiciliation?:number}>};
 type Answer={outcome:string;reason?:string;client?:Client;trade?:{decision:string};proposals?:Proposal[];candidates?:Candidate[]};
 
 const CSS=`
@@ -35,6 +41,8 @@ const CSS=`
 .watch ul{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:8px}
 .watch li{display:grid;gap:2px}
 .watch .count{font-weight:600}
+.watch .total{font-size:20px;line-height:1.3;margin-top:8px}
+.watch .total b{font-size:34px;line-height:1;display:block}
 .watch .why{color:#56655a;font-size:13px}
 .watch .note{color:#56655a;font-size:12px}
 .watch .tag{display:inline-block;font-size:12px;background:#fff3d6;color:#7a5600;border-radius:6px;padding:2px 6px;margin-left:6px}
@@ -46,7 +54,9 @@ const CSS=`
 const PHRASES=['Je vends des extincteurs à des restaurants dans le Rhône','Je fais du nettoyage de bureaux en Gironde','Je crée des sites internet pour des commerçants à Lyon'];
 const NOT_FOUND:Record<string,string>={DIRECTORY_SITE:'Cette adresse est celle d’un annuaire ou d’un registre, pas de votre site.',SITE_UNREADABLE:'Nous n’avons pas pu lire ce site.',NO_MATCH:'Nous n’avons pas retrouvé votre entreprise à partir de ce site.'};
 
-export function WatchSetup({projectId,token,website}:{projectId:string;token:string;website?:string|null}){
+export type CiblePhase='idle'|'active'|'saved';
+type SavedProfile={source:'SITE'|'NAME'|'PHRASE'|'QUESTIONS';client_siren:string|null;trade_key:string;targets:{key:string}[];zone:Zone;events:string[]};
+export function WatchSetup({projectId,token,website,onPhase}:{projectId:string;token:string;website?:string|null;onPhase?:(p:CiblePhase)=>void}){
  const call=async(path:string,init:RequestInit={})=>{
   const r=await fetch(`/api/v1/${path}`,{...init,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'}});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw Error((d as {error?:string}).error??'Une erreur est survenue. Réessayez.');return d;
@@ -60,6 +70,16 @@ export function WatchSetup({projectId,token,website}:{projectId:string;token:str
  const [busy,setBusy]=useState(false);const [error,setError]=useState<string|null>(null);const [saved,setSaved]=useState(false);
  const [fallback,setFallback]=useState<0|1|2>(0);const [trades,setTrades]=useState<Proposal[]>([]);const [dep,setDep]=useState('');
  const [source,setSource]=useState<'SITE'|'NAME'|'PHRASE'|'QUESTIONS'>('SITE');
+ const [previewFailed,setPreviewFailed]=useState(false);const [restored,setRestored]=useState(false);const [savedSiren,setSavedSiren]=useState<string|null>(null);
+ // A saved profile is shown again (its trade, targets, zone and events), never the empty site field.
+ useEffect(()=>{let live=true;
+  (async()=>{const {profile}=await call(`projects/${projectId}/watch-profile`) as {profile:SavedProfile|null};if(!profile||!live)return;
+   const {trades:all}=await call('onboarding/trades') as {trades:Proposal[]};const t=all.find(x=>x.trade_key===profile.trade_key);if(!t||!live)return;
+   setPick({...t,sentence:undefined,zone:profile.zone});setTargets(profile.targets.map(x=>x.key));setEvents(profile.events);setSource(profile.source);setSavedSiren(profile.client_siren);setSaved(true);setRestored(true)})().catch(()=>{});
+  return ()=>{live=false};
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[projectId]);
+ useEffect(()=>{onPhase?.(saved?'saved':pick||answer||fallback?'active':'idle')},[saved,pick,answer,fallback,onPhase]);
  const run=async(f:()=>Promise<void>)=>{setBusy(true);setError(null);try{await f()}catch(e){setError((e as Error).message)}finally{setBusy(false)}};
  const choose=(p:Proposal)=>{setPick(p);setTargets(p.targets.filter(t=>t.by_default).map(t=>t.key));setEvents(p.events.map(e=>e.key));setSaved(false)};
  const receive=(a:Answer,src:typeof source)=>{setAnswer(a);setSource(src);setCounts(null);const ps=a.proposals??[];if(ps.length===1)choose(ps[0]!);else setPick(null)};
@@ -67,24 +87,25 @@ export function WatchSetup({projectId,token,website}:{projectId:string;token:str
  const hasZone=(z:Zone)=>z.departments.length+z.communes.length+(z.postal_codes?.length??0)>0;
  useEffect(()=>{
   if(!pick||!targets.length||!events.length)return;const z=zone();if(!hasZone(z))return;
-  let live=true;
+  let live=true;setPreviewFailed(false);
   call(`projects/${projectId}/watch-preview`,{method:'POST',body:JSON.stringify({trade_key:pick.trade_key,targets,departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events})})
-   .then(d=>{if(live)setCounts(d as Counts)}).catch(()=>{if(live)setCounts(null)});
+   .then(d=>{if(live)setCounts(d as Counts)}).catch(()=>{if(live){setCounts(null);setPreviewFailed(true)}});
   return ()=>{live=false};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[pick,targets.join(),events.join(),dep]);
  const save=()=>run(async()=>{const z=zone();
-  await call(`projects/${projectId}/watch-profile`,{method:'PUT',body:JSON.stringify({source,client_siren:answer?.client?.siren??null,trade_key:pick!.trade_key,targets,
+  await call(`projects/${projectId}/watch-profile`,{method:'PUT',body:JSON.stringify({source,client_siren:answer?.client?.siren??savedSiren,trade_key:pick!.trade_key,targets,
    departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events,radius_km:z.radius_km,centre_label:z.centre_label})});setSaved(true);setEditing(false)});
  const toggle=(list:string[],set:(v:string[])=>void,k:string)=>set(list.includes(k)?list.filter(x=>x!==k):[...list,k]);
- const ordered=pick?pick.events.filter(e=>events.includes(e.key)):[];
+ const ordered=pick?pick.events.filter(e=>events.includes(e.key)&&eventHasSource(e.key)):[];
+ const total=typeof counts?.total==='number'?counts.total:null;
 
  return <section className="watch" aria-label="Votre cible"><style>{CSS}</style>
   {!pick&&!answer?.candidates&&fallback===0&&<div className="card"><h2>Votre cible</h2>
    <p className="lead">Collez l’adresse de votre site : nous retrouvons votre entreprise et vous proposons les entreprises qui ont besoin de vous en ce moment.</p>
    <div className="row"><input ref={siteField} type="url" inputMode="url" placeholder="https://www.votre-site.fr" value={site} onChange={e=>setSite(e.target.value)} aria-label="Adresse de votre site"/>
     <button className="primary" disabled={busy||site.trim().length<4} onClick={()=>run(async()=>{const a=await call('onboarding/site',{method:'POST',body:JSON.stringify({website:site.trim()})}) as Answer;
-     if(a.outcome==='NOT_FOUND'){setError(NOT_FOUND[a.reason??'']??NOT_FOUND.NO_MATCH);setFallback(1);return}receive(a,'SITE')})}>{busy?'Lecture…':'Continuer'}</button></div>
+     if(a.outcome==='NOT_FOUND'){setError(NOT_FOUND[a.reason??'']??NOT_FOUND.NO_MATCH);setFallback(1);return}receive(a,'SITE')})}>{busy?'Lecture en cours':'Continuer'}</button></div>
    <button className="link" onClick={()=>setFallback(1)}>Je n’ai pas de site</button></div>}
   {error&&<div className="err" role="alert">{error}</div>}
   {answer?.candidates&&!pick&&<div className="card"><h2>Laquelle est votre entreprise ?</h2>
@@ -100,7 +121,7 @@ export function WatchSetup({projectId,token,website}:{projectId:string;token:str
    <button onClick={()=>setFallback(1)}>Décrire mon activité</button></div>}
   {fallback===1&&!pick&&<div className="card"><h2>En une phrase</h2>
    <p className="lead">Dites ce que vous vendez, à qui et où.</p>
-   <div className="row"><input placeholder="Je vends … à … dans …" value={phrase} onChange={e=>setPhrase(e.target.value)} aria-label="Votre activité en une phrase"/>
+   <div className="row"><input placeholder="Ex. : je vends des extincteurs aux restaurants du Rhône" value={phrase} onChange={e=>setPhrase(e.target.value)} aria-label="Votre activité en une phrase"/>
     <button className="primary" disabled={busy||phrase.trim().length<3} onClick={()=>run(async()=>{const a=await call('onboarding/phrase',{method:'POST',body:JSON.stringify({text:phrase.trim()})}) as Answer;
      if(a.outcome!=='UNDERSTOOD'){setError('Nous n’avons pas reconnu votre métier dans cette phrase.');return}receive(a,'PHRASE')})}>Continuer</button></div>
    <div className="chips">{PHRASES.map(x=><button key={x} onClick={()=>setPhrase(x)}>{x}</button>)}</div>
@@ -110,15 +131,18 @@ export function WatchSetup({projectId,token,website}:{projectId:string;token:str
    <p className="note">Ensuite : 2. à qui vous vendez (cochez), 3. votre département.</p></div>}
   {pick&&<div className="card">
    {pick.sentence&&!editing&&<p className="sentence">{answer?.client&&<>Nous avons retrouvé <b>{answer.client.name}</b>. </>}{pick.sentence}</p>}
+   {restored&&!editing&&<p className="sentence">Votre cible enregistrée : <b>{pick.label}</b>{pick.zone?.centre_label?<>, autour de {pick.zone.centre_label}{pick.zone.radius_km?` (${pick.zone.radius_km} km)`:''}</>:null}.</p>}
+   {total!==null&&<p className="total" data-testid="cible-total"><b>{total}</b> {total>1?'entreprises':'entreprise'} à contacter autour de vous ce mois-ci</p>}
    {pick.status==='A_VALIDER'&&<p className="note">Ce métier est nouveau dans nos propositions : dites-nous si elles vous conviennent.</p>}
    {(!pick.zone||!hasZone(pick.zone))&&<div className="row"><label>Votre département<input inputMode="numeric" maxLength={3} value={dep} onChange={e=>setDep(e.target.value.toUpperCase())} placeholder="69"/></label></div>}
-   <ul>{ordered.map(e=>{const c=counts?.events[e.key];return <li key={e.key}><span><span className="count">{c?c.contactable:'…'}</span> {c&&c.contactable>1?'entreprises':'entreprise'} sur 30 jours · {e.label}</span>
+   {!counts&&<p className="note">{previewFailed?'Les chiffres de votre zone ne sont pas disponibles pour le moment.':'Nous comptons les entreprises de votre zone.'}</p>}
+   {counts&&<ul>{ordered.map(e=>{const c=counts.events[e.key];const n=c?.contactable??0;return <li key={e.key}><span><span className="count">{n}</span> {n>1?'entreprises':'entreprise'} sur 30 jours · {e.label}</span>
     {c&&c.second!=null&&c.second>0&&<span className="note">dont {c.first} parmi les entreprises que vous visez en premier, puis {c.second} parmi les suivantes</span>}
     {c&&!!c.domiciliation&&<span className="note">{c.domiciliation} {c.domiciliation>1?'s’installent':'s’installe'} probablement dans une domiciliation : {c.domiciliation>1?'elles passent':'elle passe'} après les autres.</span>}
-    <span className="why">{e.why}</span>{c&&c.opposed_hidden>0&&<span className="note">{c.opposed_hidden} autres écartées : elles refusent la prospection.</span>}</li>})}</ul>
+    <span className="why">{e.why}</span>{c&&c.opposed_hidden>0&&<span className="note">{c.opposed_hidden>1?`${c.opposed_hidden} autres écartées : elles refusent la prospection.`:'1 autre écartée : elle refuse la prospection.'}</span>}</li>})}</ul>}
    <p className="note">Nous ne vous proposons que des sociétés actives qui acceptent d’être contactées, jamais une entreprise individuelle.</p>
    {editing&&<><h3>Les entreprises proposées</h3>{[...pick.targets].sort((a,b)=>(a.priority??1)-(b.priority??1)).map(t=><label className="check" key={t.key}><input type="checkbox" checked={targets.includes(t.key)} onChange={()=>toggle(targets,setTargets,t.key)}/>{t.label}{t.priority===2&&t.by_default&&<span className="tag">ensuite</span>}{!t.by_default&&<span className="tag">en option</span>}</label>)}
-    <h3>Ce qui vient de leur arriver</h3>{pick.events.map(e=><label className="check" key={e.key}><input type="checkbox" checked={events.includes(e.key)} onChange={()=>toggle(events,setEvents,e.key)}/>{e.label}</label>)}</>}
+    <h3>Ce qui vient de leur arriver</h3>{pick.events.filter(e=>eventHasSource(e.key)).map(e=><label className="check" key={e.key}><input type="checkbox" checked={events.includes(e.key)} onChange={()=>toggle(events,setEvents,e.key)}/>{e.label}</label>)}</>}
    <div className="row"><button className="primary" disabled={busy||!targets.length||!events.length||!hasZone(zone())} onClick={save}>{saved?'Enregistré':'C’est bon'}</button>
     <button onClick={()=>setEditing(!editing)}>{editing?'Fermer':'Modifier'}</button></div>
   </div>}

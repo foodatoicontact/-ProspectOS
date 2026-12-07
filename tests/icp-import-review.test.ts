@@ -211,7 +211,9 @@ test('screen — mobile first and one-handed: decisive buttons in a bottom bar, 
  assert.match(ui,/aria-expanded=\{open\}.*\{t\('source'\)\}/,'the source shows on tap');
  const page=src('../app/page.tsx');
  // In the v2 shell (the production UI), at the top of « Offre et cible »; the legacy screens stay byte-identical.
- assert.match(page.slice(page.indexOf(' if(v2){')),/view==='icp'&&mode==='live'&&project&&<v2\.IcpImport key=\{project\.id\}/,'only for a signed-in user on a real project');
+ // Owner decision (2026-12-07): the import is part of « Réglages avancés » of « Votre cible » (TargetScreen), still only for a
+ // signed-in user on a real project.
+ assert.match(page.slice(page.indexOf(' if(v2){')),/view==='icp'&&project&&<v2\.TargetScreen [^]*?advanced=\{<>\{mode==='live'&&<v2\.IcpImport key=\{project\.id\}/,'only for a signed-in user on a real project');
  assert.doesNotMatch(page.slice(0,page.indexOf(' if(v2){')),/IcpImport/);
  assert.match(src('../src/ui/v2/shell/AppShell.tsx'),/export \{IcpImport\} from '\.\.\/\.\.\/\.\.\/components\/IcpImport\.tsx';/);
  assert.match(ui,/\.pos-ui \.icp-bar\{bottom:calc\(var\(--pos-bottomnav-h/,'above the bottom navigation on a phone');

@@ -100,7 +100,11 @@ test('flag ON — same screens, banners and dialogs; no sidebar, topbar, marketi
  // Owner decision (6 Dec. 2026, PR C step C1): « Votre cible » (src/ui/v2/onboarding/WatchSetup.tsx) comes first on the same
  // view, before the ICP import — the client's site → its trade → the companies proposed. Nothing else is added.
  // Owner decision (6 Dec. 2026, after the Today fix): « Votre cible » also offers the morning recap and the display name.
- assert.match(v2,/<div className=\{contentClass\}>\{banners\}(?:\{view==='icp'&&mode==='live'&&project&&<v2\.WatchSetup key=\{`watch-\$\{project\.id\}`\} projectId=\{project\.id\} token=\{token\}\/>\}\{view==='icp'&&mode==='live'&&project&&<v2\.MorningDigestToggle api=\{api\} locale=\{locale\}\/>\}\{view==='icp'&&mode==='live'&&project&&auth&&<v2\.DisplayNameField [\s\S]*?\/>\}\{view==='icp'&&mode==='live'&&project&&<v2\.IcpImport [\s\S]*?\/>\})?\{workspace\}<\/div><\/Shell>\{overlays\}/);
+ // Owner decision (2026-12-07): « Offre et cible » is « Votre cible » (TargetScreen) — the ICP import and the plain-words manual
+ // form behind « Réglages avancés »; the legacy form of the shared workspace is not rendered on that view (withoutLegacyForm: removed from the tree, never a CSS mask); the
+ // display name moved to the account dialog (AccountDisplayName, a portal into that dialog, mounted at the end of the shell so
+ // the overlays line stays the same). Nothing else is added.
+ assert.match(v2,/<div className=\{contentClass\}>\{banners\}\{view==='icp'&&project&&<v2\.TargetScreen [\s\S]*?\/>\}\/>\}\{view==='icp'\?<>\{v2\.withoutLegacyForm\(workspace\)\}<\/>:workspace\}<\/div>\{mode==='live'&&auth&&<v2\.AccountDisplayName [\s\S]*?\/>\}<\/Shell>\{overlays\}\{productTracker\}\{trialEnded\}<\/>\}/);
  assert.match(v2,/internal:entitlementPlan==='INTERNAL'/);
  assert.match(v2,/onSignOut:\(\)=>work\(logout\)/);
  assert.match(v2,/onSelect:selectProject/);

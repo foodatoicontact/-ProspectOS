@@ -121,7 +121,11 @@ test('wiring — cron guarded and gated, account route, unsubscribe page, Today 
  assert.match(toggle,/if\(!state\|\|\(!state\.available&&!state\.enabled\)\)return null;/);
  // Owner decision (6 Dec. 2026): on « Aujourd'hui » only once the target is confirmed; always offered in the settings.
  assert.match(read('src/ui/v2/today/TodayV2.tsx'),/\{hasTarget&&<MorningDigestToggle api=\{api\} locale=\{locale\}\/>\}/);
- assert.match(read('app/page.tsx'),/\{view==='icp'&&mode==='live'&&project&&<v2\.MorningDigestToggle api=\{api\} locale=\{locale\}\/>\}/);
+ // Owner decision (2026-12-07): on « Votre cible » the card appears only once the target is confirmed (« C'est bon », or a
+ // profile already saved), with the words of the automatic verification.
+ assert.match(read('src/ui/v2/onboarding/TargetScreen.tsx'),/\{live&&phase==='saved'&&<MorningDigestToggle api=\{api\} locale=\{locale\}\/>\}/);
+ assert.match(toggle,/help:'Recevez chaque matin les nouvelles entreprises à contacter autour de vous\. Pas d’e-mail les jours sans nouveauté\.'/);
+ assert.doesNotMatch(toggle,/à vérifier/);
  const privacy=read('app/confidentialite/page.tsx');
  assert.match(privacy,/3\.7 Récap du matin \(si vous l’activez\)/);
  assert.match(privacy,/Envoi du récap du matin<\/b> — votre consentement/);

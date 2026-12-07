@@ -12,12 +12,16 @@ test('the screen never shows ICP, NAF nor poids',()=>{
 });
 test('the screen: paste the site, choose a candidate, confirm or change, two fallbacks',()=>{
  const src=read('../src/ui/v2/onboarding/WatchSetup.tsx');
- for(const s of ['Collez l’adresse de votre site','Laquelle est votre entreprise ?','C’est bon','Modifier','Je vends … à … dans …','Trois questions','sur 30 jours',
+ for(const s of ['Collez l’adresse de votre site','Laquelle est votre entreprise ?','C’est bon','Modifier',
+  // Owner decision (2026-12-07): no « … » on screen — the example phrase replaces the placeholder with dots.
+  'Ex. : je vends des extincteurs aux restaurants du Rhône','Trois questions','sur 30 jours',
   'elles refusent la prospection','jamais une entreprise individuelle'])assert.ok(src.includes(s),s);
  assert.match(src,/onboarding\/candidate/);assert.match(src,/watch-preview/);assert.match(src,/watch-profile/);
 });
 test('mounted in the v2 shell, in the « cible » view',()=>{
  // Owner decision (6 Dec. 2026, after the Today fix): the shell also exports requestSiteFocus (« Voir mes entreprises »).
  assert.match(read('../src/ui/v2/shell/AppShell.tsx'),/export \{WatchSetup,requestSiteFocus\} from '\.\.\/onboarding\/WatchSetup\.tsx';/);
- assert.match(read('../app/page.tsx'),/view==='icp'&&mode==='live'&&project&&<v2\.WatchSetup key=\{`watch-\$\{project\.id\}`\} projectId=\{project\.id\} token=\{token\}\/>/);
+ // Owner decision (2026-12-07): « Votre cible » is mounted by TargetScreen (the old manual form behind « Réglages avancés »).
+ assert.match(read('../app/page.tsx'),/view==='icp'&&project&&<v2\.TargetScreen key=\{`cible-\$\{project\.id\}`\} live=\{mode==='live'\} projectId=\{project\.id\} token=\{token\}/);
+ assert.match(read('../src/ui/v2/onboarding/TargetScreen.tsx'),/\{live&&<WatchSetup projectId=\{projectId\} token=\{token\} onPhase=\{onPhase\}\/>\}/);
 });

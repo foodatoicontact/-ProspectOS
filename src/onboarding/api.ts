@@ -10,6 +10,7 @@
 import {z} from 'zod';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {TABLE,TABLE_VERSION,EVENT_KEYS,EVENT_LABEL,tradeByKey,type Trade} from './target-table.ts';
+import {eventHasSource} from './event-sources.ts';
 import {decideTrade,tradesByWords,fold,type TradeVerdict} from './trade.ts';
 import {proposalSentence,defaultProposal,zoneLabel,type Zone} from './proposal.ts';
 import {identifyClient,identityBySiren,type ClientIdentity,type IdentifyDeps} from './identify.ts';
@@ -19,7 +20,7 @@ import {DEFAULT_CRITERIA} from '../domain/core.ts';
 import {PROFILE_CRITERIA} from '../autoverify/rules.ts';
 
 type Json=(value:unknown,status?:number)=>Response;
-type Preview={days:number;events:Record<string,{contactable:number;opposed_hidden:number;domiciliation?:number}>};
+type Preview={days:number;total?:number;events:Record<string,{contactable:number;opposed_hidden:number;domiciliation?:number}>};
 // The events the empty « Aujourd'hui » counts: moved, taken over, merged (its subtitle says exactly these three).
 export const HOME_EVENTS=['TRANSFERT','REPRISE','FUSION'];
 class Refusal extends Error{response:Response;constructor(r:Response){super('refused');this.response=r}}
@@ -121,8 +122,12 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   const trade=tradeByKey(p.data.trade_key);if(!trade)return json({error:'Métier inconnu.',code:'INVALID'},422);
   if(!p.data.departments.length&&!p.data.communes.length&&!p.data.postal_codes.length)return json({error:'Choisissez au moins une zone.',code:'INVALID'},422);
   // C1-bis: priority targets before the secondary ones — the total, then the priority targets alone; secondary = the rest.
+  // Owner decision (7 Dec. 2026): an event whose source is not connected yet (src/onboarding/event-sources.ts) is neither
+  // shown nor counted. Nothing to count → no line at all.
+  const live=p.data.events.filter(eventHasSource);
+  if(!live.length)return json({days:30,events:{}});
   const preview=async(naf:string[])=>{
-   const {data,error}=await db.rpc('watch_preview',{p_project:b,p_naf:naf,p_departments:p.data.departments,p_communes:p.data.communes,p_postal_codes:p.data.postal_codes,p_events:p.data.events,p_days:30});
+   const {data,error}=await db.rpc('watch_preview',{p_project:b,p_naf:naf,p_departments:p.data.departments,p_communes:p.data.communes,p_postal_codes:p.data.postal_codes,p_events:live,p_days:30});
    if(error){if(/Project access required/.test(error.message))throw new Refusal(json({error:'Projet introuvable.',code:'NOT_FOUND'},404));if(error.code==='22023')throw new Refusal(json({error:'Données invalides.',code:'INVALID'},422));throw Error('DATABASE_REQUEST_FAILED')}
    return data as Preview;
   };
@@ -132,7 +137,9 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
    const prio=first.length&&first.length<chosen.length?await preview(nafOf(trade,first.map(t=>t.key))):all;
    const events=Object.fromEntries(Object.entries(all.events).map(([k,v])=>{const f=Math.min(v.contactable,first.length?(prio.events[k]?.contactable??0):0);
     return [k,{...v,first:f,second:v.contactable-f}]}));
-   return json({days:all.days,events});
+   // The total, each company once even when two events concern it (owner decision, 7 Dec. 2026): given by the database
+   // (watch_preview's `total`, migration 077) — never a sum of the per-event counts, which could count a company twice.
+   return json({days:all.days,events,...(typeof all.total==='number'?{total:all.total}:{})});
   }catch(e){if(e instanceof Refusal)return e.response;throw e}
  }
  // Owner decision (6 Dec. 2026) — the empty « Aujourd'hui »: « X entreprises contactables dans votre département ce mois-ci »,
@@ -155,7 +162,9 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   const {data,error}=await db.rpc('watch_preview',{p_project:b,p_naf:[],p_departments:[department],p_communes:[],p_postal_codes:[],p_events:HOME_EVENTS,p_days:30});
   if(error){if(/Project access required/.test(error.message))return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);throw Error('DATABASE_REQUEST_FAILED')}
   const events=(data as Preview).events??{};
-  return json({department,contactable:HOME_EVENTS.reduce((n,k)=>n+(events[k]?.contactable??0),0)});
+  // Owner decision (7 Dec. 2026): each company once when the database gives the total (077); before it, the former sum.
+  const total=(data as Preview).total;
+  return json({department,contactable:typeof total==='number'?total:HOME_EVENTS.reduce((n,k)=>n+(events[k]?.contactable??0),0)});
  }
  if(c==='watch-profile'&&request.method==='GET'){
   const {data,error}=await db.from('watch_profiles').select('source,client_siren,table_version,trade_key,targets,zone,events,updated_at').eq('project_id',b).maybeSingle();

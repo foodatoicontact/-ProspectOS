@@ -2,16 +2,18 @@
 // « Recevoir mon récap chaque matin » (migration 040, src/digest/api.ts) on the Today screen. Off by default; shown only when
 // the server can actually send it (GET says available). The member's choice is stored by set_morning_digest, which records
 // the consent; turning it off is always possible here and from every email.
+// Owner decision (7 Dec. 2026): the words follow the automatic verification — the companies to contact, not signals « à
+// vérifier »; on « Votre cible » the card appears only after « C'est bon » (TargetScreen).
 import {useEffect,useId,useState} from 'react';
 import type {Locale} from '../../../i18n/locale.ts';
 
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
 const TEXT:Record<Locale,{label:string;help:string;on:string;off:string;error:string}>={
  fr:{label:'Recevoir mon récap chaque matin par email',
-  help:'Les nouveaux signaux trouvés sur vos prospects suivis, chacun avec sa source, à vérifier. Pas d’email les jours sans nouveauté. Désinscription en un clic dans chaque email.',
+  help:'Recevez chaque matin les nouvelles entreprises à contacter autour de vous. Pas d’e-mail les jours sans nouveauté.',
   on:'Récap du matin activé.',off:'Récap du matin désactivé.',error:'Préférence non enregistrée. Réessayez.'},
  en:{label:'Get my recap every morning by email',
-  help:'New signals found on the prospects you follow, each with its source, to check. No email on days without news. One-click unsubscribe in every email.',
+  help:'Get the new companies to contact around you every morning. No email on days without news.',
   on:'Morning recap enabled.',off:'Morning recap disabled.',error:'Preference not saved. Try again.'},
 };
 const CSS=`

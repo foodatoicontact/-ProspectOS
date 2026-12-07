@@ -45,7 +45,8 @@ try {
   await check('the 6-argument call is refused, the 7-argument one answers for a member', async () => {
     await refused(() => as(A, `select public.watch_preview($1,$2,$3,$4,$5,30) r`, [project, ['56.10'], ['77'], [], ['TRANSFERT']]), /does not exist/i, 'the relay still answers');
     const r = (await as(A, `select public.watch_preview($1,$2,$3,$4,$5,$6,30) r`, [project, ['56.10'], ['77'], [], [], ['TRANSFERT']])).rows[0].r;
-    assert.deepEqual(r, { days: 30, events: {} });
+    // Owner decision (2026-12-07, migration 077): the answer also carries `total`, each company once.
+    assert.deepEqual(r, { days: 30, events: {}, total: 0 });
     await refused(() => as(undefined, `select public.watch_preview($1,$2,$3,$4,$5,$6,30) r`, [project, ['56.10'], ['77'], [], [], ['TRANSFERT']]), /permission denied/i, 'anon');
   });
   await check('the code calls the 7-argument function only', async () => {

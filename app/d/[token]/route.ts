@@ -5,6 +5,7 @@ import {isDemoToken,demoTokenHash} from '../../../src/demo-share/token';
 import {isPreviewBot,isPrefetch} from '../../../src/demo-share/bots';
 import {createRateLimiter,clientKey} from '../../../src/demo-share/rate-limit';
 import {DemoViewSchema} from '../../../src/demo-share/view';
+import {demoTargetView} from '../../../src/demo-share/target';
 import {renderDemoPage,renderDemoUnavailable} from '../../../src/demo-share/page';
 import {notifyFirstView} from '../../../src/demo-share/notify';
 import {smtpConfig} from '../../../src/mail/config';
@@ -50,8 +51,12 @@ export async function GET(request:Request,context:{params:Promise<{token:string}
    }catch{/* the page was already served; a failed count never surfaces to the visitor */}
   });
  }
+ // « Votre cible », read-only (migration 077): the same token, checked again by the database (expired or revoked → null).
+ // Counts only. Missing or failing: the page is served without this section, never an error for the visitor.
+ let target=null;
+ try{const {data:t,error:te}=await admin.rpc('read_demo_target',{p_token_hash:hash});if(!te)target=demoTargetView(t)}catch{/* section left out */}
  const nonce=randomBytes(16).toString('base64');
- return html(renderDemoPage(view.data,{token,nonce,author:process.env.DEMO_SHARE_AUTHOR}),200,nonce);
+ return html(renderDemoPage(view.data,{token,nonce,author:process.env.DEMO_SHARE_AUTHOR,target}),200,nonce);
 }
 // HEAD answers the headers of the neutral page shape without reading or counting anything.
 export async function HEAD(){return new Response(null,{status:200,headers:{'content-type':'text/html; charset=utf-8','cache-control':'private, no-store','x-robots-tag':'noindex, nofollow, noarchive'}})}

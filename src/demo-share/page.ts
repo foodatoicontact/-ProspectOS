@@ -1,4 +1,5 @@
 import {demoCompanies,type DemoView,type DemoCompany} from './view.ts';
+import type {DemoTargetView} from './target.ts';
 // The public demo page (app/d/[token]) as one self-contained HTML document: no framework, no external request, phone
 // first (it is opened from a LinkedIn message). Every value is escaped; the only links are the official source of each
 // signal and ProspectOS itself. The page shows no phone number and no email — none exists in what it receives.
@@ -40,6 +41,10 @@ h2{font-size:15px;margin:28px 0 10px;color:#c9cdf0;font-weight:600}
 .cta a{display:flex;align-items:center;justify-content:center;min-height:50px;max-width:720px;margin:0 auto;border-radius:12px;background:#ff7a59;color:#fff;font-weight:700;font-size:16px;text-decoration:none;text-align:center;padding:0 12px}
 .cta small{display:block;text-align:center;color:#a8adde;font-size:11.5px;margin-top:6px}
 .empty{margin:40px 0;color:#c9cdf0}
+.cible{background:#141a3a;border:1px solid #262d57;border-radius:14px;padding:14px;margin:18px 0 0}
+.cible h2{margin:0 0 8px;color:#fff}.cible p{margin:0 0 10px;font-size:15px;color:#e3e5fb}
+.cible ul{list-style:none;margin:0;padding:0}.cible li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #262d57;font-size:14px}
+.cible li b{font-size:16px}.cible .sum{font-weight:700;color:#fff}.cible small{display:block;color:#a8adde;font-size:12px;margin-top:8px}
 .solo{max-width:520px;margin:14vh auto;padding:0 20px;text-align:center}.solo h1{font-size:24px}.solo p{color:#c9cdf0}
 .solo a{display:inline-flex;align-items:center;min-height:44px;color:#fff}
 @media(min-width:640px){h1{font-size:38px}.card{padding:18px}}`;
@@ -60,7 +65,15 @@ ${c.sourceUrl?`<a class="src" href="${esc(c.sourceUrl)}" target="_blank" rel="no
 }
 
 // nonce: the page's only script (it keeps the token in this browser so the copy can be made after sign-up).
-export function renderDemoPage(view:DemoView,o:{token:string;nonce:string;author?:string}):string{
+// « Votre cible », read-only (owner decision, 7 Dec. 2026, migration 077): the identification sentence and the counts per
+// event — never a company, a SIREN or a name. No button, no field: the visitor cannot change it.
+export function renderDemoTarget(t:DemoTargetView):string{
+ const n=(k:number)=>`${k} ${k>1?'entreprises':'entreprise'}`;
+ return `<section class="cible" data-testid="demo-target" aria-label="Votre cible"><h2>Votre cible</h2><p>${esc(t.sentence)}</p>
+<ul>${t.rows.map(r=>`<li><span>${esc(r.label)}</span><b>${r.count}</b></li>`).join('')}<li class="sum"><span>Au total, chaque entreprise comptée une fois</span><b>${n(t.total)}</b></li></ul>
+<small>Sur les ${t.days} derniers jours, d’après les annonces légales officielles (BODACC). Entreprises inscrites contre la prospection et entrepreneurs individuels non comptés.</small></section>`;
+}
+export function renderDemoPage(view:DemoView,o:{token:string;nonce:string;author?:string;target?:DemoTargetView|null}):string{
  const author=(o.author??'').trim().slice(0,60)||'Kevin';
  const rows=demoCompanies(view);const priority=rows.filter(r=>r.priority).length;const fresh=rows.filter(r=>r.isNew).length;
  const n=rows.length;const title=`${view.project.name} · démo ProspectOS`;
@@ -77,6 +90,7 @@ export function renderDemoPage(view:DemoView,o:{token:string;nonce:string;author
 <div class="eyebrow">Démo en lecture seule</div><h1>${esc(view.project.name)}</h1>
 ${view.target?`<p class="target"><span class="k">Cible</span>${esc(view.target)}</p>`:''}
 <div class="kpis">${kpis}</div></header>
+${o.target?renderDemoTarget(o.target):''}
 <main>${n?list:'<p class="empty">Cette démo ne contient pas encore d’entreprise.</p>'}${view.excluded_opposed?`<p class="empty" data-testid="demo-excluded">${view.excluded_opposed} ${view.excluded_opposed>1?'entreprises écartées':'entreprise écartée'} (inscrite${view.excluded_opposed>1?'s':''} contre la prospection)</p>`:''}
 <p class="note">Chaque ligne vient d’une source publique officielle, avec son lien. Aucun numéro de téléphone ni e-mail n’est fourni : ProspectOS n’en invente pas. Les accroches sont des propositions à vérifier avant tout contact.</p></main></div>
 <div class="cta"><a id="keep" href="/#inscription">Créer mon compte et garder ces résultats</a><small>Les entreprises ci-dessus seront copiées dans votre compte.</small></div>

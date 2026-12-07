@@ -83,6 +83,7 @@ test('2. no « … » nor empty number on screen',()=>{
  assert.match(w,/\{!counts&&<p className="note">\{previewFailed\?'Les chiffres de votre zone ne sont pas disponibles pour le moment\.':'Nous comptons les entreprises de votre zone\.'\}<\/p>\}/);
  assert.match(w,/\{counts&&<ul>\{ordered\.map\(e=>\{const c=counts\.events\[e\.key\];const n=c\?\.contactable\?\?0;/);
  assert.match(w,/<span className="count">\{n\}<\/span>/);
+ assert.match(w,/'1 autre écartée : elle refuse la prospection\.'/,'never « 1 autres écartées »');
 });
 
 const json=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers:{'content-type':'application/json'}});

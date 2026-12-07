@@ -128,7 +128,9 @@ export class BodaccSignalProvider implements SignalProvider{
    const official=rec.url_complete&&/^https:\/\/www\.bodacc\.fr\//.test(rec.url_complete)?rec.url_complete:rec.id?`https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:${encodeURIComponent(rec.id)}`:null;
    if(!official){this.reject('INVALID_SIGNAL');continue}
    out.push({signal_type:c.type,title:`${label} — ${who}`.slice(0,300),excerpt,source_url:official,source_type:'legal_announcement',
-    published_at:`${day}T00:00:00.000Z`,event_date:null,metadata:{bodacc_id:rec.id??null,parution:rec.parution??null,famille:rec.familleavis??null}});
+    published_at:`${day}T00:00:00.000Z`,event_date:null,metadata:{bodacc_id:rec.id??null,parution:rec.parution??null,famille:rec.familleavis??null,
+    // 075: the SIREN this notice was matched to (sirenMatches above) — what « Confirmer l'entreprise » checks against the record's.
+    siren}});
   }
   return out;
  }

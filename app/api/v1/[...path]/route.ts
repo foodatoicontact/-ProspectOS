@@ -17,6 +17,7 @@ import {dedicatedTrackingEnabled} from '../../../../src/dedicated/flag';
 import {notifyAcceptance} from '../../../../src/dedicated/send';
 import {handleNotifications} from '../../../../src/notifications/api';
 import {handleLeads} from '../../../../src/leads/api';
+import {handleNotices} from '../../../../src/notices/api';
 import {handleOnboarding} from '../../../../src/onboarding/api';
 import {onboardingDeps} from '../../../../src/onboarding/server';
 import {handlePartners} from '../../../../src/partners/api';
@@ -183,6 +184,10 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // never stored; refused for a company that may not be prospected. A reading: no entitlement, no plan unit.
  const contactResponse=await handleContactSheet(request,path,db,json,{writeCompanyCache:async rows=>{const {error}=await createAdminClient().rpc('upsert_company_cache',{p_rows:rows});if(error)throw Error('COMPANY_CACHE_UNAVAILABLE')},
   log:event=>console.info(JSON.stringify(event))});if(contactResponse)return contactResponse;
+ // « Confirmer l'entreprise » (migration 075, src/notices/api.ts): the register read live, written to the cache by the server,
+ // then the database confirms (or refuses with the reason) and audits; « Annuler » adds a journal row, nothing is deleted.
+ const noticesResponse=await handleNotices(request,path,body,db,json,{writeCompanyCache:async rows=>{const {error}=await createAdminClient().rpc('upsert_company_cache',{p_rows:rows});if(error)throw Error('COMPANY_CACHE_UNAVAILABLE')},
+  log:event=>console.info(JSON.stringify(event))});if(noticesResponse)return noticesResponse;
  // « Afficher le téléphone » (PR B2, src/contact/phone-api.ts): the official site, then Google Places only once its key is
  // set (absent = off, silently). Only a number shown is counted (migration 064); the number is never stored nor logged.
  const google=googlePlacesConfig(process.env);

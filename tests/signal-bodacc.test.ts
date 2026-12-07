@@ -64,7 +64,9 @@ test('signal: official date, legal source, the announcement’s own words, offic
  assert.deepEqual(out[0],{signal_type:'leadership_change',title:'Modifications diverses — KERLAN',
   excerpt:'Modifications diverses — Modification survenue sur l’administration : nomination de M. Paul Morel en qualité de président.',
   source_url:'https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:B202601870123',source_type:'legal_announcement',
-  published_at:'2026-09-30T00:00:00.000Z',event_date:null,metadata:{bodacc_id:'B202601870123',parution:'20260187',famille:'modification'}});
+  published_at:'2026-09-30T00:00:00.000Z',event_date:null,metadata:{bodacc_id:'B202601870123',parution:'20260187',famille:'modification',siren:'893196019'}});
+ // Owner decision (2026-12-06, « Confirmer l'entreprise »): the metadata carries the SIREN the notice was matched on, so the
+ // database can check that the notice belongs to the record's own SIREN before a person confirms it.
  assert.equal(out[1].source_url,'https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:X','a non-bodacc.fr link is replaced by the official one');
  assert.equal(p.lastReport.collective_procedures,1);
 });

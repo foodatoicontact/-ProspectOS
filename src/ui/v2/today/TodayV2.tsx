@@ -14,6 +14,7 @@ import {ContextPanel} from '../panels.tsx';
 import {todayV2,IDENTIFY_TEXT,type V2Card,type V2Signal} from './model.ts';
 import {PublicRecordsControl} from '../../../components/PublicRecordsControl.tsx';
 import {MorningDigestToggle} from './MorningDigestToggle.tsx';
+import {NoticesBlock} from './NoticesBlock.tsx';
 
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
 type Filter='contact'|'verify'|'watch';
@@ -294,6 +295,8 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
     {visible.map(c=><Card key={c.id} card={c} locale={locale} busy={busy} onAct={act} onWhy={x=>openPanel(x,'why')} whyOpen={panel?.id===c.id&&panel.mode==='why'}/>)}
    </ol>}
    {model&&<IdentifyBlock cards={model.identify} locale={locale} busy={busy} onIdentify={c=>openPanel(c,'identify')}/>}
+   {/* Migration 075: the official notices waiting for a person's one-click confirmation (each opens its record). */}
+   <NoticesBlock projectId={projectId} api={api} locale={locale} onOpen={onOpenProspect}/>
    {/* Morning recap (migration 040): the member's own opt-in, shown only where the server can send it. Owner decision
        (6 Dec. 2026): hidden here until the target is confirmed (a watch profile exists); always in the settings. */}
    {hasTarget&&<MorningDigestToggle api={api} locale={locale}/>}

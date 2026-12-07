@@ -10,6 +10,7 @@
 //  POST /next-best-actions/:id/outcome             {outcome, note?}
 //
 // NEXT_BEST_ACTION_ENABLED absent or anything but "true"/"1": every route answers 404. Nothing here sends anything.
+import {withNoticeState,type NoticeReview} from '../notices/rules.ts';
 import {z} from 'zod';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {checked} from '../discovery/repository.ts';
@@ -95,7 +96,11 @@ async function loadProject(db:SupabaseClient,projectId:string){
   for(const r of await checked(db.from('prospect_public_content').select('id,prospect_id,status,source_url,source_domain,author,content,published_at,observed_at')
    .in('prospect_id',slice).eq('status','VERIFIED').limit(2000)))content.push(r);
  }
- return {project,prospects,signals:signals as (NbaSignal&{prospect_id:string})[],content,profile:await intentProfileOf(db,projectId)};
+ // Migration 075: a revoked official notice is « à vérifier » again for the engine (its row stays VERIFIED, untouched); the
+ // evidence it withdrew is already out of reach (RLS). The latest journal row decides.
+ const notices=signals.filter(s=>s.provider==='bodacc').map(s=>s.id);const reviews:NoticeReview[]=[];
+ for(let i=0;i<notices.length;i+=CHUNK)reviews.push(...((await checked(db.from('notice_reviews').select('signal_id,action,seq,evidence_ids').in('signal_id',notices.slice(i,i+CHUNK))))??[]) as NoticeReview[]);
+ return {project,prospects,signals:withNoticeState(signals,reviews) as (NbaSignal&{prospect_id:string})[],content,profile:await intentProfileOf(db,projectId)};
 }
 
 export function computeProject(data:Awaited<ReturnType<typeof loadProject>>,now:Date):{opportunities:Opportunity[];items:Record<string,unknown>[]}{

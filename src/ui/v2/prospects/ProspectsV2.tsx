@@ -70,7 +70,9 @@ export type ProspectRecord={prospect:Prospect;criteria:Criterion[];scored:Scored
  onStatus:(v:string)=>void;onAddEvidence:()=>void;onAnalyze:()=>void;onAddChannel:()=>void;onVerify:(e:Evidence)=>void;onReview:(anchor:string)=>void;
  observations:ReactNode;signals:ReactNode;publicContent:ReactNode;outreach:ProspectsOutreach;history:{text:string;at:string}[];
  // PR B1, « Joindre le décideur » (ContactSheet.tsx): a company that may be prospected and is identified in the register.
- contact?:ReactNode};
+ contact?:ReactNode;
+ // « Confirmer l'entreprise » (migration 075): the record's official notices, shown above the signals.
+ notices?:ReactNode};
 export type ProspectsV2Props={locale:Locale;busy:boolean;
  visible:Prospect[];total:number;criteria:Criterion[];statuses:readonly string[];
  query:string;onQuery:(v:string)=>void;filter:string;onFilter:(v:string)=>void;onOpen:(id:string)=>void;
@@ -258,7 +260,7 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
   </Section>
   <div className="pos-prec__grid">
    <div className="pos-prec__col">
-    <Section id="pos-prec-context" title={t.context}><div className="pos-island">{r.signals}</div><div className="pos-island">{r.publicContent}</div></Section>
+    <Section id="pos-prec-context" title={t.context}>{r.notices&&<div className="pos-island">{r.notices}</div>}<div className="pos-island">{r.signals}</div><div className="pos-island">{r.publicContent}</div></Section>
     <Section id="pos-prec-evidence" title={t.evidence} actions={<>
      <Button variant="secondary" size="sm" iconStart="plus" onClick={r.onAddEvidence}>{t.addEvidence}</Button>
      <Button variant="quiet" size="sm" onClick={r.onAnalyze}>{t.analyze}</Button></>}>

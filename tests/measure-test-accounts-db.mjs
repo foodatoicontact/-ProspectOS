@@ -103,9 +103,11 @@ try {
     await refused(() => activation(5), /admin_query_invalid/, 'a period other than 7, 30 or 90 days');
   });
 
-  await check('NO PERSONAL DATA: the indicator is counts and the two start dates, nothing else', async () => {
+  await check('NO PERSONAL DATA: the indicator is counts and the start dates, nothing else', async () => {
     const r = await activation(90);
-    assert.deepEqual(Object.keys(r).sort(), ['created', 'days', 'eligible', 'excluded', 'in_progress', 'list_eligible', 'list_measure_from', 'listed_48h', 'measure_from', 'not_measured', 'opened_48h']);
+    // Owner decision (2026-12-07, migration 077): the targets tile adds three counts and its start date — still counts only.
+    assert.deepEqual(Object.keys(r).sort(), ['created', 'days', 'eligible', 'excluded', 'in_progress', 'list_eligible', 'list_measure_from', 'listed_48h', 'measure_from', 'not_measured', 'opened_48h',
+      'target_measure_from', 'targets_confirmed', 'targets_proposed', 'targets_proposed_not_confirmed'].sort());
     for (const [k, v] of Object.entries(r)) if (!k.endsWith('measure_from')) assert.equal(typeof v, 'number', k);
     assert.doesNotMatch(JSON.stringify(r), /[0-9a-f]{8}-[0-9a-f]{4}-|@/);
   });

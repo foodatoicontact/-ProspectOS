@@ -77,7 +77,8 @@ test('demo: never a form — no « Importance », no « Poids », no legacy form
  // The legacy form is removed on that view in the demo too (the same v2 line, whatever the mode).
  const v2=read('../app/page.tsx').slice(read('../app/page.tsx').indexOf(' if(v2){'));
  assert.doesNotMatch(v2,/mode==='demo'[^;]{0,80}icp-grid/);
- // The public demo page (/d/…) shows companies only: no form, no input, none of these words.
+ // The public demo page (/d/…): no form, no input, none of these words. Owner decision (2026-12-07, 077): it also shows
+ // « Votre cible » read-only — counts only (tests/demo-target.test.ts).
  const shared=read('../src/demo-share/page.ts');
  assert.doesNotMatch(shared,/<form|<input|<textarea|Importance|\bpoids\b|icp-grid/i);
 });

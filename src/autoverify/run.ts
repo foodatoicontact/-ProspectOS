@@ -27,8 +27,9 @@ const MAX_BYTES=512*1024,TIMEOUT_MS=8000;
 
 // The register's establishments as the API gives them (matching_etablissements: every establishment of the SIREN asked for).
 type RawEtab={siret?:unknown;est_siege?:unknown;etat_administratif?:unknown;activite_principale?:unknown;code_postal?:unknown;commune?:unknown;libelle_commune?:unknown};
-type RawCompany={siren?:unknown;activite_principale?:unknown;nombre_etablissements_ouverts?:unknown;matching_etablissements?:unknown;siege?:{code_postal?:unknown;commune?:unknown;libelle_commune?:unknown;departement?:unknown}|null};
-export type Register={row:NonNullable<ReturnType<typeof parseCompany>>;naf:string|null;establishments:Establishment[]|null;complete:boolean};
+type RawCompany={siren?:unknown;activite_principale?:unknown;nombre_etablissements_ouverts?:unknown;matching_etablissements?:unknown;siege?:{code_postal?:unknown;commune?:unknown;libelle_commune?:unknown;departement?:unknown;activite_principale?:unknown}|null};
+// head_office_activity: the activity the register declares for the head office itself (70.10Z = an administrative seat).
+export type Register={row:NonNullable<ReturnType<typeof parseCompany>>;naf:string|null;establishments:Establishment[]|null;complete:boolean;head_office_activity:string|null};
 
 const str=(v:unknown)=>typeof v==='string'&&v.trim()?v.trim():null;
 // The department of a place from its INSEE commune code (exact, Corsica and overseas included), else from its postal code.
@@ -83,7 +84,7 @@ export async function readRegister(siren:string,fetchImpl:Fetch):Promise<Registe
  const raw=(body.results as RawCompany[]).find(c=>c?.siren===siren);
  const row=raw?parseCompany(siren,{results:[raw]}):null;
  if(!raw||!row)throw new PublicRecordsError('COMPANY_NOT_FOUND');
- return {row,naf:row.naf,...establishmentsOf(raw)};
+ return {row,naf:row.naf,...establishmentsOf(raw),head_office_activity:str(raw.siege?.activite_principale)};
 }
 
 const EVENT_OF:Record<string,EventKey>={TRANSFERT_SIEGE:'TRANSFERT',ETABLISSEMENT:'ETABLISSEMENT',CREATION:'CREATION',VENTE_FONDS:'REPRISE',FUSION:'FUSION'};
@@ -126,7 +127,7 @@ export async function autoVerifySignal(db:SupabaseClient,signalId:string,deps:Au
  if(cacheError)return out('REGISTER_UNAVAILABLE');
 
  // 2. The real category at the head office and the client's target, by exact code.
- const category=event?categoryOf({event,head_office:ev,zone:profile.zone,main_activity:reg.naf,establishments:reg.establishments,complete:reg.complete}):{kind:'ACTIVITY' as const};
+ const category=event?categoryOf({event,head_office:ev,zone:profile.zone,main_activity:reg.naf,establishments:reg.establishments,complete:reg.complete,head_office_activity:reg.head_office_activity}):{kind:'ACTIVITY' as const};
  const target=activityTarget(reg.naf,profile.targets,category);
  const label=target?(tradeByKey(profile.trade_key)?.targets.find(t=>t.key===target)?.label??target):null;
  const {data:proj}=await db.from('projects').select('id,icps(criteria)').eq('id',sig.project_id).single();

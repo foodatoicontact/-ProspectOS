@@ -102,3 +102,19 @@ test('PASS: a second run changes nothing; the pass stops before the time limit a
  assert.ok(PASS_BUDGET_MS<PASS_DEADLINE_MS&&PASS_DEADLINE_MS+8000<60000);
  assert.equal(slow.reasons.REGISTER_UNAVAILABLE,slow.checked);
 });
+
+// Owner decision (7 Dec. 2026, demo 77): the register's answer for Q & P SUFFREN as it really is — no establishment list,
+// the head office declared 70.10Z, main activity 56.10A, in the zone — is verified and classed « bureaux / siège
+// administratif » (target « tertiaire »), never « restaurants ».
+test('REGISTER → CATEGORY: a head office declared 70.10Z reaches the database as « bureaux / siège administratif »',async()=>{
+ const real=()=>new Response(JSON.stringify({results:[{siren:SIREN,nom_complet:'SOCIETE TEST',etat_administratif:'A',nature_juridique:'5710',activite_principale:'56.10A',
+  nombre_etablissements_ouverts:2,siege:{code_postal:'75004',commune:'75104',libelle_commune:'PARIS',departement:'75',activite_principale:'70.10Z'},matching_etablissements:[]}]}),{status:200});
+ const x=fakeDb({event:{kind:'TRANSFERT_SIEGE',siren:SIREN,department:'75',commune:'Paris',postal_code:'75004'},
+  profile:{project_id:'j1',trade_key:'securite-incendie',targets:[{key:'restaurants',naf:['56.10']},{key:'tertiaire',naf:['70']}],zone:{departments:['77'],communes:[],postal_codes:['75004']},events:['TRANSFERT']}});
+ const r=await autoVerifySignal(x.db,'s1',{fetch:real as unknown as typeof fetch,pace:createPace(clock())});
+ assert.equal(r.ok,true);
+ const call=x.calls.rpc.find(k=>k.fn==='auto_verify_official_notice')!;
+ const act=call.args.p_activity as {target:string;category:string;sentence:string};
+ assert.equal(act.target,'tertiaire');assert.equal(act.category,'HEAD_OFFICE');
+ assert.match(act.sentence,/^Siège administratif transféré à Paris 4e \(déclaré au registre en « activités des sièges sociaux »/);
+});

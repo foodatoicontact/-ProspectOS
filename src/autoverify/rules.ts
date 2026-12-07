@@ -12,8 +12,11 @@
 // Pure functions only: the zone test, the real category of a moved head office, and which of the project's criteria each
 // fact documents. No network, no database.
 import type {Criterion} from '../domain/core.ts';
+import {TABLE_RECLASS} from '../onboarding/target-table.ts';
 
-export const AUTO_RULE='OFFICIAL_NOTICE_V1';
+// V2 (owner decision, 7 Dec. 2026): the table v2 reclassifications (bakeries → shops, distance selling → secondary) and the
+// head office declared 70.10Z. A proof verified under V1 keeps its rule.
+export const AUTO_RULE='OFFICIAL_NOTICE_V2';
 export type EventKey='REPRISE'|'CEDANT'|'FUSION'|'TRANSFERT'|'ETABLISSEMENT'|'CREATION';
 export type ProfileZone={departments?:readonly string[];communes?:readonly string[];postal_codes?:readonly string[]};
 export type Place={department:string|null;commune:string|null;postal_code:string|null};
@@ -58,12 +61,14 @@ export type Establishment={head_office:boolean;open:boolean;activity:string|null
 // the main activity is not carried on there. That is a register fact, not a guess. Where it is carried on is then unknown
 // (main: null) — never invented.
 export const HEAD_OFFICE_NAF='70.10Z';
-export type Category={kind:'ACTIVITY'}|{kind:'HEAD_OFFICE';sentence:string;main:Place|null};
+export type Category={kind:'ACTIVITY'}|{kind:'HEAD_OFFICE';sentence:string;main:Place|null}|{kind:'DISTANCE_SELLING';label:string};
 export function categoryOf(o:{event:EventKey;head_office:Place;zone:ProfileZone;main_activity:string|null;establishments:readonly Establishment[]|null;complete:boolean;head_office_activity?:string|null}):Category{
  const byList=categoryByEstablishments(o);
  if(byList.kind==='HEAD_OFFICE')return byList;
  if(o.event==='TRANSFERT'&&o.head_office_activity===HEAD_OFFICE_NAF&&!!o.main_activity&&o.main_activity!==HEAD_OFFICE_NAF)
   return {kind:'HEAD_OFFICE',main:null,sentence:`Siège administratif transféré à ${placeLabel(o.head_office)} (déclaré au registre en « activités des sièges sociaux » : l’activité principale n’y est pas exercée)`};
+ // Table v2: distance selling is never a priority target.
+ if(o.main_activity&&TABLE_RECLASS.secondary.naf.includes(o.main_activity))return {kind:'DISTANCE_SELLING',label:TABLE_RECLASS.secondary.label};
  return {kind:'ACTIVITY'};
 }
 function categoryByEstablishments(o:{event:EventKey;head_office:Place;zone:ProfileZone;main_activity:string|null;establishments:readonly Establishment[]|null;complete:boolean}):Category{
@@ -84,6 +89,9 @@ export const OFFICE_TARGET='tertiaire';
 export function activityTarget(naf:string|null,targets:readonly ProfileTarget[],category:Category):string|null{
  if(category.kind==='HEAD_OFFICE')return targets.some(t=>t.key===OFFICE_TARGET)?OFFICE_TARGET:null;
  if(!naf||!/^\d{2}\.\d{2}[A-Z]$/.test(naf))return null;
+ // Table v2 (owner decision, 7 Dec. 2026), for every trade: only the listed targets, in the table's order, else « toutes ».
+ const reclass=category.kind==='DISTANCE_SELLING'?TABLE_RECLASS.secondary:TABLE_RECLASS.shop.naf.includes(naf)?TABLE_RECLASS.shop:null;
+ if(reclass)return reclass.targets.find(k=>targets.some(t=>t.key===k))??targets.find(t=>!t.naf.length)?.key??null;
  const hit=targets.find(t=>t.naf.length?t.naf.some(p=>naf.startsWith(p)):false)??targets.find(t=>!t.naf.length);
  return hit?.key??null;
 }

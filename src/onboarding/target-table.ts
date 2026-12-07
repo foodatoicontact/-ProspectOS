@@ -12,7 +12,23 @@
 //  - a trade marked A_VALIDER was added by the owner for reading again: it is offered, and shown as such in the reports.
 // A change to this table is a new TABLE_VERSION (a saved watch profile keeps the version it was made with). The guard test
 // tests/onboarding-target-table.test.ts pins the frozen choices.
-export const TABLE_VERSION='v1-2026-12-06';
+// v2 (owner decision, 7 Dec. 2026): two reclassifications for every trade of the table, by exact activity code —
+// TABLE_RECLASS below. The trades, their targets, events and sentences are unchanged. A profile saved under v1 keeps its
+// version string; the reclassification applies to every profile (owner: « pour tous les métiers de la table »).
+export const TABLE_VERSION='v2-2026-12-07';
+export const TABLE_HISTORY=Object.freeze([
+ {version:'v1-2026-12-06',change:'Table frozen by the owner (PR C, step C1).'},
+ {version:'v2-2026-12-07',change:'Boulangeries-pâtisseries (10.71C, 10.71D) classées « commerces » (établissement recevant du public), plus « industrie » ; vente à distance (47.91A, 47.91B) jamais en cible prioritaire : cible secondaire « bureaux / entrepôt ».'},
+] as const);
+// Table v2 — the two reclassifications, by exact activity code (never a prefix).
+//  - shop: a bakery-pastry shop is a shop open to the public — the target « boulangeries » when the trade has it, else
+//    « commerces », else « toutes les sociétés »; never « industrie » nor any other target.
+//  - secondary: distance selling is never a priority target — the office target (« bureaux et activités tertiaires »,
+//    shown « bureaux / entrepôt ») when chosen, else « toutes les sociétés »; never « commerces » nor any other target.
+export const TABLE_RECLASS=Object.freeze({
+ shop:Object.freeze({naf:Object.freeze(['10.71C','10.71D']),targets:Object.freeze(['boulangeries','commerces'])}),
+ secondary:Object.freeze({naf:Object.freeze(['47.91A','47.91B']),targets:Object.freeze(['tertiaire']),label:'bureaux / entrepôt (vente à distance)'}),
+});
 
 export const EVENT_KEYS=['REPRISE','CEDANT','FUSION','TRANSFERT','ETABLISSEMENT','CREATION'] as const;
 export type EventKey=typeof EVENT_KEYS[number];

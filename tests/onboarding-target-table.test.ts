@@ -3,6 +3,7 @@
 // Owner decision (6 Dec. 2026): each trade has its own order of events; cédants removed everywhere except expert-comptable
 // (3rd), gestion de patrimoine (1st) and avocat d'affaires (2nd); restaurants not by default for cleaning; promoters and
 // dealers in property not by default for BTP; the two last trades are « à valider ».
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {strict as assert} from 'node:assert';
 import {TABLE,TABLE_VERSION,tradeByKey,defaultTargets,optionalTargets,EVENT_KEYS} from '../src/onboarding/target-table.ts';
@@ -12,7 +13,8 @@ import {communesWithin,foldCommune} from '../src/onboarding/zone.ts';
 
 const order=(k:string)=>tradeByKey(k)!.events.map(e=>e.key);
 test('table v1: the version and the event order of every trade, as frozen',()=>{
- assert.equal(TABLE_VERSION,'v1-2026-12-06');
+ // Owner decision (7 Dec. 2026): table v2 — two reclassifications (TABLE_RECLASS), the trades unchanged.
+ assert.equal(TABLE_VERSION,'v2-2026-12-07');
  assert.deepEqual(Object.fromEntries(TABLE.map(t=>[t.key,t.events.map(e=>e.key)])),{
   'securite-incendie':['TRANSFERT','ETABLISSEMENT','REPRISE','CREATION','FUSION'],
   'agence-web-seo':['REPRISE','CREATION','TRANSFERT','ETABLISSEMENT','FUSION'],
@@ -100,4 +102,49 @@ test('C1-bis: a trade that is not recognised gives no proposal (Protec Minéral:
  const v=decideTrade('81.21Z','nettoyage de bureaux');assert.equal(v.kind,'AGREED');
  // Two words of the dictionary, no code: proposed, to be confirmed.
  assert.equal(decideTrade(null,'nettoyage et entretien de locaux').kind,'CONFIRM');
+});
+
+// Owner decision (7 Dec. 2026) — table v2, for every trade of the table: bakeries-pastry shops (10.71C, 10.71D) are shops
+// open to the public, never « industrie »; distance selling (47.91A, 47.91B) is never a priority target, only the secondary
+// « bureaux / entrepôt ». The history of the table is kept.
+import {TABLE_RECLASS,TABLE_HISTORY} from '../src/onboarding/target-table.ts';
+import {activityTarget,categoryOf,type ProfileTarget} from '../src/autoverify/rules.ts';
+test('table v2: the two reclassifications, exactly, and the history',()=>{
+ assert.deepEqual(TABLE_HISTORY.map(h=>h.version),['v1-2026-12-06','v2-2026-12-07']);
+ assert.deepEqual([...TABLE_RECLASS.shop.naf],['10.71C','10.71D']);assert.deepEqual([...TABLE_RECLASS.shop.targets],['boulangeries','commerces']);
+ assert.deepEqual([...TABLE_RECLASS.secondary.naf],['47.91A','47.91B']);assert.deepEqual([...TABLE_RECLASS.secondary.targets],['tertiaire']);
+ assert.equal(TABLE_RECLASS.secondary.label,'bureaux / entrepôt (vente à distance)');
+});
+const place={department:'75',commune:'Paris',postal_code:'75001'};
+const cat=(naf:string)=>categoryOf({event:'TRANSFERT',head_office:place,zone:{departments:['75']},main_activity:naf,establishments:null,complete:false,head_office_activity:naf});
+const profile=(trade:string):ProfileTarget[]=>tradeByKey(trade)!.targets.map(t=>({key:t.key,naf:t.naf}));
+test('table v2: a bakery is a shop for every trade — never « industrie » nor any other target',()=>{
+ for(const trade of TABLE)for(const naf of ['10.71C','10.71D']){
+  const got=activityTarget(naf,profile(trade.key),cat(naf));
+  const keys=trade.targets.map(t=>t.key);
+  const want=keys.includes('boulangeries')?'boulangeries':keys.includes('commerces')?'commerces':trade.targets.find(t=>!t.naf.length)?.key??null;
+  assert.equal(got,want,`${trade.key} ${naf}`);
+  assert.notEqual(got,'industrie');
+ }
+ assert.equal(activityTarget('10.71C',profile('securite-incendie'),cat('10.71C')),'commerces');
+ assert.equal(activityTarget('10.71A',profile('securite-incendie'),cat('10.71A')),'industrie','an industrial bakery (10.71A) is not reclassified');
+});
+test('table v2: distance selling is never a priority target — the secondary « bureaux / entrepôt » only',()=>{
+ for(const naf of ['47.91A','47.91B']){
+  assert.deepEqual(cat(naf),{kind:'DISTANCE_SELLING',label:'bureaux / entrepôt (vente à distance)'});
+  for(const trade of TABLE){
+   const got=activityTarget(naf,profile(trade.key),cat(naf));
+   const want=trade.targets.some(t=>t.key==='tertiaire')?'tertiaire':trade.targets.find(t=>!t.naf.length)?.key??null;
+   assert.equal(got,want,`${trade.key} ${naf}`);
+   assert.ok(!['commerces','restaurants','hotels','entrepots','industrie','ehpad','ecoles','artisans','boulangeries'].includes(got??''),`${trade.key}: never a shop or an ERP target`);
+  }
+ }
+ assert.equal(activityTarget('47.91B',profile('securite-incendie'),cat('47.91B')),'tertiaire');
+ assert.equal(activityTarget('47.91B',profile('securite-incendie'),{kind:'ACTIVITY'}),'commerces','only through its category: the code alone is the v1 rule');
+});
+test('table v2: the database checks the same codes (migration 080)',()=>{
+ const m=readFileSync(new URL('../db/migrations/080_reclass_v2.sql',import.meta.url),'utf8');
+ assert.match(m,/shop:=c\.naf in \('10\.71C','10\.71D'\); distance:=c\.naf in \('47\.91A','47\.91B'\);/);
+ assert.match(m,/when 'ACTIVITY' then not distance and case when shop then target in \('boulangeries','commerces'\) or cardinality\(target_naf\)=0/);
+ assert.match(m,/when 'DISTANCE_SELLING' then distance and \(target='tertiaire' or cardinality\(target_naf\)=0\)/);
 });

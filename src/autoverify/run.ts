@@ -92,14 +92,22 @@ export type AutoOutcome={signal_id:string;ok:boolean;reason?:string};
 export type AutoDeps={fetch?:Fetch;now?:()=>Date;log?:(e:Record<string,string|number|null>)=>void;pace?:Pace};
 
 // One notice. db: the privileged (service) client — the function is granted to the server only.
+// The closed list of the system's revocation reasons (080 prospectos_private.system_revoke_reasons).
+export const SYSTEM_REVOKE_REASONS=Object.freeze(['reclassement_regle_v2'] as const);
+type Review={action:string;actor_kind:string;reason:string|null};
+// Latest row first.
+export const reverifiable=(rows:readonly Review[])=>!!rows[0]&&rows[0].action==='REVOKED'&&rows[0].actor_kind==='SYSTEM'
+ &&(SYSTEM_REVOKE_REASONS as readonly string[]).includes(rows[0].reason??'')&&rows.every(r=>r.actor_kind==='SYSTEM');
 export async function autoVerifySignal(db:SupabaseClient,signalId:string,deps:AutoDeps={}):Promise<AutoOutcome>{
  const out=(reason:string|null,ok=false):AutoOutcome=>({signal_id:signalId,ok,...(reason?{reason}:{})});
  const {data:s}=await db.from('signals').select('id,prospect_id,project_id,provider,source_type,source_url,excerpt,status,signal_type,raw_metadata').eq('id',signalId).maybeSingle();
  if(!s)return out('NOT_FOUND');
  const sig=s as NoticeSignal&{prospect_id:string;project_id:string;signal_type:string;status:string};
  if(sig.status!=='PENDING_REVIEW')return out('NOT_PENDING');
- const {data:reviewed}=await db.from('notice_reviews').select('id').eq('signal_id',signalId).limit(1);
- if(reviewed?.length)return out('ALREADY_REVIEWED');
+ // Reviewed before → never again, except a notice revoked by the system for a closed reason (080) that no person ever
+ // reviewed: it is verified again under the current rules (the database checks it again).
+ const {data:reviewed}=await db.from('notice_reviews').select('action,actor_kind,reason').eq('signal_id',signalId).order('seq',{ascending:false}).limit(50);
+ if(reviewed?.length&&!reverifiable(reviewed as Review[]))return out('ALREADY_REVIEWED');
  const {data:p}=await db.from('prospects').select('id,siren,registry_excluded_at').eq('id',sig.prospect_id).maybeSingle();
  const pr=p as {siren:string|null;registry_excluded_at:string|null}|null;
  if(!pr?.siren||!isOfficialNoticeOf(sig,pr.siren))return out('NOT_OFFICIAL');
@@ -129,7 +137,7 @@ export async function autoVerifySignal(db:SupabaseClient,signalId:string,deps:Au
  // 2. The real category at the head office and the client's target, by exact code.
  const category=event?categoryOf({event,head_office:ev,zone:profile.zone,main_activity:reg.naf,establishments:reg.establishments,complete:reg.complete,head_office_activity:reg.head_office_activity}):{kind:'ACTIVITY' as const};
  const target=activityTarget(reg.naf,profile.targets,category);
- const label=target?(tradeByKey(profile.trade_key)?.targets.find(t=>t.key===target)?.label??target):null;
+ const label=!target?null:category.kind==='DISTANCE_SELLING'?category.label:(tradeByKey(profile.trade_key)?.targets.find(t=>t.key===target)?.label??target);
  const {data:proj}=await db.from('projects').select('id,icps(criteria)').eq('id',sig.project_id).single();
  const crit=autoCriteria(projectCriteria((proj as {icps:unknown}|null)?.icps as never),{signalType:sig.signal_type,activity:!!target});
 

@@ -108,7 +108,8 @@ test('CRITERIA: the profile\'s 40 / 30 / 30, each fact its criterion; the activi
  assert.deepEqual(PROFILE_CRITERIA.map(c=>[c.key,c.weight]),[['zone',40],['event',30],['activity',30]]);
  assert.deepEqual(autoCriteria(PROFILE_CRITERIA,{signalType:'new_site',activity:true}),{event:['event'],zone:['zone'],activity:['activity']});
  assert.deepEqual(autoCriteria(PROFILE_CRITERIA,{signalType:'new_site',activity:false}),{event:['event'],zone:['zone'],activity:[]});
- assert.equal(AUTO_RULE,'OFFICIAL_NOTICE_V1');
+ // Owner decision (7 Dec. 2026, table v2 + 70.10Z): new automatic proofs carry the rule V2; a V1 proof keeps its rule.
+ assert.equal(AUTO_RULE,'OFFICIAL_NOTICE_V2');
 });
 
 test('JOURNAL: a system confirmation reads VERIFIED; « Pas pertinent » reads « to verify » again; no journal → the row as is',()=>{
@@ -128,7 +129,7 @@ test('SCORE: an automatic proof counts like a person\'s, read with the system\'s
   observed_at:'2026-12-04T00:00:00Z',verified_by:null,verification_method:'AUTO_OFFICIAL',verification_rule:AUTO_RULE,...o});
  const rows=[{id:'p',evidence:[ev('zone'),ev('event'),ev('activity')]}];
  const [p]=withSystemVerifier(rows);
- assert.ok(p.evidence.every(e=>(e as {verified_by:string}).verified_by==='system:OFFICIAL_NOTICE_V1'));
+ assert.ok(p.evidence.every(e=>(e as {verified_by:string}).verified_by==='system:OFFICIAL_NOTICE_V2'));// Owner decision (7 Dec. 2026): rule V2
  assert.equal(scoreProspect([...PROFILE_CRITERIA],p.evidence as never,NOW).score,100);
  assert.equal(scoreProspect([...PROFILE_CRITERIA],rows[0].evidence as never,NOW).score,0,'without the reader: not counted (core unchanged)');
  const none=[{id:'q',evidence:[ev('zone',{verification_method:'PERSON',verification_rule:null})]}];

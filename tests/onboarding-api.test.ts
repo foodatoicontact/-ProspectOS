@@ -69,7 +69,7 @@ test('profile: the events the trade does not use are dropped, the table version 
   communes:['77|meaux'],events:['TRANSFERT','CEDANT'],radius_km:30,centre_label:'Annet-sur-Marne'};
  const r=await run(`projects/${id}/watch-profile`,body,deps([],[]),db,'PUT');
  assert.equal(r.status,200);assert.deepEqual(row.events,['TRANSFERT']);assert.deepEqual(row.targets,[{key:'restaurants',naf:['56.10','56.30']}]);
- assert.equal(row.table_version,'v1-2026-12-06');assert.equal(row.organization_id,'org');
+ assert.equal(row.table_version,'v2-2026-12-07');// Owner decision (7 Dec. 2026): table v2assert.equal(row.organization_id,'org');
  assert.equal(r.body.criteria,'set');assert.deepEqual(written.criteria.map((c:any)=>[c.key,c.weight]),[['zone',40],['event',30],['activity',30]]);
  // Criteria a person wrote are never replaced.
  icp={project_id:id,criteria:[{key:'mine',label:'Mon critère',weight:100}]};written=null;

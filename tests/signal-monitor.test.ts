@@ -115,7 +115,9 @@ test('route and schedule: GET only, only the Authorization header is read; daily
  // 30 nov. 2026 (Owner decision, migration 061, plan BODACC step 3): the figures of the « Créations d'entreprises » pages,
  // two runs a night (/api/cron/creations/1–2) — each zone computed at most once a day and stored in public.creation_figures;
  // the pages read nothing else.
- assert.deepEqual(vercel.crons.map((c:any)=>c.path).sort(),['/api/cron/bodacc-quality','/api/cron/cockpit','/api/cron/collect','/api/cron/creations/1','/api/cron/creations/2','/api/cron/dedicated-statements','/api/cron/enrich/1','/api/cron/enrich/2','/api/cron/enrich/3','/api/cron/morning-digest','/api/cron/partner-statements','/api/cron/retention','/api/cron/sales-backfill/1','/api/cron/sales-backfill/2','/api/cron/signals']);
+ // Owner decision (2026-12-07, migration 076): the nightly automatic verification of official notices (/api/cron/auto-verify),
+ // after the monitoring and before the morning recap — the database checks every condition; nothing is ever sent.
+ assert.deepEqual(vercel.crons.map((c:any)=>c.path).sort(),['/api/cron/auto-verify','/api/cron/bodacc-quality','/api/cron/cockpit','/api/cron/collect','/api/cron/creations/1','/api/cron/creations/2','/api/cron/dedicated-statements','/api/cron/enrich/1','/api/cron/enrich/2','/api/cron/enrich/3','/api/cron/morning-digest','/api/cron/partner-statements','/api/cron/retention','/api/cron/sales-backfill/1','/api/cron/sales-backfill/2','/api/cron/signals']);
  const src=await readFile(new URL('../src/signals/monitor.ts',import.meta.url),'utf8');
  assert.doesNotMatch(src,/linkedin|anthropic|openai/i);
 });

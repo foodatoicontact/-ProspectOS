@@ -38,6 +38,16 @@ async function reviewsOf(db:SupabaseClient,signalIds:string[]):Promise<NoticeRev
  if(!signalIds.length)return [];
  return (await checked(db.from('notice_reviews').select('signal_id,action,seq,evidence_ids').in('signal_id',signalIds))??[]) as NoticeReview[];
 }
+// 076: a notice the system verified (the latest journal row is the system's confirmation) — when, under which rule, and the
+// real category of a moved head office when the register showed one (« Siège administratif transféré à … »).
+type JournalRow={id:string;signal_id:string;action:string;actor_kind?:string|null;rule?:string|null;created_at:string;registry?:{activity?:{category?:string;sentence?:string}|null}|null};
+function autoOf(signalId:string,latest:Map<string,NoticeReview>,journal:JournalRow[]){
+ const last=latest.get(signalId);if(last?.action!=='CONFIRMED')return null;
+ const row=[...journal].reverse().find(j=>j.signal_id===signalId&&j.action==='CONFIRMED');
+ if(!row||row.actor_kind!=='SYSTEM')return null;
+ const a=row.registry?.activity;
+ return {rule:row.rule??null,at:row.created_at,office:a?.category==='HEAD_OFFICE'&&typeof a.sentence==='string'?a.sentence:null};
+}
 // The register's card shown on the screen — the head office and the company, never a person.
 export function registryCard(c:SireneCompany){
  return {siren:c.siren,name:(c.nom_raison_sociale||c.nom_complet||c.siren).replace(/\s+/g,' ').trim(),activity:c.activite_principale??null,
@@ -74,10 +84,10 @@ export async function handleNotices(request:Request,path:string[],body:unknown,d
   const signals=(await checked(db.from('signals').select(SIGNAL_COLUMNS).eq('prospect_id',id).eq('provider','bodacc').order('published_at',{ascending:false}).limit(50))??[]) as (NoticeSignal&Record<string,unknown>)[];
   const ids=signals.map(s=>s.id);
   const reviews=await reviewsOf(db,ids);const latest=latestReviews(reviews);
-  const journal=ids.length?(await checked(db.from('notice_reviews').select('id,signal_id,action,reason,actor_id,created_at,notice,registry,evidence_ids').in('signal_id',ids).order('seq',{ascending:true}))??[]):[];
+  const journal=(ids.length?(await checked(db.from('notice_reviews').select('id,signal_id,action,reason,actor_id,actor_kind,rule,created_at,notice,registry,evidence_ids').in('signal_id',ids).order('seq',{ascending:true}))??[]):[]) as JournalRow[];
   return json({siren:p.siren,excluded:p.registry_exclusion,
    items:signals.filter(s=>isOfficialNoticeOf(s,p.siren)).map(s=>({id:s.id,title:s.title,excerpt:s.excerpt,source_url:s.source_url,published_at:s.published_at,signal_type:s.signal_type,
-    state:noticeState(s,latest),confirmable:!p.registry_exclusion&&confirmable(s,p.siren,latest)})),journal});
+    state:noticeState(s,latest),confirmable:!p.registry_exclusion&&confirmable(s,p.siren,latest),auto:autoOf(s.id,latest,journal)})),journal});
  }
 
  // The signal and its record, read as the member.

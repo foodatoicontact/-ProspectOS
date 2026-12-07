@@ -59,11 +59,22 @@ test('preview: the targets\' activity codes and the zone go to the database; cou
 test('profile: the events the trade does not use are dropped, the table version is the server\'s',async()=>{
  let row:any=null;const id='00000000-0000-4000-8000-000000000001';
  const db={from:(t:string)=>t==='projects'?{select:()=>({eq:()=>({maybeSingle:async()=>({data:{id,organization_id:'org'},error:null})})})}
+  // Owner decision (2026-12-07, migration 076): saving the profile also writes the project's criteria 40 / 30 / 30 when it
+  // has none (or the starter ones) — the ICP table is answered here.
+  :t==='icps'?{select:()=>({eq:()=>({maybeSingle:async()=>({data:icp,error:null})})}),insert:async(r:unknown)=>{written=r;return {error:null}},
+   update:(r:unknown)=>({eq:async()=>{written=r;return {error:null}}})}
   :{upsert:async(r:unknown)=>{row=r;return {error:null}}}};
- const r=await run(`projects/${id}/watch-profile`,{source:'SITE',client_siren:'989875547',trade_key:'securite-incendie',targets:['restaurants','inconnu'],departments:['77'],
-  communes:['77|meaux'],events:['TRANSFERT','CEDANT'],radius_km:30,centre_label:'Annet-sur-Marne'},deps([],[]),db,'PUT');
+ let icp:unknown=null,written:any=null;
+ const body={source:'SITE',client_siren:'989875547',trade_key:'securite-incendie',targets:['restaurants','inconnu'],departments:['77'],
+  communes:['77|meaux'],events:['TRANSFERT','CEDANT'],radius_km:30,centre_label:'Annet-sur-Marne'};
+ const r=await run(`projects/${id}/watch-profile`,body,deps([],[]),db,'PUT');
  assert.equal(r.status,200);assert.deepEqual(row.events,['TRANSFERT']);assert.deepEqual(row.targets,[{key:'restaurants',naf:['56.10','56.30']}]);
  assert.equal(row.table_version,'v1-2026-12-06');assert.equal(row.organization_id,'org');
+ assert.equal(r.body.criteria,'set');assert.deepEqual(written.criteria.map((c:any)=>[c.key,c.weight]),[['zone',40],['event',30],['activity',30]]);
+ // Criteria a person wrote are never replaced.
+ icp={project_id:id,criteria:[{key:'mine',label:'Mon critère',weight:100}]};written=null;
+ const kept=await run(`projects/${id}/watch-profile`,body,deps([],[]),db,'PUT');
+ assert.equal(kept.body.criteria,'kept');assert.equal(written,null);
 });
 test('C1-bis: priority targets before the secondary ones — the counts say how many of each',async()=>{
  const calls:any[]=[];const id='00000000-0000-4000-8000-000000000001';

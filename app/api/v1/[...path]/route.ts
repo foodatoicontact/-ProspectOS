@@ -51,6 +51,8 @@ import {zeroFrictionTodayEnabledFor,zeroFrictionTodayGate} from '../../../../src
 import {parseUxHeader,UX_HEADER} from '../../../../src/ux/variant';
 import {createHash} from 'node:crypto';
 import {handleSignals} from '../../../../src/signals/api';
+import {autoVerifyProspect} from '../../../../src/autoverify/run';
+import {withSystemVerifier} from '../../../../src/autoverify/rules';
 import {handleSignalDiscovery,signalDiscoveryEnabled} from '../../../../src/signal-discovery/api';
 import {BraveSignalSearchProvider} from '../../../../src/signal-discovery/brave';
 import {BodaccSignalProvider,bodaccEnabled} from '../../../../src/signals/providers/bodacc';
@@ -210,7 +212,12 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
   requireEntitlement:()=>requireActiveEntitlement(db,user.id),
   bodaccEnabled:bodaccEnabled(process.env),bodaccProvider:()=>new BodaccSignalProvider(),
   refundAnalysis:()=>releaseCommercialUse(createAdminClient(),user.id,'analysis'),
- });if(signalsResponse)return signalsResponse;
+ });
+ // 076: the official notices a member's scan or monitoring run just added are verified automatically when every condition
+ // holds (the database decides); best effort, the nightly run catches the rest.
+ if(signalsResponse&&request.method==='POST'&&signalsResponse.ok&&path[0]==='prospects'&&(path[2]==='signal-scan'||path[2]==='monitor'))
+  await autoVerifyProspect(createAdminClient(),path[1]!,{log:event=>console.info(JSON.stringify(event))}).catch(()=>0);
+ if(signalsResponse)return signalsResponse;
  // Signal-first Discovery (src/signal-discovery/api.ts): event search before any prospect exists; same Discovery unit,
  // candidates reviewed by a person, added as PENDING_REVIEW signals. Brave usage metered like company Discovery.
  const signalDiscoveryResponse=await handleSignalDiscovery(request,path,body,db,json,{
@@ -290,7 +297,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  }
  if(resource==='outreach'&&request.method==='POST'){
  await requireActiveEntitlement(db,user.id);
- const p=await checked(db.from('prospects').select('*,evidence(*)').eq('id',body.prospect_id).single());
+ const [p]=withSystemVerifier([await checked(db.from('prospects').select('*,evidence(*)').eq('id',body.prospect_id).single())]);
  // Owner rule (5 Dec. 2026, migration 063): no message for a company that refused prospecting — nothing generated, no cost.
  if(p.registry_opposition_at)return json({error:REGISTRY_OPPOSITION.error,code:REGISTRY_OPPOSITION.code},409);
  // Owner decision (5 Dec. 2026, PR D1): no SIREN, the opposition is not checked — nothing generated, no cost.
@@ -602,7 +609,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  return json(data);
  }
  if(resource==='export'&&request.method==='GET'){
- const pid=new URL(request.url).searchParams.get('project_id');const project=await checked(db.from('projects').select('*,icps(*)').eq('id',pid??'').single());const rows=(await readAllPages((from,to)=>db.from('prospects').select('*,evidence(*)').eq('project_id',project.id).order('created_at').order('id').range(from,to))).rows;
+ const pid=new URL(request.url).searchParams.get('project_id');const project=await checked(db.from('projects').select('*,icps(*)').eq('id',pid??'').single());const rows=(await readAllPages((from,to)=>db.from('prospects').select('*,evidence(*)').eq('project_id',project.id).order('created_at').order('id').range(from,to))).rows.map((p:any)=>withSystemVerifier([p])[0]);
  return new Response(csv([['Nom','Ville','Statut','Score','Couverture','URL'],...rows.map((p:any)=>{const s=scoreProspect(projectCriteria(project.icps),p.evidence);return [p.name,p.city,p.status,s.score,s.coverage,p.website]})]),{headers:{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="prospectos.csv"','Cache-Control':'no-store'}});
  }
  return json({error:'Route ou action non disponible'},404);

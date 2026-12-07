@@ -11,6 +11,7 @@ import {z} from 'zod';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {TABLE,TABLE_VERSION,EVENT_KEYS,EVENT_LABEL,tradeByKey,type Trade} from './target-table.ts';
 import {eventHasSource} from './event-sources.ts';
+import {previewNaf} from './preview-naf.ts';
 import {decideTrade,tradesByWords,fold,type TradeVerdict} from './trade.ts';
 import {proposalSentence,defaultProposal,zoneLabel,type Zone} from './proposal.ts';
 import {identifyClient,identityBySiren,type ClientIdentity,type IdentifyDeps} from './identify.ts';
@@ -40,7 +41,6 @@ const Profile=Choice.extend({source:z.enum(['SITE','NAME','PHRASE','QUESTIONS'])
 
 // The NAF prefixes of the chosen targets (internal, never shown).
 export function targetsOf(trade:Trade,keys:string[]){const s=new Set(keys);return trade.targets.filter(t=>s.has(t.key))}
-const nafOf=(trade:Trade,keys:string[])=>{const t=targetsOf(trade,keys);return t.some(x=>!x.naf.length)?[]:[...new Set(t.flatMap(x=>x.naf))]};
 
 // « ANNET-SUR-MARNE » → « Annet-sur-Marne » (the register writes communes in capitals).
 const SMALL=new Set(['sur','sous','le','la','les','en','de','du','des','aux','au','lès','lez','et','d','l']);
@@ -135,8 +135,11 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   };
   try{
    const chosen=targetsOf(trade,p.data.targets),first=chosen.filter(t=>t.priority===1);
-   const all=await preview(nafOf(trade,p.data.targets));
-   const prio=first.length&&first.length<chosen.length?await preview(nafOf(trade,first.map(t=>t.key))):all;
+   // Table v2 (owner decision, 7 Dec. 2026): the same classification as the automatic verification — distance selling is
+   // never counted among the priority targets, for every trade (src/onboarding/preview-naf.ts).
+   const allNaf=previewNaf(trade,p.data.targets,'all'),firstNaf=first.length?previewNaf(trade,p.data.targets,'priority'):[];
+   const all=await preview(allNaf);
+   const prio=first.length&&firstNaf.join()!==allNaf.join()?await preview(firstNaf):all;
    const events=Object.fromEntries(Object.entries(all.events).map(([k,v])=>{const f=Math.min(v.contactable,first.length?(prio.events[k]?.contactable??0):0);
     return [k,{...v,first:f,second:v.contactable-f}]}));
    // The total, each company once even when two events concern it (owner decision, 7 Dec. 2026): given by the database

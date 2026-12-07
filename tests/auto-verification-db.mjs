@@ -26,6 +26,8 @@ async function as(user, text, params = []) {
   if (user === 'service' || user === 'anon') await sql("select set_config('request.jwt.claim.sub', '', false)");
   try { return await sql(text, params); } finally { await sql('reset role'); }
 }
+// Owner decision (7 Dec. 2026, migration 080): new automatic proofs carry the rule V2 (table v2 + 70.10Z).
+const RULE = 'OFFICIAL_NOTICE_V2';
 const results = [];
 const check = async (n, f) => { try { await f(); results.push([n, 'PASS', '']); } catch (e) { results.push([n, 'FAIL', String(e?.message ?? e).split('\n')[0].slice(0, 300)]); } };
 async function refused(op, pattern, what) {
@@ -109,20 +111,20 @@ try {
     assert.equal(out.ok, true, JSON.stringify(out)); assert.equal(out.event, 'TRANSFERT');
     const ev = (await sql(`select criterion,status,verified_by,declared_by,verification_method,verification_rule,source_url,excerpt,observed_at from public.evidence where id = any($1::uuid[]) order by criterion`, [out.evidence_ids])).rows;
     assert.deepEqual(ev.map(e => e.criterion), ['activity', 'event', 'zone']);
-    for (const e of ev) { assert.deepEqual([e.status, e.verified_by, e.declared_by, e.verification_method, e.verification_rule], ['VERIFIED', null, null, 'AUTO_OFFICIAL', 'OFFICIAL_NOTICE_V1']); assert.ok(e.observed_at); }
+    for (const e of ev) { assert.deepEqual([e.status, e.verified_by, e.declared_by, e.verification_method, e.verification_rule], ['VERIFIED', null, null, 'AUTO_OFFICIAL', RULE]); assert.ok(e.observed_at); }
     assert.match(ev[1].source_url, /^https:\/\/www\.bodacc\.fr\//); assert.match(ev[1].excerpt, /^Modifications diverses/);
     assert.match(ev[2].excerpt, /nouvelle adresse du siège : 77100 Meaux — dans la zone enregistrée du projet/);
     assert.match(ev[0].excerpt, /SIREN 320000001 — activité principale \(code NAF\) : 56\.10A — cible : Restaurants\./);
     assert.equal(ev[0].source_url, 'https://annuaire-entreprises.data.gouv.fr/entreprise/320000001');
     const j = (await sql(`select action,actor_id,actor_kind,rule,registry,notice from public.notice_reviews where signal_id=$1`, [main.s])).rows;
     assert.equal(j.length, 1);
-    assert.deepEqual([j[0].action, j[0].actor_id, j[0].actor_kind, j[0].rule], ['CONFIRMED', null, 'SYSTEM', 'OFFICIAL_NOTICE_V1']);
+    assert.deepEqual([j[0].action, j[0].actor_id, j[0].actor_kind, j[0].rule], ['CONFIRMED', null, 'SYSTEM', RULE]);
     assert.equal(j[0].registry.event, 'TRANSFERT'); assert.equal(j[0].registry.zone_address.postal_code, '77100'); assert.equal(j[0].registry.opposition, false);
     assert.match(j[0].notice.source_url, /^https:\/\/www\.bodacc\.fr\//);
     const audit = (await sql(`select kind,actor_id,payload from public.events where prospect_id=$1 and (kind like 'notice.%' or kind like 'evidence.%') order by created_at,kind`, [main.p])).rows;
     assert.ok(audit.every(a => a.actor_id === null), 'no person in the audit');
     assert.equal(audit.filter(a => a.kind === 'notice.auto_verified').length, 1);
-    assert.equal(audit.filter(a => a.kind === 'evidence.insert' && a.payload.system === 'OFFICIAL_NOTICE_V1').length, 3);
+    assert.equal(audit.filter(a => a.kind === 'evidence.insert' && a.payload.system === RULE).length, 3);
     const s = (await sql(`select status,reviewed_by,reviewed_at from public.signals where id=$1`, [main.s])).rows[0];
     assert.deepEqual([s.status, s.reviewed_by, s.reviewed_at], ['PENDING_REVIEW', null, null], 'the system never reviews the signal row');
     assert.equal(await visible(out.evidence_ids), 3, 'the member reads the proofs');
@@ -168,7 +170,7 @@ try {
       if (reason === 'UNKNOWN_STATUS') assert.equal(p.registry_exclusion, null, 'unknown: not excluded, only refused');
       else { assert.equal(p.registry_exclusion, reason); assert.ok(p.registry_excluded_at); }
       const ev = (await sql(`select actor_id,payload from public.events where prospect_id=$1 and kind='notice.auto_refused'`, [r.p])).rows;
-      assert.equal(ev.length, 1); assert.equal(ev[0].actor_id, null); assert.equal(ev[0].payload.reason, reason); assert.equal(ev[0].payload.rule, 'OFFICIAL_NOTICE_V1');
+      assert.equal(ev.length, 1); assert.equal(ev[0].actor_id, null); assert.equal(ev[0].payload.reason, reason); assert.equal(ev[0].payload.rule, RULE);
     }
   });
 

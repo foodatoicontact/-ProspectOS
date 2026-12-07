@@ -44,7 +44,8 @@ test('the morning recap waits for a confirmed target on « Aujourd’hui », and
  const ui=read('src/ui/v2/today/TodayV2.tsx');
  assert.match(ui,/\{hasTarget&&<MorningDigestToggle api=\{api\} locale=\{locale\}\/>\}/);
  assert.match(ui,/api\(`projects\/\$\{projectId\}\/watch-profile`\)\.then\(r=>\{if\(live\)setHasTarget\(!!r\?\.profile\)\}\)/);
- assert.match(read('app/page.tsx'),/<v2\.MorningDigestToggle api=\{api\} locale=\{locale\}\/>/);
+ // Owner decision (2026-12-07): on « Votre cible », only after « C'est bon » (or a saved profile).
+ assert.match(read('src/ui/v2/onboarding/TargetScreen.tsx'),/\{live&&phase==='saved'&&<MorningDigestToggle api=\{api\} locale=\{locale\}\/>\}/);
 });
 
 // A fake database: just what the home preview reads.

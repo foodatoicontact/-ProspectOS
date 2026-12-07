@@ -2,6 +2,7 @@
 //   « Vous êtes [métier] à [ville]. On vous propose les entreprises de [cibles] autour de [zone] qui viennent de [événements]. »
 // and the score explained in plain words. Never the words ICP, NAF or poids on screen (guard: FORBIDDEN_WORDS, tested).
 import {EVENT_PHRASE,type EventKey,type Target,type Trade,defaultTargets} from './target-table.ts';
+import {eventHasSource} from './event-sources.ts';
 
 export const FORBIDDEN_WORDS=/\b(ICP|NAF|APE|poids|pond[ée]ration|weight)\b/i;
 // « de » before a vowel is written « d’ » (« autour d’Annet-sur-Marne »).
@@ -17,7 +18,8 @@ export function zoneLabel(z:Pick<Zone,'departments'|'radius_km'|'centre_label'>)
 export function proposalSentence(p:{trade:Trade;city:string|null;targets:Target[];zone:Zone;events:EventKey[]}):string{
  const who=`Vous êtes ${p.trade.who}${p.city?` à ${p.city}`:''}.`;
  const targets=list(p.targets.map(x=>x.label));
- const events=list(p.events.map(e=>EVENT_PHRASE[e]));
+ // Owner decision (7 Dec. 2026): an event whose source is not connected yet is not named (src/onboarding/event-sources.ts).
+ const events=list(p.events.filter(eventHasSource).map(e=>EVENT_PHRASE[e]));
  return `${who} On vous propose les entreprises (${targets}) ${zoneLabel(p.zone)}, qui viennent de ${events}.`;
 }
 // The default proposal of a trade: its default targets, its events in its own order.

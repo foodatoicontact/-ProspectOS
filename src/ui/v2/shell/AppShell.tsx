@@ -175,6 +175,9 @@ export {TrialEnded} from './TrialEnded.tsx';
 // « Votre cible » (PR C, C1): the client's site → its trade → the companies proposed, confirmed in plain words.
 export {WatchSetup,requestSiteFocus} from '../onboarding/WatchSetup.tsx';
 export {DisplayNameField} from './DisplayNameField.tsx';
+export {AccountDisplayName} from './AccountDisplayName.tsx';
+export {TargetScreen,LEGACY_HIDE_CLASS} from '../onboarding/TargetScreen.tsx';
+export {AdvancedTarget} from '../onboarding/AdvancedTarget.tsx';
 export {displayNameFromToken} from './display-name.ts';
 export {MorningDigestToggle} from '../today/MorningDigestToggle.tsx';
 // « Confirmer l'entreprise » (migration 075): the official notices of the record, one-click confirmation, append-only journal.

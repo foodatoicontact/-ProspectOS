@@ -14,6 +14,11 @@ Talk to the user in French.
 
 - Nothing becomes `VERIFIED` automatically. Analyses, registers and imports save **proposals**: observations
   (`save_discovery_observations`) whose evidence is `NOT_VERIFIED` / `INFERRED_UNCONFIRMED`. A human confirms.
+  One exception, decided by the owner (7 Dec. 2026, migration 076): an official BODACC notice matched without ambiguity
+  (same SIREN, register read < 24 h, rule 068, event of the client's trade, head office in the project's zone) is
+  verified by the system inside `auto_verify_official_notice` only — evidence `verification_method='AUTO_OFFICIAL'` with
+  its rule, no person; « Pas pertinent » revokes it (append-only). Verifying a fact is not deciding to contact: nothing
+  is ever sent. Never add another automatic path without the owner.
 - Every fact keeps `source_url` + an excerpt quoted from that source. Never paraphrase a quote, never invent an email,
   a name, a domain or a SIREN. An unidentified company is a question to the person (candidates), not a guess.
 - `scoreProspect` (src/domain/core.ts) counts VERIFIED evidence only; it is protected by an invariant test — display

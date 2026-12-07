@@ -4,7 +4,7 @@
 import type {Criterion} from '../domain/core.ts';
 
 export type NoticeSignal={id:string;provider?:string|null;source_type?:string|null;source_url:string;excerpt:string;status:string;raw_metadata?:Record<string,unknown>|null};
-export type NoticeReview={signal_id:string;action:'CONFIRMED'|'REVOKED';seq:number;evidence_ids:string[]};
+export type NoticeReview={signal_id:string;action:'CONFIRMED'|'REVOKED';seq:number;evidence_ids:string[];actor_kind?:'PERSON'|'SYSTEM';rule?:string|null};
 export type NoticeState='TO_CONFIRM'|'CONFIRMED'|'REVOKED';
 
 const SIREN=/^\d{9}$/;
@@ -30,10 +30,12 @@ export function confirmable(s:NoticeSignal,siren:string|null|undefined,latest:Ma
  const st=noticeState(s,latest);
  return isOfficialNoticeOf(s,siren)&&(st==='TO_CONFIRM'||st==='REVOKED');
 }
-// What the engine reads: a revoked notice is « à vérifier » again (its row stays VERIFIED, untouched, in the database).
+// What the engine reads: the latest journal row decides. A revoked notice is « à vérifier » again (its row stays untouched in
+// the database); a confirmed one is verified — by a person (075, the signal row was reviewed) or by the system (076: the
+// signal row is never changed by the system, the journal is its only trace).
 export function withNoticeState<T extends {id:string;status:string}>(signals:readonly T[],reviews:readonly NoticeReview[]):T[]{
  const latest=latestReviews(reviews);
- return signals.map(s=>latest.get(s.id)?.action==='REVOKED'?{...s,status:'PENDING_REVIEW'}:s);
+ return signals.map(s=>{const a=latest.get(s.id)?.action;return a==='REVOKED'?{...s,status:'PENDING_REVIEW'}:a==='CONFIRMED'&&s.status!=='VERIFIED'?{...s,status:'VERIFIED'}:s});
 }
 
 // Which of the project's criteria the notice documents, and which the register documents. Deterministic, no guess:

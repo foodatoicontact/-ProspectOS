@@ -141,7 +141,25 @@ function dateOf(s:NbaSignal,now:Date):{basis:ClassifiedSignal['date_basis'];age:
 }
 export function evidenceStatusOf(status:string):EvidenceStatus{return status==='VERIFIED'?'VERIFIED':status==='PENDING_REVIEW'?'INFERRED':'UNKNOWN'}
 
-export function classifySignal(s:NbaSignal,now:Date,config:NbaConfig=NBA_DEFAULT_CONFIG,zone:IcpZone|null=null):ClassifiedSignal|null{
+// v1.4 (owner decisions of 6–7 Dec. 2026) — only for a project with a watch profile; every other project keeps v1.3,
+// byte for byte (same configuration, same version, same fingerprints). An official business event of the client's trade
+// (transfer of head office, takeover by the buyer…) listed by its profile is actionable for 30 days, its score
+// decreasing with age: 100 on day 0, 71 on day 15, 50 on day 30, 0 after. An event the trade does not list is never
+// actionable.
+export const TRADE_EVENT_V14={version:'nba-v1.4-2026-12',decay:{halfLifeDays:30,maxAgeDays:30} as Decay,timingWeight:1} as const;
+// tradeEvents: the events of the client's trade (table v1) saved with the project's watch profile, in their order;
+// null / absent = no watch profile, v1.3.
+export type NbaTradeInput=NbaInput&{tradeEvents?:readonly string[]|null};
+
+// The trade-table event an official notice stands for (src/onboarding/target-table.ts EVENT_KEYS). A purchase notice is
+// the buyer's (« REPRISE ») unless the signal says it is the seller's side; an absorbed company is never a lead.
+export function tradeEventOf(type:CommercialSignalType,s:Pick<NbaSignal,'raw_metadata'>):string|null{
+ const side=s.raw_metadata&&typeof s.raw_metadata==='object'?(s.raw_metadata as Record<string,unknown>).side:null;
+ if(type==='TRANSFERT_SIEGE')return 'TRANSFERT';
+ if(type==='REPRISE_FONDS')return side==='seller'?'CEDANT':side==='absorbed'?null:'REPRISE';
+ return null;
+}
+export function classifySignal(s:NbaSignal,now:Date,config:NbaConfig=NBA_DEFAULT_CONFIG,zone:IcpZone|null=null,tradeEvents:readonly string[]|null=null):ClassifiedSignal|null{
  const evidence_status=evidenceStatusOf(s.status);
  if(evidence_status==='UNKNOWN')return null; // REJECTED (or unknown status): never a reason
  const text=fold(`${s.title} ${s.excerpt} ${s.matched_terms.join(' ')}`);
@@ -154,7 +172,13 @@ export function classifySignal(s:NbaSignal,now:Date,config:NbaConfig=NBA_DEFAULT
   else basis=e.manualOnly?'manual':e.base?'base_type':'fallback';
   chosen=e;break;
  }
- const entry=chosen??entryOf('OTHER');
+ const base=chosen??entryOf('OTHER');
+ // v1.4: with a watch profile, the trade table decides — listed → actionable on the 30-day curve; not listed (a seller for
+ // a trade that does not list sellers, an absorbed company…) → never actionable.
+ const event=tradeEvents?tradeEventOf(base.type,s):null;
+ const entry:RegistryEntry=!tradeEvents||!(base.type==='TRANSFERT_SIEGE'||base.type==='REPRISE_FONDS')?base
+  :event&&tradeEvents.includes(event)?{...base,affinity:'contact',timingWeight:TRADE_EVENT_V14.timingWeight,decay:TRADE_EVENT_V14.decay}
+  :{...base,affinity:'watch'};
  const {basis:date_basis,age}=dateOf(s,now);
  const decay=decayOf(entry,s.signal_type);
  const freshness=freshnessOf(age,decay);
@@ -486,10 +510,12 @@ function declarationHash(entries:string[]):string{
  return fnv(0x811c9dc5)+fnv(0x01000193^0x5bd1e995);
 }
 
-export function buildOpportunity(input:NbaInput):Opportunity{
- const config=input.config??NBA_DEFAULT_CONFIG;validateConfig(config);
+export function buildOpportunity(input:NbaTradeInput):Opportunity{
+ const base=input.config??NBA_DEFAULT_CONFIG;validateConfig(base);
+ // v1.4 only with a watch profile: a new version re-states its reasons (fingerprint), the projects without one are untouched.
+ const config:NbaConfig=input.tradeEvents?{...base,version:TRADE_EVENT_V14.version}:base;
  const zone=icpZoneOf(input.criteria);
- const classified=input.signals.map(s=>classifySignal(s,input.now,config,zone)).filter((x):x is ClassifiedSignal=>!!x);
+ const classified=input.signals.map(s=>classifySignal(s,input.now,config,zone,input.tradeEvents??null)).filter((x):x is ClassifiedSignal=>!!x);
  const conversation=relevantConversation(input.publicContent,input.profile,input.now);
  const {scores,primary,corroborating}=scoresOf(input,classified,conversation,config);
  const ctx:Ctx={input,scores,primary,signals:classified,conversation,config,zone};

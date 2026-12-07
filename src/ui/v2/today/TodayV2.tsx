@@ -14,6 +14,8 @@ import {ContextPanel} from '../panels.tsx';
 import {todayV2,IDENTIFY_TEXT,type V2Card,type V2Signal} from './model.ts';
 import {PublicRecordsControl} from '../../../components/PublicRecordsControl.tsx';
 import {MorningDigestToggle} from './MorningDigestToggle.tsx';
+import {RecapOffer} from './RecapOffer.tsx';
+import {takeTargetConfirmed} from './recap-offer.ts';
 import {NoticesBlock} from './NoticesBlock.tsx';
 
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
@@ -211,6 +213,9 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
  const [panel,setPanel]=useState<{id:string;mode:PanelMode}|null>(null);const [advanced,setAdvanced]=useState(false);
  const [busy,setBusy]=useState(false);const [note,setNote]=useState('');const [declareError,setDeclareError]=useState('');
  const mounted=useRef(false);const declaring=useRef(false);
+ // Owner decision (7 Dec. 2026): right after « C'est bon », the morning recap is offered once (it says « Votre cible est
+ // enregistrée » itself, so the plain notice is not repeated while the offer is shown).
+ const [offer,setOffer]=useState(()=>takeTargetConfirmed(projectId));
  // The confirmed target (watch_profiles, migration 072) and the empty day's count: read once per project, never blocking.
  const [hasTarget,setHasTarget]=useState(false);const [preview,setPreview]=useState<number|null>(null);
  useEffect(()=>{let live=true;setHasTarget(false);setPreview(null);
@@ -277,7 +282,8 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
    {model&&<p className="pos-visually-hidden" role="status">{todaySummary(locale,{contact:model.counts.contact,verify:model.counts.verify,watched:model.counts.watched}).join(' ')}</p>}
    {paywall&&<div className="pos-banner pos-banner--verify" role="status"><p>{paywall.text}</p><Button size="sm" variant="primary" onClick={paywall.onAction}>{paywall.action}</Button>
     <button type="button" className="pos-iconbtn" aria-label={t.dismiss} onClick={paywall.onDismiss}><Icon name="close" size={18}/></button></div>}
-   {(note||notice)&&<div className="pos-banner" role="status"><p>{note||notice}</p><button type="button" className="pos-iconbtn" aria-label={t.dismiss} onClick={()=>{setNote('');onDismissNotice()}}><Icon name="close" size={18}/></button></div>}
+   {offer&&<RecapOffer api={api} locale={locale} onClose={()=>setOffer(false)}/>}
+   {(note||(!offer&&notice))&&<div className="pos-banner" role="status"><p>{note||notice}</p><button type="button" className="pos-iconbtn" aria-label={t.dismiss} onClick={()=>{setNote('');onDismissNotice()}}><Icon name="close" size={18}/></button></div>}
    {status==='loading'&&!model&&<div className="pos-today__skeleton" role="status" aria-label={tr('today.loading')}><span/><span/></div>}
    {status==='error'&&<div className="pos-banner pos-banner--error" role="alert"><p>{tr('today.error')}</p><Button size="sm" variant="secondary" onClick={()=>void load('open')}>{tr('today.retry')}</Button></div>}
    {/* Owner decision (6 Dec. 2026): no company to contact = a useful empty day, never a list of companies waiting. */}

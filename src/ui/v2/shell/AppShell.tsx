@@ -176,6 +176,7 @@ export {TrialEnded} from './TrialEnded.tsx';
 export {WatchSetup,requestSiteFocus} from '../onboarding/WatchSetup.tsx';
 export {DisplayNameField} from './DisplayNameField.tsx';
 export {AccountDisplayName} from './AccountDisplayName.tsx';
+export {AccountMorningDigest} from './AccountMorningDigest.tsx';
 export {TargetScreen} from '../onboarding/TargetScreen.tsx';
 export {withoutLegacyForm} from '../onboarding/legacy-form.ts';
 export {AdvancedTarget} from '../onboarding/AdvancedTarget.tsx';

@@ -7,6 +7,12 @@
 //  3. asks the database: public.auto_verify_official_notice checks EVERY condition again (same SIREN, public event, register
 //     < 24 h, rule 068, event of the trade, head office in the zone, nobody reviewed it) and writes the proofs — or
 //     refuses with the reason. The server never writes a proof itself.
+// Order and pace (owner decision, 7 Dec. 2026, after the first real pass: 11 of 26 register reads refused in a burst):
+//  - the local checks first — the event is one of the profile's, the head office lies in the profile's zone; the register is
+//    read only for the notices that passed both (the database checks them again, unchanged);
+//  - at most 5 register reads per second over the whole pass, a refused read retried with a growing wait, never a burst;
+//  - « registre indisponible » NEVER verifies anything: the notice stays « à confirmer » and the next pass tries again;
+//  - a second run of the pass changes nothing (ALREADY_REVIEWED), and it stops before the function's time limit.
 // Nothing is ever sent to anyone: verifying a fact is not deciding to contact.
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {SIRENE_SEARCH,PublicRecordsError} from '../discovery/public-records.ts';
@@ -14,7 +20,7 @@ import {parseCompany} from '../collect/enrich.ts';
 import {projectCriteria} from '../domain/relations.ts';
 import {tradeByKey} from '../onboarding/target-table.ts';
 import {isOfficialNoticeOf,type NoticeSignal} from '../notices/rules.ts';
-import {AUTO_RULE,categoryOf,activityTarget,autoCriteria,type Establishment,type EventKey,type Place,type ProfileTarget,type ProfileZone} from './rules.ts';
+import {AUTO_RULE,categoryOf,activityTarget,autoCriteria,inZone,type Establishment,type EventKey,type Place,type ProfileTarget,type ProfileZone} from './rules.ts';
 
 type Fetch=typeof fetch;
 const MAX_BYTES=512*1024,TIMEOUT_MS=8000;
@@ -42,6 +48,29 @@ export function establishmentsOf(c:RawCompany):{establishments:Establishment[]|n
  return {establishments,complete};
 }
 
+// At most READS_PER_SECOND register reads per pass, whatever the number of notices; a refused read (network, 429, 5xx)
+// is tried again after RETRY_WAITS_MS — never a burst. COMPANY_NOT_FOUND is an answer, not a refusal: never retried.
+export const READS_PER_SECOND=5;
+export const RETRY_WAITS_MS=[1000,2000,4000] as const;
+// deadline: no new attempt is started after it (a read takes up to TIMEOUT_MS), so a pass always ends within the limit.
+export type Pace={wait:(ms:number)=>Promise<void>;now:()=>number;next:number;sent:number;refused:number;deadline:number};
+export function createPace(o:{wait?:(ms:number)=>Promise<void>;now?:()=>number;deadline?:number}={}):Pace{
+ return {wait:o.wait??(ms=>new Promise(r=>setTimeout(r,ms))),now:o.now??Date.now,next:0,sent:0,refused:0,deadline:o.deadline??Infinity};
+}
+async function slot(p:Pace){const t=p.now();if(t<p.next){await p.wait(p.next-t)}p.next=Math.max(t,p.next)+Math.ceil(1000/READS_PER_SECOND)}
+export async function readRegisterPaced(siren:string,fetchImpl:Fetch,pace:Pace):Promise<Register>{
+ for(let attempt=0;;attempt++){
+  await slot(pace);pace.sent++;
+  try{return await readRegister(siren,fetchImpl)}
+  catch(err){
+   if(!(err instanceof PublicRecordsError)||err.message!=='PUBLIC_RECORDS_UNAVAILABLE')throw err;
+   pace.refused++;
+   const w=RETRY_WAITS_MS[attempt];if(w===undefined||pace.now()+w>pace.deadline)throw err;
+   await pace.wait(w);
+  }
+ }
+}
+
 export async function readRegister(siren:string,fetchImpl:Fetch):Promise<Register>{
  if(!/^\d{9}$/.test(siren))throw new PublicRecordsError('INVALID_SIREN');
  const url=new URL(SIRENE_SEARCH);url.searchParams.set('q',siren);url.searchParams.set('per_page','1');
@@ -59,7 +88,7 @@ export async function readRegister(siren:string,fetchImpl:Fetch):Promise<Registe
 
 const EVENT_OF:Record<string,EventKey>={TRANSFERT_SIEGE:'TRANSFERT',ETABLISSEMENT:'ETABLISSEMENT',CREATION:'CREATION',VENTE_FONDS:'REPRISE',FUSION:'FUSION'};
 export type AutoOutcome={signal_id:string;ok:boolean;reason?:string};
-export type AutoDeps={fetch?:Fetch;now?:()=>Date;log?:(e:Record<string,string|number|null>)=>void};
+export type AutoDeps={fetch?:Fetch;now?:()=>Date;log?:(e:Record<string,string|number|null>)=>void;pace?:Pace};
 
 // One notice. db: the privileged (service) client — the function is granted to the server only.
 export async function autoVerifySignal(db:SupabaseClient,signalId:string,deps:AutoDeps={}):Promise<AutoOutcome>{
@@ -81,16 +110,22 @@ export async function autoVerifySignal(db:SupabaseClient,signalId:string,deps:Au
  const {data:e}=noticeId?await db.from('public_events').select('kind,siren,department,commune,postal_code').eq('source','bodacc').eq('source_id',noticeId).maybeSingle():{data:null};
  const ev=e as ({kind:string;siren:string}&Place)|null;
  if(!ev)return out('NO_PUBLIC_EVENT');
+ // 0. The local checks first (the database checks them again): the event is one of the profile's, the head office (the NEW
+ //    address for a move) lies in the zone. Only a notice that passed both costs a register read.
+ const event=EVENT_OF[ev.kind]??null;
+ if(!event)return out('EVENT_NOT_MATCHED');
+ if(!(profile.events??[]).includes(event))return out('EVENT_NOT_ELIGIBLE');
+ if(!inZone(profile.zone,ev))return out('OUT_OF_ZONE');
 
- // 1. The register, live; its reading goes to the cache the database checks (< 24 h).
+ // 1. The register, live and paced; its reading goes to the cache the database checks (< 24 h). Unavailable → nothing is
+ //    verified: the notice stays « à confirmer » for the next pass.
  let reg:Register;
- try{reg=await readRegister(pr.siren,deps.fetch??fetch)}
+ try{reg=await readRegisterPaced(pr.siren,deps.fetch??fetch,deps.pace??createPace())}
  catch(err){if(err instanceof PublicRecordsError)return out(err.message==='COMPANY_NOT_FOUND'?'COMPANY_NOT_FOUND':'REGISTER_UNAVAILABLE');throw err}
  const {error:cacheError}=await db.rpc('upsert_company_cache',{p_rows:[reg.row]});
  if(cacheError)return out('REGISTER_UNAVAILABLE');
 
  // 2. The real category at the head office and the client's target, by exact code.
- const event=EVENT_OF[ev.kind]??null;
  const category=event?categoryOf({event,head_office:ev,zone:profile.zone,main_activity:reg.naf,establishments:reg.establishments,complete:reg.complete}):{kind:'ACTIVITY' as const};
  const target=activityTarget(reg.naf,profile.targets,category);
  const label=target?(tradeByKey(profile.trade_key)?.targets.find(t=>t.key===target)?.label??target):null;
@@ -106,18 +141,28 @@ export async function autoVerifySignal(db:SupabaseClient,signalId:string,deps:Au
  return r.ok?out(null,true):out(r.reason??'REFUSED');
 }
 
-// Every notice still to verify in the projects with a watch profile (the nightly run). Bounded.
-export async function autoVerifyPending(db:SupabaseClient,deps:AutoDeps&{limit?:number}={}):Promise<{checked:number;verified:number;reasons:Record<string,number>}>{
+// Every notice still to verify in the projects with a watch profile (the nightly run). Bounded in number and in time: it
+// stops before the function's limit (60 s) and leaves the rest « à confirmer » for the next pass. The report gives the
+// register reads sent and refused (counts only, never a name or a SIREN).
+// No new notice after PASS_BUDGET_MS, no new register attempt after PASS_DEADLINE_MS: one last read (≤ 8 s) still ends
+// well before the 60-second limit of the cron function.
+export const PASS_BUDGET_MS=40000,PASS_DEADLINE_MS=45000;
+export type PassReport={checked:number;verified:number;reasons:Record<string,number>;register_reads:number;register_refused:number;stopped_early:boolean};
+export async function autoVerifyPending(db:SupabaseClient,deps:AutoDeps&{limit?:number;clock?:()=>number}={}):Promise<PassReport>{
+ const clock=deps.clock??Date.now;const started=clock();
+ const pace=deps.pace??createPace({deadline:started+PASS_DEADLINE_MS});
+ const report:PassReport={checked:0,verified:0,reasons:{},register_reads:0,register_refused:0,stopped_early:false};
  const {data:profiles}=await db.from('watch_profiles').select('project_id').limit(500);
  const projects=(profiles??[]).map(x=>(x as {project_id:string}).project_id);
- const report={checked:0,verified:0,reasons:{} as Record<string,number>};
  if(!projects.length)return report;
  const {data:signals}=await db.from('signals').select('id').in('project_id',projects).eq('provider','bodacc').eq('status','PENDING_REVIEW')
   .order('created_at',{ascending:false}).limit(Math.min(deps.limit??200,500));
  for(const {id} of (signals??[]) as {id:string}[]){
-  const r=await autoVerifySignal(db,id,deps);
+  if(clock()-started>PASS_BUDGET_MS){report.stopped_early=true;break}
+  const r=await autoVerifySignal(db,id,{...deps,pace});
   report.checked++;if(r.ok)report.verified++;else report.reasons[r.reason??'REFUSED']=(report.reasons[r.reason??'REFUSED']??0)+1;
  }
+ report.register_reads=pace.sent;report.register_refused=pace.refused;
  return report;
 }
 
@@ -129,7 +174,7 @@ export async function autoVerifyProspect(db:SupabaseClient,prospectId:string,dep
  const {data:w}=await db.from('watch_profiles').select('project_id').eq('project_id',(p as {project_id:string}).project_id).maybeSingle();
  if(!w)return 0;
  const {data:signals}=await db.from('signals').select('id').eq('prospect_id',prospectId).eq('provider','bodacc').eq('status','PENDING_REVIEW').limit(20);
- let verified=0;
- for(const {id} of (signals??[]) as {id:string}[])if((await autoVerifySignal(db,id,deps)).ok)verified++;
+ let verified=0;const pace=deps.pace??createPace({deadline:Date.now()+20000});// best effort inside a member's request
+ for(const {id} of (signals??[]) as {id:string}[])if((await autoVerifySignal(db,id,{...deps,pace})).ok)verified++;
  return verified;
 }

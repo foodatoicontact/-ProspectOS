@@ -47,12 +47,15 @@ test('secours n°1: the free phrase goes through the same dictionary',()=>{
  assert.deepEqual(readPhrase('je fais du jardinage').trades,[]);
 });
 test('preview: the targets\' activity codes and the zone go to the database; counts come back as they are',async()=>{
- let args:any=null;const db={rpc:async(fn:string,a:unknown)=>{args={fn,...(a as object)};return {data:{days:30,events:{TRANSFERT:{contactable:3,opposed_hidden:1}}},error:null}}};
+ let args:any=null;const calls:any[]=[];const db={rpc:async(fn:string,a:unknown)=>{args={fn,...(a as object)};calls.push(args);return {data:{days:30,events:{TRANSFERT:{contactable:3,opposed_hidden:1}}},error:null}}};
  const id='00000000-0000-4000-8000-000000000001';
  const r=await run(`projects/${id}/watch-preview`,{trade_key:'securite-incendie',targets:['restaurants','hotels'],departments:['77'],communes:['93|noisy le grand'],events:['TRANSFERT']},deps([],[]),db);
  assert.equal(r.status,200);assert.equal(args.fn,'watch_preview');assert.deepEqual(args.p_naf,['56.10','56.30','55.10']);assert.equal(args.p_days,30);
  const all=await run(`projects/${id}/watch-preview`,{trade_key:'expert-comptable',targets:['toutes'],departments:['77'],communes:[],events:['CEDANT']},deps([],[]),db);
- assert.equal(all.status,200);assert.deepEqual(args.p_naf,[]);
+ // Owner decision (7 Dec. 2026): « toutes » counts every company ([] = no filter); its priority count leaves distance
+ // selling out (47.91A / 47.91B are never a priority target, for every trade) — a second, explicit list.
+ assert.equal(all.status,200);assert.deepEqual(calls.at(-2).p_naf,[]);
+ assert.ok(!args.p_naf.some((p:string)=>'47.91A'.startsWith(p)||'47.91B'.startsWith(p)));assert.ok(args.p_naf.includes('47.99'));
  const bad=await run(`projects/${id}/watch-preview`,{trade_key:'securite-incendie',targets:['restaurants'],departments:[],communes:[],events:['TRANSFERT']},deps([],[]),db);
  assert.equal(bad.status,422);
 });

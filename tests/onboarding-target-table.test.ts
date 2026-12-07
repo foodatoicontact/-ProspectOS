@@ -148,3 +148,50 @@ test('table v2: the database checks the same codes (migration 080)',()=>{
  assert.match(m,/when 'ACTIVITY' then not distance and case when shop then target in \('boulangeries','commerces'\) or cardinality\(target_naf\)=0/);
  assert.match(m,/when 'DISTANCE_SELLING' then distance and \(target='tertiaire' or cardinality\(target_naf\)=0\)/);
 });
+
+// Owner decision (7 Dec. 2026): distance selling stays secondary for EVERY trade — no exception per trade, nettoyage and BTP
+// included, even where « bureaux » (and « commerces », whose prefix 47 covers 47.91) is a priority target. A priority target
+// supposes premises that are almost certain; distance selling does not guarantee them.
+import {targetPriority} from '../src/onboarding/target-table.ts';
+import {previewNaf,NO_CODE} from '../src/onboarding/preview-naf.ts';
+const covers=(naf:string[],code:string)=>naf.length===0||naf.some(p=>code.startsWith(p));
+test('guard: distance selling is secondary in nettoyage and BTP, where « bureaux » and « commerces » are priority targets',()=>{
+ for(const key of ['nettoyage','btp-second-oeuvre']){
+  const trade=tradeByKey(key)!;
+  assert.equal(trade.targets.find(t=>t.key==='tertiaire')?.priority,1,`${key}: bureaux is a priority target`);
+  assert.equal(trade.targets.find(t=>t.key==='commerces')?.priority,1,`${key}: commerces is a priority target`);
+  for(const naf of ['47.91A','47.91B']){
+   const c=cat(naf);
+   assert.equal(activityTarget(naf,profile(key),c),'tertiaire');
+   assert.equal(targetPriority(trade,'tertiaire',c.kind),2,`${key} ${naf}: secondary`);
+   const keys=trade.targets.map(t=>t.key);
+   assert.ok(!covers(previewNaf(trade,keys,'priority'),naf),`${key} ${naf}: never counted among the priority targets`);
+   assert.ok(covers(previewNaf(trade,keys,'all'),naf),`${key} ${naf}: still counted, as a secondary target`);
+  }
+  // The rest of « commerces » stays a priority target.
+  for(const naf of ['47.11F','47.78C','47.99A'])assert.ok(covers(previewNaf(trade,trade.targets.map(t=>t.key),'priority'),naf),`${key} ${naf}`);
+  assert.equal(targetPriority(trade,'tertiaire','ACTIVITY'),1);
+ }
+});
+test('guard: for every trade, distance selling is never a priority count; bakeries never through industrie or artisans; ≤ 200 codes',()=>{
+ for(const trade of TABLE){
+  const sets=[trade.targets.map(t=>t.key),trade.targets.filter(t=>t.byDefault).map(t=>t.key),...trade.targets.map(t=>[t.key])];
+  for(const keys of sets){
+   const chosen=trade.targets.filter(t=>keys.includes(t.key));
+   for(const part of ['all','priority'] as const){
+    if(part==='priority'&&!chosen.some(t=>t.priority===1))continue;
+    const naf=previewNaf(trade,keys,part);
+    assert.ok(naf.length<=200,`${trade.key} ${keys} ${part}: ${naf.length} codes`);
+    if(part==='priority')for(const c of ['47.91A','47.91B'])assert.ok(!covers(naf,c),`${trade.key} ${keys}: ${c} never priority`);
+    for(const c of ['10.71C','10.71D']){
+     const owner=['boulangeries','commerces'].find(k=>keys.includes(k))??chosen.find(t=>!t.naf.length)?.key;
+     const counted=!!owner&&(part==='all'||chosen.find(t=>t.key===owner)!.priority===1);
+     assert.equal(covers(naf,c),counted,`${trade.key} ${keys} ${part}: ${c}`);
+    }
+   }
+  }
+  assert.equal(targetPriority(trade,'anything','DISTANCE_SELLING'),2);
+ }
+ assert.deepEqual(previewNaf(tradeByKey('securite-incendie')!,['industrie'],'all').some(p=>'10.71C'.startsWith(p)),false);
+ assert.equal(NO_CODE,'none');
+});

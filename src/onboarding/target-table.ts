@@ -202,5 +202,12 @@ export const TABLE:readonly Trade[]=Object.freeze([
 export const tradeByKey=(key:string)=>TABLE.find(x=>x.key===key)??null;
 // The targets proposed by default, priority first (the order of the table inside a priority).
 export const defaultTargets=(trade:Trade)=>trade.targets.filter(x=>x.byDefault).sort((a,b)=>a.priority-b.priority);
+// The priority of a company's target (owner decision, 7 Dec. 2026): distance selling (category DISTANCE_SELLING, codes
+// 47.91A / 47.91B) is ALWAYS secondary, for every trade — nettoyage and BTP included, even where « bureaux » is a priority
+// target: a priority target supposes premises that are almost certain, distance selling does not. No exception per trade.
+export function targetPriority(trade:Trade,target:string,category?:string|null):1|2|null{
+ if(category==='DISTANCE_SELLING')return 2;
+ return trade.targets.find(t=>t.key===target)?.priority??null;
+}
 // What the client may add under « Modifier ».
 export const optionalTargets=(trade:Trade)=>trade.targets.filter(x=>!x.byDefault);

@@ -101,10 +101,10 @@ test('flag ON — same screens, banners and dialogs; no sidebar, topbar, marketi
  // view, before the ICP import — the client's site → its trade → the companies proposed. Nothing else is added.
  // Owner decision (6 Dec. 2026, after the Today fix): « Votre cible » also offers the morning recap and the display name.
  // Owner decision (2026-12-07): « Offre et cible » is « Votre cible » (TargetScreen) — the ICP import and the plain-words manual
- // form behind « Réglages avancés »; the legacy form of the shared workspace is hidden on that view (LEGACY_HIDE_CLASS); the
+ // form behind « Réglages avancés »; the legacy form of the shared workspace is not rendered on that view (withoutLegacyForm: removed from the tree, never a CSS mask); the
  // display name moved to the account dialog (AccountDisplayName, a portal into that dialog, mounted at the end of the shell so
  // the overlays line stays the same). Nothing else is added.
- assert.match(v2,/<div className=\{contentClass\}>\{banners\}\{view==='icp'&&project&&<v2\.TargetScreen [\s\S]*?\/>\}\/>\}<div className=\{view==='icp'\?v2\.LEGACY_HIDE_CLASS:undefined\}>\{workspace\}<\/div><\/div>\{mode==='live'&&auth&&<v2\.AccountDisplayName [\s\S]*?\/>\}<\/Shell>\{overlays\}\{productTracker\}\{trialEnded\}<\/>\}/);
+ assert.match(v2,/<div className=\{contentClass\}>\{banners\}\{view==='icp'&&project&&<v2\.TargetScreen [\s\S]*?\/>\}\/>\}\{view==='icp'\?<>\{v2\.withoutLegacyForm\(workspace\)\}<\/>:workspace\}<\/div>\{mode==='live'&&auth&&<v2\.AccountDisplayName [\s\S]*?\/>\}<\/Shell>\{overlays\}\{productTracker\}\{trialEnded\}<\/>\}/);
  assert.match(v2,/internal:entitlementPlan==='INTERNAL'/);
  assert.match(v2,/onSignOut:\(\)=>work\(logout\)/);
  assert.match(v2,/onSelect:selectProject/);

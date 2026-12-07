@@ -8,6 +8,9 @@
 import test from 'node:test';
 import {strict as assert} from 'node:assert';
 import {readFileSync} from 'node:fs';
+import {createElement,Fragment} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {withoutLegacyForm} from '../src/ui/v2/onboarding/legacy-form.ts';
 import {handleOnboarding,type OnboardingDeps} from '../src/onboarding/api.ts';
 import {proposalSentence,defaultProposal} from '../src/onboarding/proposal.ts';
 import {eventHasSource,EVENT_SOURCE} from '../src/onboarding/event-sources.ts';
@@ -43,19 +46,40 @@ test('1. the whole page speaks plainly: never ICP, NAF, poids — in every file 
  // The local dictionary of the advanced form (a .tsx, read as text: covered by visibleText above).
  assert.match(read('../src/ui/v2/onboarding/AdvancedTarget.tsx'),/importance:'Importance'/);
 });
-test('1. the old manual form: hidden on « Votre cible », reachable only through a discreet « Réglages avancés »',()=>{
- const screen=read('../src/ui/v2/onboarding/TargetScreen.tsx');
- // The legacy form of the shared workspace (frozen part of app/page.tsx) is hidden on this view…
- assert.match(screen,/\.\$\{LEGACY_HIDE_CLASS\} \.icp-grid\{display:none!important\}/);
+test('1. the old manual form is NOT RENDERED on « Votre cible » — not hidden by CSS: no flash, nothing for a screen reader',()=>{
  const page=read('../app/page.tsx');const v2=page.slice(page.indexOf(' if(v2){'));
- assert.match(v2,/<div className=\{view==='icp'\?v2\.LEGACY_HIDE_CLASS:undefined\}>\{workspace\}<\/div>/);
- assert.match(page.slice(0,page.indexOf(' if(v2){')),/view==='icp'&&<div className="icp-grid">/,'the hidden block is the legacy form');
- // …and the plain-words form comes only through the link, for a live account (the demo has no « Votre cible »).
+ // The frozen part still builds it inside the shared workspace…
+ assert.match(page.slice(0,page.indexOf(' if(v2){')),/\{view==='icp'&&<div className="icp-grid">/,'the element removed is the legacy form');
+ // …and the v2 shell renders the workspace without it on this view.
+ assert.match(v2,/\{view==='icp'\?<>\{v2\.withoutLegacyForm\(workspace\)\}<\/>:workspace\}/);
+ assert.doesNotMatch(read('../src/ui/v2/onboarding/TargetScreen.tsx'),/display:none|pos-cible-legacy/,'never a CSS mask');
+ // Rendered for real: the form is absent from the markup, everything else of the workspace stays, in order.
+ const form=createElement('div',{className:'icp-grid'},createElement('section',null,'Poids · Total 100/100 · Enregistrer l’offre et la cible'));
+ const ws=createElement(Fragment,null,createElement('div',{className:'paywall-banner'},'bandeau'),false,createElement('div',{className:'notice'},'note'),form,null);
+ const html=renderToStaticMarkup(createElement(Fragment,null,...withoutLegacyForm(ws)));
+ assert.equal(html,'<div class="paywall-banner">bandeau</div><div class="notice">note</div>');
+ assert.match(renderToStaticMarkup(ws),/icp-grid/,'other views keep the workspace as it is');
+});
+test('1. the plain-words form: only through a discreet « Réglages avancés », for a live account',()=>{
+ const screen=read('../src/ui/v2/onboarding/TargetScreen.tsx');
  assert.match(screen,/\{live&&<button type="button" className="pos-cible__more" aria-expanded=\{open\} onClick=\{\(\)=>setOpen\(o=>!o\)\}>\{open\?t\.hide:t\.advanced\}<\/button>\}/);
- assert.match(screen,/\{\(!live\|\|open\)&&advanced\}/);
+ assert.match(screen,/\{live&&open&&advanced\}/);
  assert.match(screen,/advanced:'Réglages avancés'/);
+ const v2=read('../app/page.tsx').slice(read('../app/page.tsx').indexOf(' if(v2){'));
  assert.match(v2,/advanced=\{<>\{mode==='live'&&<v2\.IcpImport [^]*?<v2\.AdvancedTarget locale=\{locale\} offer=\{offer\} onOffer=\{setOffer\} criteria=\{weights\} [^]*?onSave=\{saveIcp\}\/><\/>\}/);
  assert.doesNotMatch(v2,/<v2\.(WatchSetup|MorningDigestToggle|DisplayNameField) /,'mounted by TargetScreen / the account dialog, never directly on the page');
+});
+test('demo: never a form — no « Importance », no « Poids », no legacy form, in the app demo nor on the shared link',()=>{
+ const screen=read('../src/ui/v2/onboarding/TargetScreen.tsx');
+ // Everything TargetScreen renders is behind `live` (the demo project has no saved target: nothing is shown).
+ const body=screen.slice(screen.indexOf('return <div className="pos-cible">'));
+ for(const m of body.matchAll(/\n  \{([^/][^\n]*)/g))assert.match(m[1]!,/^live&&/,m[1]);
+ // The legacy form is removed on that view in the demo too (the same v2 line, whatever the mode).
+ const v2=read('../app/page.tsx').slice(read('../app/page.tsx').indexOf(' if(v2){'));
+ assert.doesNotMatch(v2,/mode==='demo'[^;]{0,80}icp-grid/);
+ // The public demo page (/d/…) shows companies only: no form, no input, none of these words.
+ const shared=read('../src/demo-share/page.ts');
+ assert.doesNotMatch(shared,/<form|<input|<textarea|Importance|\bpoids\b|icp-grid/i);
 });
 
 test('2. an event whose source is not connected yet is not shown, named nor counted',async()=>{
@@ -122,7 +146,7 @@ test('4. the morning recap card: only after « C’est bon », in the words of t
 });
 test('5. « Nom affiché » is in the account settings, not on « Votre cible »',()=>{
  const page=read('../app/page.tsx');const v2=page.slice(page.indexOf(' if(v2){'));
- assert.match(v2,/<\/div><\/div>\{mode==='live'&&auth&&<v2\.AccountDisplayName open=\{modal==='account'\} [^]*?<\/Shell>\{overlays\}\{productTracker\}\{trialEnded\}<\/>\}/);
+ assert.match(v2,/:workspace\}<\/div>\{mode==='live'&&auth&&<v2\.AccountDisplayName open=\{modal==='account'\} [^]*?<\/Shell>\{overlays\}\{productTracker\}\{trialEnded\}<\/>\}/);
  assert.doesNotMatch(read('../src/ui/v2/onboarding/TargetScreen.tsx').split('\n').filter(l=>!/^\s*\/\//.test(l)).join('\n'),/DisplayName/);
  assert.match(read('../src/ui/v2/shell/AccountDisplayName.tsx'),/return createPortal\(<DisplayNameField initial=\{initial\} locale=\{locale\} save=\{save\}\/>,host\);/);
 });

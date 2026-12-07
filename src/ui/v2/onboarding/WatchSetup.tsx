@@ -9,6 +9,7 @@
 // give it, never a sum that could count a company twice); an event whose source is not connected yet (src/onboarding/
 // event-sources.ts) is not shown at all; no « … » nor empty number anywhere; a saved profile is shown again on return; the
 // screen tells its host where the person is (onPhase) so the old manual form and the morning recap follow.
+import {markTargetConfirmed} from '../today/recap-offer.ts';
 import {useEffect,useRef,useState} from 'react';
 import {eventHasSource} from '../../../onboarding/event-sources.ts';
 
@@ -108,7 +109,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  },[pick,targets.join(),events.join(),dep]);
  const save=()=>run(async()=>{const z=zone();
   await call(`projects/${projectId}/watch-profile`,{method:'PUT',body:JSON.stringify({source,client_siren:answer?.client?.siren??savedSiren,trade_key:pick!.trade_key,targets,
-   departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events,radius_km:z.radius_km,centre_label:z.centre_label})});setSaved(true);setEditing(false);onConfirmed?.()});
+   departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events,radius_km:z.radius_km,centre_label:z.centre_label})});markTargetConfirmed(projectId);setSaved(true);setEditing(false);onConfirmed?.()});
  const toggle=(list:string[],set:(v:string[])=>void,k:string)=>set(list.includes(k)?list.filter(x=>x!==k):[...list,k]);
  const ordered=pick?pick.events.filter(e=>events.includes(e.key)&&eventHasSource(e.key)):[];
  const total=typeof counts?.total==='number'?counts.total:null;

@@ -153,3 +153,34 @@ test('REGISTER: establishments as the API gives them; complete only when every o
  const c=categoryOf({event:'TRANSFERT',head_office:{department:'75',commune:'PARIS 8',postal_code:'75008'},zone:ZONE,main_activity:'55.10Z',...r});
  assert.equal(c.kind,'HEAD_OFFICE');
 });
+
+// Owner decision (7 Dec. 2026, demo 77): the real cases Q & P VOLTAIRE (851246116, BODACC B202602332358) and Q & P SUFFREN
+// (893396119, B202602332357). The register's search by SIREN gives no list of establishments (matching_etablissements
+// empty), so the list rule never fired; the head office itself is declared « 70.10Z — activités des sièges sociaux »
+// while the main activity is 56.10A. → « bureaux / siège administratif », never the priority target « restaurants ».
+test('HEAD OFFICE DECLARED 70.10Z, the real cases Q & P VOLTAIRE / SUFFREN: classed « bureaux », where the restaurant is never guessed',()=>{
+ const P1={department:'75',commune:'PARIS',postal_code:'75001'};
+ const real={event:'TRANSFERT' as const,head_office:P1,zone:{postal_codes:['75001']},main_activity:'56.10A',establishments:[] as Establishment[],complete:false};
+ const c=categoryOf({...real,head_office_activity:'70.10Z'});
+ assert.equal(c.kind,'HEAD_OFFICE');
+ assert.equal(c.kind==='HEAD_OFFICE'&&c.main,null,'where the activity is carried on is not invented');
+ assert.equal(c.kind==='HEAD_OFFICE'&&c.sentence,'Siège administratif transféré à Paris 1er (déclaré au registre en « activités des sièges sociaux » : l’activité principale n’y est pas exercée)');
+ assert.ok(c.kind==='HEAD_OFFICE'&&c.sentence.length>=20&&c.sentence.length<=200,'the database accepts 20 to 200 characters');
+ assert.equal(activityTarget('56.10A',TARGETS,c),'tertiaire');
+ // Before the fix: the same register answer, without the head office's activity → the restaurant category (the bug).
+ assert.equal(categoryOf(real).kind,'ACTIVITY');
+});
+
+test('HEAD OFFICE DECLARED 70.10Z never over-reaches: same activity, a holding, another event, another seat activity',()=>{
+ const P1={department:'75',commune:'PARIS',postal_code:'75001'};
+ const base={event:'TRANSFERT' as const,head_office:P1,zone:{postal_codes:['75001']},establishments:[] as Establishment[],complete:false};
+ assert.equal(categoryOf({...base,main_activity:'70.10Z',head_office_activity:'70.10Z'}).kind,'ACTIVITY','a holding: its own activity (→ bureaux by its code)');
+ assert.equal(categoryOf({...base,main_activity:'56.10A',head_office_activity:'56.10A'}).kind,'ACTIVITY','the restaurant is at the head office');
+ assert.equal(categoryOf({...base,main_activity:'18.12Z',head_office_activity:'17.23Z'}).kind,'ACTIVITY','a production seat (paper), not an office');
+ assert.equal(categoryOf({...base,event:'CREATION',main_activity:'56.10A',head_office_activity:'70.10Z'}).kind,'ACTIVITY');
+ assert.equal(categoryOf({...base,main_activity:null,head_office_activity:'70.10Z'}).kind,'ACTIVITY','no main activity → never a guess');
+ assert.equal(categoryOf({...base,main_activity:'56.10A',head_office_activity:null}).kind,'ACTIVITY');
+ // The list rule, when the register gives a complete list, still names where the activity is carried on.
+ const c=categoryOf({event:'TRANSFERT',head_office:HQ,zone:ZONE,main_activity:'55.10Z',establishments:[SEAT,HOTEL],complete:true,head_office_activity:'70.10Z'});
+ assert.equal(c.kind==='HEAD_OFFICE'&&c.sentence,'Siège administratif transféré à Paris 8e (activité principale exercée à Vauvenargues, 13)');
+});

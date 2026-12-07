@@ -50,8 +50,23 @@ export type Establishment={head_office:boolean;open:boolean;activity:string|null
 // zone and the new address is only the head office (no other open establishment in the zone), the company is classed
 // « bureaux / siège administratif » (a secondary target), not in its activity's category. The register's list of
 // establishments decides; when it is missing or incomplete, the main activity's category is kept — never a guess.
-export type Category={kind:'ACTIVITY'}|{kind:'HEAD_OFFICE';sentence:string;main:Place};
-export function categoryOf(o:{event:EventKey;head_office:Place;zone:ProfileZone;main_activity:string|null;establishments:readonly Establishment[]|null;complete:boolean}):Category{
+//
+// Fix (owner decision, 7 Dec. 2026, demo 77 — Q & P VOLTAIRE and Q & P SUFFREN): the register's search by SIREN gives NO
+// list of establishments (matching_etablissements is always empty), so the rule above never fired (0 « bureaux » on 18).
+// The register does give, for the head office itself, its declared activity: « 70.10Z — activités des sièges sociaux ».
+// A moved head office declared 70.10Z while the company's main activity is another one is an administrative head office:
+// the main activity is not carried on there. That is a register fact, not a guess. Where it is carried on is then unknown
+// (main: null) — never invented.
+export const HEAD_OFFICE_NAF='70.10Z';
+export type Category={kind:'ACTIVITY'}|{kind:'HEAD_OFFICE';sentence:string;main:Place|null};
+export function categoryOf(o:{event:EventKey;head_office:Place;zone:ProfileZone;main_activity:string|null;establishments:readonly Establishment[]|null;complete:boolean;head_office_activity?:string|null}):Category{
+ const byList=categoryByEstablishments(o);
+ if(byList.kind==='HEAD_OFFICE')return byList;
+ if(o.event==='TRANSFERT'&&o.head_office_activity===HEAD_OFFICE_NAF&&!!o.main_activity&&o.main_activity!==HEAD_OFFICE_NAF)
+  return {kind:'HEAD_OFFICE',main:null,sentence:`Siège administratif transféré à ${placeLabel(o.head_office)} (déclaré au registre en « activités des sièges sociaux » : l’activité principale n’y est pas exercée)`};
+ return {kind:'ACTIVITY'};
+}
+function categoryByEstablishments(o:{event:EventKey;head_office:Place;zone:ProfileZone;main_activity:string|null;establishments:readonly Establishment[]|null;complete:boolean}):Category{
  if(o.event!=='TRANSFERT'||!o.establishments||!o.complete||!o.main_activity)return {kind:'ACTIVITY'};
  const open=o.establishments.filter(e=>e.open);
  const others=open.filter(e=>!e.head_office);

@@ -33,6 +33,12 @@ const CSS=`
 .watch p{margin:0}
 .watch .lead{color:#56655a;font-size:14px}
 .watch .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+@media (max-width:1023px){
+ .watch .confirm-bar{position:fixed;left:0;right:0;bottom:calc(var(--pos-bottomnav-h,64px) + env(safe-area-inset-bottom,0px));z-index:var(--pos-z-shell,30);margin:0;
+  padding:10px 16px;background:var(--pos-surface-card,#fff);border-top:1px solid var(--pos-border,#dfe5dc);box-shadow:0 -6px 18px rgba(0,0,0,.08);flex-wrap:nowrap}
+ .watch .confirm-bar button{flex:1;min-height:48px}
+ .watch:has(.confirm-bar){padding-bottom:84px}
+}
 .watch input,.watch select{font-size:16px;min-height:44px;flex:1;min-width:0}
 .watch button{min-height:44px}
 .watch .sentence{font-size:17px;line-height:1.45}
@@ -56,11 +62,18 @@ const NOT_FOUND:Record<string,string>={DIRECTORY_SITE:'Cette adresse est celle d
 
 export type CiblePhase='idle'|'active'|'saved';
 type SavedProfile={source:'SITE'|'NAME'|'PHRASE'|'QUESTIONS';client_siren:string|null;trade_key:string;targets:{key:string}[];zone:Zone;events:string[]};
-export function WatchSetup({projectId,token,website,onPhase}:{projectId:string;token:string;website?:string|null;onPhase?:(p:CiblePhase)=>void}){
+// Owner decisions (7 Dec. 2026): « C'est bon » stays visible without scrolling on a phone — a bar fixed above the bottom
+// navigation while the target is not confirmed; after the click the screen says « Votre cible est enregistrée » and goes to
+// Aujourd'hui (onConfirmed). Product measurement, anonymous (kind + account): « cible_proposee » once when the confirmation
+// screen shows figures (here), « cible_confirmee » when the profile is saved (the server, src/onboarding/api.ts).
+export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projectId:string;token:string;website?:string|null;onPhase?:(p:CiblePhase)=>void;onConfirmed?:()=>void}){
+ const proposed=useRef(false);
  const call=async(path:string,init:RequestInit={})=>{
   const r=await fetch(`/api/v1/${path}`,{...init,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'}});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw Error((d as {error?:string}).error??'Une erreur est survenue. Réessayez.');return d;
  };
+ // Best effort, never blocks the screen; the server keeps only the kind and the account.
+ const measure=(kind:'cible_proposee')=>{try{void fetch('/api/v1/product-events',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({kind,project_id:projectId})}).catch(()=>{})}catch{}};
  const [site,setSite]=useState(website??'');const [phrase,setPhrase]=useState('');
  const siteField=useRef<HTMLInputElement>(null);
  useEffect(()=>{if(!focusSiteNext)return;focusSiteNext=false;const el=siteField.current;if(el){el.scrollIntoView({block:'center'});el.focus()}},[]);
@@ -89,13 +102,13 @@ export function WatchSetup({projectId,token,website,onPhase}:{projectId:string;t
   if(!pick||!targets.length||!events.length)return;const z=zone();if(!hasZone(z))return;
   let live=true;setPreviewFailed(false);
   call(`projects/${projectId}/watch-preview`,{method:'POST',body:JSON.stringify({trade_key:pick.trade_key,targets,departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events})})
-   .then(d=>{if(live)setCounts(d as Counts)}).catch(()=>{if(live){setCounts(null);setPreviewFailed(true)}});
+   .then(d=>{if(!live)return;setCounts(d as Counts);if(!proposed.current&&!restored){proposed.current=true;measure('cible_proposee')}}).catch(()=>{if(live){setCounts(null);setPreviewFailed(true)}});
   return ()=>{live=false};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[pick,targets.join(),events.join(),dep]);
  const save=()=>run(async()=>{const z=zone();
   await call(`projects/${projectId}/watch-profile`,{method:'PUT',body:JSON.stringify({source,client_siren:answer?.client?.siren??savedSiren,trade_key:pick!.trade_key,targets,
-   departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events,radius_km:z.radius_km,centre_label:z.centre_label})});setSaved(true);setEditing(false)});
+   departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events,radius_km:z.radius_km,centre_label:z.centre_label})});setSaved(true);setEditing(false);onConfirmed?.()});
  const toggle=(list:string[],set:(v:string[])=>void,k:string)=>set(list.includes(k)?list.filter(x=>x!==k):[...list,k]);
  const ordered=pick?pick.events.filter(e=>events.includes(e.key)&&eventHasSource(e.key)):[];
  const total=typeof counts?.total==='number'?counts.total:null;
@@ -143,7 +156,7 @@ export function WatchSetup({projectId,token,website,onPhase}:{projectId:string;t
    <p className="note">Nous ne vous proposons que des sociétés actives qui acceptent d’être contactées, jamais une entreprise individuelle.</p>
    {editing&&<><h3>Les entreprises proposées</h3>{[...pick.targets].sort((a,b)=>(a.priority??1)-(b.priority??1)).map(t=><label className="check" key={t.key}><input type="checkbox" checked={targets.includes(t.key)} onChange={()=>toggle(targets,setTargets,t.key)}/>{t.label}{t.priority===2&&t.by_default&&<span className="tag">ensuite</span>}{!t.by_default&&<span className="tag">en option</span>}</label>)}
     <h3>Ce qui vient de leur arriver</h3>{pick.events.filter(e=>eventHasSource(e.key)).map(e=><label className="check" key={e.key}><input type="checkbox" checked={events.includes(e.key)} onChange={()=>toggle(events,setEvents,e.key)}/>{e.label}</label>)}</>}
-   <div className="row"><button className="primary" disabled={busy||!targets.length||!events.length||!hasZone(zone())} onClick={save}>{saved?'Enregistré':'C’est bon'}</button>
+   <div className={saved?'row':'row confirm-bar'} data-testid="cible-confirm"><button className="primary" disabled={busy||!targets.length||!events.length||!hasZone(zone())} onClick={save}>{saved?'Enregistré':'C’est bon'}</button>
     <button onClick={()=>setEditing(!editing)}>{editing?'Fermer':'Modifier'}</button></div>
   </div>}
  </section>;

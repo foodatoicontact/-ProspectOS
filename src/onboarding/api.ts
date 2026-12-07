@@ -24,7 +24,9 @@ type Preview={days:number;total?:number;events:Record<string,{contactable:number
 // The events the empty « Aujourd'hui » counts: moved, taken over, merged (its subtitle says exactly these three).
 export const HOME_EVENTS=['TRANSFERT','REPRISE','FUSION'];
 class Refusal extends Error{response:Response;constructor(r:Response){super('refused');this.response=r}}
-export type OnboardingDeps=IdentifyDeps&{readWords:(website:string)=>Promise<string>;communes:(departments:string[])=>Promise<Commune[]>;arrondissements?:()=>Promise<Commune[]>};
+export type OnboardingDeps=IdentifyDeps&{readWords:(website:string)=>Promise<string>;communes:(departments:string[])=>Promise<Commune[]>;arrondissements?:()=>Promise<Commune[]>;
+ // Anonymous product measurement (src/server/product-events.ts): « cible_confirmee » once the profile is saved. Best effort.
+ event?:(kind:'cible_confirmee',projectId:string)=>Promise<unknown>};
 const uuid=z.string().uuid();
 const Site=z.object({website:z.string().trim().min(4).max(300)}).strict();
 const Candidate=z.object({siren:z.string().regex(/^\d{9}$/),website:z.string().trim().min(4).max(300).optional()}).strict();
@@ -191,6 +193,7 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   let criteria:'kept'|'set'='kept';
   if(!icp){const {error:ie}=await db.from('icps').insert({project_id:b,organization_id:row.organization_id,criteria:PROFILE_CRITERIA});if(!ie)criteria='set'}
   else if(starter((icp as {criteria:unknown}).criteria)){const {error:ie}=await db.from('icps').update({criteria:PROFILE_CRITERIA}).eq('project_id',b);if(!ie)criteria='set'}
+  try{await deps.event?.('cible_confirmee',b!)}catch{/* a measurement never breaks the save */}
   return json({saved:true,table_version:TABLE_VERSION,criteria});
  }
  return null;

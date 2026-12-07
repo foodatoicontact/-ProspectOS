@@ -139,7 +139,7 @@ test('4. the morning recap card: only after « C’est bon », in the words of t
  assert.match(screen,/\{live&&phase==='saved'&&<MorningDigestToggle api=\{api\} locale=\{locale\}\/>\}/);
  const w=read('../src/ui/v2/onboarding/WatchSetup.tsx');
  assert.match(w,/useEffect\(\(\)=>\{onPhase\?\.\(saved\?'saved':pick\|\|answer\|\|fallback\?'active':'idle'\)\}/);
- assert.match(w,/setSaved\(true\);setEditing\(false\)\}\);/,'« C’est bon » saves, then the card appears');
+ assert.match(w,/setSaved\(true\);setEditing\(false\);onConfirmed\?\.\(\)\}\);/,'« C’est bon » saves, then « Votre cible est enregistrée » and Aujourd’hui (owner decision, 2026-12-07)');
  const toggle=read('../src/ui/v2/today/MorningDigestToggle.tsx');
  assert.match(toggle,/help:'Recevez chaque matin les nouvelles entreprises à contacter autour de vous\. Pas d’e-mail les jours sans nouveauté\.'/);
  assert.doesNotMatch(toggle,/à vérifier/);
@@ -149,4 +149,34 @@ test('5. « Nom affiché » is in the account settings, not on « Votre cible »
  assert.match(v2,/:workspace\}<\/div>\{mode==='live'&&auth&&<v2\.AccountDisplayName open=\{modal==='account'\} [^]*?<\/Shell>\{overlays\}\{productTracker\}\{trialEnded\}<\/>\}/);
  assert.doesNotMatch(read('../src/ui/v2/onboarding/TargetScreen.tsx').split('\n').filter(l=>!/^\s*\/\//.test(l)).join('\n'),/DisplayName/);
  assert.match(read('../src/ui/v2/shell/AccountDisplayName.tsx'),/return createPortal\(<DisplayNameField initial=\{initial\} locale=\{locale\} save=\{save\}\/>,host\);/);
+});
+
+// Owner decisions (2026-12-07): « C'est bon » visible without scrolling on a phone (a bar fixed above the bottom navigation
+// while the target is not confirmed); after the click, « Votre cible est enregistrée » and Aujourd'hui; product measurement.
+test('the « C’est bon » bar: fixed above the bottom navigation on a phone, until the target is confirmed',()=>{
+ const w=read('../src/ui/v2/onboarding/WatchSetup.tsx');
+ assert.match(w,/<div className=\{saved\?'row':'row confirm-bar'\} data-testid="cible-confirm"><button className="primary"/);
+ assert.match(w,/@media \(max-width:1023px\)\{\n \.watch \.confirm-bar\{position:fixed;left:0;right:0;bottom:calc\(var\(--pos-bottomnav-h,64px\) \+ env\(safe-area-inset-bottom,0px\)\)/);
+ assert.match(w,/\.watch:has\(\.confirm-bar\)\{padding-bottom:84px\}/,'nothing hidden under the bar');
+});
+test('after « C’est bon »: « Votre cible est enregistrée », then Aujourd’hui',()=>{
+ assert.match(read('../src/ui/v2/onboarding/TargetScreen.tsx'),/saved:'Votre cible est enregistrée\.'/);
+ const v2=read('../app/page.tsx').slice(read('../app/page.tsx').indexOf(' if(v2){'));
+ assert.match(v2,/<v2\.TargetScreen [^>]*? onConfirmed=\{m=>\{setNotice\(m\);v2Navigate\('today'\)\}\}/);
+});
+test('measured, anonymous: « cible_proposee » once when figures show (not for a restored profile), « cible_confirmee » by the server after the save',async()=>{
+ const w=read('../src/ui/v2/onboarding/WatchSetup.tsx');
+ assert.match(w,/if\(!proposed\.current&&!restored\)\{proposed\.current=true;measure\('cible_proposee'\)\}/);
+ assert.match(w,/body:JSON\.stringify\(\{kind,project_id:projectId\}\)/,'the kind and the project, nothing else');
+ const seen:string[]=[];
+ const db={from:(t:string)=>{const q:any={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:t==='projects'?{id:'p',organization_id:'o'}:null,error:null}),
+  upsert:async()=>({error:null}),insert:async()=>({error:null}),update:()=>({eq:async()=>({error:null})})};return q}};
+ const id='00000000-0000-4000-8000-000000000001';const path=`projects/${id}/watch-profile`;
+ const r=await handleOnboarding(new Request(`https://x/api/v1/${path}`,{method:'PUT',body:JSON.stringify({source:'SITE',client_siren:null,trade_key:'securite-incendie',targets:['restaurants'],
+  departments:['77'],communes:[],postal_codes:[],events:['TRANSFERT'],radius_km:0,centre_label:null})}),path.split('/'),db as never,json,{...deps,event:async(k,p)=>{seen.push(`${k}:${p}`)}});
+ assert.equal(r!.status,200);assert.deepEqual(seen,[`cible_confirmee:${id}`]);
+ // A measurement that fails never breaks the save.
+ const r2=await handleOnboarding(new Request(`https://x/api/v1/${path}`,{method:'PUT',body:JSON.stringify({source:'SITE',client_siren:null,trade_key:'securite-incendie',targets:['restaurants'],
+  departments:['77'],communes:[],postal_codes:[],events:['TRANSFERT'],radius_km:0,centre_label:null})}),path.split('/'),db as never,json,{...deps,event:async()=>{throw Error('down')}});
+ assert.equal(r2!.status,200);
 });

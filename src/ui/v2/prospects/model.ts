@@ -17,6 +17,7 @@ import type {ReviewSummary} from '../../../components/evidence-presentation.ts';
 import {statusLabel,evidenceStatusLabel,declaredValueLabel} from '../../../i18n/labels.ts';
 import type {Locale} from '../../../i18n/locale.ts';
 import {maskContacts} from '../../../domain/contact-mask.ts';
+import {isSystemVerifier} from '../../../autoverify/rules.ts';
 
 export type FitKind='verified'|'estimated'|'document';
 export type FitBadge={kind:FitKind;label:string;hint:string|null};
@@ -110,7 +111,7 @@ function itemOf(e:Evidence,locale:Locale,all:Evidence[]):EvidenceItem{
  const note=(e as Evidence&{note?:string|null}).note??null;
  const basis:EvidenceBasis=e.status==='VERIFIED'?'verified':e.status==='USER_DECLARED'?'declared':'to_verify';
  return {id:e.id,basis,text:basis==='declared'?declaredValueLabel(e.value,locale):maskContacts(e.excerpt),note:basis==='declared'&&note?note:null,
-  href:basis==='declared'?null:safeLink(e.source_url),date:e.observed_at.slice(0,10),statusLabel:evidenceStatusLabel(e.status,e.verified_by,locale),
+  href:basis==='declared'?null:safeLink(e.source_url),date:e.observed_at.slice(0,10),statusLabel:isSystemVerifier(e.verified_by)&&e.status==='VERIFIED'?(locale==='fr'?'Vérifiée automatiquement':'Verified automatically'):evidenceStatusLabel(e.status,e.verified_by,locale),
   // Same rule as the legacy button: a source not verified yet, and not already verified elsewhere. A declaration has no source.
   verifiable:basis==='to_verify'&&!hasVerifiedCopy(e,all),evidence:e};
 }

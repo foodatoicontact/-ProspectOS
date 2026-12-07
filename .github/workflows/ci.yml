@@ -84,3 +84,4 @@ jobs:
       - run: npm run test:domiciliation-db
       - run: npm run test:watch-preview-relay-db
       - run: npm run test:notice-confirmations-db
+      - run: npm run test:auto-verification-db

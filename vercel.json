@@ -6,6 +6,10 @@
       "schedule": "17 5 * * *"
     },
     {
+      "path": "/api/cron/auto-verify",
+      "schedule": "47 5 * * *"
+    },
+    {
       "path": "/api/cron/morning-digest",
       "schedule": "41 6 * * *"
     },

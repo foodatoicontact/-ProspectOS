@@ -15,6 +15,8 @@ import {proposalSentence,defaultProposal,zoneLabel,type Zone} from './proposal.t
 import {identifyClient,identityBySiren,type ClientIdentity,type IdentifyDeps} from './identify.ts';
 import {communesWithin,ZONE_RADIUS_KM,type Commune} from './zone.ts';
 import {placeNamed} from '../geo/gazetteer.ts';
+import {DEFAULT_CRITERIA} from '../domain/core.ts';
+import {PROFILE_CRITERIA} from '../autoverify/rules.ts';
 
 type Json=(value:unknown,status?:number)=>Response;
 type Preview={days:number;events:Record<string,{contactable:number;opposed_hidden:number;domiciliation?:number}>};
@@ -172,7 +174,15 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
    zone:{departments:p.data.departments,communes:p.data.communes,postal_codes:p.data.postal_codes,radius_km:p.data.radius_km,centre_label:p.data.centre_label},events,updated_at:new Date().toISOString()};
   const {error}=await db.from('watch_profiles').upsert(row,{onConflict:'project_id'});
   if(error){if(error.code==='42501'||/row-level security/.test(error.message))return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);if(error.code==='23514')return json({error:'Données invalides.',code:'INVALID'},422);throw Error('DATABASE_REQUEST_FAILED')}
-  return json({saved:true,table_version:TABLE_VERSION});
+  // 076 (owner decision, 6–7 Dec. 2026): the target validated here is the client's criteria — zone 40 / event 30 / activity
+  // 30 — confirmed once. Written only when the project has no criteria yet or still has the starter ones; criteria a person
+  // wrote are never replaced.
+  const {data:icp}=await db.from('icps').select('project_id,criteria').eq('project_id',b).maybeSingle();
+  const starter=(c:unknown)=>Array.isArray(c)&&c.length===DEFAULT_CRITERIA.length&&DEFAULT_CRITERIA.every(d=>(c as {key?:unknown;weight?:unknown}[]).some(x=>x?.key===d.key&&x?.weight===d.weight));
+  let criteria:'kept'|'set'='kept';
+  if(!icp){const {error:ie}=await db.from('icps').insert({project_id:b,organization_id:row.organization_id,criteria:PROFILE_CRITERIA});if(!ie)criteria='set'}
+  else if(starter((icp as {criteria:unknown}).criteria)){const {error:ie}=await db.from('icps').update({criteria:PROFILE_CRITERIA}).eq('project_id',b);if(!ie)criteria='set'}
+  return json({saved:true,table_version:TABLE_VERSION,criteria});
  }
  return null;
 }

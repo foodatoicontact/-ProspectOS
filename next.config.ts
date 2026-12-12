@@ -21,11 +21,16 @@ export function productionHostRedirects(env:Record<string,string|undefined>=proc
  if(env.VERCEL_ENV!=='production')return [];
  return [{source:'/:path((?!api/|api$|_next/).*)',has:[{type:'host' as const,value:'.*\\.vercel\\.app'}],destination:`${PUBLIC_ORIGIN}/:path`,permanent:true}];
 }
+export const COCKPIT_NOINDEX=[{key:'X-Robots-Tag',value:'noindex, nofollow'}];
+
 const nextConfig:NextConfig={
  poweredByHeader:false,
  async redirects(){return productionHostRedirects()},
  async headers(){return [{source:'/((?!d/).*)',headers:SECURITY_HEADERS},
   // PWA (docs/PWA.md): the service worker is always re-checked, so a new version reaches every device at its next visit.
-  {source:'/sw.js',headers:[{key:'Cache-Control',value:'no-cache, no-store, must-revalidate'},{key:'Service-Worker-Allowed',value:'/'}]}]},
+  {source:'/sw.js',headers:[{key:'Cache-Control',value:'no-cache, no-store, must-revalidate'},{key:'Service-Worker-Allowed',value:'/'}]},
+  // Owner decision (12 Dec. 2026): the admin cockpit is never indexed. A response header, not robots.txt (which would
+  // publish its address). Its data stay refused server-side to non-admins by the admin functions and the API (403).
+  {source:'/cockpit',headers:COCKPIT_NOINDEX},{source:'/cockpit/:path*',headers:COCKPIT_NOINDEX}]},
 };
 export default nextConfig;

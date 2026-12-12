@@ -90,3 +90,4 @@ jobs:
       - run: npm run test:transfer-origins-db
       - run: npm run test:boamp-watch-db
       - run: npm run test:group-rule-db
+      - run: npm run test:admin-refusals-db

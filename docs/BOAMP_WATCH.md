@@ -69,3 +69,9 @@ collège, logements, mairie, gymnase…). Les travaux publics et le génie civil
 hydrauliques, murs de soutènement, voirie, réseaux, abords et cours extérieures) ne sont rattachés à aucun métier de la table,
 y compris lot par lot. Un titre qui nomme plusieurs corps d'état donne ces corps d'état. Mesure sur la première collecte
 rejouée (1 107 avis) : « Entreprise générale » 20 → 8 ; 40 avis de génie civil ne sont plus proposés aux clients du BTP.
+
+## Table v1.3 (décision du propriétaire, 12 décembre 2026)
+
+- **Monuments historiques** (code 45212314, ou titre « monument historique », « monument national »…) : hors de toute la table, aucun métier.
+- **Machinerie de scène** (« cintres », machinerie scénique) : hors de toute la table ; ce n'est pas du BTP. Un théâtre comme bâtiment reste du bâtiment.
+- **Appel malade** (EHPAD, hôpital) : « Électricité » (courants faibles), jamais « entreprise générale ».

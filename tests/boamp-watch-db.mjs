@@ -32,7 +32,7 @@ const [A, B] = [U(1), U(2)];
 const day = n => new Date(Date.now() + n * 86400000).toISOString();
 const N = (id, o = {}) => ({ idweb: id, published_on: day(-1).slice(0, 10), deadline: day(10), title: `Avis ${id}`, buyer_org: 'Commune de Serris',
   family: 'FNS', contract_types: ['TRAVAUX'], departments: ['77'], place_source: 'code_postal', pub_departments: ['77'], trades: ['btp-second-oeuvre'],
-  corps: ['platrerie'], lots: [], source_url: `https://www.boamp.fr/pages/avis/?q=idweb:${id}`, table_version: 'boamp-v1.2-2026-12-12', ...o });
+  corps: ['platrerie'], lots: [], source_url: `https://www.boamp.fr/pages/avis/?q=idweb:${id}`, table_version: 'boamp-v1.3-2026-12-12', ...o });
 
 try {
   await db.exec(`create role anon nologin;create role authenticated nologin;create role service_role nologin bypassrls;create schema auth;

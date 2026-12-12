@@ -17,7 +17,7 @@
 // v1.2 (owner decision, 12 Dec. 2026): « Entreprise générale » is the building only; public works and civil engineering
 // (sports grounds, cemeteries, hydraulic works, roads, networks) match no trade of the table; a title naming several
 // trades gives those trades. Measured on the first collection replayed (1,107 notices): Entreprise générale 20 → 8.
-export const BOAMP_TABLE_VERSION='boamp-v1.2-2026-12-12';
+export const BOAMP_TABLE_VERSION='boamp-v1.3-2026-12-12';
 
 export const fold=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[œŒ]/g,'oe').replace(/[’`]/g,"'").toLowerCase().replace(/\s+/g,' ').trim();
 
@@ -39,7 +39,9 @@ export const CORPS:readonly Corps[]=Object.freeze([
  {key:'carrelage',label:'Carrelage – faïence',cpv:['45431'],words:['carrelage','carrelages','faience','faiences']},
  {key:'sols',label:'Sols souples – parquets',cpv:['454321'],words:['sols souples','sol souple','revetement de sol','revetements de sol','revetements de sols','revetement de sols','parquet','parquets']},
  {key:'peinture',label:'Peinture – revêtements muraux – vitrerie',cpv:['45442','45432200','45432210','45432220','45441'],words:['peinture','peintures','revetements muraux','revetement mural','vitrerie','papier peint']},
- {key:'electricite',label:'Électricité – courants forts et faibles',cpv:['45311','45312200','45312300','45314','45315','45316','45317','45310000'],words:['electricite','courant fort','courants forts','courant faible','courants faibles','cfo','cfa','eclairage']},
+ {key:'electricite',label:'Électricité – courants forts et faibles',cpv:['45311','45312200','45312300','45314','45315','45316','45317','45310000'],words:['electricite','courant fort','courants forts','courant faible','courants faibles','cfo','cfa','eclairage',
+  // v1.3 (owner decision, 12 Dec. 2026): a nurse-call system is low-voltage electrical work, never « entreprise générale ».
+  'appel malade','appel-malade','appels malades','appel infirmiere','appel infirmieres']},
  {key:'cvc-plomberie',label:'Plomberie – chauffage – ventilation – climatisation',cpv:['4533'],words:['plomberie','sanitaire','sanitaires','chauffage','ventilation','climatisation','cvc']},
  {key:'entreprise-generale',label:'Entreprise générale – tous corps d’état',cpv:[],words:["tous corps d'etat",'tous corps d etat','tce','entreprise generale']},
 ]);
@@ -92,6 +94,17 @@ const CIVIL_WORDS=['terrain de football','terrain de foot','terrains de football
  'piste cyclable','genie civil','reservoir','reservoirs','points d\'apports volontaires','points d\'apport volontaire','talus','ruisseau','circuit'];
 // Outdoor works around a building stay civil engineering, even when the title names the building.
 const OUTDOOR_WORDS=['carrefour','abords','cour','parvis','amenagements exterieurs','amenagement exterieur','amenagements paysagers','amenagement paysager'];
+// v1.3 (owner decisions, 12 Dec. 2026) — outside the WHOLE table, every trade included:
+//  - historic monuments (restoration of a « monument historique », code 45212314): attached to no trade;
+//  - stage machinery (« cintres », scenic machinery of a theatre): not building work, attached to no trade.
+const EXCLUDED_CPV=['45212314'];
+const EXCLUDED_WORDS=['monument historique','monuments historiques','monument national','monuments nationaux','monument classe','monument inscrit',
+ 'cintres','cintre','machinerie scenique','machineries sceniques','machinerie de scene','machinerie theatrale','equipements sceniques','equipement scenique',
+ 'mecanique de scene','dessus de scene','dessous de scene'];
+export function isExcluded(n:{title:string;cpv:string|null|undefined;lots?:readonly {title:string;cpv:string|null}[]}):boolean{
+ const codes=[n.cpv,...(n.lots??[]).map(l=>l.cpv)].filter(cpvOk);
+ return codes.some(c=>EXCLUDED_CPV.some(p=>c.startsWith(p)))||EXCLUDED_WORDS.some(w=>has(n.title,w));
+}
 export const namesBuilding=(title:string)=>BUILDING_WORDS.some(w=>has(title,w));
 /** Public works / civil engineering: never a trade of the table, unless the title names a building. */
 // byCode: the purchase code counts too (a notice without lots); a notice divided into lots is judged on its title only —
@@ -122,6 +135,7 @@ export type Matched={trades:TradeKey[];lots:{num:string|null;title:string;corps:
 
 /** The trades of a notice, and for the building the trades of each lot. Pure. */
 export function matchNotice(n:ParsedNotice):Matched{
+ if(isExcluded(n))return {trades:[],lots:[],corps:[]};
  const trades=new Set<TradeKey>();
  const codes=[n.cpv,...n.lots.map(l=>l.cpv)].filter(cpvOk);
   for(const [k,v] of Object.entries(OTHER) as [Exclude<TradeKey,'btp-second-oeuvre'>,typeof OTHER[keyof typeof OTHER]][])

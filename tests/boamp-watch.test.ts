@@ -27,7 +27,8 @@ test('table v1 — courtage: the CPV code or « contrat(s) / prestation(s) d’a
  assert.deepEqual(notice('Passation des contrats d’assurance de la commune',{types:['SERVICES']}).trades,['courtage-assurance']);
  assert.deepEqual(notice('Prestations d\'assurance dommages aux biens',{types:['SERVICES']}).trades,['courtage-assurance']);
  assert.deepEqual(notice('Lot 2 – flotte automobile',{cpv:'66514110',types:['SERVICES']}).trades,['courtage-assurance']);
- assert.equal(BOAMP_TABLE_VERSION,'boamp-v1.2-2026-12-12');
+ // Owner decision (12 Dec. 2026): table v1.3 — historic monuments and stage machinery outside the table, nurse call in electricity.
+ assert.equal(BOAMP_TABLE_VERSION,'boamp-v1.3-2026-12-12');
 });
 
 test('table v1 — building lot by lot; a supply lot never belongs to the building; generic code + vague title → no trade', ()=>{
@@ -213,4 +214,26 @@ test('jobs and reminder — two daily runs, and the monthly DILA reminder in the
  assert.equal(DILA_FORUM_URL,'https://www.data.gouv.fr/fr/datasets/boamp/#/discussions');
  assert.match(read('src/ui/v2/cockpit/DilaReminder.tsx'),/Vérifier les demandes de mise à jour de la DILA/);
  assert.match(read('src/ui/v2/cockpit/CockpitApp.tsx'),/<DilaReminder\/>/);
+});
+
+// Owner decisions (12 Dec. 2026) — table v1.3, on the three real notices of the replay that were still « entreprise générale »:
+//  - the Monument national de la Résistance aux Glières (code « monuments historiques »): outside the WHOLE table;
+//  - the modernisation of the « cintres » of two Lyon theatres: stage machinery is not building work, outside the table;
+//  - the replacement of an EHPAD's nurse call: « Électricité » (low voltage), never « entreprise générale ».
+test('table v1.3 — guard: historic monuments and stage machinery attach to no trade; a nurse call is electricity',()=>{
+ const works={types:['TRAVAUX']};
+ for(const [title,cpv] of [['Plateau des Glières - Réfection du Monument National à la Résistance','45212314'],
+  ['Restauration de l’église, monument historique classé',null],['Travaux sur monument historique : couverture et charpente','45261000'],
+  ['Théâtre de la Croix-Rousse - Modernisation des cintres','45212322'],['Théâtre du Point du Jour - Modernisation des cintres','45212322'],
+  ['Remplacement de la machinerie scénique de la salle',null]] as const){
+  const m=notice(title,{cpv,...works});
+  assert.deepEqual(m,{trades:[],lots:[],corps:[]},title);
+ }
+ // Even with lots, and whatever another trade's words: a historic monument stays outside the table.
+ assert.deepEqual(notice('Monument historique — mise en sécurité incendie et électricité',{cpv:'45212314',lots:[{num:'1',title:'Électricité',cpv:'45311000'},{num:'2',title:'Peinture',cpv:'45442100'}],...works}).trades,[]);
+ const call=notice('Remplacement de l\'appel malade de l\'EHPAD du Steïr à Plogonnec',works);
+ assert.deepEqual(call.corps,['electricite']);assert.ok(!call.corps.includes('entreprise-generale'));
+ assert.deepEqual(notice('Système d’appel-malade du centre hospitalier',works).corps,['electricite']);
+ // A theatre or a museum as a building keeps its place: only the stage machinery is out.
+ assert.deepEqual(notice('Théâtre municipal — réhabilitation du bâtiment',works).corps,['entreprise-generale']);
 });

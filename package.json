@@ -98,7 +98,7 @@
     "test:notice-confirmations-db": "node scripts/refuse-production.mjs && node tests/notice-confirmations-db.mjs",
     "test:auto-verification-db": "node scripts/refuse-production.mjs && node tests/auto-verification-db.mjs",
     "test:target-total-db": "node scripts/refuse-production.mjs && node tests/target-total-db.mjs",
-    "test:admin-refusals-db": "node tests/admin-refusals-db.mjs",
+    "test:admin-refusals-db": "node scripts/refuse-production.mjs && node tests/admin-refusals-db.mjs",
     "test:boamp-watch-db": "node scripts/refuse-production.mjs && node tests/boamp-watch-db.mjs",
     "test:reclass-v2-db": "node scripts/refuse-production.mjs && node tests/reclass-v2-db.mjs",
     "test:transfer-origins-db": "node scripts/refuse-production.mjs && node tests/transfer-origins-db.mjs",

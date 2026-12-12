@@ -27,10 +27,10 @@ const nextConfig:NextConfig={
  poweredByHeader:false,
  async redirects(){return productionHostRedirects()},
  async headers(){return [{source:'/((?!d/).*)',headers:SECURITY_HEADERS},
+  // PWA (docs/PWA.md): the service worker is always re-checked, so a new version reaches every device at its next visit.
+  {source:'/sw.js',headers:[{key:'Cache-Control',value:'no-cache, no-store, must-revalidate'},{key:'Service-Worker-Allowed',value:'/'}]},
   // Owner decision (12 Dec. 2026): the admin cockpit is never indexed. A response header, not robots.txt (which would
   // publish its address). Its data stay refused server-side to non-admins by the admin functions and the API (403).
-  {source:'/cockpit',headers:COCKPIT_NOINDEX},{source:'/cockpit/:path*',headers:COCKPIT_NOINDEX},
-  // PWA (docs/PWA.md): the service worker is always re-checked, so a new version reaches every device at its next visit.
-  {source:'/sw.js',headers:[{key:'Cache-Control',value:'no-cache, no-store, must-revalidate'},{key:'Service-Worker-Allowed',value:'/'}]}]},
+  {source:'/cockpit',headers:COCKPIT_NOINDEX},{source:'/cockpit/:path*',headers:COCKPIT_NOINDEX}]},
 };
 export default nextConfig;

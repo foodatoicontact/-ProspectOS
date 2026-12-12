@@ -94,14 +94,26 @@ function ActionButton({card,busy,onAct,full}:{card:V2Card;busy:boolean;onAct:(c:
   data-action={card.action.kind}>{card.action.label}</Button>;
 }
 
+// B (owner decision, 12 Dec. 2026): a move's five elements, in this order — the event (next to the name), the activity,
+// the move, the trade's « pourquoi maintenant », the automatic verification's date. Same lines as the morning email.
+function LeadBlock({lead}:{lead:NonNullable<V2Card['lead']>}){
+ return <div className="pos-lead" data-testid="today-lead">
+  <p className="pos-signal__type"><span className="pos-sigdot" aria-hidden="true"/><span data-lead="event">{lead.event}</span></p>
+  {lead.activity&&<p className="pos-lead__activity" data-lead="activity">{lead.activity}</p>}
+  {lead.move&&<p className="pos-lead__move" data-lead="move">{lead.move}</p>}
+  {lead.whyNow&&<p className="pos-tcard__why" data-lead="why">{lead.whyNow}</p>}
+  {lead.verified&&<p className="pos-lead__verified" data-lead="verified"><Icon name="check" size={14}/> {lead.verified}</p>}
+ </div>;
+}
+
 function Card({card,locale,busy,onAct,onWhy,whyOpen}:{card:V2Card;locale:Locale;busy:boolean;onAct:(c:V2Card)=>void;onWhy:(c:V2Card)=>void;whyOpen:boolean}){
  const t=TODAY_TEXT[locale];
  const titleId=`pos-tcard-${card.id}`;
  return <li><article className={`pos-tcard pos-tcard--${card.section}`} aria-labelledby={titleId} data-testid="today-v2-card">
   <div className="pos-tcard__head"><span className="pos-tcard__initial" aria-hidden="true">{card.initial}</span><h3 id={titleId} className="pos-tcard__name">{card.name}</h3></div>
-  {card.signal&&<SignalLine s={card.signal} prefix={t.signalPrefix}/>}
+  {card.lead?<LeadBlock lead={card.lead}/>:card.signal&&<SignalLine s={card.signal} prefix={t.signalPrefix}/>}
   <StatusBadge status={card.status} locale={locale} className="pos-tcard__status"/>
-  <p className="pos-tcard__why">{card.explanation}{card.note&&<span className="pos-tcard__note"> {card.note}</span>}</p>
+  {!card.lead&&<p className="pos-tcard__why">{card.explanation}{card.note&&<span className="pos-tcard__note"> {card.note}</span>}</p>}
   <div className="pos-tcard__actions">
    {card.action.label?<ActionButton card={card} busy={busy} onAct={onAct}/>:<p className="pos-tcard__none">{translate(locale,'today.noActionNeeded')}</p>}
    <Button variant="quiet" size="sm" iconEnd="chevron-right" aria-expanded={whyOpen} aria-haspopup="dialog" onClick={()=>onWhy(card)}>{t.why}</Button>
@@ -166,6 +178,7 @@ function Level2({card,locale}:{card:V2Card;locale:Locale}){
    {l.freshness&&<><dt>{t.freshness}</dt><dd>{l.freshness}</dd></>}
    {l.place&&<><dt>{t.place}</dt><dd>{l.place}</dd></>}
   </dl>
+  {card.lead?.whyNow&&<p className="pos-tcard__why" data-lead="why-panel">{card.lead.whyNow}</p>}
   {l.proof&&<><h3 className="pos-l2__h">{t.sourceSays}</h3><p className="pos-l2__quote">{l.proof}</p></>}
   <h3 className="pos-l2__h">{t.favourable}</h3>
   <Favourable card={card} locale={locale}/>

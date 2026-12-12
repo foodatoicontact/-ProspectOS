@@ -1,0 +1,49 @@
+// B (owner decision, 12 Dec. 2026): what the five elements of a lead need, read from the database as it is — no new
+// source, no write. The Today card reads as the member (RLS: their own organisation's rows only); the morning recap reads
+// with the server client, for the signals morning_digest_signals already chose for that member. A failed read leaves the
+// card and the email as they were (an element missing is omitted, never guessed).
+import {activityCodeOf} from './lead.ts';
+import {noticeIdOf} from './format.ts';
+
+export type LeadFact={naf:string|null;trade_key:string|null;verified_at:string|null};
+type Q={data:unknown;error:unknown};
+// The smallest client surface used here (Supabase's query builder).
+type Db={from:(t:string)=>any};
+const CHUNK=100;
+const chunks=<T,>(a:T[])=>Array.from({length:Math.ceil(a.length/CHUNK)},(_,i)=>a.slice(i*CHUNK,(i+1)*CHUNK));
+
+// items: one per lead — the prospect, its project and the official notice of its event.
+export async function readLeadFacts(db:Db,items:{key:string;prospect_id:string;project_id:string;notice_id:string|null}[]):Promise<Record<string,LeadFact>>{
+ const out:Record<string,LeadFact>={};
+ if(!items.length)return out;
+ try{
+  const prospects=[...new Set(items.map(i=>i.prospect_id))],projects=[...new Set(items.map(i=>i.project_id))];
+  const ev:{prospect_id:string;excerpt:string|null;source_url:string|null;created_at:string}[]=[];
+  for(const c of chunks(prospects)){
+   const r=await db.from('evidence').select('prospect_id,excerpt,source_url,created_at').in('prospect_id',c)
+    .eq('status','VERIFIED').eq('verification_method','AUTO_OFFICIAL') as Q;
+   if(r.error)return out;ev.push(...((r.data??[]) as typeof ev));
+  }
+  const wp=await db.from('watch_profiles').select('project_id,trade_key').in('project_id',projects) as Q;
+  const trade=new Map(((wp.error?[]:wp.data??[]) as {project_id:string;trade_key:string}[]).map(w=>[w.project_id,w.trade_key]));
+  for(const i of items){
+   const mine=ev.filter(e=>e.prospect_id===i.prospect_id);
+   const naf=mine.map(e=>activityCodeOf(e.excerpt)).find((x):x is string=>!!x)??null;
+   // The automatic verification of THIS event: the proof quoting its own notice; the earliest one is when it was verified.
+   const verified=i.notice_id?mine.filter(e=>noticeIdOf(e.source_url)===i.notice_id).map(e=>e.created_at).sort()[0]??null:null;
+   out[i.key]={naf,trade_key:trade.get(i.project_id)??null,verified_at:verified};
+  }
+ }catch{/* card and email unchanged */}
+ return out;
+}
+
+// The morning recap: the signals morning_digest_signals chose for one member → their prospect and project (server read).
+export async function readDigestLeadFacts(db:Db,items:{signal_id:string;notice_id:string}[]):Promise<Record<string,LeadFact>>{
+ if(!items.length)return {};
+ try{
+  const r=await db.from('signals').select('id,prospect_id,project_id').in('id',items.map(i=>i.signal_id)) as Q;
+  if(r.error)return {};
+  const by=new Map(((r.data??[]) as {id:string;prospect_id:string;project_id:string}[]).map(x=>[x.id,x]));
+  return await readLeadFacts(db,items.flatMap(i=>{const s=by.get(i.signal_id);return s?[{key:i.signal_id,prospect_id:s.prospect_id,project_id:s.project_id,notice_id:i.notice_id}]:[]}));
+ }catch{return {}}
+}

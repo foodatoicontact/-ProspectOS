@@ -11,6 +11,7 @@ import {composeOutreachMessage,structureIcp} from '../../../../src/server/ai';
 import {handleIcpImport} from '../../../../src/icp-import/api';
 import {icpImportEnabled} from '../../../../src/icp-import/flag';
 import {handleTenders,tendersEnabled} from '../../../../src/tenders/api';
+import {handleBoampWatch} from '../../../../src/tenders/watch-api';
 import {handleDemoShares} from '../../../../src/demo-share/api';
 import {handleDedicated,memberOrganizations} from '../../../../src/dedicated/api';
 import {dedicatedTrackingEnabled} from '../../../../src/dedicated/flag';
@@ -157,6 +158,10 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  const onboardingResponse=await handleOnboarding(request,path,db,json,{...onboardingDeps(),
   event:(kind,project)=>recordProductEvent({kind,project_id:project},db,{admin:uxAdmin,now:()=>new Date()})});
  if(onboardingResponse)return onboardingResponse;
+ // Veille des marchés publics BOAMP (migration 081, src/tenders/watch-api.ts): members of the project's organization only
+ // (the database checks it); read-only, each notice with the DILA's mention and its official link.
+ const boampResponse=await handleBoampWatch(request,path,db,json);
+ if(boampResponse)return boampResponse;
  // Programme partenaires (migration 052, src/partners/api.ts): the partner space and the administrator's dashboard, behind
  // NEXT_PUBLIC_PARTNERS_ENABLED; the database checks the partner and the administrator.
  const partnersResponse=await handlePartners(request,path,db,json,{enabled:partnersEnabledIn(process.env),origin:appOrigin(request)});

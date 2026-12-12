@@ -19,6 +19,8 @@ import {communesWithin,ZONE_RADIUS_KM,type Commune} from './zone.ts';
 import {placeNamed} from '../geo/gazetteer.ts';
 import {DEFAULT_CRITERIA} from '../domain/core.ts';
 import {PROFILE_CRITERIA} from '../autoverify/rules.ts';
+import {CORPS_KEYS,type CorpsKey} from '../tenders/table.ts';
+import {preselectCorps,corpsOptions} from '../tenders/corps-naf.ts';
 
 type Json=(value:unknown,status?:number)=>Response;
 type Preview={days:number;total?:number;events:Record<string,{contactable:number;opposed_hidden:number;domiciliation?:number}>};
@@ -37,7 +39,9 @@ const Commune_=z.string().regex(/^(\d{2,3}|2[AB])\|[a-z0-9 ]{1,120}$/);
 const Choice=z.object({trade_key:z.string().regex(/^[a-z0-9-]{1,40}$/),targets:z.array(z.string().regex(/^[a-z-]{1,30}$/)).min(1).max(30),
  departments:z.array(Dep).max(20),communes:z.array(Commune_).max(3000),postal_codes:z.array(z.string().regex(/^\d{5}$/)).max(60).default([]),events:z.array(z.enum(EVENT_KEYS)).min(1).max(6)}).strict();
 const Profile=Choice.extend({source:z.enum(['SITE','NAME','PHRASE','QUESTIONS']),client_siren:z.string().regex(/^\d{9}$/).nullable(),
- radius_km:z.number().int().min(0).max(100),centre_label:z.string().trim().max(80).nullable()}).strict();
+ radius_km:z.number().int().min(0).max(100),centre_label:z.string().trim().max(80).nullable(),
+ // BOAMP (owner decision, 12 Dec. 2026): the trades of the building a BTP client ticked for the public tenders.
+ boamp_corps:z.array(z.enum(CORPS_KEYS as [CorpsKey,...CorpsKey[]])).max(16).optional()}).strict();
 
 // The NAF prefixes of the chosen targets (internal, never shown).
 export function targetsOf(trade:Trade,keys:string[]){const s=new Set(keys);return trade.targets.filter(t=>s.has(t.key))}
@@ -66,12 +70,19 @@ export function proposalFor(trade:Trade,client:ClientIdentity|null,zone:Zone){
   zone:{...zone,label:zoneLabel(zone)}};
 }
 const tradesOf=(v:TradeVerdict):Trade[]=>v.kind==='AGREED'||v.kind==='CONFIRM'?[v.trade]:v.kind==='CHOOSE'?v.options:[];
+// BOAMP (owner decision, 12 Dec. 2026): for a BTP client, the trades of the building pre-selected from its activity code and
+// its site (src/tenders/corps-naf.ts), shown on the confirmation screen and editable. Nothing deduced → nothing ticked.
+export function withBoamp<P extends {trade_key:string}>(p:P,naf:string|null|undefined,words:string){
+ if(p.trade_key!=='btp-second-oeuvre')return p;
+ const {preselected,from}=preselectCorps(naf,words);
+ return {...p,boamp:{options:corpsOptions(),preselected,from}};
+}
 async function answer(client:ClientIdentity|null,words:string,deps:OnboardingDeps,extra:Record<string,unknown>={}){
  const verdict=decideTrade(client?.naf??null,words);
  const zone=await zoneFor(client,[],deps);
  return {...extra,client:client&&{siren:client.siren,name:client.name,city:client.city,department:client.department,source_url:client.source_url,excerpt:client.excerpt},
   trade:{decision:verdict.kind,...(verdict.kind==='CHOOSE'?{reason:verdict.reason}:verdict.kind==='CONFIRM'?{from:verdict.from}:{})},
-  proposals:tradesOf(verdict).map(t=>proposalFor(t,client,zone))};
+  proposals:tradesOf(verdict).map(t=>withBoamp(proposalFor(t,client,zone),client?.naf,words))};
 }
 // Secours n°1: « Je vends [quoi] à [qui] dans [où] » — the same dictionary; the targets named, the department named.
 export function readPhrase(text:string){
@@ -113,7 +124,7 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
    const r=readPhrase(p.data.text);
    const zone:Zone={departments:r.department?[r.department]:[],radius_km:0,centre_label:null,communes:[],postal_codes:[]};
    return json({outcome:r.trades.length?'UNDERSTOOD':'NOT_UNDERSTOOD',trade:{decision:r.trades.length===1?'CONFIRM':r.trades.length?'CHOOSE':'UNKNOWN'},
-    proposals:r.trades.map(t=>{const base=proposalFor(t,null,zone);const named=r.named(t);
+    proposals:r.trades.map(t=>{const base=withBoamp(proposalFor(t,null,zone),null,p.data.text);const named=r.named(t);
      return named.length?{...base,targets:base.targets.map(x=>({...x,by_default:named.includes(x.key)}))}:base})});
   }
   return null;
@@ -172,7 +183,7 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   return json({department,contactable:typeof total==='number'?total:HOME_EVENTS.reduce((n,k)=>n+(events[k]?.contactable??0),0)});
  }
  if(c==='watch-profile'&&request.method==='GET'){
-  const {data,error}=await db.from('watch_profiles').select('source,client_siren,table_version,trade_key,targets,zone,events,updated_at').eq('project_id',b).maybeSingle();
+  const {data,error}=await db.from('watch_profiles').select('source,client_siren,table_version,trade_key,targets,zone,events,boamp_corps,updated_at').eq('project_id',b).maybeSingle();
   if(error)throw Error('DATABASE_REQUEST_FAILED');return json({profile:data??null});
  }
  if(c==='watch-profile'&&request.method==='PUT'){
@@ -185,7 +196,8 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   if(pe)throw Error('DATABASE_REQUEST_FAILED');if(!project)return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);
   const row={project_id:b,organization_id:(project as {organization_id:string}).organization_id,source:p.data.source,client_siren:p.data.client_siren,
    table_version:TABLE_VERSION,trade_key:trade.key,targets:targets.map(t=>({key:t.key,naf:t.naf})),
-   zone:{departments:p.data.departments,communes:p.data.communes,postal_codes:p.data.postal_codes,radius_km:p.data.radius_km,centre_label:p.data.centre_label},events,updated_at:new Date().toISOString()};
+   zone:{departments:p.data.departments,communes:p.data.communes,postal_codes:p.data.postal_codes,radius_km:p.data.radius_km,centre_label:p.data.centre_label},events,
+   boamp_corps:trade.key==='btp-second-oeuvre'&&p.data.boamp_corps?[...new Set(p.data.boamp_corps)]:null,updated_at:new Date().toISOString()};
   const {error}=await db.from('watch_profiles').upsert(row,{onConflict:'project_id'});
   if(error){if(error.code==='42501'||/row-level security/.test(error.message))return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);if(error.code==='23514')return json({error:'Données invalides.',code:'INVALID'},422);throw Error('DATABASE_REQUEST_FAILED')}
   // 076 (owner decision, 6–7 Dec. 2026): the target validated here is the client's criteria — zone 40 / event 30 / activity

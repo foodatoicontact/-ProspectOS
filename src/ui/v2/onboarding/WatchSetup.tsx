@@ -12,6 +12,7 @@
 import {markTargetConfirmed} from '../today/recap-offer.ts';
 import {useEffect,useRef,useState} from 'react';
 import {eventHasSource} from '../../../onboarding/event-sources.ts';
+import {CORPS} from '../../../tenders/table.ts';
 
 // Owner decision (6 Dec. 2026): « Voir mes entreprises » on the empty « Aujourd'hui » opens this screen straight on the website
 // field. A one-shot request: the next WatchSetup to mount focuses the field, then forgets it.
@@ -21,7 +22,11 @@ export function requestSiteFocus(){focusSiteNext=true}
 type Target={key:string;label:string;priority?:number;by_default:boolean};
 type Ev={key:string;label:string;why:string};
 type Zone={departments:string[];communes:string[];postal_codes?:string[];radius_km:number;centre_label:string|null;label?:string};
-type Proposal={trade_key:string;label:string;status:'VALIDE'|'A_VALIDER';sentence?:string;targets:Target[];events:Ev[];zone?:Zone};
+type Proposal={trade_key:string;label:string;status:'VALIDE'|'A_VALIDER';sentence?:string;targets:Target[];events:Ev[];zone?:Zone;
+ boamp?:{preselected:string[];from:'code'|'site'|'code+site'|null}};
+// BOAMP (owner decision, 12 Dec. 2026): a BTP client chooses the trades of the building whose public tenders it receives —
+// pre-selected from its activity code and its site, editable; « Entreprise générale » unticked unless its code is 41.20A/B.
+const BTP='btp-second-oeuvre';
 type Client={siren:string;name:string;city:string|null;department:string|null}|null;
 type Candidate={siren:string;name:string;city:string|null;department:string|null};
 type Counts={days:number;total?:number;events:Record<string,{contactable:number;opposed_hidden:number;first?:number;second?:number;domiciliation?:number}>};
@@ -62,7 +67,7 @@ const PHRASES=['Je vends des extincteurs à des restaurants dans le Rhône','Je 
 const NOT_FOUND:Record<string,string>={DIRECTORY_SITE:'Cette adresse est celle d’un annuaire ou d’un registre, pas de votre site.',SITE_UNREADABLE:'Nous n’avons pas pu lire ce site.',NO_MATCH:'Nous n’avons pas retrouvé votre entreprise à partir de ce site.'};
 
 export type CiblePhase='idle'|'active'|'saved';
-type SavedProfile={source:'SITE'|'NAME'|'PHRASE'|'QUESTIONS';client_siren:string|null;trade_key:string;targets:{key:string}[];zone:Zone;events:string[]};
+type SavedProfile={source:'SITE'|'NAME'|'PHRASE'|'QUESTIONS';client_siren:string|null;trade_key:string;targets:{key:string}[];zone:Zone;events:string[];boamp_corps?:string[]|null};
 // Owner decisions (7 Dec. 2026): « C'est bon » stays visible without scrolling on a phone — a bar fixed above the bottom
 // navigation while the target is not confirmed; after the click the screen says « Votre cible est enregistrée » and goes to
 // Aujourd'hui (onConfirmed). Product measurement, anonymous (kind + account): « cible_proposee » once when the confirmation
@@ -84,18 +89,20 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  const [busy,setBusy]=useState(false);const [error,setError]=useState<string|null>(null);const [saved,setSaved]=useState(false);
  const [fallback,setFallback]=useState<0|1|2>(0);const [trades,setTrades]=useState<Proposal[]>([]);const [dep,setDep]=useState('');
  const [source,setSource]=useState<'SITE'|'NAME'|'PHRASE'|'QUESTIONS'>('SITE');
+ const [corps,setCorps]=useState<string[]>([]);const [corpsFrom,setCorpsFrom]=useState<string|null>(null);
  const [previewFailed,setPreviewFailed]=useState(false);const [restored,setRestored]=useState(false);const [savedSiren,setSavedSiren]=useState<string|null>(null);
  // A saved profile is shown again (its trade, targets, zone and events), never the empty site field.
  useEffect(()=>{let live=true;
   (async()=>{const {profile}=await call(`projects/${projectId}/watch-profile`) as {profile:SavedProfile|null};if(!profile||!live)return;
    const {trades:all}=await call('onboarding/trades') as {trades:Proposal[]};const t=all.find(x=>x.trade_key===profile.trade_key);if(!t||!live)return;
-   setPick({...t,sentence:undefined,zone:profile.zone});setTargets(profile.targets.map(x=>x.key));setEvents(profile.events);setSource(profile.source);setSavedSiren(profile.client_siren);setSaved(true);setRestored(true)})().catch(()=>{});
+   setPick({...t,sentence:undefined,zone:profile.zone});setTargets(profile.targets.map(x=>x.key));setEvents(profile.events);setSource(profile.source);setSavedSiren(profile.client_siren);setCorps(profile.boamp_corps??[]);setCorpsFrom(profile.boamp_corps?.length?'saved':null);setSaved(true);setRestored(true)})().catch(()=>{});
   return ()=>{live=false};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[projectId]);
  useEffect(()=>{onPhase?.(saved?'saved':pick||answer||fallback?'active':'idle')},[saved,pick,answer,fallback,onPhase]);
  const run=async(f:()=>Promise<void>)=>{setBusy(true);setError(null);try{await f()}catch(e){setError((e as Error).message)}finally{setBusy(false)}};
- const choose=(p:Proposal)=>{setPick(p);setTargets(p.targets.filter(t=>t.by_default).map(t=>t.key));setEvents(p.events.map(e=>e.key));setSaved(false)};
+ const choose=(p:Proposal)=>{setPick(p);setTargets(p.targets.filter(t=>t.by_default).map(t=>t.key));setEvents(p.events.map(e=>e.key));
+  setCorps(p.boamp?.preselected??[]);setCorpsFrom(p.boamp?.from??null);setSaved(false)};
  const receive=(a:Answer,src:typeof source)=>{setAnswer(a);setSource(src);setCounts(null);const ps=a.proposals??[];if(ps.length===1)choose(ps[0]!);else setPick(null)};
  const zone=():Zone=>{const z=pick?.zone;return z&&(z.departments.length||z.communes.length||z.postal_codes?.length)?z:{departments:dep?[dep]:[],communes:[],postal_codes:[],radius_km:0,centre_label:null}};
  const hasZone=(z:Zone)=>z.departments.length+z.communes.length+(z.postal_codes?.length??0)>0;
@@ -109,7 +116,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  },[pick,targets.join(),events.join(),dep]);
  const save=()=>run(async()=>{const z=zone();
   await call(`projects/${projectId}/watch-profile`,{method:'PUT',body:JSON.stringify({source,client_siren:answer?.client?.siren??savedSiren,trade_key:pick!.trade_key,targets,
-   departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events,radius_km:z.radius_km,centre_label:z.centre_label})});markTargetConfirmed(projectId);setSaved(true);setEditing(false);onConfirmed?.()});
+   departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events,radius_km:z.radius_km,centre_label:z.centre_label,...(pick!.trade_key===BTP?{boamp_corps:corps}:{})})});markTargetConfirmed(projectId);setSaved(true);setEditing(false);onConfirmed?.()});
  const toggle=(list:string[],set:(v:string[])=>void,k:string)=>set(list.includes(k)?list.filter(x=>x!==k):[...list,k]);
  const ordered=pick?pick.events.filter(e=>events.includes(e.key)&&eventHasSource(e.key)):[];
  const total=typeof counts?.total==='number'?counts.total:null;
@@ -157,6 +164,10 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
    <p className="note">Nous ne vous proposons que des sociétés actives qui acceptent d’être contactées, jamais une entreprise individuelle.</p>
    {editing&&<><h3>Les entreprises proposées</h3>{[...pick.targets].sort((a,b)=>(a.priority??1)-(b.priority??1)).map(t=><label className="check" key={t.key}><input type="checkbox" checked={targets.includes(t.key)} onChange={()=>toggle(targets,setTargets,t.key)}/>{t.label}{t.priority===2&&t.by_default&&<span className="tag">ensuite</span>}{!t.by_default&&<span className="tag">en option</span>}</label>)}
     <h3>Ce qui vient de leur arriver</h3>{pick.events.filter(e=>eventHasSource(e.key)).map(e=><label className="check" key={e.key}><input type="checkbox" checked={events.includes(e.key)} onChange={()=>toggle(events,setEvents,e.key)}/>{e.label}</label>)}</>}
+   {pick.trade_key===BTP&&<div className="corps" data-testid="boamp-corps"><h3>Marchés publics : vos corps d’état</h3>
+    <p className="note">{corps.length?(corpsFrom==='saved'?'Vous recevez les appels d’offres publics de ces corps d’état.':'Cochés d’après votre activité'+(corpsFrom==='site'||corpsFrom==='code+site'?' et votre site':'')+' : modifiez si besoin.')
+     :'Cochez vos corps d’état pour recevoir les appels d’offres publics de votre zone.'}</p>
+    {CORPS.map(c=><label className="check" key={c.key}><input type="checkbox" checked={corps.includes(c.key)} onChange={()=>{toggle(corps,setCorps,c.key);setSaved(false)}}/>{c.label}</label>)}</div>}
    <div className={saved?'row':'row confirm-bar'} data-testid="cible-confirm"><button className="primary" disabled={busy||!targets.length||!events.length||!hasZone(zone())} onClick={save}>{saved?'Enregistré':'C’est bon'}</button>
     <button onClick={()=>setEditing(!editing)}>{editing?'Fermer':'Modifier'}</button></div>
   </div>}

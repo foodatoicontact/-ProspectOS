@@ -21,7 +21,10 @@ test('S1 headers: no framing by another site, nosniff, referrer policy, permissi
  assert.equal(nextConfig.poweredByHeader,false);
  const rules=await nextConfig.headers!();
  // Owner decision (26 nov. 2026, PWA, docs/PWA.md): a second rule, for /sw.js only — always re-checked, scope '/'.
- assert.equal(rules.length,2);
+ // Owner decision (12 Dec. 2026, cockpit option 3): two more rules, /cockpit and its sub-pages only, X-Robots-Tag noindex.
+ assert.equal(rules.length,4);
+ assert.deepEqual(rules.slice(2).map(r=>r.source),['/cockpit','/cockpit/:path*']);
+ for(const r of rules.slice(2))assert.deepEqual(r.headers,[{key:'X-Robots-Tag',value:'noindex, nofollow'}]);
  assert.deepEqual(rules[1],{source:'/sw.js',headers:[{key:'Cache-Control',value:'no-cache, no-store, must-revalidate'},{key:'Service-Worker-Allowed',value:'/'}]});
  const re=new RegExp(`^${rules[0]!.source.replace('/((?!d/).*)','/((?!d/).*)')}$`);
  for(const p of ['/','/tarifs','/api/v1/prospects','/veille-entreprises','/dashboard'])assert.ok(re.test(p),p);

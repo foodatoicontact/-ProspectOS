@@ -449,8 +449,15 @@ test('creations pages — noindex only on the 503 answer, never on a 200 page (r
  assert.match(proxySrc,/const unavailable=\(\)=>new NextResponse\(UNAVAILABLE,\{status:503,/,'and that page is only ever answered with 503');
  assert.equal((proxySrc.match(/UNAVAILABLE/g)??[]).length,2,'used once, by the 503 answer only');
  assert.doesNotMatch(proxySrc,/X-Robots-Tag/i,'never a robots header on the way to a 200 page');
- for(const p of ['app/creations-entreprises/[zone]/page.tsx','app/creations-entreprises/page.tsx','src/components/CompanyCreations.tsx','src/components/PublicSeoPage.tsx','app/layout.tsx','next.config.ts'])
+ for(const p of ['app/creations-entreprises/[zone]/page.tsx','app/creations-entreprises/page.tsx','src/components/CompanyCreations.tsx','src/components/PublicSeoPage.tsx','app/layout.tsx'])
   assert.doesNotMatch(rd(p).replace(/\/\/.*$/gm,''),/noindex|index:\s*false|X-Robots-Tag/i,`${p} never marks a creations page noindex`);
+ // Owner decision (12 Dec. 2026, cockpit option 3): next.config.ts may carry X-Robots-Tag, but only for /cockpit and its
+ // sub-pages — checked on the evaluated rules below, so a creations page can still never be made noindex there.
+ const conf=rd('next.config.ts').replace(/\/\/.*$/gm,'');
+ assert.equal((conf.match(/X-Robots-Tag/g)??[]).length,1,'one robots header in next.config.ts');
+ assert.match(conf,/COCKPIT_NOINDEX=\[\{key:'X-Robots-Tag',value:'noindex, nofollow'\}\]/);
+ assert.equal((conf.match(/COCKPIT_NOINDEX/g)??[]).length,3,'declared once, used by the two /cockpit rules only');
+ assert.match(conf,/\{source:'\/cockpit',headers:COCKPIT_NOINDEX\},\{source:'\/cockpit\/:path\*',headers:COCKPIT_NOINDEX\}/);
 });
 
 // Pages « Créations d'entreprises » aux couleurs de la marque (décision du propriétaire, 3 déc. 2026).

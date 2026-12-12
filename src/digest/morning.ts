@@ -38,7 +38,9 @@ export function parisDayStart(now:Date):Date{
 // move: a head-office move's former and new place (migration 079), said with the app's own sentence (one formatter).
 export type DigestSignal={project_name:string;prospect_name:string;signal_type:string;title:string;excerpt:string;source_url:string;published_at:string|null;move?:Move;
  // lead: a move's five elements (src/transfer-origin/lead.ts) — the very lines of the Today card, in the same order.
- signal_id?:string;lead?:LeadLines};
+ signal_id?:string;lead?:LeadLines;
+ // address_flag (A, migration 086): the notice's address is a group's administrative move or a probable domiciliation.
+ address_flag?:'GROUP'|'DOMICILIATION'};
 const TYPE_LABEL:Record<string,string>={hiring_role:'Recrutement',leadership_change:'Changement de dirigeant',funding:'Financement ou capital',acquisition:'Rachat ou cession',
  new_site:'Nouvel établissement',expansion:'Développement',product_launch:'Lancement',partnership:'Partenariat',certification:'Certification',tech_change:'Changement d’outil',
  public_contract_won:'Marché public remporté',headcount_growth:'Croissance des effectifs',incident_cyber:'Incident',event:'Événement'};

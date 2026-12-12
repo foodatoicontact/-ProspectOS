@@ -206,6 +206,16 @@ Canary 6XPOS sur staging : 10 DISMISS sur 10 et une explication fausse (« ni un
   comparaison de texte.
 - La version de configuration fait partie de l'empreinte : un recalcul par une nouvelle version réécrit ses raisons.
 
+**v1.6 (`nba-v1.6-2026-12`, décision du 12 déc. 2026, migration 086, `src/nba/address-flags.ts`)** — projets avec un
+profil de cible seulement. L'adresse de l'annonce officielle porte une marque lue en base (`public.address_flags`) :
+« regroupement administratif de groupe » (le même jour, à la même adresse, d'autres sociétés au début de nom identique,
+formes juridiques et « SCI » retirées) ou « domiciliation probable » (073 : 5 entreprises ou plus en 30 jours).
+- Un transfert de siège marqué qui aurait donné CONTACT ou ENGAGE passe en WATCH (règle `ADMIN_MOVE`) : rubrique « à
+  surveiller », « Préparer le message » conservé, jamais exclu. Sa phrase « pourquoi maintenant » est remplacée par
+  l'explication, sur la carte comme dans le récap (même formateur) ; dans le récap il passe en fin de liste.
+- Une autre annonce marquée (création) garde sa rubrique et sa phrase, avec la ligne d'explication, en fin de rubrique.
+- Toute autre action est conservée ; seule la ligne d'explication s'ajoute.
+
 Restent pour une phase suivante (documentés, non traités) : rôle cible CHR (gérant / franchisé plutôt que CEO) et
 distinction enseigne / établissement local.
 

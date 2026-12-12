@@ -16,7 +16,7 @@ import {plainWords} from '../domain/contact-mask.ts';
 export type TodayRow={id:string;prospect_id:string;recommended_action:'CONTACT'|'ENGAGE'|'WATCH'|'WAIT'|'DISMISS';rule:string;state:string;
  opportunity_score:number;fit_score:number|null;fit_basis:string;intent_score:number;timing_score:number;freshness_score:number;evidence_quality_score:number;
  primary_kind:string|null;primary_signal_type:string|null;primary_evidence_status:string|null;signal_age_days:number|null;
- primary_detail:{signal_id?:string;geo_relevance?:string;place?:string|null;content_id?:string;relevance_reason?:string;suggested_angle?:string}|null;
+ primary_detail:{signal_id?:string;geo_relevance?:string;place?:string|null;content_id?:string;relevance_reason?:string;suggested_angle?:string;address_flag?:string}|null;
  scores?:{fit?:{profile?:{state?:string;coverage?:number;supporting?:string[];missing?:string[];against?:string[];verified_supporting?:string[];declared?:string[];declared_false?:string[];verified_score?:number};lines?:{label:string}[]}}|null;
  target?:{role:string|null;person:{name:string}|null}|null;
  explanation:{why_this_account:Statement[];why_now:Statement[];why_this_action:Statement[];inferred:Statement[];unknown:Statement[]};
@@ -89,7 +89,8 @@ export function undocumentedOf(r:TodayRow):string[]{
  return (p?.missing??[]).filter(m=>!answered.has(m));
 }
 export function primaryActionOf(r:TodayRow):PrimaryAction{
- if(r.recommended_action==='CONTACT')return {kind:'PREPARE_MESSAGE'};
+ // A (owner decision, 12 Dec. 2026): a move to a group's or a domiciliation's address is « à surveiller », its action kept.
+ if(r.recommended_action==='CONTACT'||r.rule==='ADMIN_MOVE')return {kind:'PREPARE_MESSAGE'};
  if(r.recommended_action==='ENGAGE')return {kind:'OPEN_CONVERSATION'};
  if(r.recommended_action!=='WATCH')return {kind:'NONE'};
  // The engine marks the driving signal INFERRED: a person checking it is exactly what the WATCH rules wait for.
@@ -109,7 +110,7 @@ export function cardOf(r:TodayRow):TodayCard{
  const favourable=p?.supporting?.length?[...p.supporting]:(r.scores?.fit?.lines??[]).map(l=>l.label);
  const missing=missingOf(r);
  const signalLine=primary.kind==='VERIFY_SIGNAL'?['Le signal lui-même : sa source n’a pas encore été vérifiée.']:[];
- const section:TodaySection=r.recommended_action==='CONTACT'?'contact':r.recommended_action==='ENGAGE'?'engage':primary.kind==='NONE'?'watch':'verify';
+ const section:TodaySection=r.rule==='ADMIN_MOVE'?'watch':r.recommended_action==='CONTACT'?'contact':r.recommended_action==='ENGAGE'?'engage':primary.kind==='NONE'?'watch':'verify';
  // One sentence, never a list: the criteria themselves are in level 2. A partial FIT is never presented as a full match.
  const whyCompany=!p?(favourable.length?'Correspond à votre cible sur les critères vérifiés.':'Correspondance à votre cible pas encore documentée.')
   :p.state==='SUFFICIENT'?'Correspond à votre cible.'
@@ -125,11 +126,14 @@ export function cardOf(r:TodayRow):TodayCard{
    ['INTENT',r.intent_score],['TIMING',r.timing_score],['Fraîcheur',r.freshness_score],['Qualité de preuve',r.evidence_quality_score],...(place?[['Lieu (données)',place]]:[])].map(([l,v])=>({label:String(l),value:String(v)})),
    statements:[...r.explanation.why_this_account,...r.explanation.why_now,...r.explanation.why_this_action,...r.explanation.inferred,...r.explanation.unknown].map(x=>/\bICP\b/.test(x.text)?{...x,text:plainWords(x.text)}:x)}};
 }
+// A (owner decision, 12 Dec. 2026): an official notice other than a move (a creation) whose address is a probable
+// domiciliation keeps its section, at its end.
+export const flaggedLast=(r:Pick<TodayRow,'primary_detail'|'primary_signal_type'>)=>r.primary_detail?.address_flag&&r.primary_signal_type!=='TRANSFERT_SIEGE'?1:0;
 // Only PENDING recommendations are today's; within a section, the engine's own ranking (opportunity) is kept.
 export function buildTodayModel(rows:TodayRow[]):TodayModel{
  const pending=rows.filter(r=>r.state==='PENDING');
  const sections:Record<TodaySection,TodayCard[]>={contact:[],verify:[],engage:[],watch:[]};
- for(const r of [...pending].sort((a,b)=>b.opportunity_score-a.opportunity_score||a.prospect_id.localeCompare(b.prospect_id))){
+ for(const r of [...pending].sort((a,b)=>flaggedLast(a)-flaggedLast(b)||b.opportunity_score-a.opportunity_score||a.prospect_id.localeCompare(b.prospect_id))){
   if(r.recommended_action==='WAIT'||r.recommended_action==='DISMISS')continue;
   const c=cardOf(r);sections[c.section].push(c);
  }

@@ -9,6 +9,8 @@ import {REGISTRY} from '../../../nba/registry.ts';
 import {placeName} from '../../../ux/place-phrase.ts';
 import {moveSentence} from '../../../transfer-origin/format.ts';
 import {leadLines,type LeadLines} from '../../../transfer-origin/lead.ts';
+import {nafLabel} from '../../../domain/naf-labels.ts';
+import {PROFILE_CRITERIA} from '../../../autoverify/rules.ts';
 import {translate,type TKey} from '../../../i18n/index.ts';
 import type {Statement} from '../../../nba/engine.ts';
 import {statusForSection,type UiStatus} from '../status.ts';
@@ -26,7 +28,10 @@ export type V2Card={
  // favourable / missing items carry how each is known (UI-4): verified with a source, declared by the person (no source),
  // estimated from a source not yet checked, or not documented. `legacy` = a row stored before UI-4 (no such detail).
  level2:{source:{label:string;url:string|null}|null;proof:string|null;freshness:string|null;place:string|null;favourable:string[];missing:string[];
-  favourableItems:{label:string;basis:'verified'|'declared'|'estimated'|'legacy'}[];missingItems:{label:string;basis:'declared_false'|'undocumented'}[]};
+  // text: what the panel says for the item, in the client's words (12 Dec. 2026); label stays the criterion's own (forms
+  // compare it). basis 'note': a plain sentence, never « Vérifié » nor « Non documenté ».
+  favourableItems:{label:string;basis:'verified'|'declared'|'estimated'|'legacy'|'note';text?:string}[];
+  missingItems:{label:string;basis:'declared_false'|'undocumented'|'note';text?:string}[]};
  level3:{scores:{label:string;value:string}[];rule:string;evidence:{label:string;value:string}[];statements:Statement[]};
 };
 // watched: what the "en veille" chip counts (ZF1.1: WATCH with nothing to do + WAIT) — the cards that filter shows.
@@ -89,6 +94,33 @@ export function leadOf(r:TodayRow,locale:Locale):LeadLines|null{
   tradeKey:r.lead?.trade_key??null,eventKey:'TRANSFERT',verifiedAt:r.lead?.verified_at??null});
 }
 
+// Owner decision (12 Dec. 2026, audit of the « Pourquoi cette recommandation ? » panel) — on a lead (an official event of
+// a project with a watch profile), the three criteria are said in the client's words, the observed FACT apart from the
+// HYPOTHESIS: the address and the event are verified facts of the official notice, the activity a verified fact of the
+// register; that this kind of event interests the trade is a frequent pattern, never « Vérifié »; and what stays to verify
+// is always said. Each item keeps its criterion label (forms compare it): only the words shown change.
+export const PANEL_TEXT={
+ zone:(place:string|null)=>`Adresse du siège (annonce officielle) : ${place??'adresse de l’annonce'} — dans votre zone`,
+ event:(label:string)=>`Événement officiel : ${label}`,
+ eventNote:'Ce type d’événement intéresse souvent votre métier',
+ activity:(label:string|null)=>label?`Activité (registre officiel) : ${label} — dans vos cibles`:'Activité (registre officiel) — dans vos cibles',
+ toVerify:'Reste à vérifier : le besoin réel et le bon interlocuteur',
+} as const;
+type FavItem=V2Card['level2']['favourableItems'][number];type MissItem=V2Card['level2']['missingItems'][number];
+const [ZONE,EVENT,ACTIVITY]=PROFILE_CRITERIA.map(c=>c.label);
+function panelItems(r:TodayRow,lead:boolean,fav:FavItem[],miss:MissItem[]):{favourableItems:FavItem[];missingItems:MissItem[]}{
+ if(!lead)return {favourableItems:fav,missingItems:miss};
+ const event=(REGISTRY.find(e=>e.type===r.primary_signal_type)?.label.fr??'événement officiel').toLowerCase();
+ const out:FavItem[]=[];
+ for(const f of fav){
+  if(f.label===ZONE)out.push({...f,text:PANEL_TEXT.zone(r.lead?.place??null)});
+  else if(f.label===EVENT){out.push({...f,text:PANEL_TEXT.event(event)});out.push({label:EVENT,basis:'note',text:PANEL_TEXT.eventNote})}
+  else if(f.label===ACTIVITY)out.push({...f,text:PANEL_TEXT.activity(nafLabel(r.lead?.naf??null))});
+  else out.push(f);
+ }
+ return {favourableItems:out,missingItems:[{label:'to_verify',basis:'note',text:PANEL_TEXT.toVerify},...miss]};
+}
+
 // The short line under the explanation: what is missing, in one sentence, never a list (the list is level 2).
 function noteOf(c:TodayCard,locale:Locale):string|null{
  if(c.primary.kind==='VERIFY_SIGNAL')return c.missingSummary;
@@ -111,8 +143,9 @@ export function v2CardOf(c:TodayCard,r:TodayRow,locale:Locale):V2Card{
   signal:signalOf(r,locale),lead:identify?null:leadOf(r,locale),explanation:identify?IDENTIFY_TEXT[locale].body:c.whyCompany,note:identify?null:noteOf(c,locale),action,
   level2:{source:src||c.proof?{label:sourceLabel(src)??(locale==='fr'?'source non liée':'no linked source'),url:safeUrl(src)}:null,proof:c.proof?.text??null,
    freshness:c.details.timing,place:c.details.place,favourable:c.details.favourable,missing:c.details.missing,
-   favourableItems:c.details.favourable.map(label=>({label,basis:c.details.declared.includes(label)?'declared':c.details.verified===null?'legacy':c.details.verified.includes(label)?'verified':'estimated'})),
-   missingItems:c.details.missing.map(label=>({label,basis:c.details.declaredFalse.includes(label)?'declared_false':'undocumented'}))},
+   ...panelItems(r,!identify&&!!leadOf(r,locale),
+    c.details.favourable.map(label=>({label,basis:c.details.declared.includes(label)?'declared':c.details.verified===null?'legacy':c.details.verified.includes(label)?'verified':'estimated'})),
+    c.details.missing.map(label=>({label,basis:c.details.declaredFalse.includes(label)?'declared_false':'undocumented'})))},
   level3:{scores:c.advanced.scores,rule:c.advanced.rule,
    // UI-4: the raw USER_DECLARED status, for audit (what the person declared, without a source).
    evidence:[['Signal',r.primary_evidence_status??'—'],['FIT',profile?.state??'—'],['Base FIT',r.fit_basis||'—'],

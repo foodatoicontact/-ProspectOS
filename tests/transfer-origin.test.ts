@@ -168,12 +168,15 @@ test('guard (owner, 12 Dec. 2026) — the FIVE elements, on the card AND in the 
  const evidence=[
   {prospect_id:'p1',excerpt:'Registre national des entreprises — SIREN 123456789 — activité principale (code NAF) : 56.10A — cible : restaurants et bars.',source_url:'https://annuaire-entreprises.data.gouv.fr/entreprise/123456789',created_at:'2026-12-07T20:19:58Z'},
   {prospect_id:'p1',excerpt:'modification survenue sur l’adresse du siège',source_url:url,created_at:'2026-12-07T20:19:58Z'},
+  // Owner decision (12 Dec. 2026, audit of the panel): the zone proof of the same notice gives the address the panel says.
+  {prospect_id:'p1',excerpt:'Annonce officielle BODACC du 01/12/2026 — nouvelle adresse du siège : 77700 SERRIS — dans la zone enregistrée du projet.',source_url:url,created_at:'2026-12-07T20:19:58Z'},
  ];
  const tables:Record<string,unknown[]>={evidence,watch_profiles:[{project_id:'pr1',trade_key:'securite-incendie'}],signals:[{id:'s1',prospect_id:'p1',project_id:'pr1'}]};
  const q=(t:string)=>{const b:any={select:()=>b,in:()=>b,eq:()=>b,then:(ok:(v:unknown)=>void)=>ok({data:tables[t],error:null})};return b};
  const db={from:q};
  const facts=await readLeadFacts(db,[{key:'r1',prospect_id:'p1',project_id:'pr1',notice_id:'B202612010001'}]);
- assert.deepEqual(facts.r1,{naf:'56.10A',trade_key:'securite-incendie',verified_at:'2026-12-07T20:19:58Z'});
+ // Owner decision (12 Dec. 2026): the facts also carry the address of the notice's zone proof (« place »).
+ assert.deepEqual(facts.r1,{naf:'56.10A',trade_key:'securite-incendie',verified_at:'2026-12-07T20:19:58Z',place:'Serris'});
  // The card.
  const base=CANARY_ROWS.find(r=>r.primary_kind==='signal')!;
  const row={...base,primary_signal_type:'TRANSFERT_SIEGE',signal_age_days:8,prospects:{name:'EXEMPLE SAS',siren:'123456789'},transfer:move,lead:facts.r1,
@@ -181,7 +184,8 @@ test('guard (owner, 12 Dec. 2026) — the FIVE elements, on the card AND in the 
  const card=v2CardOf(cardOf(row),row,'fr');
  const expected={name:'EXEMPLE SAS',event:'Transfert de siège',activity:'Restauration traditionnelle',
   move:'A transféré son siège de Drancy (93) à Serris (77) · il y a 8 jours',
-  whyNow:'Elle vient de déménager : ses nouveaux locaux doivent être équipés et vérifiés (extincteurs, alarme, registre de sécurité).',
+  // Owner decision (12 Dec. 2026): table v3 — a transfer never asserts a move; the need said as frequent.
+  whyNow:'Elle a transféré son siège : quand une entreprise change de locaux, elle a souvent besoin de les équiper et de les faire vérifier (extincteurs, alarme, registre de sécurité).',
   verified:'Vérifiée dans les registres officiels le 7 décembre 2026'};
  assert.deepEqual(card.lead,expected);
  // The email: same facts, read for the recap's signal, through the same formatter.

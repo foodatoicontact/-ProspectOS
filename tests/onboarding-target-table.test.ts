@@ -14,7 +14,8 @@ import {communesWithin,foldCommune} from '../src/onboarding/zone.ts';
 const order=(k:string)=>tradeByKey(k)!.events.map(e=>e.key);
 test('table v1: the version and the event order of every trade, as frozen',()=>{
  // Owner decision (7 Dec. 2026): table v2 — two reclassifications (TABLE_RECLASS), the trades unchanged.
- assert.equal(TABLE_VERSION,'v2-2026-12-07');
+ // Owner decision (12 Dec. 2026): table v3 — the sentences « pourquoi maintenant » only.
+ assert.equal(TABLE_VERSION,'v3-2026-12-12');
  assert.deepEqual(Object.fromEntries(TABLE.map(t=>[t.key,t.events.map(e=>e.key)])),{
   'securite-incendie':['TRANSFERT','ETABLISSEMENT','REPRISE','CREATION','FUSION'],
   'agence-web-seo':['REPRISE','CREATION','TRANSFERT','ETABLISSEMENT','FUSION'],
@@ -32,8 +33,9 @@ test('table v1: the version and the event order of every trade, as frozen',()=>{
  for(const t of TABLE){assert.equal(new Set(t.events.map(e=>e.key)).size,t.events.length);for(const e of t.events)assert.ok(EVENT_KEYS.includes(e.key)&&e.why.length>20)}
 });
 test('table v1: the phrases given by the owner, word for word',()=>{
- assert.equal(tradeByKey('immobilier-entreprise')!.events[1]!.why,'Elle quitte son ancien local : un local se libère, et elle a peut-être besoin d’en trouver un autre.');
- assert.equal(tradeByKey('gestion-patrimoine')!.events[0]!.why,'Le dirigeant vient de vendre son fonds : il a un capital à placer et une société à transformer.');
+ // Owner decision (12 Dec. 2026): table v3 wording — the fact, then the need as frequent, never as certain.
+ assert.equal(tradeByKey('immobilier-entreprise')!.events[1]!.why,'Elle a transféré son siège : quand une entreprise change de locaux, l’ancien local se libère souvent.');
+ assert.equal(tradeByKey('gestion-patrimoine')!.events[0]!.why,'La société a vendu son fonds : son dirigeant a souvent un capital à placer et une société à transformer.');
 });
 test('table v1: targets by default, and those offered under « Modifier »',()=>{
  const keys=(k:string)=>defaultTargets(tradeByKey(k)!).map(x=>x.key);
@@ -110,7 +112,7 @@ test('C1-bis: a trade that is not recognised gives no proposal (Protec Minéral:
 import {TABLE_RECLASS,TABLE_HISTORY} from '../src/onboarding/target-table.ts';
 import {activityTarget,categoryOf,type ProfileTarget} from '../src/autoverify/rules.ts';
 test('table v2: the two reclassifications, exactly, and the history',()=>{
- assert.deepEqual(TABLE_HISTORY.map(h=>h.version),['v1-2026-12-06','v2-2026-12-07']);
+ assert.deepEqual(TABLE_HISTORY.map(h=>h.version),['v1-2026-12-06','v2-2026-12-07','v3-2026-12-12']);
  assert.deepEqual([...TABLE_RECLASS.shop.naf],['10.71C','10.71D']);assert.deepEqual([...TABLE_RECLASS.shop.targets],['boulangeries','commerces']);
  assert.deepEqual([...TABLE_RECLASS.secondary.naf],['47.91A','47.91B']);assert.deepEqual([...TABLE_RECLASS.secondary.targets],['tertiaire']);
  assert.equal(TABLE_RECLASS.secondary.label,'bureaux / entrepôt (vente à distance)');
@@ -194,4 +196,28 @@ test('guard: for every trade, distance selling is never a priority count; bakeri
  }
  assert.deepEqual(previewNaf(tradeByKey('securite-incendie')!,['industrie'],'all').some(p=>'10.71C'.startsWith(p)),false);
  assert.equal(NO_CODE,'none');
+});
+
+// Owner decision (12 Dec. 2026, audit of the « Pourquoi cette recommandation ? » panel) — table v3:
+//  - every sentence says the need as frequent (« souvent »), never as certain (« doit », « doivent », « il faut », « il lui faut »);
+//  - a head-office transfer never asserts a move: no « déménag… », no « s’installe », and premises (« locaux », « local »)
+//    are only named under the condition « quand une entreprise change de locaux ».
+test('table v3 — needs said as frequent, never certain; a transfer never asserts a move',()=>{
+ const CERTAIN=/\b(doit|doivent|il faut|il lui faut)\b/i;
+ for(const t of TABLE)for(const e of t.events){
+  assert.match(e.why,/\bsouvent\b/,`${t.key} ${e.key}: « souvent » missing`);
+  assert.doesNotMatch(e.why,CERTAIN,`${t.key} ${e.key}: need said as certain`);
+ }
+ const transfers=TABLE.flatMap(t=>t.events.filter(e=>e.key==='TRANSFERT').map(e=>({trade:t.key,why:e.why})));
+ assert.ok(transfers.length>=7);
+ for(const {trade,why} of transfers){
+  assert.match(why,/^Elle a transféré son siège : /,trade);
+  assert.doesNotMatch(why,/déménag|s’install|s'install|nouveaux locaux|quitte son/i,`${trade}: a transfer asserts a move`);
+  if(/\blocaux?\b/.test(why))assert.match(why,/quand une entreprise change de locaux/,`${trade}: premises named without the condition`);
+ }
+ // The five trades the owner named say the change of premises as a condition.
+ for(const k of ['securite-incendie','nettoyage','courtage-assurance','btp-second-oeuvre','recrutement-interim'])
+  assert.match(transfers.find(x=>x.trade===k)!.why,/quand une entreprise change de locaux/,k);
+ assert.equal(tradeByKey('securite-incendie')!.events.find(e=>e.key==='TRANSFERT')!.why,
+  'Elle a transféré son siège : quand une entreprise change de locaux, elle a souvent besoin de les équiper et de les faire vérifier (extincteurs, alarme, registre de sécurité).');
 });

@@ -1,0 +1,216 @@
+// BOAMP public tenders watch (migration 081; owner decisions of 7 and 12 Dec. 2026). Guards:
+//  - table v1: insurance brokerage only by its CPV code or « contrat(s) / prestation(s) d'assurance » — never the word
+//    « assurance » alone (« assurance qualité »); building works lot by lot, a supply lot never in the building;
+//  - trades of the building pre-selected from the activity code (and the site), « Entreprise générale » only for 41.20A/B;
+//  - the place of performance read only where the notice declares it — never the buyer's address, never a town name alone;
+//  - no contact of a buyer ever leaves the parser; the DILA's mention and the official link on every notice;
+//  - collection: fixed host, twice a day at most, the daily quota read on every answer, a clean stop below the floor.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {matchNotice,BOAMP_TABLE_VERSION,isCivil} from '../src/tenders/table.ts';
+import {NAF_CORPS,preselectCorps} from '../src/tenders/corps-naf.ts';
+import {placeOf,postalDepartment,NUTS3} from '../src/tenders/place.ts';
+import {readDonnees,toNotice,pubDepartment,decode} from '../src/tenders/parse.ts';
+import {collectBoamp,backfillSlice,pageUrl,QUOTA_FLOOR,COLLECT_GAP_HOURS} from '../src/tenders/collect.ts';
+import {present,placeLabel,sourceLine,handleBoampWatch} from '../src/tenders/watch-api.ts';
+import {dilaReminderDue,DILA_FORUM_URL} from '../src/cockpit/dila-reminder.ts';
+
+const read=(p:string)=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
+const notice=(title:string,o:Partial<Parameters<typeof matchNotice>[0]>={})=>matchNotice({title,cpv:null,lots:[],types:[],...o});
+
+test('table v1 — courtage: the CPV code or « contrat(s) / prestation(s) d’assurance », never « assurance » alone', ()=>{
+ // Owner decision (12 Dec. 2026).
+ assert.deepEqual(notice('Mission d’assurance qualité du système d’information',{types:['SERVICES']}).trades,[]);
+ assert.deepEqual(notice('Assurance qualité des laboratoires').trades,[]);
+ assert.deepEqual(notice('Assurance',{types:['SERVICES']}).trades,[]);
+ assert.deepEqual(notice('Passation des contrats d’assurance de la commune',{types:['SERVICES']}).trades,['courtage-assurance']);
+ assert.deepEqual(notice('Prestations d\'assurance dommages aux biens',{types:['SERVICES']}).trades,['courtage-assurance']);
+ assert.deepEqual(notice('Lot 2 – flotte automobile',{cpv:'66514110',types:['SERVICES']}).trades,['courtage-assurance']);
+ assert.equal(BOAMP_TABLE_VERSION,'boamp-v1.2-2026-12-12');
+});
+
+test('table v1 — building lot by lot; a supply lot never belongs to the building; generic code + vague title → no trade', ()=>{
+ const m=notice('Réhabilitation du groupe scolaire',{cpv:'45000000',types:['TRAVAUX'],lots:[
+  {num:'1',title:'Gros œuvre – maçonnerie',cpv:'45262500'},{num:'2',title:'Plâtrerie – faux plafonds',cpv:'45000000'},
+  {num:'3',title:'Fourniture de peinture',cpv:'44810000'},{num:'4',title:'Lot divers',cpv:'45000000'}]});
+ assert.deepEqual(m.lots.map(l=>[l.num,l.corps]),[['1',['gros-oeuvre']],['2',['platrerie']]]);
+ assert.deepEqual(m.trades,['btp-second-oeuvre']);
+ // Without a code, a supply of paint is never « peinture ».
+ assert.deepEqual(notice('Fourniture de peinture routière',{types:['FOURNITURES']}).trades,[]);
+ assert.deepEqual(notice('Travaux de peinture des écoles',{types:['TRAVAUX']}).corps,['peinture']);
+ // Owner decision (12 Dec. 2026, v1.2): a works notice naming several trades and no lots → those trades, each one.
+ assert.deepEqual(notice('Construction d’une salle : maçonnerie, charpente, électricité',{cpv:'45210000',types:['TRAVAUX']}).corps,['charpente-couverture','electricite','gros-oeuvre']);
+ assert.deepEqual(notice('Maintenance des installations de sécurité incendie (SSI)',{cpv:'50413200'}).trades,['securite-incendie']);
+ assert.deepEqual(notice('Nettoyage des locaux administratifs',{cpv:'90911200'}).trades,['nettoyage']);
+});
+
+test('table v1.1 — from the first real collection: guarding is not fire safety, civil engineering is not « Entreprise générale »', ()=>{
+ // Owner-reported correction (12 Dec. 2026): an SSIAP lot of a guarding contract (CPV 79.71) is guarding.
+ assert.deepEqual(notice('Prestations de services de sécurité des évènements',{cpv:'79714000',types:['SERVICES'],lots:[
+  {num:'3',title:'Agents des services de sécurité incendie (SSIAP)',cpv:'79714000'},{num:'4',title:'Gardiennage',cpv:'79714000'}]}).trades,[]);
+ assert.deepEqual(notice('Maintenance des installations de sécurité incendie',{cpv:'50413200',types:['SERVICES']}).trades,['securite-incendie']);
+ // A sewer network, a road, a site preparation: civil engineering, never a default « Entreprise générale ».
+ for(const cpv of ['45232410','45233140','45111000'])assert.deepEqual(notice('Travaux sur le réseau',{cpv,types:['TRAVAUX']}).corps,[],cpv);
+ assert.deepEqual(notice('Construction d’un gymnase',{cpv:'45212200',types:['TRAVAUX']}).corps,['entreprise-generale']);
+ assert.deepEqual(matchNotice({title:'ZAC',cpv:'45200000',types:['TRAVAUX'],lots:[{num:'1',title:'VRD',cpv:'45223220'},{num:'2',title:'Éclairage public',cpv:'45421140'}]}).lots.map(l=>l.corps),
+  [['terrassement'],['electricite']]);
+ assert.equal(decode('Centre hospitalier d&#039;Argenteuil &amp; Cie'),'Centre hospitalier d\'Argenteuil & Cie');
+});
+
+test('table v1.2 — guard (owner, 12 Dec. 2026): « Entreprise générale » is the building only; public works match no trade', ()=>{
+ // The real notices of the first collection (titles and purchase codes as published).
+ const civil:[string,string][]=[
+  ['Transformation d\'un terrain de football naturel en gazon synthétique','45212200'],
+  ['Rénovation du terrain de football synthétique de Wingersheim les Quatre Bans','45212221'],
+  ['Travaux de rénovation du terrain de football en gazon naturel au Parc de la Saussaie à Chevigny-Saint-Sauveur.','45210000'],
+  ['Travaux d\'agrandissement du cimetière communal','45215400'],
+  ['TRAVAUX DE POSE DE CAVEAUX ET CAVURNES AU CIMETIÈRE DES MAURETTES A ISTRES','45215400'],
+  ['Travaux de reconstruction du barrage du lac de Saint Point (25)','45000000'],
+  ['Reconstruction du mur de soutènement RD 6 PLERIN La Côte aux ROUX','45000000'],
+  ['REHABILITATION DU PLATEAU SPORTIF DE MANGAJOU PHASE 2','45212290'],
+  ['Réfection de la voirie et assainissement pluvial RD 241 Av Jean Cailleau','45454100'],
+  ['Aménagement du carrefour et des abords de la mairie de VILLEMAUR SUR VANNE-.',''],
+ ];
+ for(const [title,cpv] of civil){const m=notice(title,{cpv:cpv||undefined,types:['TRAVAUX']});
+  assert.deepEqual([m.trades,m.corps],[[],[]],title)}
+ // Lot by lot too: a cemetery's lots are not building trades.
+ assert.deepEqual(matchNotice({title:'Travaux de construction du 5ème Cimetière',cpv:'45210000',types:['TRAVAUX'],
+  lots:[{num:'1',title:'Gros œuvre',cpv:'45262500'},{num:'2',title:'Électricité',cpv:'45310000'}]}).trades,[]);
+ // The building stays: a building code, or a title naming a building when the code is absent or general.
+ for(const [title,cpv] of [['Travaux de reconstruction du collège Charles Bignon à Oisemont','45210000'],
+  ['Travaux de réhabilitation énergétique École Pasteur - Marie Curie','45262690'],
+  ['RECONSTRUCTION DU BÂTIMENT MODULAIRE F DE L’UNIVERSITÉ DE MAYOTTE','45210000'],
+  ['Construction de 12 logements sociaux','45000000'],['Extension de la mairie','']] as [string,string][])
+  assert.deepEqual(notice(title,{cpv:cpv||undefined,types:['TRAVAUX']}).corps,['entreprise-generale'],title);
+ // A gymnasium or a dojo filed under a sports code is a building; a precise code of something else never is.
+ assert.deepEqual(notice('Construction d’un gymnase',{cpv:'45212200',types:['TRAVAUX']}).corps,['entreprise-generale']);
+ assert.deepEqual(notice('Remplacement de deux ascenseurs au lycée',{cpv:'45313100',types:['TRAVAUX']}).corps,[]);
+ // A hospital extension divided into lots keeps its building lots, whatever its site code.
+ assert.deepEqual(matchNotice({title:'Extension et réhabilitation de l\'accueil des urgences',cpv:'45113000',types:['TRAVAUX'],
+  lots:[{num:'1',title:'Gros œuvre',cpv:'45262500'},{num:'2',title:'Plâtrerie',cpv:'45410000'}]}).corps,['gros-oeuvre','platrerie']);
+ assert.equal(isCivil('45000000','Construction de vestiaires au stade municipal'),false);
+});
+
+test('trades of the building — the owner’s examples; « Entreprise générale » only for 41.20A/B; nothing deduced → nothing ticked', ()=>{
+ // Owner decision (12 Dec. 2026): deterministic correspondence, presented before being frozen.
+ const ex:[string,string[]][]=[['43.31Z',['platrerie']],['43.32A',['menuiserie']],['43.21A',['electricite']],['43.22A',['cvc-plomberie']],
+  ['43.34Z',['peinture']],['43.33Z',['carrelage','sols']],['43.91A',['charpente-couverture']],['43.91B',['charpente-couverture']],
+  ['41.20A',['entreprise-generale']],['41.20B',['entreprise-generale']]];
+ for(const [naf,corps] of ex)assert.deepEqual([...NAF_CORPS[naf]!].sort(),corps.sort(),naf);
+ for(const naf of Object.keys(NAF_CORPS).filter(k=>!k.startsWith('41.20')))assert.equal(NAF_CORPS[naf]!.includes('entreprise-generale'),false,naf);
+ for(const naf of ['43.13Z','43.29B','43.39Z','43.99D','43.99E','41.10A',null])assert.deepEqual(preselectCorps(naf,''),{preselected:[],from:null},String(naf));
+ // The site adds a trade it names at least twice — never « Entreprise générale ».
+ const site='Plaquiste et peintre. Peinture intérieure, peinture extérieure. Tous corps d’état, tous corps d’état, entreprise générale.';
+ const p=preselectCorps('43.31Z',site);
+ assert.deepEqual(p.preselected,['platrerie','peinture']);assert.equal(p.from,'code+site');
+ assert.equal(preselectCorps(null,site).preselected.includes('entreprise-generale'),false);
+});
+
+test('place — read only where the notice declares it: postal code, NUTS 3, (NN), exact names; never a town alone', ()=>{
+ assert.equal(Object.keys(NUTS3).length,101);
+ assert.equal(postalDepartment('77700'),'77');assert.equal(postalDepartment('97139'),'971');assert.equal(postalDepartment('20000'),'2A');assert.equal(postalDepartment('20200'),'2B');
+ assert.deepEqual(placeOf(['FRE22 - Oise, 60000 BEAUVAIS']),{departments:['60'],source:'code_postal'});
+ assert.deepEqual(placeOf(['FRG04 - Sarthe']),{departments:['72'],source:'nuts'});
+ assert.deepEqual(placeOf(['(40) Landes']),{departments:['40'],source:'departement'});
+ assert.deepEqual(placeOf(['Département de l’Aveyron']),{departments:['12'],source:'departement'});
+ assert.deepEqual(placeOf(['CORSE']),{departments:['2A','2B'],source:'region'});
+ // A region is kept only when nothing more precise is declared.
+ assert.deepEqual(placeOf(['FR1 - ILE-DE-FRANCE, port de Bonneuil-sur-Marne 94380']),{departments:['94'],source:'code_postal'});
+ for(const town of ['Laval','LE MANS','SARREGUEMINES','Plusieurs lieux','Commune de Roubion'])assert.deepEqual(placeOf([town]),{departments:[],source:null},town);
+ assert.deepEqual(placeOf(['Montant estimé : 15000 euros']),{departments:[],source:null});
+ assert.equal(pubDepartment('6'),'06');assert.equal(pubDepartment('20A'),'2A');assert.equal(pubDepartment('99'),null);
+});
+
+// Synthetic notices in the three layouts — each with a buyer's contact person, phone and e-mail in places a careless
+// reader would take: none of them may leave the parser, and the buyer's address is never the place of performance.
+const CONTACT={nom:'Jeanne Exemple',tel:'01 23 45 67 89',mel:'jeanne.exemple@mairie.example'};
+const FNS={FNSimple:{organisme:{nomOfficiel:'Ville d’Exemple',cp:'93700',ville:'Drancy'},initial:{communication:{nomContact:CONTACT.nom,telContact:CONTACT.tel,mailContact:CONTACT.mel},
+ natureMarche:{intitule:'Réhabilitation de l’école',codeCPV:{objetPrincipal:{classPrincipale:'45000000'}},lieuExecution:'(77) Seine-et-Marne'},
+ lots:{lot:[{numLot:'1',intitule:'Plâtrerie',codeCPV:{objetPrincipal:{classPrincipale:'45410000'}}},{numLot:'2',intitule:'Électricité',codeCPV:{objetPrincipal:{classPrincipale:'45310000'}}}]}}}};
+const EFORMS={EFORMS:{ContractNotice:{'ext:UBLExtensions':{x:{'efac:Organizations':{'efac:Organization':[{'efac:Company':{'cac:PostalAddress':{'cbc:PostalZone':'93700','cbc:CountrySubentityCode':{'#text':'FR106'}},
+ 'cac:Contact':{'cbc:Name':CONTACT.nom,'cbc:Telephone':CONTACT.tel,'cbc:ElectronicMail':CONTACT.mel}}}]}}},
+ 'cac:ProcurementProject':{'cbc:Name':[{'@languageID':'FRA','#text':'Nettoyage des locaux de la mairie'}],'cac:MainCommodityClassification':{'cbc:ItemClassificationCode':{'#text':'90911200'}}},
+ 'cac:ProcurementProjectLot':[{'cbc:ID':{'#text':'LOT-0001'},'cac:ProcurementProject':{'cbc:Name':{'#text':'Nettoyage'},'cac:MainCommodityClassification':{'cbc:ItemClassificationCode':{'#text':'90911200'}}}}]}}};
+const MAPA={MAPA:{organisme:{correspondantPRM:{nom:CONTACT.nom},adr:{cp:'93700',ville:'DRANCY'},coord:{tel:CONTACT.tel,mel:CONTACT.mel}},
+ initial:{description:{objet:'Travaux de peinture de la salle des fêtes'},natureMarche:{travaux:''}}}};
+const record=(donnees:unknown,o:Record<string,unknown>={})=>({idweb:'26-123456',nature:'APPEL_OFFRE',famille:'FNS',dateparution:'2026-12-11',
+ datelimitereponse:'2027-01-15T12:00:00+00:00',nomacheteur:'Ville d’Exemple',type_marche:['TRAVAUX'],code_departement:['77','93'],objet:'x',
+ donnees:JSON.stringify(donnees),url_avis:'https://www.boamp.fr/pages/avis/?q=idweb:26-123456',...o});
+const NOW=new Date('2026-12-12T10:00:00Z');
+
+test('parser — no contact of a buyer ever leaves it; the buyer’s address is never the place of performance', ()=>{
+ const f=toNotice(record(FNS),NOW)!;
+ assert.deepEqual(f.departments,['77']);assert.deepEqual(f.corps,['electricite','platrerie']);assert.equal(f.lots.length,2);
+ const e=toNotice(record(EFORMS,{famille:'JOUE',type_marche:['SERVICES']}),NOW)!;
+ assert.deepEqual(e.trades,['nettoyage']);assert.deepEqual(e.departments,[],'the organisation’s address (93) is not where the work is done');
+ assert.equal(e.placeSource,null);
+ const m=toNotice(record(MAPA,{famille:'MAPA'}),NOW)!;
+ assert.deepEqual(m.corps,['peinture']);assert.deepEqual(m.departments,[]);
+ for(const n of [f,e,m]){
+  const s=JSON.stringify(n);
+  for(const v of Object.values(CONTACT))assert.equal(s.includes(v),false,v);
+  assert.doesNotMatch(s,/@|\+33|\b0[1-9](?:[ .]?\d{2}){4}\b/);
+  assert.deepEqual(Object.keys(n).sort(),['buyerOrg','contractTypes','corps','deadline','departments','family','idweb','lots','placeSource','pubDepartments','publishedOn','sourceUrl','tableVersion','title','trades'].sort());
+ }
+ // Not an open call for tenders, a closed deadline, a foreign link, or no trade → nothing kept.
+ assert.equal(toNotice(record(FNS,{nature:'ATTRIBUTION'}),NOW),null);
+ assert.equal(toNotice(record(FNS,{datelimitereponse:'2026-12-01T12:00:00Z'}),NOW),null);
+ assert.equal(toNotice(record(FNS,{url_avis:'https://evil.example/?q=idweb:26-123456'}),NOW),null);
+ assert.equal(toNotice(record({MAPA:{initial:{description:{objet:'Achat de livres'}}}},{famille:'MAPA',type_marche:['FOURNITURES']}),NOW),null);
+ assert.equal(readDonnees('not json'),null);
+});
+
+test('screen — « Source : BOAMP – DILA, avis publié le … », the official link, the lots of the chosen trades only', ()=>{
+ assert.equal(sourceLine('2026-12-11'),'Source : BOAMP – DILA, avis publié le 11/12/2026');
+ assert.equal(placeLabel([]),'Publié dans votre département, lieu d’exécution non précisé');assert.equal(placeLabel(['77']),'Seine-et-Marne (77)');
+ const p=present({idweb:'26-1',title:'École',buyer_org:'Commune',published_on:'2026-12-11',deadline:'2027-01-15T12:00:00Z',departments:['77'],place_known:true,
+  contract_types:['TRAVAUX'],corps:['platrerie','electricite'],lots:[{num:'1',title:'Plâtrerie',corps:['platrerie']},{num:'2',title:'Électricité',corps:['electricite']}],
+  source_url:'https://www.boamp.fr/pages/avis/?q=idweb:26-1',rectified:false},['platrerie']);
+ assert.deepEqual(p.lots.map(l=>l.num),['1']);assert.equal(p.url,'https://www.boamp.fr/pages/avis/?q=idweb:26-1');
+ const ui=read('src/ui/v2/today/TendersBlock.tsx');
+ assert.match(ui,/Voir l’avis officiel/);assert.match(ui,/t\.source_line/);assert.match(ui,/rel="noopener noreferrer"/);
+ assert.doesNotMatch(ui,/phone|mail|téléphone|contact/i);
+ assert.match(read('src/ui/v2/onboarding/WatchSetup.tsx'),/Cochez vos corps d’état/);
+});
+
+test('API — members only (the database decides), read-only', async ()=>{
+ const json=(d:unknown,s=200)=>new Response(JSON.stringify(d),{status:s});
+ const db={rpc:async()=>({data:null,error:{code:'42501',message:'Project access required'}})} as never;
+ const r=await handleBoampWatch(new Request('http://x/api/v1/projects/00000000-0000-4000-8000-000000000001/boamp'),['projects','00000000-0000-4000-8000-000000000001','boamp'],db,json);
+ assert.equal(r!.status,404);
+ const post=await handleBoampWatch(new Request('http://x',{method:'POST'}),['projects','00000000-0000-4000-8000-000000000001','boamp'],db,json);
+ assert.equal(post!.status,404);
+ assert.equal(await handleBoampWatch(new Request('http://x'),['projects','x','other'],db,json),null);
+});
+
+const page=(rows:unknown[],remaining='5000')=>new Response(JSON.stringify({results:rows}),{headers:{'x-ratelimit-remaining':remaining}});
+test('collection — fixed host, at most twice a day, a clean stop when the daily quota runs low', async ()=>{
+ assert.match(pageUrl('x','y',0),/^https:\/\/boamp-datadila\.opendatasoft\.com\/api\/explore\/v2\.1\/catalog\/datasets\/boamp\/records\?/);
+ const saved:unknown[]=[];const db={rpc:async(fn:string,a:{p?:unknown[]})=>{if(fn==='save_boamp_notices')saved.push(...a.p!);return {data:{saved:1,purged:0,cancelled:0,rectified:0},error:null}}};
+ const urls:string[]=[];
+ const r=await collectBoamp(db,{now:NOW,oldestKept:'2026-11-01',fetch:(async(u:string,init:RequestInit)=>{urls.push(u);assert.equal(init.redirect,'error');return page(u.includes('APPEL_OFFRE')?[record(FNS)]:[])}) as never});
+ assert.equal(r.kept,1);assert.equal(saved.length,1);assert.equal(r.stopped,undefined);
+ assert.ok(urls.every(u=>u.startsWith('https://boamp-datadila.opendatasoft.com/')));
+ // Twice a day at most.
+ const skip=await collectBoamp(db,{now:NOW,lastCollectedAt:new Date(NOW.getTime()-(COLLECT_GAP_HOURS-1)*3600_000),fetch:(async()=>{throw Error('no call')}) as never});
+ assert.equal(skip.skipped,'RECENT');
+ // Quota below the floor → stop after the answer that said so, nothing more asked.
+ let calls=0;
+ const q=await collectBoamp(db,{now:NOW,fetch:(async()=>{calls++;return page(Array.from({length:50},()=>record(FNS)),String(QUOTA_FLOOR-1))}) as never});
+ assert.equal(q.stopped,'QUOTA');assert.equal(calls,1);
+ const busy=await collectBoamp(db,{now:NOW,fetch:(async()=>new Response('',{status:429})) as never});
+ assert.equal(busy.stopped,'QUOTA');
+ // Backfill: a few older days per run, back to the horizon, then nothing.
+ assert.deepEqual(backfillSlice(null,NOW),{from:'2026-12-07',before:'2026-12-10'});
+ assert.equal(backfillSlice('2026-11-01',NOW),null);
+});
+
+test('jobs and reminder — two daily runs, and the monthly DILA reminder in the cockpit with its link', ()=>{
+ const crons=JSON.parse(read('vercel.json')).crons.filter((c:{path:string})=>c.path.startsWith('/api/cron/boamp'));
+ assert.equal(crons.length,2);
+ assert.equal(dilaReminderDue(new Date('2026-12-03T10:00:00Z')),true);assert.equal(dilaReminderDue(new Date('2026-12-12T10:00:00Z')),false);
+ assert.equal(DILA_FORUM_URL,'https://www.data.gouv.fr/fr/datasets/boamp/#/discussions');
+ assert.match(read('src/ui/v2/cockpit/DilaReminder.tsx'),/Vérifier les demandes de mise à jour de la DILA/);
+ assert.match(read('src/ui/v2/cockpit/CockpitApp.tsx'),/<DilaReminder\/>/);
+});

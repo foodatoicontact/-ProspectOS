@@ -117,9 +117,12 @@ test('route and schedule: GET only, only the Authorization header is read; daily
  // the pages read nothing else.
  // Owner decision (2026-12-07, migration 076): the nightly automatic verification of official notices (/api/cron/auto-verify),
  // after the monitoring and before the morning recap — the database checks every condition; nothing is ever sent.
+ // Owner decision (2026-12-12, migration 081): the BOAMP public tenders, collected twice a day at most (/api/cron/boamp/1 and /2, 9:19
+ // and 17:19 UTC, one run a day per job, after the DILA's two daily publications; collect.ts also refuses a run less than 5 hours after the previous one).
+ assert.deepEqual(vercel.crons.filter((c:any)=>c.path.startsWith('/api/cron/boamp')),[{path:'/api/cron/boamp/1',schedule:'19 9 * * *'},{path:'/api/cron/boamp/2',schedule:'19 17 * * *'}]);
  // Owner decision (2026-12-12, migration 079, B): the nightly read of the former head office of moves
  // (/api/cron/transfer-origins) — public data only, one BODACC request per SIREN, stored once; nothing is ever sent.
- assert.deepEqual(vercel.crons.map((c:any)=>c.path).sort(),['/api/cron/auto-verify','/api/cron/bodacc-quality','/api/cron/cockpit','/api/cron/collect','/api/cron/creations/1','/api/cron/creations/2','/api/cron/dedicated-statements','/api/cron/enrich/1','/api/cron/enrich/2','/api/cron/enrich/3','/api/cron/morning-digest','/api/cron/partner-statements','/api/cron/retention','/api/cron/sales-backfill/1','/api/cron/sales-backfill/2','/api/cron/signals','/api/cron/transfer-origins']);
+ assert.deepEqual(vercel.crons.map((c:any)=>c.path).sort(),['/api/cron/auto-verify','/api/cron/boamp/1','/api/cron/boamp/2','/api/cron/bodacc-quality','/api/cron/cockpit','/api/cron/collect','/api/cron/creations/1','/api/cron/creations/2','/api/cron/dedicated-statements','/api/cron/enrich/1','/api/cron/enrich/2','/api/cron/enrich/3','/api/cron/morning-digest','/api/cron/partner-statements','/api/cron/retention','/api/cron/sales-backfill/1','/api/cron/sales-backfill/2','/api/cron/signals','/api/cron/transfer-origins']);
  const src=await readFile(new URL('../src/signals/monitor.ts',import.meta.url),'utf8');
  assert.doesNotMatch(src,/linkedin|anthropic|openai/i);
 });

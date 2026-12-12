@@ -9,6 +9,7 @@ import {CockpitClients} from './CockpitClients.tsx';
 import {CockpitPipeline} from './CockpitPipeline.tsx';
 import {Chip,ChipGroup} from '../primitives.tsx';
 import {FEED_GROUPS,type Feed,type FeedEvent} from '../../../cockpit/model.ts';
+import {DilaReminder} from './DilaReminder.tsx';
 const sbUrl=process.env.NEXT_PUBLIC_SUPABASE_URL,sbKey=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const auth=sbUrl&&sbKey?createClient(sbUrl,sbKey):null;
 const message=(e:unknown)=>e instanceof Error&&e.message?e.message:'Action impossible pour le moment.';
@@ -47,9 +48,9 @@ export function CockpitApp(){
   <p className="pos-ded__muted">Connectez-vous à ProspectOS avec le compte administrateur pour ouvrir le cockpit.</p>
   <div className="pos-ded__actions"><a className="pos-ded__btn pos-ded__btn--primary" href="/#inscription">Se connecter</a></div>
   <p className="pos-ded__muted">Une fois connecté, revenez sur cette page.</p></div>;
- const tabs=<nav className="pos-cockpit__tabs" aria-label="Écrans du cockpit"><ChipGroup label="Écrans du cockpit" variant="segmented">
+ const tabs=<><DilaReminder/><nav className="pos-cockpit__tabs" aria-label="Écrans du cockpit"><ChipGroup label="Écrans du cockpit" variant="segmented">
   <Chip pressed={tab==='feed'} onPressedChange={()=>show('feed')}>Fil</Chip><Chip pressed={tab==='clients'} onPressedChange={()=>show('clients')}>Clients</Chip>
-  <Chip pressed={tab==='pipeline'} onPressedChange={()=>show('pipeline')}>Pipeline</Chip></ChipGroup></nav>;
+  <Chip pressed={tab==='pipeline'} onPressedChange={()=>show('pipeline')}>Pipeline</Chip></ChipGroup></nav></>;
  if(tab==='clients')return <>{tabs}<CockpitClients api={api}/></>;
  if(tab==='pipeline')return <>{tabs}<CockpitPipeline api={api}/></>;
  if(error&&!events.length)return <>{tabs}<div className="pos-ded"><h2>Cockpit</h2><p className="pos-ded__note pos-ded__note--error" role="alert">{error}</p></div></>;

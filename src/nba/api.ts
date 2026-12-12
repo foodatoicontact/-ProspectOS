@@ -17,7 +17,10 @@ import {checked} from '../discovery/repository.ts';
 import {projectCriteria} from '../domain/relations.ts';
 import {attachEvidenceSources} from '../server/evidence-sources.ts';
 import {intentProfileOf,signalRow} from '../signals/context.ts';
-import {buildOpportunity,todayOf,byPriority,NBA_ACTIONS,NBA_DEFAULT_CONFIG,NBA_OUTCOMES,type NbaPublicContent,type NbaSignal,type Opportunity,type QueueItem} from './engine.ts';
+import {buildOpportunity,todayOf,byPriority,NBA_ACTIONS,NBA_DEFAULT_CONFIG,TRADE_EVENT_V14,NBA_OUTCOMES,type NbaPublicContent,type NbaSignal,type Opportunity,type QueueItem} from './engine.ts';
+import {PROFILE_ZONE_VERSION} from './profile-zone.ts';
+// The engine versions the current code can write (engine.ts buildOpportunity): anything else is an outdated computation.
+export const CURRENT_NBA_VERSIONS:readonly string[]=[NBA_DEFAULT_CONFIG.version,TRADE_EVENT_V14.version,PROFILE_ZONE_VERSION];
 import {prepareContent} from './content.ts';
 import {COMMERCIAL_SIGNAL_TYPES} from './registry.ts';
 import {shouldRecompute,type RecomputeReason} from '../ux/zero-friction.ts';
@@ -209,9 +212,10 @@ export async function handleNextBestActions(request:Request,path:string[],body:u
    if(method==='POST'&&sub==='ensure-fresh'){
     const {reason}=z.object({reason:z.enum(['open','data_changed'])}).strict().parse(body??{});
     const now=deps.now();
-    const newest=await checked(db.from('nba_actions').select('computed_at').eq('project_id',project_id).order('computed_at',{ascending:false}).limit(1));
+    const newest=await checked(db.from('nba_actions').select('computed_at,config_version').eq('project_id',project_id).order('computed_at',{ascending:false}).limit(1));
     const last=(newest??[])[0]?.computed_at??null;
-    if(!shouldRecompute(reason as RecomputeReason,last,now))return json({recomputed:false,reason:'FRESH',computed_at:last});
+    const version=(newest??[])[0]?.config_version??null;
+    if(!shouldRecompute(reason as RecomputeReason,last,now,version!==null&&!CURRENT_NBA_VERSIONS.includes(version)))return json({recomputed:false,reason:'FRESH',computed_at:last});
     try{await deps.requireEntitlement()}catch{return json({recomputed:false,reason:'ENTITLEMENT_REQUIRED',computed_at:last})}
     return json({recomputed:true,...await computeAndSave(db,project_id,now,true)});
    }

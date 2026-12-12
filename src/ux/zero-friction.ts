@@ -29,8 +29,10 @@ export function zeroFrictionTodayGate(env:Env):ZfGate{
 // data change the user made, recompute once. Never on render, never on a timer.
 export const TODAY_RECOMPUTE_TTL_MS=6*60*60*1000;
 export type RecomputeReason='open'|'data_changed';
-export function shouldRecompute(reason:RecomputeReason,newestComputedAt:string|null,now:Date):boolean{
- if(reason==='data_changed')return true;
+// Owner decision (12 Dec. 2026): a recommendation computed by an engine version that is no longer current is recomputed
+// at the next opening, whatever its age — otherwise a new engine rule waits up to the TTL (6 h) to show.
+export function shouldRecompute(reason:RecomputeReason,newestComputedAt:string|null,now:Date,outdatedEngine=false):boolean{
+ if(reason==='data_changed'||outdatedEngine)return true;
  if(!newestComputedAt)return true;
  const t=Date.parse(newestComputedAt);
  return !Number.isFinite(t)||now.getTime()-t>=TODAY_RECOMPUTE_TTL_MS;

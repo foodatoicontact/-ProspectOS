@@ -7,6 +7,7 @@
 import {buildTodayModel,cardOf,SECTION_ORDER,type TodayCard,type TodayRow,type TodaySection,type PrimaryAction} from '../../../nba/today.ts';
 import {REGISTRY} from '../../../nba/registry.ts';
 import {placeName} from '../../../ux/place-phrase.ts';
+import {moveSentence} from '../../../transfer-origin/format.ts';
 import {translate,type TKey} from '../../../i18n/index.ts';
 import type {Statement} from '../../../nba/engine.ts';
 import {statusForSection,type UiStatus} from '../status.ts';
@@ -70,7 +71,9 @@ function signalOf(r:TodayRow,locale:Locale):V2Signal|null{
  if(r.primary_kind==='conversation')return {kind:'conversation',type:locale==='fr'?'Conversation publique':'Public conversation',place:null,age};
  if(r.primary_kind!=='signal')return null;
  const entry=r.primary_signal_type?REGISTRY.find(e=>e.type===r.primary_signal_type):undefined;
- return {kind:'signal',type:entry?.label[locale]??(locale==='fr'?'Signal':'Signal'),place,age};
+ // B: a head-office move says where from and where to, in the same sentence as the morning email (one formatter).
+ const moved=r.primary_signal_type==='TRANSFERT_SIEGE'&&r.transfer&&locale==='fr'?moveSentence(r.transfer):null;
+ return {kind:'signal',type:entry?.label[locale]??(locale==='fr'?'Signal':'Signal'),place:moved??place,age};
 }
 
 // The short line under the explanation: what is missing, in one sentence, never a list (the list is level 2).

@@ -3,6 +3,7 @@
 // route (src/digest/api.ts) stores each member's own choice; the public unsubscribe route checks the link.
 // What the email says is what the database holds: new PENDING_REVIEW signals with their official source, never a
 // verdict, never a contact detail, never a person's data. Nothing is sent to someone who did not enable it.
+import {moveSentence,type Move} from '../transfer-origin/format.ts';
 import {createHmac,timingSafeEqual} from 'node:crypto';
 import {smtpConfig,type Env} from '../mail/config.ts';
 
@@ -33,7 +34,8 @@ export function parisDayStart(now:Date):Date{
  return new Date(Date.UTC(parts.year!,parts.month!-1,parts.day!)-offset);
 }
 
-export type DigestSignal={project_name:string;prospect_name:string;signal_type:string;title:string;excerpt:string;source_url:string;published_at:string|null};
+// move: a head-office move's former and new place (migration 079), said with the app's own sentence (one formatter).
+export type DigestSignal={project_name:string;prospect_name:string;signal_type:string;title:string;excerpt:string;source_url:string;published_at:string|null;move?:Move};
 const TYPE_LABEL:Record<string,string>={hiring_role:'Recrutement',leadership_change:'Changement de dirigeant',funding:'Financement ou capital',acquisition:'Rachat ou cession',
  new_site:'Nouvel établissement',expansion:'Développement',product_launch:'Lancement',partnership:'Partenariat',certification:'Certification',tech_change:'Changement d’outil',
  public_contract_won:'Marché public remporté',headcount_growth:'Croissance des effectifs',incident_cyber:'Incident',event:'Événement'};
@@ -52,6 +54,7 @@ export function digestEmail(signals:readonly DigestSignal[],o:{siteUrl:string;un
   const when=dateFr(s.published_at);
   return [`${i+1}. ${line(s.prospect_name,120)} (${line(s.project_name,80)}) · ${TYPE_LABEL[s.signal_type]??'Signal'}`,
    `   ${line(s.title,200)}`,
+   ...(s.move?[`   ${moveSentence(s.move)}`]:[]),
    ...(line(s.excerpt,300)&&line(s.excerpt,300)!==line(s.title,200)?[`   « ${line(s.excerpt,300)} »`]:[]),
    `   Source${when?` (publiée le ${when})`:''} : ${safeUrl(s.source_url)}`].join('\n');
  });

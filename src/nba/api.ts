@@ -21,6 +21,7 @@ import {buildOpportunity,todayOf,byPriority,NBA_ACTIONS,NBA_DEFAULT_CONFIG,NBA_O
 import {prepareContent} from './content.ts';
 import {COMMERCIAL_SIGNAL_TYPES} from './registry.ts';
 import {shouldRecompute,type RecomputeReason} from '../ux/zero-friction.ts';
+import {noticeIdOf,type Move} from '../transfer-origin/format.ts';
 
 export function nextBestActionEnabled(env:Record<string,string|undefined>):boolean{
  const v=(env.NEXT_BEST_ACTION_ENABLED??'').trim().toLowerCase();
@@ -80,6 +81,22 @@ async function rpc(query:PromiseLike<any>){
 }
 // "Aujourd'hui" (ZF1) also reads the stored scores (the FIT profile: what supports, what is missing).
 const HOME_COLUMNS_EXTRA=',scores,computed_at';
+// B (owner decision, 12 Dec. 2026): a head-office move carries its former place when migration 079 stored it. Read-only:
+// one call for the whole list, the rows the person may see only (the function filters by membership); a failure leaves
+// the cards as they were (« a transféré son siège à … »), never blocks Today.
+type HomeRow={primary_signal_type?:string|null;explanation?:{why_now?:{refs?:{kind?:string;source_url?:string|null}[]}[]}|null;transfer?:Move};
+export function moveNoticeOf(r:HomeRow):string|null{
+ if(r.primary_signal_type!=='TRANSFERT_SIEGE')return null;
+ for(const st of r.explanation?.why_now??[])for(const ref of st.refs??[])if(ref.kind==='signal'){const id=noticeIdOf(ref.source_url);if(id)return id}
+ return null;
+}
+export async function withTransferOrigins<T extends HomeRow>(db:SupabaseClient,rows:T[]):Promise<T[]>{
+ const ids=[...new Set(rows.map(moveNoticeOf).filter((x):x is string=>!!x))];
+ if(!ids.length)return rows;
+ let map:Record<string,Move>={};
+ try{const {data,error}=await db.rpc('transfer_origins',{p_notice_ids:ids});if(!error&&data&&typeof data==='object')map=data as Record<string,Move>}catch{/* cards unchanged */}
+ return rows.map(r=>{const id=moveNoticeOf(r);const m=id?map[id]:undefined;return m?{...r,transfer:m}:r});
+}
 const QUEUE_COLUMNS='id,project_id,prospect_id,recommended_action,rule,state,opportunity_score,fit_score,fit_basis,intent_score,timing_score,freshness_score,evidence_quality_score,primary_kind,primary_signal_type,primary_evidence_status,signal_age_days,primary_detail,target,explanation,prepared_content,computed_at,expires_at,snoozed_until,human_action,outcome,prospects(name,city,website,status,siren)';
 
 // Everything the engine needs for the project's prospects, read as the member (RLS).
@@ -175,7 +192,7 @@ export async function handleNextBestActions(request:Request,path:string[],body:u
     await rpc(db.rpc('refresh_nba_states',{p_project_id:project_id}));
     const rows=await checked(db.from('nba_actions').select(QUEUE_COLUMNS+HOME_COLUMNS_EXTRA).eq('project_id',project_id).eq('state','PENDING')
      .order('opportunity_score',{ascending:false}).limit(500));
-    return json({items:rows??[]});
+    return json({items:await withTransferOrigins(db,(rows??[]) as HomeRow[])});
    }
    if(method==='GET'&&!sub){
     const url=new URL(request.url);const q=QueueQuery.parse(Object.fromEntries(url.searchParams));

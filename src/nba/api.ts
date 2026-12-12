@@ -22,6 +22,7 @@ import {prepareContent} from './content.ts';
 import {COMMERCIAL_SIGNAL_TYPES} from './registry.ts';
 import {shouldRecompute,type RecomputeReason} from '../ux/zero-friction.ts';
 import {noticeIdOf,type Move} from '../transfer-origin/format.ts';
+import {readLeadFacts,type LeadFact} from '../transfer-origin/facts.ts';
 
 export function nextBestActionEnabled(env:Record<string,string|undefined>):boolean{
  const v=(env.NEXT_BEST_ACTION_ENABLED??'').trim().toLowerCase();
@@ -96,6 +97,15 @@ export async function withTransferOrigins<T extends HomeRow>(db:SupabaseClient,r
  let map:Record<string,Move>={};
  try{const {data,error}=await db.rpc('transfer_origins',{p_notice_ids:ids});if(!error&&data&&typeof data==='object')map=data as Record<string,Move>}catch{/* cards unchanged */}
  return rows.map(r=>{const id=moveNoticeOf(r);const m=id?map[id]:undefined;return m?{...r,transfer:m}:r});
+}
+// B (owner decision, 12 Dec. 2026): a move's card says the activity, the trade's « pourquoi maintenant » and the date of the
+// automatic verification — read as the member, from the proofs and the watch profile already stored.
+type LeadRow=HomeRow&{id:string;prospect_id:string;project_id:string;lead?:LeadFact};
+export async function withLeadFacts<T extends LeadRow>(db:SupabaseClient,rows:T[]):Promise<T[]>{
+ const items=rows.flatMap(r=>{const n=moveNoticeOf(r);return n?[{key:r.id,prospect_id:r.prospect_id,project_id:r.project_id,notice_id:n}]:[]});
+ if(!items.length)return rows;
+ const facts=await readLeadFacts(db,items);
+ return rows.map(r=>facts[r.id]?{...r,lead:facts[r.id]}:r);
 }
 const QUEUE_COLUMNS='id,project_id,prospect_id,recommended_action,rule,state,opportunity_score,fit_score,fit_basis,intent_score,timing_score,freshness_score,evidence_quality_score,primary_kind,primary_signal_type,primary_evidence_status,signal_age_days,primary_detail,target,explanation,prepared_content,computed_at,expires_at,snoozed_until,human_action,outcome,prospects(name,city,website,status,siren)';
 
@@ -192,7 +202,7 @@ export async function handleNextBestActions(request:Request,path:string[],body:u
     await rpc(db.rpc('refresh_nba_states',{p_project_id:project_id}));
     const rows=await checked(db.from('nba_actions').select(QUEUE_COLUMNS+HOME_COLUMNS_EXTRA).eq('project_id',project_id).eq('state','PENDING')
      .order('opportunity_score',{ascending:false}).limit(500));
-    return json({items:await withTransferOrigins(db,(rows??[]) as HomeRow[])});
+    return json({items:await withLeadFacts(db,await withTransferOrigins(db,(rows??[]) as LeadRow[]))});
    }
    if(method==='GET'&&!sub){
     const url=new URL(request.url);const q=QueueQuery.parse(Object.fromEntries(url.searchParams));

@@ -4,6 +4,7 @@
 // What the email says is what the database holds: new PENDING_REVIEW signals with their official source, never a
 // verdict, never a contact detail, never a person's data. Nothing is sent to someone who did not enable it.
 import {moveSentence,type Move} from '../transfer-origin/format.ts';
+import {leadText,type LeadLines} from '../transfer-origin/lead.ts';
 import {createHmac,timingSafeEqual} from 'node:crypto';
 import {smtpConfig,type Env} from '../mail/config.ts';
 
@@ -35,7 +36,9 @@ export function parisDayStart(now:Date):Date{
 }
 
 // move: a head-office move's former and new place (migration 079), said with the app's own sentence (one formatter).
-export type DigestSignal={project_name:string;prospect_name:string;signal_type:string;title:string;excerpt:string;source_url:string;published_at:string|null;move?:Move};
+export type DigestSignal={project_name:string;prospect_name:string;signal_type:string;title:string;excerpt:string;source_url:string;published_at:string|null;move?:Move;
+ // lead: a move's five elements (src/transfer-origin/lead.ts) — the very lines of the Today card, in the same order.
+ signal_id?:string;lead?:LeadLines};
 const TYPE_LABEL:Record<string,string>={hiring_role:'Recrutement',leadership_change:'Changement de dirigeant',funding:'Financement ou capital',acquisition:'Rachat ou cession',
  new_site:'Nouvel établissement',expansion:'Développement',product_launch:'Lancement',partnership:'Partenariat',certification:'Certification',tech_change:'Changement d’outil',
  public_contract_won:'Marché public remporté',headcount_growth:'Croissance des effectifs',incident_cyber:'Incident',event:'Événement'};
@@ -52,6 +55,12 @@ export function digestEmail(signals:readonly DigestSignal[],o:{siteUrl:string;un
  const subject=line(n===1?'ProspectOS · 1 nouveau signal sur vos prospects':`ProspectOS · ${n} nouveaux signaux sur vos prospects`,140);
  const items=shown.map((s,i)=>{
   const when=dateFr(s.published_at);
+  // B (owner decision, 12 Dec. 2026): a move says its five elements with the card's own formatter; the notice's raw excerpt
+  // follows, under the « pourquoi maintenant » sentence, never in its place.
+  if(s.lead){const [head,...rest]=leadText(s.lead);
+   return [`${i+1}. ${head} (${line(s.project_name,80)})`,...rest.map(l=>`   ${l}`),
+    ...(line(s.excerpt,300)?[`   « ${line(s.excerpt,300)} »`]:[]),
+    `   Voir l’annonce officielle${when?` (publiée le ${when})`:''} : ${safeUrl(s.source_url)}`].join('\n')}
   return [`${i+1}. ${line(s.prospect_name,120)} (${line(s.project_name,80)}) · ${TYPE_LABEL[s.signal_type]??'Signal'}`,
    `   ${line(s.title,200)}`,
    ...(s.move?[`   ${moveSentence(s.move)}`]:[]),

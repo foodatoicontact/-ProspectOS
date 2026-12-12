@@ -154,6 +154,77 @@ test('Today card — a move row shows the move sentence under « Transfert de si
  assert.notEqual(v2CardOf(cardOf(row),row,'fr').signal?.place,card.signal?.place);
 });
 
+test('guard (owner, 12 Dec. 2026) — the FIVE elements, on the card AND in the email, from the same formatter, in the same order',async()=>{
+ const {CANARY_ROWS}=await import('../src/ui/v2/today/fixture.ts');
+ const {cardOf}=await import('../src/nba/today.ts');
+ const {v2CardOf}=await import('../src/ui/v2/today/model.ts');
+ const {withLeads}=await import('../src/digest/send.ts');
+ const {readLeadFacts}=await import('../src/transfer-origin/facts.ts');
+ const {leadLines,leadText,activityCodeOf,whyNowOf}=await import('../src/transfer-origin/lead.ts');
+ const {nafLabel,NAF_LABELS}=await import('../src/domain/naf-labels.ts');
+ const url='https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:B202612010001';
+ const move={status:'FOUND' as const,former:{commune:'Drancy',postal_code:'93700',department:'93'},new:{commune:'Serris',postal_code:'77700',department:'77'}};
+ // What the database holds (fictitious): the automatic proofs of the prospect, the project's watch profile.
+ const evidence=[
+  {prospect_id:'p1',excerpt:'Registre national des entreprises — SIREN 123456789 — activité principale (code NAF) : 56.10A — cible : restaurants et bars.',source_url:'https://annuaire-entreprises.data.gouv.fr/entreprise/123456789',created_at:'2026-12-07T20:19:58Z'},
+  {prospect_id:'p1',excerpt:'modification survenue sur l’adresse du siège',source_url:url,created_at:'2026-12-07T20:19:58Z'},
+ ];
+ const tables:Record<string,unknown[]>={evidence,watch_profiles:[{project_id:'pr1',trade_key:'securite-incendie'}],signals:[{id:'s1',prospect_id:'p1',project_id:'pr1'}]};
+ const q=(t:string)=>{const b:any={select:()=>b,in:()=>b,eq:()=>b,then:(ok:(v:unknown)=>void)=>ok({data:tables[t],error:null})};return b};
+ const db={from:q};
+ const facts=await readLeadFacts(db,[{key:'r1',prospect_id:'p1',project_id:'pr1',notice_id:'B202612010001'}]);
+ assert.deepEqual(facts.r1,{naf:'56.10A',trade_key:'securite-incendie',verified_at:'2026-12-07T20:19:58Z'});
+ // The card.
+ const base=CANARY_ROWS.find(r=>r.primary_kind==='signal')!;
+ const row={...base,primary_signal_type:'TRANSFERT_SIEGE',signal_age_days:8,prospects:{name:'EXEMPLE SAS',siren:'123456789'},transfer:move,lead:facts.r1,
+  explanation:{...base.explanation,why_now:[{text:'x',refs:[{kind:'signal',id:'s1',source_url:url}]}]}} as typeof base;
+ const card=v2CardOf(cardOf(row),row,'fr');
+ const expected={name:'EXEMPLE SAS',event:'Transfert de siège',activity:'Restauration traditionnelle',
+  move:'A transféré son siège de Drancy (93) à Serris (77) · il y a 8 jours',
+  whyNow:'Elle vient de déménager : ses nouveaux locaux doivent être équipés et vérifiés (extincteurs, alarme, registre de sécurité).',
+  verified:'Vérifiée dans les registres officiels le 7 décembre 2026'};
+ assert.deepEqual(card.lead,expected);
+ // The email: same facts, read for the recap's signal, through the same formatter.
+ const s:DigestSignal={signal_id:'s1',project_name:'Démo',prospect_name:'EXEMPLE SAS',signal_type:'new_site',title:'Transfert de siège',excerpt:'Transfert du siège social',
+  source_url:url,published_at:'2026-12-01T00:00:00Z',move};
+ const {readDigestLeadFacts}=await import('../src/transfer-origin/facts.ts');
+ const [lead]=await withLeads(items=>readDigestLeadFacts(db,items),[s],new Date('2026-12-09T08:00:00Z'));
+ assert.deepEqual(lead!.lead,expected);
+ const mail=digestEmail([lead!],{siteUrl:'https://app.example',unsubscribe:'https://app.example/u',contact:'contact@example.fr'})!;
+ const lines=leadText(expected);
+ assert.equal(lines.length,5);
+ let at=-1;for(const l of lines){const i=mail.text.indexOf(l);assert.ok(i>at,`email: « ${l} » present, in the card's order`);at=i}
+ // The notice's raw excerpt comes UNDER « pourquoi maintenant », never in its place; the link to the official notice follows.
+ assert.ok(mail.text.indexOf('« Transfert du siège social »')>mail.text.indexOf(expected.whyNow));
+ assert.match(mail.text,/Voir l’annonce officielle \(publiée le 1 décembre 2026\) : https:\/\/www\.bodacc\.fr\//);
+ assert.doesNotMatch(mail.text,/Correspond à votre cible/);
+ // One formatter: the card's model and the email both go through leadLines.
+ assert.deepEqual(leadLines({name:'EXEMPLE SAS',eventLabel:'Transfert de siège',naf:'56.10A',move,ageDays:8,tradeKey:'securite-incendie',eventKey:'TRANSFERT',verifiedAt:'2026-12-07T20:19:58Z'}),expected);
+ for(const f of ['../src/ui/v2/today/model.ts','../src/digest/send.ts']){
+  const src=readFileSync(new URL(f,import.meta.url),'utf8');
+  assert.match(src,/leadLines\(/,`${f} uses the shared formatter`);
+ }
+ // The card itself: the five elements replace « Correspond à votre cible. »; the « pourquoi maintenant » sentence comes
+ // before the raw excerpt in « Voir pourquoi », which keeps the link to the official notice.
+ const ui=readFileSync(new URL('../src/ui/v2/today/TodayV2.tsx',import.meta.url),'utf8');
+ assert.match(ui,/\{card\.lead\?<LeadBlock lead=\{card\.lead\}\/>:/);
+ assert.match(ui,/\{!card\.lead&&<p className="pos-tcard__why">\{card\.explanation\}/);
+ const block=ui.slice(ui.indexOf('function LeadBlock'),ui.indexOf('function Card('));
+ const order=['data-lead="event"','data-lead="activity"','data-lead="move"','data-lead="why"','data-lead="verified"'].map(k=>block.indexOf(k));
+ assert.ok(order.every((v,i)=>v>0&&(i===0||v>order[i-1]!)),'card: the five elements in the owner’s order');
+ const l2=ui.slice(ui.indexOf('function Level2'));
+ assert.ok(l2.indexOf('data-lead="why-panel"')>0&&l2.indexOf('data-lead="why-panel"')<l2.indexOf('{l.proof&&'));
+ assert.notEqual(card.level2.source?.url,null);
+ // Activity: the official INSEE label of the code, never an approximate one; the trade table's own sentence.
+ assert.equal(Object.keys(NAF_LABELS).length,732);
+ assert.equal(nafLabel('99.99Z'),null);
+ assert.equal(activityCodeOf('activité principale (code NAF) : 47.29Z — cible : commerces.'),'47.29Z');
+ assert.equal(whyNowOf('securite-incendie','TRANSFERT'),expected.whyNow);
+ // A missing fact is left out, never guessed.
+ const bare=leadLines({name:'X',eventLabel:'Transfert de siège',naf:null,move:null,ageDays:null,tradeKey:null,eventKey:'TRANSFERT',verifiedAt:null});
+ assert.deepEqual([bare.activity,bare.move,bare.whyNow,bare.verified],[null,null,null,null]);
+});
+
 test('nightly pass — once a day, after the signals and the automatic verification, before the morning recap; behind CRON_SECRET',()=>{
  const vercel=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url),'utf8'));
  assert.deepEqual(vercel.crons.filter((c:{path:string})=>c.path==='/api/cron/transfer-origins'),[{path:'/api/cron/transfer-origins',schedule:'3 6 * * *'}]);

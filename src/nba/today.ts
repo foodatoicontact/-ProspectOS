@@ -22,7 +22,9 @@ export type TodayRow={id:string;prospect_id:string;recommended_action:'CONTACT'|
  explanation:{why_this_account:Statement[];why_now:Statement[];why_this_action:Statement[];inferred:Statement[];unknown:Statement[]};
  prepared_content?:{kind:string}|null;computed_at?:string;prospects?:{name:string;siren?:string|null}|null;
  // B: the head-office move's former and new place (migration 079), when the row is a move.
- transfer?:Move};
+ transfer?:Move;
+ // B: what the lead's five elements need (src/transfer-origin/facts.ts), when the row is a move.
+ lead?:{naf:string|null;trade_key:string|null;verified_at:string|null}};
 
 export type TodaySection='contact'|'verify'|'engage'|'watch';
 export type PrimaryAction={kind:'PREPARE_MESSAGE'|'OPEN_CONVERSATION'|'VERIFY_SIGNAL'|'VERIFY_INFORMATION'|'NONE';signalId?:string|null};

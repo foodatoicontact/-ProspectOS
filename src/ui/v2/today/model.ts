@@ -8,6 +8,7 @@ import {buildTodayModel,cardOf,SECTION_ORDER,type TodayCard,type TodayRow,type T
 import {REGISTRY} from '../../../nba/registry.ts';
 import {placeName} from '../../../ux/place-phrase.ts';
 import {moveSentence} from '../../../transfer-origin/format.ts';
+import {leadLines,type LeadLines} from '../../../transfer-origin/lead.ts';
 import {translate,type TKey} from '../../../i18n/index.ts';
 import type {Statement} from '../../../nba/engine.ts';
 import {statusForSection,type UiStatus} from '../status.ts';
@@ -19,6 +20,9 @@ export type V2Action={kind:PrimaryAction['kind']|'IDENTIFY';label:string|null;to
 export type V2Card={
  id:string;prospectId:string;name:string;initial:string;section:TodaySection;status:UiStatus;
  signal:V2Signal|null;explanation:string;note:string|null;action:V2Action;
+ // B (owner decision, 12 Dec. 2026): a head-office move's five elements, from the formatter shared with the morning email.
+ // When present, they replace the signal line and the one-sentence explanation on the card.
+ lead:LeadLines|null;
  // favourable / missing items carry how each is known (UI-4): verified with a source, declared by the person (no source),
  // estimated from a source not yet checked, or not documented. `legacy` = a row stored before UI-4 (no such detail).
  level2:{source:{label:string;url:string|null}|null;proof:string|null;freshness:string|null;place:string|null;favourable:string[];missing:string[];
@@ -76,6 +80,15 @@ function signalOf(r:TodayRow,locale:Locale):V2Signal|null{
  return {kind:'signal',type:entry?.label[locale]??(locale==='fr'?'Signal':'Signal'),place:moved??place,age};
 }
 
+// B: a move's card (French): name + event, activity, « A transféré son siège … · il y a N jours », the trade's « pourquoi
+// maintenant », the date of the automatic verification — the same formatter as the morning email (src/transfer-origin/lead.ts).
+export function leadOf(r:TodayRow,locale:Locale):LeadLines|null{
+ if(locale!=='fr'||r.primary_kind!=='signal'||r.primary_signal_type!=='TRANSFERT_SIEGE'||!eventSourceUrl(r))return null;
+ const label=REGISTRY.find(e=>e.type==='TRANSFERT_SIEGE')?.label.fr??'Transfert de siège';
+ return leadLines({name:r.prospects?.name??'—',eventLabel:label,naf:r.lead?.naf??null,move:r.transfer??null,ageDays:r.signal_age_days,
+  tradeKey:r.lead?.trade_key??null,eventKey:'TRANSFERT',verifiedAt:r.lead?.verified_at??null});
+}
+
 // The short line under the explanation: what is missing, in one sentence, never a list (the list is level 2).
 function noteOf(c:TodayCard,locale:Locale):string|null{
  if(c.primary.kind==='VERIFY_SIGNAL')return c.missingSummary;
@@ -95,7 +108,7 @@ export function v2CardOf(c:TodayCard,r:TodayRow,locale:Locale):V2Card{
  const src=c.proof?.url??null;
  return {
   id:c.id,prospectId:c.prospectId,name:c.name,initial:(c.name.trim()[0]??'?').toUpperCase(),section:c.section,status:statusForSection(c.section),
-  signal:signalOf(r,locale),explanation:identify?IDENTIFY_TEXT[locale].body:c.whyCompany,note:identify?null:noteOf(c,locale),action,
+  signal:signalOf(r,locale),lead:identify?null:leadOf(r,locale),explanation:identify?IDENTIFY_TEXT[locale].body:c.whyCompany,note:identify?null:noteOf(c,locale),action,
   level2:{source:src||c.proof?{label:sourceLabel(src)??(locale==='fr'?'source non liée':'no linked source'),url:safeUrl(src)}:null,proof:c.proof?.text??null,
    freshness:c.details.timing,place:c.details.place,favourable:c.details.favourable,missing:c.details.missing,
    favourableItems:c.details.favourable.map(label=>({label,basis:c.details.declared.includes(label)?'declared':c.details.verified===null?'legacy':c.details.verified.includes(label)?'verified':'estimated'})),

@@ -23,6 +23,7 @@ import {COMMERCIAL_SIGNAL_TYPES} from './registry.ts';
 import {shouldRecompute,type RecomputeReason} from '../ux/zero-friction.ts';
 import {noticeIdOf,type Move} from '../transfer-origin/format.ts';
 import {readLeadFacts,type LeadFact} from '../transfer-origin/facts.ts';
+import type {ProfileZone} from '../autoverify/rules.ts';
 
 export function nextBestActionEnabled(env:Record<string,string|undefined>):boolean{
  const v=(env.NEXT_BEST_ACTION_ENABLED??'').trim().toLowerCase();
@@ -128,9 +129,10 @@ async function loadProject(db:SupabaseClient,projectId:string){
  const notices=signals.filter(s=>s.provider==='bodacc').map(s=>s.id);const reviews:NoticeReview[]=[];
  for(let i=0;i<notices.length;i+=CHUNK)reviews.push(...((await checked(db.from('notice_reviews').select('signal_id,action,seq,evidence_ids').in('signal_id',notices.slice(i,i+CHUNK))))??[]) as NoticeReview[]);
  // v1.4: the events of the client's trade saved with the project's watch profile decide which official events are actionable.
- const watch=await checked(db.from('watch_profiles').select('events').eq('project_id',projectId).maybeSingle()) as {events:string[]|null}|null;
+ // 12 Dec. 2026: and its zone is the zone the engine judges places against — always, over an older target's locations.
+ const watch=await checked(db.from('watch_profiles').select('events,zone').eq('project_id',projectId).maybeSingle()) as {events:string[]|null;zone:ProfileZone|null}|null;
  return {project,prospects,signals:withNoticeState(signals,reviews) as (NbaSignal&{prospect_id:string})[],content,profile:await intentProfileOf(db,projectId),
-  tradeEvents:Array.isArray(watch?.events)?watch!.events:null};
+  tradeEvents:Array.isArray(watch?.events)?watch!.events:null,profileZone:watch&&watch.zone&&typeof watch.zone==='object'?watch.zone:null};
 }
 
 export function computeProject(data:Awaited<ReturnType<typeof loadProject>>,now:Date):{opportunities:Opportunity[];items:Record<string,unknown>[]}{
@@ -138,7 +140,7 @@ export function computeProject(data:Awaited<ReturnType<typeof loadProject>>,now:
  const opportunities:Opportunity[]=[];const items:Record<string,unknown>[]=[];
  for(const p of data.prospects as any[]){
   const signals=data.signals.filter(s=>s.prospect_id===p.id);const publicContent=data.content.filter(c=>c.prospect_id===p.id);
-  const o=buildOpportunity({prospect:{id:p.id,project_id:p.project_id,name:p.name,status:p.status},criteria,evidence:p.evidence??[],signals,publicContent,profile:data.profile,now,tradeEvents:data.tradeEvents??null});
+  const o=buildOpportunity({prospect:{id:p.id,project_id:p.project_id,name:p.name,status:p.status},criteria,evidence:p.evidence??[],signals,publicContent,profile:data.profile,now,tradeEvents:data.tradeEvents??null,profileZone:data.profileZone??null});
   const prepared=prepareContent({opportunity:o,name:p.name,offer:data.project.offer??'',criteria,evidence:p.evidence??[],signals,publicContent,profile:data.profile,now});
   opportunities.push(o);
   items.push({prospect_id:o.prospect_id,recommended_action:o.recommended_action,rule:o.rule,scores:o.scores,primary:o.primary,signal_ids:o.signal_ids,

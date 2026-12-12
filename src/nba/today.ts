@@ -24,7 +24,7 @@ export type TodayRow={id:string;prospect_id:string;recommended_action:'CONTACT'|
  // B: the head-office move's former and new place (migration 079), when the row is a move.
  transfer?:Move;
  // B: what the lead's five elements need (src/transfer-origin/facts.ts), when the row is a move.
- lead?:{naf:string|null;trade_key:string|null;verified_at:string|null}};
+ lead?:{naf:string|null;trade_key:string|null;verified_at:string|null;place?:string|null}};
 
 export type TodaySection='contact'|'verify'|'engage'|'watch';
 export type PrimaryAction={kind:'PREPARE_MESSAGE'|'OPEN_CONVERSATION'|'VERIFY_SIGNAL'|'VERIFY_INFORMATION'|'NONE';signalId?:string|null};
@@ -73,7 +73,10 @@ function proofOf(r:TodayRow):TodayCard['proof']{
 }
 function missingOf(r:TodayRow):string[]{
  const p=r.scores?.fit?.profile;
- if(p?.missing?.length)return [...p.missing];
+ // Owner decision (12 Dec. 2026, audit of the panel): a row with a FIT profile says exactly its missing criteria — none
+ // when none is missing. The explanation's other unknowns (e.g. « Pertinence géographique non établie… ») are never
+ // turned into a missing criterion: they contradicted « Dans votre zone · Vérifié » on 19 cards.
+ if(p)return [...(p.missing??[])];
  // Rows computed before v1.3 carry no profile: say only what the explanation says is unknown about the ICP.
  return r.explanation.unknown.filter(u=>/ICP|votre cible|vos critères/.test(u.text)).map(u=>clean(u.text));
 }

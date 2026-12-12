@@ -46,6 +46,15 @@ export function placeLabel(p:Place):string{
  return name?name.toLowerCase().replace(/(^|[\s'’-])([a-zà-ÿ])/g,(_,a:string,b:string)=>a+b.toUpperCase()).replace(/-(Sur|Sous|Le|La|Les|En|De|Du|Des|Aux|Au|Lès|Lez|Et)-/g,s=>s.toLowerCase()):(p.department??'');
 }
 
+// The address a zone proof quotes (migrations 076, 080: « … — nouvelle adresse du siège : 75001 PARIS — dans la zone
+// enregistrée du projet. »), said as a place (« Paris 1er »); null when the excerpt is not a zone proof.
+const ZONE_PROOF=/(?:nouvelle adresse du siège|adresse) : (?:(\d{5}) )?(.*?) — dans la zone enregistrée du projet\.$/;
+export function zoneProofPlace(excerpt:string|null|undefined):string|null{
+ const m=ZONE_PROOF.exec((excerpt??'').trim());if(!m)return null;
+ const cp=m[1]??null,commune=m[2]?.trim()||null;
+ if(!cp&&!commune)return null;
+ return placeLabel({department:cp?(cp.startsWith('97')?cp.slice(0,3):cp.slice(0,2)):null,commune,postal_code:cp});
+}
 // An establishment as the register gives it (only open ones count).
 export type Establishment={head_office:boolean;open:boolean;activity:string|null}&Place;
 // The real category of the company at its (new) head office (owner decision, 7 Dec. 2026 — reading (b), the zone rule

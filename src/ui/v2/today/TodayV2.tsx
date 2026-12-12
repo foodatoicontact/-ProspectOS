@@ -127,16 +127,18 @@ function Favourable({card,locale}:{card:V2Card;locale:Locale}){
  const t=TODAY_TEXT[locale];const items=card.level2.favourableItems;
  if(!items.length)return <p className="pos-l2__empty">{t.nothingVerified}</p>;
  return <ul className="pos-checks">{items.map((f,i)=>f.basis==='declared'
-  ?<li key={i} data-basis="declared"><Icon name="declared" size={18} className="pos-checks__declared"/><span>{f.label}<small>{t.declaredByYou}</small></span></li>
-  :f.basis==='estimated'?<li key={i} data-basis="estimated"><Icon name="info" size={18} className="pos-checks__todo"/><span>{f.label}<small>{t.estimatedToCheck}</small></span></li>
-  :<li key={i} data-basis={f.basis}><Icon name="verified" size={18} className="pos-checks__ok"/><span>{f.label}<small>{t.verified}</small></span></li>)}</ul>;
+  ?<li key={i} data-basis="declared"><Icon name="declared" size={18} className="pos-checks__declared"/><span>{f.text??f.label}<small>{t.declaredByYou}</small></span></li>
+  :f.basis==='note'?<li key={i} data-basis="note"><Icon name="info" size={18} className="pos-checks__todo"/><span>{f.text??f.label}</span></li>
+  :f.basis==='estimated'?<li key={i} data-basis="estimated"><Icon name="info" size={18} className="pos-checks__todo"/><span>{f.text??f.label}<small>{t.estimatedToCheck}</small></span></li>
+  :<li key={i} data-basis={f.basis}><Icon name="verified" size={18} className="pos-checks__ok"/><span>{f.text??f.label}<small>{t.verified}</small></span></li>)}</ul>;
 }
 function Missing({card,locale}:{card:V2Card;locale:Locale}){
  const t=TODAY_TEXT[locale];const items=card.level2.missingItems;
  if(!items.length)return <p className="pos-l2__empty">{t.nothingMissing}</p>;
  return <ul className="pos-checks">{items.map((m,i)=>m.basis==='declared_false'
-  ?<li key={i} data-basis="declared_false"><Icon name="declared" size={18} className="pos-checks__declared"/><span>{m.label}<small>{t.declaredNotMet}</small></span></li>
-  :<li key={i} data-basis="undocumented"><Icon name="verify" size={18} className="pos-checks__todo"/><span>{m.label}<small>{t.undocumented}</small></span></li>)}</ul>;
+  ?<li key={i} data-basis="declared_false"><Icon name="declared" size={18} className="pos-checks__declared"/><span>{m.text??m.label}<small>{t.declaredNotMet}</small></span></li>
+  :m.basis==='note'?<li key={i} data-basis="note"><Icon name="verify" size={18} className="pos-checks__todo"/><span>{m.text??m.label}</span></li>
+  :<li key={i} data-basis="undocumented"><Icon name="verify" size={18} className="pos-checks__todo"/><span>{m.text??m.label}<small>{t.undocumented}</small></span></li>)}</ul>;
 }
 
 // UI-4 — a declaration without a source, in the same panel. The person picks the criterion and what they know; the

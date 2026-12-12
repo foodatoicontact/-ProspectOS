@@ -4,8 +4,10 @@
 // card and the email as they were (an element missing is omitted, never guessed).
 import {activityCodeOf} from './lead.ts';
 import {noticeIdOf} from './format.ts';
+import {zoneProofPlace} from '../autoverify/rules.ts';
 
-export type LeadFact={naf:string|null;trade_key:string|null;verified_at:string|null};
+// place (12 Dec. 2026, audit of the panel): the address the notice's own zone proof quotes (« Paris 1er »), or null.
+export type LeadFact={naf:string|null;trade_key:string|null;verified_at:string|null;place?:string|null};
 type Q={data:unknown;error:unknown};
 // The smallest client surface used here (Supabase's query builder).
 type Db={from:(t:string)=>any};
@@ -30,8 +32,10 @@ export async function readLeadFacts(db:Db,items:{key:string;prospect_id:string;p
    const mine=ev.filter(e=>e.prospect_id===i.prospect_id);
    const naf=mine.map(e=>activityCodeOf(e.excerpt)).find((x):x is string=>!!x)??null;
    // The automatic verification of THIS event: the proof quoting its own notice; the earliest one is when it was verified.
-   const verified=i.notice_id?mine.filter(e=>noticeIdOf(e.source_url)===i.notice_id).map(e=>e.created_at).sort()[0]??null:null;
-   out[i.key]={naf,trade_key:trade.get(i.project_id)??null,verified_at:verified};
+   const own=i.notice_id?mine.filter(e=>noticeIdOf(e.source_url)===i.notice_id):[];
+   const verified=own.map(e=>e.created_at).sort()[0]??null;
+   const place=own.map(e=>zoneProofPlace(e.excerpt)).find((x):x is string=>!!x)??null;
+   out[i.key]={naf,trade_key:trade.get(i.project_id)??null,verified_at:verified,place};
   }
  }catch{/* card and email unchanged */}
  return out;

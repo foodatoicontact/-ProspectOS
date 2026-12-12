@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {matchNotice,BOAMP_TABLE_VERSION} from '../src/tenders/table.ts';
+import {matchNotice,BOAMP_TABLE_VERSION,isCivil} from '../src/tenders/table.ts';
 import {NAF_CORPS,preselectCorps} from '../src/tenders/corps-naf.ts';
 import {placeOf,postalDepartment,NUTS3} from '../src/tenders/place.ts';
 import {readDonnees,toNotice,pubDepartment,decode} from '../src/tenders/parse.ts';
@@ -27,7 +27,7 @@ test('table v1 — courtage: the CPV code or « contrat(s) / prestation(s) d’a
  assert.deepEqual(notice('Passation des contrats d’assurance de la commune',{types:['SERVICES']}).trades,['courtage-assurance']);
  assert.deepEqual(notice('Prestations d\'assurance dommages aux biens',{types:['SERVICES']}).trades,['courtage-assurance']);
  assert.deepEqual(notice('Lot 2 – flotte automobile',{cpv:'66514110',types:['SERVICES']}).trades,['courtage-assurance']);
- assert.equal(BOAMP_TABLE_VERSION,'boamp-v1.1-2026-12-12');
+ assert.equal(BOAMP_TABLE_VERSION,'boamp-v1.2-2026-12-12');
 });
 
 test('table v1 — building lot by lot; a supply lot never belongs to the building; generic code + vague title → no trade', ()=>{
@@ -39,8 +39,8 @@ test('table v1 — building lot by lot; a supply lot never belongs to the buildi
  // Without a code, a supply of paint is never « peinture ».
  assert.deepEqual(notice('Fourniture de peinture routière',{types:['FOURNITURES']}).trades,[]);
  assert.deepEqual(notice('Travaux de peinture des écoles',{types:['TRAVAUX']}).corps,['peinture']);
- // A works notice naming several trades and no lots → Entreprise générale.
- assert.deepEqual(notice('Construction d’une salle : maçonnerie, charpente, électricité',{cpv:'45210000',types:['TRAVAUX']}).corps,['entreprise-generale']);
+ // Owner decision (12 Dec. 2026, v1.2): a works notice naming several trades and no lots → those trades, each one.
+ assert.deepEqual(notice('Construction d’une salle : maçonnerie, charpente, électricité',{cpv:'45210000',types:['TRAVAUX']}).corps,['charpente-couverture','electricite','gros-oeuvre']);
  assert.deepEqual(notice('Maintenance des installations de sécurité incendie (SSI)',{cpv:'50413200'}).trades,['securite-incendie']);
  assert.deepEqual(notice('Nettoyage des locaux administratifs',{cpv:'90911200'}).trades,['nettoyage']);
 });
@@ -56,6 +56,40 @@ test('table v1.1 — from the first real collection: guarding is not fire safety
  assert.deepEqual(matchNotice({title:'ZAC',cpv:'45200000',types:['TRAVAUX'],lots:[{num:'1',title:'VRD',cpv:'45223220'},{num:'2',title:'Éclairage public',cpv:'45421140'}]}).lots.map(l=>l.corps),
   [['terrassement'],['electricite']]);
  assert.equal(decode('Centre hospitalier d&#039;Argenteuil &amp; Cie'),'Centre hospitalier d\'Argenteuil & Cie');
+});
+
+test('table v1.2 — guard (owner, 12 Dec. 2026): « Entreprise générale » is the building only; public works match no trade', ()=>{
+ // The real notices of the first collection (titles and purchase codes as published).
+ const civil:[string,string][]=[
+  ['Transformation d\'un terrain de football naturel en gazon synthétique','45212200'],
+  ['Rénovation du terrain de football synthétique de Wingersheim les Quatre Bans','45212221'],
+  ['Travaux de rénovation du terrain de football en gazon naturel au Parc de la Saussaie à Chevigny-Saint-Sauveur.','45210000'],
+  ['Travaux d\'agrandissement du cimetière communal','45215400'],
+  ['TRAVAUX DE POSE DE CAVEAUX ET CAVURNES AU CIMETIÈRE DES MAURETTES A ISTRES','45215400'],
+  ['Travaux de reconstruction du barrage du lac de Saint Point (25)','45000000'],
+  ['Reconstruction du mur de soutènement RD 6 PLERIN La Côte aux ROUX','45000000'],
+  ['REHABILITATION DU PLATEAU SPORTIF DE MANGAJOU PHASE 2','45212290'],
+  ['Réfection de la voirie et assainissement pluvial RD 241 Av Jean Cailleau','45454100'],
+  ['Aménagement du carrefour et des abords de la mairie de VILLEMAUR SUR VANNE-.',''],
+ ];
+ for(const [title,cpv] of civil){const m=notice(title,{cpv:cpv||undefined,types:['TRAVAUX']});
+  assert.deepEqual([m.trades,m.corps],[[],[]],title)}
+ // Lot by lot too: a cemetery's lots are not building trades.
+ assert.deepEqual(matchNotice({title:'Travaux de construction du 5ème Cimetière',cpv:'45210000',types:['TRAVAUX'],
+  lots:[{num:'1',title:'Gros œuvre',cpv:'45262500'},{num:'2',title:'Électricité',cpv:'45310000'}]}).trades,[]);
+ // The building stays: a building code, or a title naming a building when the code is absent or general.
+ for(const [title,cpv] of [['Travaux de reconstruction du collège Charles Bignon à Oisemont','45210000'],
+  ['Travaux de réhabilitation énergétique École Pasteur - Marie Curie','45262690'],
+  ['RECONSTRUCTION DU BÂTIMENT MODULAIRE F DE L’UNIVERSITÉ DE MAYOTTE','45210000'],
+  ['Construction de 12 logements sociaux','45000000'],['Extension de la mairie','']] as [string,string][])
+  assert.deepEqual(notice(title,{cpv:cpv||undefined,types:['TRAVAUX']}).corps,['entreprise-generale'],title);
+ // A gymnasium or a dojo filed under a sports code is a building; a precise code of something else never is.
+ assert.deepEqual(notice('Construction d’un gymnase',{cpv:'45212200',types:['TRAVAUX']}).corps,['entreprise-generale']);
+ assert.deepEqual(notice('Remplacement de deux ascenseurs au lycée',{cpv:'45313100',types:['TRAVAUX']}).corps,[]);
+ // A hospital extension divided into lots keeps its building lots, whatever its site code.
+ assert.deepEqual(matchNotice({title:'Extension et réhabilitation de l\'accueil des urgences',cpv:'45113000',types:['TRAVAUX'],
+  lots:[{num:'1',title:'Gros œuvre',cpv:'45262500'},{num:'2',title:'Plâtrerie',cpv:'45410000'}]}).corps,['gros-oeuvre','platrerie']);
+ assert.equal(isCivil('45000000','Construction de vestiaires au stade municipal'),false);
 });
 
 test('trades of the building — the owner’s examples; « Entreprise générale » only for 41.20A/B; nothing deduced → nothing ticked', ()=>{
@@ -129,7 +163,7 @@ test('parser — no contact of a buyer ever leaves it; the buyer’s address is 
 
 test('screen — « Source : BOAMP – DILA, avis publié le … », the official link, the lots of the chosen trades only', ()=>{
  assert.equal(sourceLine('2026-12-11'),'Source : BOAMP – DILA, avis publié le 11/12/2026');
- assert.equal(placeLabel([]),'Lieu non précisé');assert.equal(placeLabel(['77']),'Seine-et-Marne (77)');
+ assert.equal(placeLabel([]),'Publié dans votre département, lieu d’exécution non précisé');assert.equal(placeLabel(['77']),'Seine-et-Marne (77)');
  const p=present({idweb:'26-1',title:'École',buyer_org:'Commune',published_on:'2026-12-11',deadline:'2027-01-15T12:00:00Z',departments:['77'],place_known:true,
   contract_types:['TRAVAUX'],corps:['platrerie','electricite'],lots:[{num:'1',title:'Plâtrerie',corps:['platrerie']},{num:'2',title:'Électricité',corps:['electricite']}],
   source_url:'https://www.boamp.fr/pages/avis/?q=idweb:26-1',rectified:false},['platrerie']);

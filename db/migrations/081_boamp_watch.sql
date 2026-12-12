@@ -132,11 +132,11 @@ begin
    and (want is null or b.corps && want)
  ), listed as (
   select o.* from open o where o.departments && depts or (o.departments='{}' and o.pub_departments && depts)
-  order by o.deadline asc, o.idweb limit 30
+  order by (o.departments='{}') asc, o.deadline asc, o.idweb limit 30
  )
  select coalesce(jsonb_agg(jsonb_build_object('idweb',l.idweb,'title',l.title,'buyer_org',l.buyer_org,'published_on',l.published_on,
    'deadline',l.deadline,'departments',l.departments,'place_known',l.departments<>'{}','contract_types',l.contract_types,
-   'corps',l.corps,'lots',l.lots,'source_url',l.source_url,'rectified',l.rectified_on is not null) order by l.deadline,l.idweb),'[]'::jsonb)
+   'corps',l.corps,'lots',l.lots,'source_url',l.source_url,'rectified',l.rectified_on is not null) order by (l.departments='{}'),l.deadline,l.idweb),'[]'::jsonb)
  into rows from listed l;
  return jsonb_build_object('supported',true,'needs_corps',false,'trade',w.trade_key,'corps',to_jsonb(want),'notices',rows);
 end $$;

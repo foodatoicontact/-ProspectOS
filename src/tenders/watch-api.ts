@@ -17,8 +17,11 @@ type Row={idweb:string;title:string;buyer_org:string;published_on:string;deadlin
 type Feed={supported:boolean;reason?:string;needs_corps?:boolean;trade?:string;corps?:string[]|null;notices?:Row[]};
 
 const frDate=(iso:string)=>{const [y,m,d]=iso.slice(0,10).split('-');return `${d}/${m}/${y}`};
+export const UNPLACED='Publié dans votre département, lieu d’exécution non précisé';
 export function placeLabel(departments:string[]):string{
- if(!departments.length)return 'Lieu non précisé';
+ // Owner decision (12 Dec. 2026): a notice without a declared place is listed only when published in the client's zone,
+ // says so plainly, and comes after every notice whose place is certain (boamp_for_project's order).
+ if(!departments.length)return UNPLACED;
  if(departments.length>3)return `${departments.length} départements`;
  return departments.map(d=>NAMES.has(d)?`${NAMES.get(d)} (${d})`:d).join(', ');
 }

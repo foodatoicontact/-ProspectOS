@@ -14,7 +14,10 @@
 // v1.1 (12 Dec. 2026, from the first real collection, reported to the owner): guarding services (CPV 79.71) are never
 // « sécurité incendie » even when a lot names SSIAP agents; « Entreprise générale » by default only for the general codes of
 // the building (a sewer or a road is civil engineering, not a building); « VRD » → Terrassement – VRD, « éclairage » → Électricité.
-export const BOAMP_TABLE_VERSION='boamp-v1.1-2026-12-12';
+// v1.2 (owner decision, 12 Dec. 2026): « Entreprise générale » is the building only; public works and civil engineering
+// (sports grounds, cemeteries, hydraulic works, roads, networks) match no trade of the table; a title naming several
+// trades gives those trades. Measured on the first collection replayed (1,107 notices): Entreprise générale 20 → 8.
+export const BOAMP_TABLE_VERSION='boamp-v1.2-2026-12-12';
 
 export const fold=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[œŒ]/g,'oe').replace(/[’`]/g,"'").toLowerCase().replace(/\s+/g,' ').trim();
 
@@ -72,14 +75,45 @@ export function lotCorps(cpv:string|null|undefined,title:string):Set<CorpsKey>{
  const t=corpsByTitle(title);if(t.size)return t;
  return !cpvOk(cpv)||isGeneric(cpv)?new Set():corpsByCpv(cpv);
 }
+// v1.2 (owner decision, 12 Dec. 2026): « Entreprise générale » is the BUILDING only. Public works and civil engineering
+// (sports grounds, cemeteries, hydraulic works, roads, networks) are never attached to any trade of the table — buyers
+// also file them under building codes (a football pitch in 45212221, a cemetery in 45215400), so the title is read too.
+const BUILDING_CPV=['4521','45262690','45262700','45262800'];
+const CIVIL_CPV=['45215400','4511','4512','4522','4523','4524','4525'];
+const BUILDING_WORDS=['batiment','batiments','bati','ecole','ecoles','groupe scolaire','college','colleges','lycee','lycees','creche','creches',
+ 'logement','logements','residence','immeuble','immeubles','gymnase','vestiaire','vestiaires','salle polyvalente','salle des fetes','salle de sport',
+ 'mairie','hotel de ville','mediatheque','bibliotheque','ehpad','maison de sante','maison de retraite','locaux','theatre','musee','hopital',
+ 'caserne','gendarmerie','universite','batiment modulaire','dojo','urgences','piscine','palais des sports','local','chaufferie','tous corps d\'etat','tous corps d etat','entreprise generale'];
+const CIVIL_WORDS=['terrain de football','terrain de foot','terrains de football','terrain de sport','terrains de sport','terrain synthetique',
+ 'plateau sportif','stade','piste','cimetiere','cimetieres','caveau','caveaux','cavurne','cavurnes','concessions funeraires','columbarium',
+ 'barrage','digue','digues','ouvrage hydraulique','ouvrages hydrauliques','mur de soutenement','voirie','chaussee','trottoir','trottoirs',
+ 'assainissement','reseau','reseaux','eau potable','eaux pluviales','canalisation','canalisations','pont','ouvrage d\'art','ouvrages d\'art',
+ 'giratoire','rond-point','parking','espaces publics','espaces verts','enrobes','vrd','amenagement de la place','itineraire cyclable',
+ 'piste cyclable','genie civil','reservoir','reservoirs','points d\'apports volontaires','points d\'apport volontaire','talus','ruisseau','circuit'];
+// Outdoor works around a building stay civil engineering, even when the title names the building.
+const OUTDOOR_WORDS=['carrefour','abords','cour','parvis','amenagements exterieurs','amenagement exterieur','amenagements paysagers','amenagement paysager'];
+export const namesBuilding=(title:string)=>BUILDING_WORDS.some(w=>has(title,w));
+/** Public works / civil engineering: never a trade of the table, unless the title names a building. */
+// byCode: the purchase code counts too (a notice without lots); a notice divided into lots is judged on its title only —
+// a hospital extension or a dojo filed under a site or sports code keeps its building lots.
+export function isCivil(cpv:string|null|undefined,title:string,byCode=true):boolean{
+ if(OUTDOOR_WORDS.some(w=>has(title,w)))return true;
+ if(namesBuilding(title))return false;
+ return CIVIL_WORDS.some(w=>has(title,w))||(byCode&&cpvOk(cpv)&&CIVIL_CPV.some(p=>cpv.startsWith(p)));
+}
+/** « Entreprise générale »: a building code, or — when the code is absent or general — a title that names a building;
+ *  never civil engineering. A precise code of something else (lifts, landscaping, maintenance…) is never a building. */
+export const isBuilding=(cpv:string|null|undefined,title:string)=>!isCivil(cpv,title)&&(
+ (cpvOk(cpv)&&BUILDING_CPV.some(p=>cpv.startsWith(p)))||((!cpvOk(cpv)||isGeneric(cpv))&&namesBuilding(title)));
+
 /** A notice without lots: its principal trade only. */
 export function noticeCorps(cpv:string|null|undefined,title:string):Set<CorpsKey>{
- if(!isWorks(cpv))return new Set();
+ if(!isWorks(cpv)||isCivil(cpv,title))return new Set();
  if(cpvOk(cpv)&&!isGeneric(cpv)){const s=corpsByCpv(cpv);if(s.size)return s}
  const t=corpsByTitle(title);
- if(t.size===1)return t;
- // v1.1: a general code of the building only — never civil engineering (networks, roads, site preparation).
- return (cpvOk(cpv)&&isGeneric(cpv))||t.size?new Set<CorpsKey>(['entreprise-generale']):new Set();
+ // v1.2: the trades the title names, each one (several trades named are not « entreprise générale » by themselves).
+ if(t.size)return t;
+ return isBuilding(cpv,title)?new Set<CorpsKey>(['entreprise-generale']):new Set();
 }
 
 export type ParsedLot={num:string|null;title:string;cpv:string|null};
@@ -100,7 +134,9 @@ export function matchNotice(n:ParsedNotice):Matched{
  // type): a supply of paint is never « peinture ». With a code, the code says whether it is works or maintenance.
  const worksType=!n.types.length||n.types.some(t=>/TRAVAUX/i.test(t));
  const readable=(c:string|null)=>cpvOk(c)||worksType;
- if(n.lots.length>=2){
+ // v1.2: a public-works / civil-engineering notice is attached to no building trade, lot by lot included.
+ if(isCivil(n.cpv,n.title,n.lots.length<2)){}
+ else if(n.lots.length>=2){
   for(const l of n.lots){const c=l.cpv??null;if(!readable(c))continue;
    const s=[...lotCorps(c,l.title)];if(s.length){lots.push({num:l.num,title:l.title,corps:s});s.forEach(x=>corps.add(x))}}
  }else{

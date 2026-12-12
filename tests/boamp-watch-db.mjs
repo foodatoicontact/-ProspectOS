@@ -32,7 +32,7 @@ const [A, B] = [U(1), U(2)];
 const day = n => new Date(Date.now() + n * 86400000).toISOString();
 const N = (id, o = {}) => ({ idweb: id, published_on: day(-1).slice(0, 10), deadline: day(10), title: `Avis ${id}`, buyer_org: 'Commune de Serris',
   family: 'FNS', contract_types: ['TRAVAUX'], departments: ['77'], place_source: 'code_postal', pub_departments: ['77'], trades: ['btp-second-oeuvre'],
-  corps: ['platrerie'], lots: [], source_url: `https://www.boamp.fr/pages/avis/?q=idweb:${id}`, table_version: 'boamp-v1.1-2026-12-12', ...o });
+  corps: ['platrerie'], lots: [], source_url: `https://www.boamp.fr/pages/avis/?q=idweb:${id}`, table_version: 'boamp-v1.2-2026-12-12', ...o });
 
 try {
   await db.exec(`create role anon nologin;create role authenticated nologin;create role service_role nologin bypassrls;create schema auth;
@@ -81,11 +81,12 @@ try {
   ]);
   await as('service', `select public.mark_boamp_links($1::text[],$2::text[])`, [['26-17'], ['26-10']]);
   const btp = await project('btp-second-oeuvre', ['platrerie', 'electricite']);
-  await check('BTP — only the ticked trades, open, in the zone, sorted by deadline; no place → only if published in the zone', async () => {
+  await check('BTP — only the ticked trades, open, in the zone, sorted by deadline; no place → only if published in the zone, AFTER every certain place', async () => {
     const f = await feed(btp);
     assert.equal(f.supported, true); assert.equal(f.needs_corps, false);
-    assert.deepEqual(f.notices.map(n => n.idweb), ['26-14', '26-11', '26-10'], JSON.stringify(f.notices.map(n => n.idweb)));
-    assert.equal(f.notices[0].place_known, false);
+    // Owner decision (12 Dec. 2026): the notices whose place is certain first (by deadline), then those without a declared place.
+    assert.deepEqual(f.notices.map(n => n.idweb), ['26-11', '26-10', '26-14'], JSON.stringify(f.notices.map(n => n.idweb)));
+    assert.deepEqual(f.notices.map(n => n.place_known), [true, true, false]);
     assert.equal(f.notices.find(n => n.idweb === '26-10').rectified, true);
   });
   await check('BTP — « Entreprise générale » only when ticked; nothing ticked → the screen asks', async () => {

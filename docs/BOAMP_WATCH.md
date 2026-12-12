@@ -18,8 +18,9 @@ collecte réelle.
   - pour le courtage, le code d'achat ou « contrat(s) / prestation(s) d'assurance », jamais le mot « assurance » seul.
 - **Lieu d'exécution** (`src/tenders/place.ts`) : lu seulement là où l'avis le déclare, par code postal, code NUTS 3, « (NN) »,
   nom exact d'un département, ou nom exact d'une région en dernier recours. Il n'est jamais lu dans l'adresse de l'acheteur, et
-  un nom de ville seul n'est jamais interprété. Sinon : « Lieu non précisé ». Un avis sans lieu ne s'affiche que s'il a été
-  publié dans la zone du client.
+  un nom de ville seul n'est jamais interprété. Sinon, la fiche dit « Publié dans votre département, lieu d'exécution non
+  précisé » : un tel avis ne s'affiche que s'il a été publié dans la zone du client, et toujours après les avis dont le lieu
+  est certain (décision du 12 déc. 2026).
 - **Champs gardés** (`src/tenders/parse.ts`) : une liste fermée. Le contenu brut de l'avis, qui contient les contacts de
   l'acheteur, est lu en mémoire puis abandonné. Seul le nom de l'organisme acheteur est gardé, jamais une personne, un
   téléphone ou un e-mail.
@@ -59,3 +60,12 @@ Le site du client ajoute un corps d'état qu'il nomme au moins deux fois, sauf �
 
 Licence Ouverte. L'avertissement de la DILA sur les données personnelles interdit toute réidentification ; c'est pourquoi
 aucune donnée de personne n'est gardée. Les avis fermés depuis plus de 30 jours sont supprimés.
+
+## Table v1.2 (décision du 12 déc. 2026)
+
+« Entreprise générale » ne contient que du bâtiment : un code d'achat de construction de bâtiments (45.21…, rénovation,
+transformation ou extension de bâtiments), ou, quand le code est absent ou général, un titre qui nomme un bâtiment (école,
+collège, logements, mairie, gymnase…). Les travaux publics et le génie civil (terrains de sport, cimetières, ouvrages
+hydrauliques, murs de soutènement, voirie, réseaux, abords et cours extérieures) ne sont rattachés à aucun métier de la table,
+y compris lot par lot. Un titre qui nomme plusieurs corps d'état donne ces corps d'état. Mesure sur la première collecte
+rejouée (1 107 avis) : « Entreprise générale » 20 → 8 ; 40 avis de génie civil ne sont plus proposés aux clients du BTP.

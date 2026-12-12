@@ -1,7 +1,7 @@
 'use client';
 // « Marchés publics ouverts » on Today (migration 081, owner decisions of 7 and 12 Dec. 2026): the open calls for tenders of
 // the project's trade and zone, from the BOAMP, sorted by deadline (the soonest first). Each notice shows its subject, the
-// buying organisation (never a person), the place of performance as the notice declares it (« Lieu non précisé »
+// buying organisation (never a person), the place of performance as the notice declares it (« Publié dans votre département, lieu d’exécution non précisé »
 // otherwise), its deadline, for a BTP client the lots of its own trades, the DILA's mention « Source : BOAMP – DILA, avis
 // publié le … » and the link to the official notice. Nothing is answered from here. A BTP client that has not ticked its
 // trades of the building is asked to.

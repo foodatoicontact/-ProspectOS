@@ -33,9 +33,11 @@ export function TenderItem({t}:{t:TenderCard}){
 }
 
 export function TendersBlock({projectId,api,locale,onTarget}:{projectId:string;api:Api;locale:Locale;onTarget?:()=>void}){
- const [items,setItems]=useState<TenderCard[]>([]);const [needsCorps,setNeedsCorps]=useState(false);const [all,setAll]=useState(false);
- useEffect(()=>{let live=true;setItems([]);setNeedsCorps(false);setAll(false);
-  api(`projects/${projectId}/boamp`).then(r=>{if(!live||!r?.supported)return;setNeedsCorps(!!r.needs_corps);if(Array.isArray(r.notices))setItems(r.notices)}).catch(()=>{});
+ const [items,setItems]=useState<TenderCard[]>([]);const [near,setNear]=useState<TenderCard[]>([]);
+ const [needsCorps,setNeedsCorps]=useState(false);const [all,setAll]=useState(false);
+ useEffect(()=>{let live=true;setItems([]);setNear([]);setNeedsCorps(false);setAll(false);
+  api(`projects/${projectId}/boamp`).then(r=>{if(!live||!r?.supported)return;setNeedsCorps(!!r.needs_corps);
+   if(Array.isArray(r.notices))setItems(r.notices);if(Array.isArray(r.neighbours))setNear(r.neighbours)}).catch(()=>{});
   return()=>{live=false}},[projectId]);
  if(locale!=='fr')return null; // French public tenders, French screen.
  if(needsCorps)return <section className="pos-tenders pos-card" data-testid="today-tenders-corps">
@@ -43,11 +45,18 @@ export function TendersBlock({projectId,api,locale,onTarget}:{projectId:string;a
   <p className="pos-tender__meta">Cochez vos corps d’état pour recevoir les appels d’offres publics de votre zone.</p>
   {onTarget&&<Button size="sm" variant="primary" onClick={onTarget}>Choisir mes corps d’état</Button>}
  </section>;
- if(!items.length)return null;
+ if(!items.length&&!near.length)return null;
  const shown=all?items:items.slice(0,FIRST);
+ // Owner decision (12 Dec. 2026): the counter counts the zone only; the neighbouring departments are a folded section below,
+ // same cards, same sources — nothing hidden, nothing mixed with the zone.
  return <section className="pos-tenders pos-card" data-testid="today-tenders" aria-labelledby="pos-tenders-title">
-  <div className="pos-tenders__head"><h3 id="pos-tenders-title" className="pos-tenders__title">Marchés publics ouverts · {items.length}</h3></div>
-  <ol className="pos-tenders__list">{shown.map(t=><TenderItem key={t.id} t={t}/>)}</ol>
+  <div className="pos-tenders__head"><h3 id="pos-tenders-title" className="pos-tenders__title">Marchés publics ouverts dans votre zone · {items.length}</h3></div>
+  {items.length?<ol className="pos-tenders__list">{shown.map(t=><TenderItem key={t.id} t={t}/>)}</ol>
+   :<p className="pos-tender__meta" data-testid="today-tenders-none">Aucun appel d’offres ouvert dans votre zone pour le moment.</p>}
   {items.length>FIRST&&<Button size="sm" variant="secondary" onClick={()=>setAll(!all)}>{all?'Voir moins':`Voir les ${items.length-FIRST} autres`}</Button>}
+  {near.length>0&&<details className="pos-tenders__near" data-testid="today-tenders-near">
+   <summary>Départements voisins · {near.length}</summary>
+   <ol className="pos-tenders__list">{near.map(t=><TenderItem key={t.id} t={t}/>)}</ol>
+  </details>}
  </section>;
 }

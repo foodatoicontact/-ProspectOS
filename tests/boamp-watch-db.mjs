@@ -6,7 +6,10 @@
 //  - BTP: only the trades of the building the client ticked; « Entreprise générale » only when ticked; nothing ticked → asked;
 //  - a notice without a declared place is listed only when it was published in the zone; a cancelled or closed one never;
 //  - nothing else is written (evidence, signals, billing, policies).
-// WITHOUT_081=1 runs the checks without the migration: they must fail.
+// Migration 085 (owner decision, 12 Dec. 2026) — the zone: a place of performance is in the zone by the rule of the fiches
+// (main department, the zone's arrondissement postal codes, « département|commune » among the zone's communes); everything
+// else touching the zone's departments is returned apart, in « neighbours ».
+// WITHOUT_081=1 (or WITHOUT_085=1) runs the checks without the migration: they must fail.
 import { strict as assert } from 'node:assert';
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
@@ -41,7 +44,7 @@ try {
     grant usage on schema auth,public to anon,authenticated,service_role;grant execute on function auth.uid() to anon,authenticated,service_role;`);
   await db.exec(await readFile(new URL('../db/schema.sql', import.meta.url), 'utf8'));
   const files = (await readdir(new URL('../db/migrations/', import.meta.url))).filter(f => f.endsWith('.sql')).sort()
-    .filter(f => !(process.env.WITHOUT_081 && f.startsWith('081_')));
+    .filter(f => !(process.env.WITHOUT_081 && f.startsWith('081_')) && !(process.env.WITHOUT_085 && f.startsWith('085_')));
   for (const f of files) await db.exec(await readFile(new URL(`../db/migrations/${f}`, import.meta.url), 'utf8'));
 
   for (const u of [A, B]) await sql(`insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())`, [u, `${u.slice(-2)}@exemple.test`]);
@@ -76,8 +79,8 @@ try {
     N('26-15', { deadline: day(4), departments: [], place_source: null, pub_departments: ['13'] }),
     N('26-16', { deadline: day(-1) }),
     N('26-17', { deadline: day(6) }),
-    N('26-18', { deadline: day(7), departments: ['94'], trades: ['nettoyage'], corps: [] }),
-    N('26-19', { deadline: day(8), departments: ['75'], trades: ['courtage-assurance'], corps: [] }),
+    N('26-18', { deadline: day(7), departments: ['94'], trades: ['nettoyage'], corps: [], exec_places: [{ cp: '94300', dep: '94', commune: 'VINCENNES' }] }),
+    N('26-19', { deadline: day(8), departments: ['75'], trades: ['courtage-assurance'], corps: [], exec_places: [{ cp: '75008', dep: '75', commune: 'Paris' }] }),
   ]);
   await as('service', `select public.mark_boamp_links($1::text[],$2::text[])`, [['26-17'], ['26-10']]);
   const btp = await project('btp-second-oeuvre', ['platrerie', 'electricite']);
@@ -93,13 +96,51 @@ try {
     const eg = await project('btp-second-oeuvre', ['entreprise-generale']);
     assert.deepEqual((await feed(eg)).notices.map(n => n.idweb), ['26-12']);
     const none = await project('btp-second-oeuvre', undefined);
-    assert.deepEqual(await feed(none), { supported: true, needs_corps: true, notices: [] });
+    // Owner decision (12 Dec. 2026, 085): the answer carries the neighbouring departments apart, empty here.
+    assert.deepEqual(await feed(none), { supported: true, needs_corps: true, notices: [], neighbours: [] });
     await refused(() => as(A, `update public.watch_profiles set boamp_corps=array['plombier'] where project_id=$1`, [none]), /check constraint/, 'unknown trade');
   });
   await check('other trades — zone by department, commune and postal code; a trade outside the table is not supported', async () => {
     assert.deepEqual((await feed(await project('nettoyage'))).notices.map(n => n.idweb), ['26-18']);
     assert.deepEqual((await feed(await project('courtage-assurance'))).notices.map(n => n.idweb), ['26-19']);
     assert.deepEqual(await feed(await project('agence-web-seo')), { supported: false, reason: 'TRADE' });
+  });
+  await check('085 zone — commune and postal code by the rule of the fiches; the rest in « neighbours », never mixed', async () => {
+    await save([
+      N('26-40', { deadline: day(9), departments: ['94'], trades: ['securite-incendie'], corps: [], exec_places: [{ cp: '94300', dep: '94', commune: 'Vincennes' }] }),
+      N('26-41', { deadline: day(9), departments: ['94'], trades: ['securite-incendie'], corps: [], exec_places: [{ cp: '94510', dep: '94', commune: 'La Queue-en-Brie' }] }),
+      N('26-42', { deadline: day(9), departments: ['94'], trades: ['securite-incendie'], corps: [], exec_places: [{ cp: '94270', dep: '94', commune: null }] }),
+      N('26-43', { deadline: day(9), departments: ['75'], trades: ['securite-incendie'], corps: [], exec_places: [{ cp: '75019', dep: '75', commune: 'Paris' }] }),
+      N('26-44', { deadline: day(9), departments: ['75'], trades: ['securite-incendie'], corps: [], exec_places: [{ cp: '75008', dep: '75', commune: 'Paris' }] }),
+      N('26-45', { deadline: day(9), departments: ['93'], place_source: 'nuts', trades: ['securite-incendie'], corps: [] }),
+      N('26-46', { deadline: day(9), departments: ['77'], place_source: 'nuts', trades: ['securite-incendie'], corps: [] }),
+      N('26-47', { deadline: day(9), departments: [], place_source: null, pub_departments: ['94'], trades: ['securite-incendie'], corps: [] }),
+      N('26-48', { deadline: day(1), departments: [], place_source: null, pub_departments: ['77'], trades: ['securite-incendie'], corps: [] }),
+      N('26-49', { deadline: day(9), departments: ['75', '77', '78', '91', '92', '93', '94', '95'], place_source: 'region', trades: ['securite-incendie'], corps: [] }),
+      N('26-50', { deadline: day(9), departments: ['94'], trades: ['securite-incendie'], corps: [] }),
+      N('26-51', { deadline: day(9), departments: ['77'], trades: ['securite-incendie'], corps: [], exec_places: [{ cp: '77100', dep: '77', commune: null }] }),
+    ]);
+    const f = await feed(await project('securite-incendie'));
+    // In the zone: 77 (postal code or NUTS), Vincennes (a commune of the zone), 75008 (an arrondissement of the zone); the
+    // place-less notice published in 77 last. Neighbours: a commune outside the zone, a postal code without its commune
+    // outside 77, 75019 (not an arrondissement of the zone), 94 by department, a region, a place-less notice published
+    // in 94, an old row without its places read (department only).
+    assert.deepEqual(f.notices.map(n => n.idweb), ['26-40', '26-44', '26-46', '26-51', '26-48'], JSON.stringify(f.notices.map(n => n.idweb)));
+    assert.deepEqual(f.neighbours.map(n => n.idweb).sort(), ['26-41', '26-42', '26-43', '26-47', '26-49', '26-50'], JSON.stringify(f.neighbours.map(n => n.idweb)));
+    // 93 touches no commune of this test zone (77, Vincennes, Paris 8e): in neither list.
+    assert.equal([...f.notices, ...f.neighbours].some(n => n.idweb === '26-45'), false);
+    assert.equal(f.notices.at(-1).place_known, false);
+    assert.equal(f.neighbours.at(-1).idweb, '26-47', 'a place-less notice comes after every certain place in the neighbours too');
+    // Only the three closed keys of a place are stored.
+    await save([N('26-52', { trades: ['securite-incendie'], corps: [], exec_places: [{ cp: '77100', dep: '77', commune: 'Meaux', tel: '0102030405', mail: 'x@y.fr' }] })]);
+    assert.deepEqual((await sql(`select exec_places from public.boamp_notices where idweb='26-52'`)).rows[0].exec_places, [{ cp: '77100', dep: '77', commune: 'Meaux' }]);
+    // The collector reads again the open rows saved before 085 (server only).
+    const stale = (await as('service', `select public.boamp_places_to_read(500) r`)).rows[0].r;
+    assert.ok(stale.includes('26-50') && !stale.includes('26-40') && !stale.includes('26-16'), JSON.stringify(stale));
+    await refused(() => as(A, `select public.boamp_places_to_read(10)`), /permission denied/, 'places to read by a member');
+    // A save without exec_places keeps the places already read.
+    await save([N('26-40', { deadline: day(9), departments: ['94'], trades: ['securite-incendie'], corps: [] })]);
+    assert.equal((await sql(`select exec_places->0->>'commune' c from public.boamp_notices where idweb='26-40'`)).rows[0].c, 'Vincennes');
   });
   await check('rights — another organization and a browser read nothing', async () => {
     await refused(() => feed(btp, B), /Project access required/, 'other organization');

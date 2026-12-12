@@ -22,6 +22,9 @@ export const COLLECT_GAP_HOURS=5;
 export const BACKFILL_DAYS=3;
 export const BACKFILL_HORIZON_DAYS=35;
 export const TIME_BUDGET_MS=45_000;
+// Migration 085: the open notices saved before the places of performance were read next to their postal code are read
+// again, by idweb, at most REFRESH_MAX per run (PAGE_SIZE per request).
+export const REFRESH_MAX=200;
 const TIMEOUT_MS=20000;
 const MAX_BYTES=12_000_000;
 const NOTICE_FIELDS='idweb,nature,famille,dateparution,datelimitereponse,nomacheteur,type_marche,code_departement,objet,donnees,url_avis';
@@ -30,7 +33,7 @@ const IDWEB=/^\d{2}-\d{1,8}$/;
 type Fetch=typeof fetch;
 type Rpc={rpc:(fn:string,args:Record<string,unknown>)=>PromiseLike<{data:unknown;error:{message:string}|null}>};
 export type CollectReport={skipped?:'RECENT';pages:number;read:number;kept:number;saved:number;purged:number;cancelled:number;rectified:number;
- unplaced:number;stopped?:'QUOTA'|'PAGES'|'UNAVAILABLE'|'TIME';quotaRemaining:number|null;backfill?:{from:string;before:string}};
+ unplaced:number;stopped?:'QUOTA'|'PAGES'|'UNAVAILABLE'|'TIME';quotaRemaining:number|null;backfill?:{from:string;before:string};refreshed?:number};
 
 type Why='QUOTA'|'UNAVAILABLE'|'TIME'|'PAGES';
 class Stop extends Error{why:Why;constructor(why:Why){super(why);this.why=why}}
@@ -104,6 +107,11 @@ export async function collectBoamp(db:Rpc&{from?:unknown},{fetch:f=fetch,now=new
   }};
   const linked=`(nature="ANNULATION" or nature="RECTIFICATIF")`;
   await links(`${linked} and dateparution>=date'${day}'`);
+  const {data:stale}=await db.rpc('boamp_places_to_read',{p_limit:REFRESH_MAX});
+  const ids=(Array.isArray(stale)?stale:[]).filter((x):x is string=>typeof x==='string'&&IDWEB.test(x));
+  if(ids.length){report.refreshed=0;
+   for(let i=0;i<ids.length;i+=PAGE_SIZE){const batch=ids.slice(i,i+PAGE_SIZE);
+    const before=kept.size;await read(`${open} and idweb in (${batch.map(id=>`"${id}"`).join(',')})`);report.refreshed+=kept.size-before}}
   const slice=backfillSlice(oldestKept,now);
   if(slice){report.backfill=slice;const range=`dateparution>=date'${slice.from}' and dateparution<date'${slice.before}'`;
    await read(`${open} and ${range}`,'idweb desc');await links(`${linked} and ${range}`)}
@@ -113,7 +121,8 @@ export async function collectBoamp(db:Rpc&{from?:unknown},{fetch:f=fetch,now=new
  if(notices.length){
   const {data,error}=await db.rpc('save_boamp_notices',{p:notices.map(n=>({idweb:n.idweb,published_on:n.publishedOn,deadline:n.deadline,title:n.title,
    buyer_org:n.buyerOrg,family:n.family,contract_types:n.contractTypes,departments:n.departments,place_source:n.placeSource,
-   pub_departments:n.pubDepartments,trades:n.trades,corps:n.corps,lots:n.lots,source_url:n.sourceUrl,table_version:n.tableVersion}))});
+   pub_departments:n.pubDepartments,trades:n.trades,corps:n.corps,lots:n.lots,source_url:n.sourceUrl,table_version:n.tableVersion,
+   exec_places:n.execPlaces}))});
   if(error)throw Error('BOAMP_SAVE_FAILED');
   const s=data as {saved?:number;purged?:number};report.saved=s?.saved??0;report.purged=s?.purged??0;
  }

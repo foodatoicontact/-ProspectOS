@@ -75,3 +75,7 @@ rejouée (1 107 avis) : « Entreprise générale » 20 → 8 ; 40 avis de génie
 - **Monuments historiques** (code 45212314, ou titre « monument historique », « monument national »…) : hors de toute la table, aucun métier.
 - **Machinerie de scène** (« cintres », machinerie scénique) : hors de toute la table ; ce n'est pas du BTP. Un théâtre comme bâtiment reste du bâtiment.
 - **Appel malade** (EHPAD, hôpital) : « Électricité » (courants faibles), jamais « entreprise générale ».
+
+## Interrupteur (12 déc. 2026)
+
+Le bloc « Marchés publics » de l’écran Aujourd’hui a son propre interrupteur : `BOAMP_WATCH_ENABLED` (`true` ou `1`), **désactivé si la variable est absente**. Désactivé : `GET /api/v1/projects/<id>/boamp` répond 404 `BOAMP_WATCH_DISABLED` sans rien lire, et le bloc n’affiche rien. La collecte (tâches de 10 h 19 et 18 h 19) n’en dépend pas. `TENDERS_ENABLED` pilote l’ancien panneau de recherche, pas ce bloc.

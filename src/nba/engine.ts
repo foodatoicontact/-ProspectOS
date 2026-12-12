@@ -13,7 +13,7 @@ import type {SignalType} from '../signals/types.ts';
 import {relevanceOf,isGeoPlace,geoPlace,placeLabel,type GeoPlace,type GeoRelevance,type GeoRelevanceReason} from '../geo/model.ts';
 import {resolveScope} from '../geo/gazetteer.ts';
 import {frPlacesFromLegacyLocation} from '../geo/fr.ts';
-import {profileGeoOf} from './profile-zone.ts';
+import {profileGeoOf,PROFILE_ZONE_VERSION} from './profile-zone.ts';
 import type {ProfileZone} from '../autoverify/rules.ts';
 import {REGISTRY,entryOf,decayOf,fold,CONVERSATION_DECAY,CONVERSATION_TIMING_WEIGHT,CONVERSATION_TOPICS,
  type CommercialSignalType,type Decay,type RegistryEntry,type ConversationTopic} from './registry.ts';
@@ -519,8 +519,9 @@ function declarationHash(entries:string[]):string{
 export function buildOpportunity(input:NbaTradeInput):Opportunity{
  const base=input.config??NBA_DEFAULT_CONFIG;validateConfig(base);
  // v1.4 only with a watch profile: a new version re-states its reasons (fingerprint), the projects without one are untouched.
- const config:NbaConfig=input.tradeEvents?{...base,version:TRADE_EVENT_V14.version}:base;
+ // v1.5 with a watch profile's zone (src/nba/profile-zone.ts): re-states the reasons written before the profile zone was read.
  const pz=input.profileZone?profileGeoOf(input.profileZone,input.evidence as never):null;
+ const config:NbaConfig=pz?{...base,version:PROFILE_ZONE_VERSION}:input.tradeEvents?{...base,version:TRADE_EVENT_V14.version}:base;
  const zone=pz?pz.zone:icpZoneOf(input.criteria);
  const classified=input.signals.map(s=>classifySignal(s,input.now,config,zone,input.tradeEvents??null,pz?.geo??null)).filter((x):x is ClassifiedSignal=>!!x);
  const conversation=relevantConversation(input.publicContent,input.profile,input.now);

@@ -131,3 +131,13 @@ test('measure shapes — a proven lead keeps CONTACT, an unproven Paris notice k
  assert.equal(wa.recommended_action,wb.recommended_action);assert.equal(wa.rule,wb.rule);assert.equal(wa.rule,'UNKNOWN_FIT_FRESH_SIGNAL');
  assert.ok(wa.explanation.unknown.some(s=>/n’est pas assez précis pour votre zone/.test(s.text)),'Paris without arrondissement: said not precise enough');
 });
+
+// Owner decision (12 Dec. 2026): with a watch profile the engine is v1.5, so the rows written before the profile zone was
+// read are re-stated (the fingerprint starts with the version) — same action, new reasons.
+test('profile zone: its own version re-states the reasons; projects without a profile keep theirs',async()=>{
+ const {PROFILE_ZONE_VERSION}=await import('../src/nba/profile-zone.ts');
+ const {TRADE_EVENT_V14}=await import('../src/nba/engine.ts');
+ assert.equal(PROFILE_ZONE_VERSION,'nba-v1.5-2026-12');assert.notEqual(PROFILE_ZONE_VERSION,TRADE_EVENT_V14.version);
+ const src=(await import('node:fs')).readFileSync(new URL('../src/nba/engine.ts',import.meta.url),'utf8');
+ assert.match(src,/const config:NbaConfig=pz\?\{\.\.\.base,version:PROFILE_ZONE_VERSION\}:input\.tradeEvents\?\{\.\.\.base,version:TRADE_EVENT_V14\.version\}:base;/);
+});

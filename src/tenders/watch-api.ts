@@ -36,9 +36,18 @@ export function present(r:Row,chosen:readonly string[]|null){
   place_known:r.place_known,trades:corps,lots,rectified:r.rectified,url:r.source_url,source_line:sourceLine(r.published_on)};
 }
 
-export async function handleBoampWatch(request:Request,path:string[],db:SupabaseClient,json:Json):Promise<Response|null>{
+// Owner decision (12 Dec. 2026): the « Marchés publics » block of « Aujourd'hui » has its own switch, BOAMP_WATCH_ENABLED
+// (« true » or « 1 »), OFF when absent — not TENDERS_ENABLED, which drives the older search panel. Off: the route answers
+// 404 BOAMP_WATCH_DISABLED before reading anything, and the block shows nothing. The collection (cron) is not affected.
+export const BOAMP_WATCH_DISABLED='BOAMP_WATCH_DISABLED';
+export function boampWatchEnabled(env:Record<string,string|undefined>):boolean{
+ const v=(env.BOAMP_WATCH_ENABLED??'').trim().toLowerCase();
+ return v==='true'||v==='1';
+}
+export async function handleBoampWatch(request:Request,path:string[],db:SupabaseClient,json:Json,opts:{enabled:boolean}):Promise<Response|null>{
  const [a,b,c]=path;
  if(a!=='projects'||c!=='boamp')return null;
+ if(!opts.enabled)return json({error:'Route ou action non disponible',code:BOAMP_WATCH_DISABLED},404);
  if(path.length!==3||request.method!=='GET')return json({error:'Route ou action non disponible'},404);
  if(!b||!UUID.test(b))return json({error:'Identifiant invalide'},400);
  const {data,error}=await db.rpc('boamp_for_project',{p_project:b});

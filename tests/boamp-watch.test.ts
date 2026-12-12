@@ -13,7 +13,7 @@ import {NAF_CORPS,preselectCorps} from '../src/tenders/corps-naf.ts';
 import {placeOf,postalDepartment,NUTS3} from '../src/tenders/place.ts';
 import {readDonnees,toNotice,pubDepartment,decode} from '../src/tenders/parse.ts';
 import {collectBoamp,backfillSlice,pageUrl,QUOTA_FLOOR,COLLECT_GAP_HOURS} from '../src/tenders/collect.ts';
-import {present,placeLabel,sourceLine,handleBoampWatch} from '../src/tenders/watch-api.ts';
+import {present,placeLabel,sourceLine,handleBoampWatch,boampWatchEnabled,BOAMP_WATCH_DISABLED} from '../src/tenders/watch-api.ts';
 import {dilaReminderDue,DILA_FORUM_URL} from '../src/cockpit/dila-reminder.ts';
 
 const read=(p:string)=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
@@ -178,11 +178,23 @@ test('screen — « Source : BOAMP – DILA, avis publié le … », the officia
 test('API — members only (the database decides), read-only', async ()=>{
  const json=(d:unknown,s=200)=>new Response(JSON.stringify(d),{status:s});
  const db={rpc:async()=>({data:null,error:{code:'42501',message:'Project access required'}})} as never;
- const r=await handleBoampWatch(new Request('http://x/api/v1/projects/00000000-0000-4000-8000-000000000001/boamp'),['projects','00000000-0000-4000-8000-000000000001','boamp'],db,json);
+ const r=await handleBoampWatch(new Request('http://x/api/v1/projects/00000000-0000-4000-8000-000000000001/boamp'),['projects','00000000-0000-4000-8000-000000000001','boamp'],db,json,{enabled:true});
  assert.equal(r!.status,404);
- const post=await handleBoampWatch(new Request('http://x',{method:'POST'}),['projects','00000000-0000-4000-8000-000000000001','boamp'],db,json);
+ const post=await handleBoampWatch(new Request('http://x',{method:'POST'}),['projects','00000000-0000-4000-8000-000000000001','boamp'],db,json,{enabled:true});
  assert.equal(post!.status,404);
- assert.equal(await handleBoampWatch(new Request('http://x'),['projects','x','other'],db,json),null);
+ assert.equal(await handleBoampWatch(new Request('http://x'),['projects','x','other'],db,json,{enabled:true}),null);
+});
+// Owner decision (12 Dec. 2026): its own switch, OFF when absent, never TENDERS_ENABLED.
+test('API — BOAMP_WATCH_ENABLED: off when absent, nothing read while off',async()=>{
+ assert.equal(boampWatchEnabled({}),false);assert.equal(boampWatchEnabled({BOAMP_WATCH_ENABLED:''}),false);
+ assert.equal(boampWatchEnabled({BOAMP_WATCH_ENABLED:'false'}),false);assert.equal(boampWatchEnabled({TENDERS_ENABLED:'true'}),false);
+ assert.equal(boampWatchEnabled({BOAMP_WATCH_ENABLED:'true'}),true);assert.equal(boampWatchEnabled({BOAMP_WATCH_ENABLED:' 1 '}),true);
+ const json=(d:unknown,s=200)=>new Response(JSON.stringify(d),{status:s});
+ let read=0;const db={rpc:async()=>{read++;return {data:{supported:true,notices:[]},error:null}}} as never;
+ const r=await handleBoampWatch(new Request('http://x'),['projects','00000000-0000-4000-8000-000000000001','boamp'],db,json,{enabled:false});
+ assert.equal(r!.status,404);assert.equal((await r!.json()).code,BOAMP_WATCH_DISABLED);assert.equal(read,0);
+ const route=(await import('node:fs')).readFileSync(new URL('../app/api/v1/[...path]/route.ts',import.meta.url),'utf8');
+ assert.match(route,/handleBoampWatch\(request,path,db,json,\{enabled:boampWatchEnabled\(process\.env\)\}\)/);
 });
 
 const page=(rows:unknown[],remaining='5000')=>new Response(JSON.stringify({results:rows}),{headers:{'x-ratelimit-remaining':remaining}});

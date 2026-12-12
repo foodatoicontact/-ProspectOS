@@ -17,6 +17,11 @@ import {isGeoPlace,geoPlace,placeLabel,type GeoPlace} from '../geo/model.ts';
 import {frPlacesFromLegacyLocation} from '../geo/fr.ts';
 import {inZone,zoneProofPlace,type ProfileZone} from '../autoverify/rules.ts';
 
+// Owner decision (12 Dec. 2026): the recommendations of a project with a watch profile are re-stated under their own
+// version. The fingerprint is « version:action:driver », so without a new version the 26 rows of the Seine-et-Marne demo
+// were kept « unchanged » with their old reasons (« votre cible ne définit pas de zone exploitable »).
+export const PROFILE_ZONE_VERSION='nba-v1.5-2026-12';
+
 export const PROFILE_ZONE_LABEL='votre zone';
 export type ProfileGeo={zone:IcpZone;geo:(s:NbaSignal)=>SignalGeo};
 

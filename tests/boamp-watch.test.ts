@@ -10,10 +10,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {matchNotice,BOAMP_TABLE_VERSION,isCivil} from '../src/tenders/table.ts';
 import {NAF_CORPS,preselectCorps} from '../src/tenders/corps-naf.ts';
-import {placeOf,postalDepartment,NUTS3} from '../src/tenders/place.ts';
+import {placeOf,postalDepartment,NUTS3,execPlace,execPlacesInText,uniqueExecPlaces,communeName} from '../src/tenders/place.ts';
 import {readDonnees,toNotice,pubDepartment,decode} from '../src/tenders/parse.ts';
 import {collectBoamp,backfillSlice,pageUrl,QUOTA_FLOOR,COLLECT_GAP_HOURS} from '../src/tenders/collect.ts';
-import {present,placeLabel,sourceLine,handleBoampWatch,boampWatchEnabled,BOAMP_WATCH_DISABLED} from '../src/tenders/watch-api.ts';
+import {present,placeLabel,sourceLine,handleBoampWatch,boampWatchEnabled,BOAMP_WATCH_DISABLED,communeCase} from '../src/tenders/watch-api.ts';
 import {dilaReminderDue,DILA_FORUM_URL} from '../src/cockpit/dila-reminder.ts';
 
 const read=(p:string)=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
@@ -152,7 +152,9 @@ test('parser — no contact of a buyer ever leaves it; the buyer’s address is 
   const s=JSON.stringify(n);
   for(const v of Object.values(CONTACT))assert.equal(s.includes(v),false,v);
   assert.doesNotMatch(s,/@|\+33|\b0[1-9](?:[ .]?\d{2}){4}\b/);
-  assert.deepEqual(Object.keys(n).sort(),['buyerOrg','contractTypes','corps','deadline','departments','family','idweb','lots','placeSource','pubDepartments','publishedOn','sourceUrl','tableVersion','title','trades'].sort());
+  // Owner decision (12 Dec. 2026, 085): + execPlaces, the places of performance read next to their postal code.
+  assert.deepEqual(Object.keys(n).sort(),['buyerOrg','contractTypes','corps','deadline','departments','execPlaces','family','idweb','lots','placeSource','pubDepartments','publishedOn','sourceUrl','tableVersion','title','trades'].sort());
+  assert.deepEqual(n.execPlaces,[],'the buyer’s address is never a place of performance');
  }
  // Not an open call for tenders, a closed deadline, a foreign link, or no trade → nothing kept.
  assert.equal(toNotice(record(FNS,{nature:'ATTRIBUTION'}),NOW),null);
@@ -160,6 +162,53 @@ test('parser — no contact of a buyer ever leaves it; the buyer’s address is 
  assert.equal(toNotice(record(FNS,{url_avis:'https://evil.example/?q=idweb:26-123456'}),NOW),null);
  assert.equal(toNotice(record({MAPA:{initial:{description:{objet:'Achat de livres'}}}},{famille:'MAPA',type_marche:['FOURNITURES']}),NOW),null);
  assert.equal(readDonnees('not json'),null);
+});
+
+test('085 — places of performance read next to their postal code, never a town name alone, never the buyer’s address', ()=>{
+ // Real shapes of the demo 77 notices (12 Dec. 2026).
+ assert.deepEqual(execPlacesInText('FR107 - Val-de-Marne, Site les Murets\n17, rue\tdu\tGénéral\tLeclerc 94510 LA QUEUE-EN-BRIE\n94510\nLa queue-en-brie'),
+  [{cp:'94510',dep:'94',commune:'LA QUEUE-EN-BRIE'},{cp:'94510',dep:'94',commune:'La queue-en-brie'}]);
+ assert.deepEqual(execPlacesInText('FR1 - ILE-DE-FRANCE, Territoire de l’Agence.\nLa liste des sites figure au CCTPS.\n94380\nBonneuil-sur-marne'),[{cp:'94380',dep:'94',commune:'Bonneuil-sur-marne'}]);
+ assert.deepEqual(execPlacesInText('Meaux (77100)'),[{cp:'77100',dep:'77',commune:'Meaux'}]);
+ assert.deepEqual(execPlacesInText('77100'),[{cp:'77100',dep:'77',commune:null}]);
+ assert.deepEqual(execPlacesInText('Meaux'),[],'a town name alone is never resolved');
+ assert.deepEqual(execPlacesInText('Surface : 12000 m2'),[]);
+ assert.deepEqual(execPlace('75008','PARIS CEDEX 08'),{cp:'75008',dep:'75',commune:'PARIS'});
+ assert.equal(communeName('17 rue du Général Leclerc'),null);
+ assert.deepEqual(uniqueExecPlaces([{cp:'94510',dep:'94',commune:null},{cp:'94510',dep:'94',commune:'La Queue-en-Brie'},{cp:'94510',dep:'94',commune:'LA QUEUE-EN-BRIE'}]),
+  [{cp:'94510',dep:'94',commune:'La Queue-en-Brie'}]);
+ const eforms={EFORMS:{ContractNotice:{'ext:UBLExtensions':{x:{'efac:Organizations':{'efac:Organization':[{'efac:Company':{'cac:PostalAddress':{'cbc:CityName':'Drancy','cbc:PostalZone':'93700'}}}]}}},
+  'cac:ProcurementProject':{'cbc:Name':{'#text':'Nettoyage des locaux'},'cac:MainCommodityClassification':{'cbc:ItemClassificationCode':{'#text':'90911200'}},
+   'cac:RealizedLocation':{'cac:Address':{'cbc:StreetName':'Universcience','cbc:CityName':'Paris','cbc:PostalZone':'75019','cbc:CountrySubentityCode':{'#text':'FR101'}}}}}}};
+ assert.deepEqual(readDonnees(JSON.stringify(eforms))!.exec,[{cp:'75019',dep:'75',commune:'Paris'}],'the organisation’s Drancy address is not read');
+ const mapa={MAPA:{organisme:{adr:{cp:'93700',ville:'DRANCY'}},initial:{description:{objet:'Peinture',lieuExecution:{cp:'91100',ville:'CORBEIL-ESSONNES'}}}}};
+ assert.deepEqual(readDonnees(JSON.stringify(mapa))!.exec,[{cp:'91100',dep:'91',commune:'CORBEIL-ESSONNES'}]);
+});
+
+test('085 screen — the place as declared; the zone and the neighbouring departments never mixed; the counter counts the zone', ()=>{
+ assert.equal(placeLabel(['94'],[{cp:'94510',dep:'94',commune:'LA QUEUE-EN-BRIE'}]),'La Queue-en-Brie (94510)');
+ assert.equal(placeLabel(['94'],[{cp:'94270',dep:'94',commune:null}]),'Val-de-Marne (94)');
+ assert.equal(placeLabel(['75','77','78','91','92','93','94','95'],[],{source:'region'}),'8 départements (région entière)');
+ assert.equal(placeLabel([],[],{pub:['91'],inZone:false}),'Département de publication : Essonne (91), lieu d’exécution non précisé');
+ assert.equal(placeLabel([],[],{pub:['77'],inZone:true}),'Publié dans votre département, lieu d’exécution non précisé');
+ assert.equal(communeCase('SAINT-MAUR-DES-FOSSES'),'Saint-Maur-des-Fosses');assert.equal(communeCase('Bonneuil-sur-marne'),'Bonneuil-sur-marne');
+ const ui=read('src/ui/v2/today/TendersBlock.tsx');
+ assert.match(ui,/Marchés publics ouverts dans votre zone · \{items\.length\}/,'the counter counts the zone only');
+ assert.match(ui,/<details[^>]*>\s*<summary>Départements voisins · \{near\.length\}<\/summary>/,'neighbours folded under the block');
+ assert.match(ui,/near\.map\(t=><TenderItem key=\{t\.id\} t=\{t\}\/>\)/,'same card, same source line, same link');
+});
+
+test('085 API — two lists, from the database, never merged', async ()=>{
+ const json=(d:unknown,s=200)=>new Response(JSON.stringify(d),{status:s});
+ const row=(id:string,o:Record<string,unknown>={})=>({idweb:id,title:'Avis',buyer_org:'Commune',published_on:'2026-12-11',deadline:'2027-01-15T12:00:00Z',
+  departments:['77'],place_known:true,contract_types:[],corps:[],lots:[],source_url:`https://www.boamp.fr/pages/avis/?q=idweb:${id}`,rectified:false,...o});
+ const db={rpc:async()=>({data:{supported:true,needs_corps:false,trade:'securite-incendie',notices:[row('26-1')],
+  neighbours:[row('26-2',{departments:[],place_known:false,pub_departments:['91']})]},error:null})} as never;
+ const id='00000000-0000-4000-8000-000000000001';
+ const r=await (await handleBoampWatch(new Request(`http://x/api/v1/projects/${id}/boamp`),['projects',id,'boamp'],db,json,{enabled:true}))!.json();
+ assert.deepEqual(r.notices.map((n:{id:string})=>n.id),['26-1']);assert.deepEqual(r.neighbours.map((n:{id:string})=>n.id),['26-2']);
+ assert.equal(r.neighbours[0].place,'Département de publication : Essonne (91), lieu d’exécution non précisé');
+ assert.match(r.neighbours[0].source_line,/^Source : BOAMP – DILA, avis publié le 11\/12\/2026$/);
 });
 
 test('screen — « Source : BOAMP – DILA, avis publié le … », the official link, the lots of the chosen trades only', ()=>{
@@ -205,6 +254,15 @@ test('collection — fixed host, at most twice a day, a clean stop when the dail
  const r=await collectBoamp(db,{now:NOW,oldestKept:'2026-11-01',fetch:(async(u:string,init:RequestInit)=>{urls.push(u);assert.equal(init.redirect,'error');return page(u.includes('APPEL_OFFRE')?[record(FNS)]:[])}) as never});
  assert.equal(r.kept,1);assert.equal(saved.length,1);assert.equal(r.stopped,undefined);
  assert.ok(urls.every(u=>u.startsWith('https://boamp-datadila.opendatasoft.com/')));
+ // 085: the open notices saved before the places were read are read again by idweb, at most REFRESH_MAX, and saved with them.
+ {const saved2:{idweb:string;exec_places:unknown}[]=[];const asked:string[]=[];
+  const db2={rpc:async(fn:string,a:{p?:{idweb:string;exec_places:unknown}[]})=>{if(fn==='boamp_places_to_read')return {data:['26-123456','x-bad'],error:null};
+   if(fn==='save_boamp_notices')saved2.push(...a.p!);return {data:{saved:1,purged:0},error:null}}};
+  const fns=JSON.parse(JSON.stringify(FNS));fns.FNSimple.initial.natureMarche.lieuExecution='77100 Meaux';
+  const r2=await collectBoamp(db2,{now:NOW,oldestKept:'2026-11-01',fetch:(async(u:string)=>{const w=new URL(u).searchParams.get('where')??'';asked.push(w);
+   return page(w.includes('idweb in')?[record(fns)]:[])}) as never});
+  assert.ok(asked.some(u=>u.includes('idweb in ("26-123456")')),'only well-formed ids are asked');
+  assert.equal(r2.refreshed,1);assert.deepEqual(saved2.map(n=>n.exec_places),[[{cp:'77100',dep:'77',commune:'Meaux'}]]);}
  // Twice a day at most.
  const skip=await collectBoamp(db,{now:NOW,lastCollectedAt:new Date(NOW.getTime()-(COLLECT_GAP_HOURS-1)*3600_000),fetch:(async()=>{throw Error('no call')}) as never});
  assert.equal(skip.skipped,'RECENT');

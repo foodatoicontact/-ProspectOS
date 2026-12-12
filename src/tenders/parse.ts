@@ -11,7 +11,7 @@
 //    initial.lots.lot[] — no purchase code.
 // The organisation blocks (organisme, efac:Organizations) are never read: the buyer's address is not the place of work.
 import {BOAMP_TABLE_VERSION,matchNotice,type ParsedLot,type ParsedNotice,type Matched} from './table.ts';
-import {placeOf,type Place} from './place.ts';
+import {placeOf,execPlace,execPlacesInText,uniqueExecPlaces,type ExecPlace,type Place} from './place.ts';
 
 const IDWEB=/^\d{2}-\d{1,8}$/;
 const NOTICE_URL=/^https:\/\/www\.boamp\.fr\/pages\/avis\/\?q=idweb:\d{2}-\d{1,8}$/;
@@ -37,17 +37,19 @@ function txt(v:unknown):string{
 }
 const cpvOf=(v:unknown)=>{const c=txt(v).trim();return /^\d{8}(-\d)?$/.test(c)?c.slice(0,8):null};
 
-type Read=ParsedNotice&{places:string[]};
+type Read=ParsedNotice&{places:string[];exec:ExecPlace[]};
 
 function readFns(j:Obj):Read{
  const ini=obj(j.initial),nm=obj(ini.natureMarche);
  const lots:ParsedLot[]=[];const places:string[]=[];
  if(typeof nm.lieuExecution==='string')places.push(nm.lieuExecution);
+ const exec:ExecPlace[]=[];
  for(const l of arr(obj(ini.lots).lot).map(obj)){
   lots.push({num:line(l.numLot,10)||null,title:line(l.intitule)||line(l.description),cpv:cpvOf(obj(obj(l.codeCPV).objetPrincipal).classPrincipale)});
   if(typeof l.lieuExecutionLivraison==='string')places.push(l.lieuExecutionLivraison);
  }
- return {title:line(nm.intitule),cpv:cpvOf(obj(obj(nm.codeCPV).objetPrincipal).classPrincipale),lots,types:[],places};
+ for(const t of places)exec.push(...execPlacesInText(t));
+ return {title:line(nm.intitule),cpv:cpvOf(obj(obj(nm.codeCPV).objetPrincipal).classPrincipale),lots,types:[],places,exec};
 }
 
 function addressTexts(a:Obj):string[]{
@@ -59,19 +61,23 @@ function addressTexts(a:Obj):string[]{
 function realized(project:Obj):string[]{
  return arr(project['cac:RealizedLocation']).map(obj).flatMap(r=>addressTexts(obj(r['cac:Address'])));
 }
+function realizedExec(project:Obj):ExecPlace[]{
+ return arr(project['cac:RealizedLocation']).map(obj).map(r=>{const a=obj(r['cac:Address']);return execPlace(txt(a['cbc:PostalZone']),txt(a['cbc:CityName']))})
+  .filter((p):p is ExecPlace=>!!p);
+}
 function commodity(project:Obj){return cpvOf(obj(arr(project['cac:MainCommodityClassification'])[0])['cbc:ItemClassificationCode'])}
 
 function readEforms(j:Obj):Read{
  const n=obj(Object.values(j).find(v=>v&&typeof v==='object'&&('cac:ProcurementProject' in obj(v)||'cac:ProcurementProjectLot' in obj(v))));
  const main=obj(n['cac:ProcurementProject']);
- const places=realized(main);const lots:ParsedLot[]=[];
+ const places=realized(main);const exec=realizedExec(main);const lots:ParsedLot[]=[];
  for(const l of arr(n['cac:ProcurementProjectLot']).map(obj)){
   const id=txt(l['cbc:ID']);const p=obj(l['cac:ProcurementProject']);
-  places.push(...realized(p));
+  places.push(...realized(p));exec.push(...realizedExec(p));
   if(!id.startsWith('LOT'))continue;
   lots.push({num:id.replace(/^LOT-0*/,'')||id,title:line(txt(p['cbc:Name'])),cpv:commodity(p)});
  }
- return {title:line(txt(main['cbc:Name'])),cpv:commodity(main),lots,types:[],places};
+ return {title:line(txt(main['cbc:Name'])),cpv:commodity(main),lots,types:[],places,exec};
 }
 
 function mapaPlace(v:unknown):string[]{
@@ -84,9 +90,10 @@ function mapaPlace(v:unknown):string[]{
 function readMapa(j:Obj):Read{
  const ini=obj(j.initial),d=obj(ini.description);
  const places=[...mapaPlace(d.lieuExecution),...mapaPlace(d.lieuExecutionLivraison),...mapaPlace(d.lieuLivraison)];
+ const exec=[d.lieuExecution,d.lieuExecutionLivraison,d.lieuLivraison].map(obj).map(x=>execPlace(x.cp,x.ville)).filter((p):p is ExecPlace=>!!p);
  const lots=arr(obj(ini.lots).lot).map(obj).map(l=>{const t=line(l.description);
   return {num:line(l.numLot,10)||null,title:t,cpv:null}});
- return {title:line(d.objet),cpv:null,lots,types:[],places};
+ return {title:line(d.objet),cpv:null,lots,types:[],places,exec};
 }
 
 export function readDonnees(raw:unknown):Read|null{
@@ -100,7 +107,7 @@ export function readDonnees(raw:unknown):Read|null{
 
 /** The closed list of fields kept for one notice. No person: the buyer is an organisation's name only. */
 export type BoampNotice={idweb:string;publishedOn:string;deadline:string;title:string;buyerOrg:string;family:string;
- contractTypes:string[];departments:string[];placeSource:Place['source'];pubDepartments:string[];trades:string[];corps:string[];
+ contractTypes:string[];departments:string[];placeSource:Place['source'];execPlaces:ExecPlace[];pubDepartments:string[];trades:string[];corps:string[];
  lots:Matched['lots'];sourceUrl:string;tableVersion:string};
 
 // Publication departments as the API writes them (« 6 », « 20A ») → « 06 », « 2A ». Where the notice was published, not the place.
@@ -125,7 +132,7 @@ export function toNotice(r:unknown,now:Date):BoampNotice|null{
  if(!m.trades.length)return null;
  const place=placeOf(read.places);
  return {idweb,publishedOn:published,deadline:deadline.toISOString(),title:clip(title,300),buyerOrg,family,contractTypes:types,
-  departments:place.departments,placeSource:place.source,
+  departments:place.departments,placeSource:place.source,execPlaces:place.source?uniqueExecPlaces(read.exec):[],
   pubDepartments:[...new Set(arr(x.code_departement).filter((d):d is string=>typeof d==='string').map(pubDepartment).filter((d):d is string=>!!d))].sort(),trades:m.trades,corps:m.corps,
   lots:m.lots.slice(0,40).map(l=>({num:l.num,title:clip(l.title,200),corps:l.corps})),sourceUrl:url,tableVersion:BOAMP_TABLE_VERSION};
 }

@@ -72,3 +72,46 @@ export function placeOf(texts:readonly string[]):Place{
  if(f.region.size)return {departments:[...f.region].sort(),source:'region'};
  return {departments:[],source:null};
 }
+
+// Owner decision (12 Dec. 2026, zone of the BOAMP watch): a notice is in the client's zone when its place of performance is
+// in the zone by the SAME rule as the fiches (src/autoverify/rules.ts inZone: the main department, a postal code of the
+// zone's arrondissements, or « département|commune » among the zone's communes). The commune is read only next to its postal
+// code, as the notice writes it (eForms CityName + PostalZone of one address, MAPA cp + ville, « 77100 Meaux » or
+// « Meaux (77100) » in a free-text field). A town name alone is still never resolved.
+export type ExecPlace={cp:string;dep:string;commune:string|null};
+export const MAX_EXEC_PLACES=20;
+const NAME=/^[A-Za-zÀ-ÖØ-öø-ÿŒœ][A-Za-zÀ-ÖØ-öø-ÿŒœ'’ -]{0,58}[A-Za-zÀ-ÖØ-öø-ÿŒœ]$/;
+const STOP=/\b(?:rue|avenue|bd|boulevard|chemin|route|place|all[ée]e|impasse|quai|bp|cs|tel|t[ée]l[ée]phone|fax|site|lot|b[aâ]timent)\b/i;
+/** The commune as written, without « CEDEX » and its number, or null when it is not a plain name. */
+export function communeName(raw:string|null|undefined):string|null{
+ if(typeof raw!=='string')return null;
+ const s=raw.replace(/\s+/g,' ').replace(/\s+cedex(?:\s+\d{1,2})?\s*$/i,'').trim();
+ return NAME.test(s)&&!STOP.test(s)?s:null;
+}
+export function execPlace(cp:unknown,commune:unknown):ExecPlace|null{
+ if(typeof cp!=='string')return null;const c=cp.trim();const dep=postalDepartment(c);if(!dep)return null;
+ return {cp:c,dep,commune:communeName(typeof commune==='string'?commune:null)};
+}
+/** « 77100 Meaux », « 77100 - MEAUX », « Meaux (77100) », or a postal code alone on its line followed by the commune alone on
+ * the next one, in a free-text place, one line or comma-separated part at a time. */
+export function execPlacesInText(raw:string):ExecPlace[]{
+ const out:ExecPlace[]=[];
+ const lines=raw.split(/[\n\r,;]+/).map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean);
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i];
+  if(/^\d{5}$/.test(line)&&i+1<lines.length&&communeName(lines[i+1])){const q=execPlace(line,lines[i+1]);if(q){out.push(q);i++;continue}}
+  const a=line.match(/(?<![\d,.])(\d{5})\s*[-–]?\s*([A-Za-zÀ-ÖØ-öø-ÿŒœ][A-Za-zÀ-ÖØ-öø-ÿŒœ'’ -]*)$/);
+  const b=line.match(/^([A-Za-zÀ-ÖØ-öø-ÿŒœ][A-Za-zÀ-ÖØ-öø-ÿŒœ'’ -]*?)\s*\((\d{5})\)$/);
+  const p=a?execPlace(a[1],a[2]):b?execPlace(b[2],b[1]):null;
+  if(p)out.push(p);
+  else if(/^\d{5}$/.test(line)){const q=execPlace(line,null);if(q)out.push(q)} // a postal code alone on its line
+ }
+ return out;
+}
+/** Unique places (a named place wins over the same postal code without a name), at most MAX_EXEC_PLACES. */
+export function uniqueExecPlaces(list:readonly ExecPlace[]):ExecPlace[]{
+ const named=new Map<string,ExecPlace>();const bare=new Map<string,ExecPlace>();
+ for(const p of list){if(p.commune){const k=`${p.cp}|${p.commune.toLowerCase()}`;if(!named.has(k))named.set(k,p)}else if(!bare.has(p.cp))bare.set(p.cp,p)}
+ const cps=new Set([...named.values()].map(p=>p.cp));
+ return [...named.values(),...[...bare.values()].filter(p=>!cps.has(p.cp))].slice(0,MAX_EXEC_PLACES);
+}

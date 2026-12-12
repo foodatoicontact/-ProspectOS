@@ -21,6 +21,14 @@ collecte réelle.
   un nom de ville seul n'est jamais interprété. Sinon, la fiche dit « Publié dans votre département, lieu d'exécution non
   précisé » : un tel avis ne s'affiche que s'il a été publié dans la zone du client, et toujours après les avis dont le lieu
   est certain (décision du 12 déc. 2026).
+- **Zone (migration 085, décision du 12 déc. 2026)** : la commune d'exécution est lue à côté de son code postal (« 77100 Meaux »,
+  « Meaux (77100) », eForms ville + code postal d'une même adresse, MAPA cp + ville). Un avis est dans la zone par la même règle
+  que les fiches : département principal, code postal d'un arrondissement de la zone, ou commune de la zone. Un lieu déclaré par
+  département seul est dans la zone s'il s'agit du département principal ; un avis sans lieu, s'il a été publié dans le
+  département principal. Tout le reste (commune hors zone, code postal sans commune hors du département principal, région
+  entière, avis sans lieu publié dans un département voisin) est rendu à part et affiché dans la section repliée
+  « Départements voisins », avec les mêmes cartes et la même source. Le compteur du bloc ne compte que la zone. Les avis
+  enregistrés avant la 085 sont relus par la collecte (`boamp_places_to_read`, 200 au plus par passage).
 - **Champs gardés** (`src/tenders/parse.ts`) : une liste fermée. Le contenu brut de l'avis, qui contient les contacts de
   l'acheteur, est lu en mémoire puis abandonné. Seul le nom de l'organisme acheteur est gardé, jamais une personne, un
   téléphone ou un e-mail.

@@ -5,7 +5,7 @@
 -- insurance brokerage, building works matched lot by lot: src/tenders/table.ts) and stores a CLOSED list of fields:
 --   idweb, published_on, deadline, title, buyer_org (an organisation's name — never a person, a phone or an e-mail: the
 --   raw notice is read in memory and dropped), family, contract_types, departments (the place of performance as the notice
---   declares it, never the buyer's address; empty = « Lieu non précisé »), place_source, pub_departments (where the notice
+--   declares it, never the buyer's address; empty = not declared), place_source, pub_departments (where the notice
 --   was published), trades, corps, lots, source_url (the official notice), table_version, cancelled_on / rectified_on
 --   (an ANNULATION or a RECTIFICATIF published later), collected_at.
 --
@@ -16,8 +16,9 @@
 --    from its activity code and its site, editable). Null for other trades. RLS of 072 unchanged.
 -- 4. public.boamp_for_project(project): for a MEMBER of the project's organization only — the open notices (deadline ahead,
 --    not cancelled) of its trade, in its zone, sorted by deadline; for BTP only the chosen trades of the building (« Entreprise
---    générale » only when ticked). A notice without a declared place is listed only when it was published in the zone, and
---    says « Lieu non précisé »; the place is never deduced.
+--    générale » only when ticked). A notice without a declared place is listed only when it was published in the zone,
+--    AFTER every notice whose place is certain, and says « Publié dans votre département, lieu d'exécution non précisé »;
+--    the place is never deduced.
 --
 -- Nothing else changes: no evidence, prospect, billing, entitlement or policy object is touched.
 -- Rollback: drop function public.boamp_for_project(uuid); drop function public.mark_boamp_links(text[],text[]);

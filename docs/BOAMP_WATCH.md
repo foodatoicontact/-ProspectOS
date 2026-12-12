@@ -1,0 +1,61 @@
+# Veille des marchés publics BOAMP (migration 081)
+
+Décisions du propriétaire : 7 et 12 décembre 2026 (table BOAMP v1 validée), v1.1 corrigée le 12 décembre après la première
+collecte réelle.
+
+## Ce que fait le module
+
+- **Collecte** (`src/tenders/collect.ts`, tâches `/api/cron/boamp/1` à 9 h 19 UTC et `/2` à 17 h 19 UTC) : au plus deux fois
+  par jour, et jamais moins de 5 heures après la précédente. Elle lit les avis « Avis de marché » publiés ces 2 derniers jours
+  et encore ouverts, puis les annulations et rectificatifs. Les premières semaines, chaque passage remonte aussi 3 jours plus
+  anciens, jusqu'à 35 jours en arrière, du plus récent au plus ancien.
+- **Limites** : un seul hôte (`boamp-datadila.opendatasoft.com`), redirections refusées, taille et durée bornées,
+  40 appels et 45 s au plus par passage. Le quota du jour (`X-RateLimit-Remaining`) est lu à chaque réponse : sous
+  1 000 appels restants, ou sur une réponse 429, le passage s'arrête proprement.
+- **Rapprochement** (`src/tenders/table.ts`, table v1.1) :
+  - quatre métiers : sécurité incendie, nettoyage, courtage en assurance, BTP ;
+  - pour le BTP, rapprochement lot par lot avec 16 corps d'état ;
+  - pour le courtage, le code d'achat ou « contrat(s) / prestation(s) d'assurance », jamais le mot « assurance » seul.
+- **Lieu d'exécution** (`src/tenders/place.ts`) : lu seulement là où l'avis le déclare, par code postal, code NUTS 3, « (NN) »,
+  nom exact d'un département, ou nom exact d'une région en dernier recours. Il n'est jamais lu dans l'adresse de l'acheteur, et
+  un nom de ville seul n'est jamais interprété. Sinon : « Lieu non précisé ». Un avis sans lieu ne s'affiche que s'il a été
+  publié dans la zone du client.
+- **Champs gardés** (`src/tenders/parse.ts`) : une liste fermée. Le contenu brut de l'avis, qui contient les contacts de
+  l'acheteur, est lu en mémoire puis abandonné. Seul le nom de l'organisme acheteur est gardé, jamais une personne, un
+  téléphone ou un e-mail.
+- **Affichage** :
+  - écran Aujourd'hui, section « Marchés publics ouverts » (`src/ui/v2/today/TendersBlock.tsx`), triée par date limite, avec
+    sur chaque avis « Source : BOAMP – DILA, avis publié le … » et le lien vers l'avis officiel ;
+  - client BTP : seuls les lots de ses corps d'état. Ils sont cochés sur l'écran « Votre cible » à partir de son code
+    d'activité et de son site (`src/tenders/corps-naf.ts`), et restent modifiables. « Entreprise générale » n'est
+    présélectionnée que pour les codes 41.20A et 41.20B.
+- **Rappel au propriétaire** : du 1er au 7 de chaque mois, le cockpit affiche « Vérifier les demandes de mise à jour de la
+  DILA », avec le lien vers le forum du jeu de données sur data.gouv.fr.
+
+## Correspondance code d'activité → corps d'état
+
+| Code | Corps d'état présélectionnés |
+|---|---|
+| 43.11Z | Démolition – désamiantage – curage |
+| 43.12A, 43.12B | Terrassement – VRD |
+| 43.21A, 43.21B | Électricité |
+| 43.22A, 43.22B | Plomberie – chauffage – ventilation – climatisation |
+| 43.29A | Isolation |
+| 43.31Z | Plâtrerie – cloisons – faux plafonds |
+| 43.32A, 43.32C | Menuiseries |
+| 43.32B | Menuiseries + Serrurerie – métallerie |
+| 43.33Z | Carrelage + Sols souples – parquets |
+| 43.34Z | Peinture – revêtements muraux – vitrerie |
+| 43.91A, 43.91B | Charpente – couverture – zinguerie |
+| 43.99A | Étanchéité |
+| 43.99B | Serrurerie – métallerie |
+| 43.99C | Gros œuvre – maçonnerie – béton |
+| 41.20A, 41.20B | Entreprise générale |
+| 43.13Z, 43.29B, 43.39Z, 43.99D, 43.99E, 41.10 | aucune présélection : l'écran demande de cocher |
+
+Le site du client ajoute un corps d'état qu'il nomme au moins deux fois, sauf « Entreprise générale ».
+
+## Données : conditions de la DILA
+
+Licence Ouverte. L'avertissement de la DILA sur les données personnelles interdit toute réidentification ; c'est pourquoi
+aucune donnée de personne n'est gardée. Les avis fermés depuis plus de 30 jours sont supprimés.

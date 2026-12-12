@@ -10,6 +10,14 @@
       "schedule": "47 5 * * *"
     },
     {
+      "path": "/api/cron/boamp/1",
+      "schedule": "19 9 * * *"
+    },
+    {
+      "path": "/api/cron/boamp/2",
+      "schedule": "19 17 * * *"
+    },
+    {
       "path": "/api/cron/morning-digest",
       "schedule": "41 6 * * *"
     },

@@ -76,6 +76,20 @@
 .pos-ui .pos-verify p a,.pos-ui .pos-complete p a{color:var(--pos-signal);font-weight:var(--pos-weight-semibold)}
 
 /* ── Tablet / desktop ──────────────────────────────────────────────────────────────────────────────── */
+/* ── Marchés publics ouverts (BOAMP, migration 081) ─────────────────────────────────────────────────── */
+.pos-ui .pos-tenders{display:grid;gap:var(--pos-space-3);min-width:0;margin-top:var(--pos-space-4)}
+.pos-ui .pos-tenders__head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--pos-space-2);flex-wrap:wrap}
+.pos-ui .pos-tenders__title{margin:0;font-size:var(--pos-text-base);font-weight:var(--pos-weight-semibold)}
+.pos-ui .pos-tenders__list{list-style:none;margin:0;padding:0;display:grid;gap:var(--pos-space-3)}
+.pos-ui .pos-tender{display:grid;gap:var(--pos-space-1);padding:var(--pos-space-3);border:1px solid var(--pos-border);border-radius:var(--pos-radius-lg);min-width:0;overflow-wrap:anywhere}
+.pos-ui .pos-tender__subject{margin:0;font-weight:var(--pos-weight-semibold);line-height:var(--pos-leading-snug);color:var(--pos-text-1)}
+.pos-ui .pos-tender__meta,.pos-ui .pos-tender__lots,.pos-ui .pos-tender__source{margin:0;font-size:var(--pos-text-sm);color:var(--pos-text-2)}
+.pos-ui .pos-tender__source{font-size:var(--pos-text-xs);color:var(--pos-text-3)}
+.pos-ui .pos-tender__deadline{margin:0;font-size:var(--pos-text-sm);font-weight:var(--pos-weight-semibold);color:var(--pos-text-1)}
+.pos-ui .pos-tender__lots{padding-left:var(--pos-space-4)}
+.pos-ui .pos-tender__note{margin:0;font-size:var(--pos-text-xs);color:var(--pos-status-declared-fg);justify-self:start}
+.pos-ui .pos-tender a{font-size:var(--pos-text-sm);min-height:var(--pos-size-target);display:inline-flex;align-items:center;color:var(--pos-accent)}
+
 @media (min-width:641px){
  .pos-ui .pos-today__main{padding:var(--pos-space-6) var(--pos-space-6) var(--pos-space-8)}
  .pos-ui .pos-today__head{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}

@@ -87,3 +87,4 @@ jobs:
       - run: npm run test:auto-verification-db
       - run: npm run test:target-total-db
       - run: npm run test:reclass-v2-db
+      - run: npm run test:boamp-watch-db

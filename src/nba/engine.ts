@@ -13,6 +13,8 @@ import type {SignalType} from '../signals/types.ts';
 import {relevanceOf,isGeoPlace,geoPlace,placeLabel,type GeoPlace,type GeoRelevance,type GeoRelevanceReason} from '../geo/model.ts';
 import {resolveScope} from '../geo/gazetteer.ts';
 import {frPlacesFromLegacyLocation} from '../geo/fr.ts';
+import {profileGeoOf} from './profile-zone.ts';
+import type {ProfileZone} from '../autoverify/rules.ts';
 import {REGISTRY,entryOf,decayOf,fold,CONVERSATION_DECAY,CONVERSATION_TIMING_WEIGHT,CONVERSATION_TOPICS,
  type CommercialSignalType,type Decay,type RegistryEntry,type ConversationTopic} from './registry.ts';
 
@@ -149,7 +151,9 @@ export function evidenceStatusOf(status:string):EvidenceStatus{return status==='
 export const TRADE_EVENT_V14={version:'nba-v1.4-2026-12',decay:{halfLifeDays:30,maxAgeDays:30} as Decay,timingWeight:1} as const;
 // tradeEvents: the events of the client's trade (table v1) saved with the project's watch profile, in their order;
 // null / absent = no watch profile, v1.3.
-export type NbaTradeInput=NbaInput&{tradeEvents?:readonly string[]|null};
+// profileZone (owner decision, 12 Dec. 2026): the zone of the project's watch profile — it always wins over the locations
+// of an older target (icps); null / absent = the icps zone, as before (src/nba/profile-zone.ts).
+export type NbaTradeInput=NbaInput&{tradeEvents?:readonly string[]|null;profileZone?:ProfileZone|null};
 
 // The trade-table event an official notice stands for (src/onboarding/target-table.ts EVENT_KEYS). A purchase notice is
 // the buyer's (« REPRISE ») unless the signal says it is the seller's side; an absorbed company is never a lead.
@@ -159,7 +163,9 @@ export function tradeEventOf(type:CommercialSignalType,s:Pick<NbaSignal,'raw_met
  if(type==='REPRISE_FONDS')return side==='seller'?'CEDANT':side==='absorbed'?null:'REPRISE';
  return null;
 }
-export function classifySignal(s:NbaSignal,now:Date,config:NbaConfig=NBA_DEFAULT_CONFIG,zone:IcpZone|null=null,tradeEvents:readonly string[]|null=null):ClassifiedSignal|null{
+// geoOf (12 Dec. 2026): the place verdict of a project with a watch profile (src/nba/profile-zone.ts); absent, as before.
+export function classifySignal(s:NbaSignal,now:Date,config:NbaConfig=NBA_DEFAULT_CONFIG,zone:IcpZone|null=null,tradeEvents:readonly string[]|null=null,
+ geoOf:((s:NbaSignal)=>SignalGeo)|null=null):ClassifiedSignal|null{
  const evidence_status=evidenceStatusOf(s.status);
  if(evidence_status==='UNKNOWN')return null; // REJECTED (or unknown status): never a reason
  const text=fold(`${s.title} ${s.excerpt} ${s.matched_terms.join(' ')}`);
@@ -183,7 +189,7 @@ export function classifySignal(s:NbaSignal,now:Date,config:NbaConfig=NBA_DEFAULT
  const decay=decayOf(entry,s.signal_type);
  const freshness=freshnessOf(age,decay);
  const factor=config.statusFactor[evidence_status];
- const geo=geoRelevance(s,zone);
+ const geo=geoOf?geoOf(s):geoRelevance(s,zone);
  return {signal_id:s.id,commercial_type:entry.type,base_type:s.signal_type,basis,matched,evidence_status,confidence:s.confidence,date_basis,age_days:age,decay,
   freshness:round(freshness),timing:geo.relevance==='MISMATCH'?0:round(entry.timingWeight*freshness*factor),quality:round(Math.min(1,s.confidence)*factor),
   affinity:entry.affinity,need:entry.need,source_url:s.source_url,source_domain:s.source_domain,title:s.title,excerpt:s.excerpt,geo};
@@ -514,8 +520,9 @@ export function buildOpportunity(input:NbaTradeInput):Opportunity{
  const base=input.config??NBA_DEFAULT_CONFIG;validateConfig(base);
  // v1.4 only with a watch profile: a new version re-states its reasons (fingerprint), the projects without one are untouched.
  const config:NbaConfig=input.tradeEvents?{...base,version:TRADE_EVENT_V14.version}:base;
- const zone=icpZoneOf(input.criteria);
- const classified=input.signals.map(s=>classifySignal(s,input.now,config,zone,input.tradeEvents??null)).filter((x):x is ClassifiedSignal=>!!x);
+ const pz=input.profileZone?profileGeoOf(input.profileZone,input.evidence as never):null;
+ const zone=pz?pz.zone:icpZoneOf(input.criteria);
+ const classified=input.signals.map(s=>classifySignal(s,input.now,config,zone,input.tradeEvents??null,pz?.geo??null)).filter((x):x is ClassifiedSignal=>!!x);
  const conversation=relevantConversation(input.publicContent,input.profile,input.now);
  const {scores,primary,corroborating}=scoresOf(input,classified,conversation,config);
  const ctx:Ctx={input,scores,primary,signals:classified,conversation,config,zone};

@@ -36,7 +36,7 @@ export const TODAY_TEXT:Record<Locale,{
  completeIntro:string;openRecord:string;declare:string;emptyTitle:string;emptyBody:string;search:string;
  declareTitle:string;declareCriterion:string;declareValue:string;declareMet:string;declareNotMet:string;declareNote:string;declareNoteHint:string;
  declareWarning:string;declareSave:string;declareSaved:string;declareError:string;declaredByYou:string;declaredNotMet:string;estimatedToCheck:string;
- filteredEmpty:Record<Filter,string>;showAll:string;signalPrefix:string;close:string;dismiss:string;toDocument:string;
+ filteredEmpty:Record<Filter,string>;showAll:string;signalPrefix:string;close:string;dismiss:string;toDocument:string;recompute:string;recomputing:string;recomputeFailed:string;
  noContactTitle:string;noContactBody:string;noContactAction:string;preview:(n:number)=>string;identifyHint:string;identifySearch:string}>={
  fr:{filters:'Filtrer les recommandations',contact:'à contacter',verify:'à vérifier',watch:'en veille',why:'Voir pourquoi',
   whyTitle:'Pourquoi cette recommandation ?',completeTitle:'Que manque-t-il pour décider ?',verifyTitle:'Vérifier le signal',
@@ -53,7 +53,7 @@ export const TODAY_TEXT:Record<Locale,{
   declaredByYou:'Déclaré par vous',declaredNotMet:'Déclaré non rempli par vous',estimatedToCheck:'Estimé, à vérifier',
   emptyTitle:'Aucune entreprise à contacter aujourd’hui.',emptyBody:'Une journée normale : rien n’est forcé. Une nouvelle recherche peut faire apparaître de nouveaux signaux.',
   search:'Lancer une recherche',filteredEmpty:{contact:'Aucune entreprise à contacter aujourd’hui.',verify:'Aucune entreprise à vérifier.',watch:'Aucune entreprise en veille à afficher.'},
-  showAll:'Tout afficher',signalPrefix:'Signal : ',close:'Fermer',dismiss:'Fermer le message',toDocument:'À documenter',
+  showAll:'Tout afficher',signalPrefix:'Signal : ',close:'Fermer',dismiss:'Fermer le message',toDocument:'À documenter',recompute:'Recalculer',recomputing:'Recalcul…',recomputeFailed:'Le recalcul n’a pas abouti : les recommandations affichées sont les dernières calculées.',
   noContactTitle:'Collez l’adresse de votre site, on vous montre vos premières entreprises',
   noContactBody:'En quelques secondes : les entreprises qui viennent de déménager, d’être reprises ou de fusionner autour de vous, et que vous pouvez contacter.',
   noContactAction:'Voir mes entreprises',preview:n=>n===1?'1 entreprise contactable dans votre département ce mois-ci':`${n.toLocaleString('fr-FR')} entreprises contactables dans votre département ce mois-ci`,
@@ -73,7 +73,7 @@ export const TODAY_TEXT:Record<Locale,{
   declaredByYou:'Declared by you',declaredNotMet:'Declared not met by you',estimatedToCheck:'Estimated, to check',
   emptyTitle:'No company to contact today.',emptyBody:'A normal day: nothing is forced. A new search can bring new signals.',
   search:'Run a search',filteredEmpty:{contact:'No company to contact today.',verify:'No company to verify.',watch:'No watched company to show.'},
-  showAll:'Show all',signalPrefix:'Signal: ',close:'Close',dismiss:'Dismiss message',toDocument:'To document',
+  showAll:'Show all',signalPrefix:'Signal: ',close:'Close',dismiss:'Dismiss message',toDocument:'To document',recompute:'Recompute',recomputing:'Recomputing…',recomputeFailed:'The recomputation did not finish: the recommendations shown are the last ones computed.',
   noContactTitle:'Paste your website address, we show you your first companies',
   noContactBody:'In a few seconds: the companies around you that have just moved, been taken over or merged, and that you can contact.',
   noContactAction:'See my companies',preview:n=>n===1?'1 company you can contact in your department this month':`${n.toLocaleString('en-GB')} companies you can contact in your department this month`,
@@ -250,6 +250,14 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
    setRows((r?.items??[]) as TodayRow[]);setStatus('ready');
   }catch{setStatus('error')}
  };
+ // Owner decision (12 Dec. 2026): « Recalculer » on Aujourd'hui, on every screen size — the same action and rule as the
+ // button of « À faire » (POST …/compute: entitlement checked by the server), then the same read as the screen.
+ const [recomputing,setRecomputing]=useState(false);const [recomputeError,setRecomputeError]=useState(false);
+ const recompute=async()=>{
+  setRecomputing(true);setRecomputeError(false);
+  try{await api(`projects/${projectId}/next-best-actions/compute`,'POST',{});const r=await api(`projects/${projectId}/next-best-actions/home`);setRows((r?.items??[]) as TodayRow[]);setStatus('ready')}
+  catch{setRecomputeError(true)}finally{setRecomputing(false)}
+ };
  useEffect(()=>{if(mounted.current&&!dirty)return;if(!mounted.current)track('ZF_TODAY_VIEWED');mounted.current=true;void load(dirty?'data_changed':'open')},[projectId,dirty]);// eslint-disable-line react-hooks/exhaustive-deps
  const model=rows?todayV2(rows,locale):null;
  useEffect(()=>{if(model&&model.total>0)track('ZF_FIRST_RECOMMENDATION_VISIBLE')},[rows]);// eslint-disable-line react-hooks/exhaustive-deps
@@ -294,7 +302,9 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
     </ChipGroup>}
     {/* v1.3.x: accounts whose FIT is not documented yet — counted apart from the ones set aside; no card, so no filter. */}
     {model&&model.counts.document>0&&<p className="pos-today__document" data-testid="today-document">{t.toDocument} · {model.counts.document}</p>}
+    <Button size="sm" variant="secondary" className="pos-today__recompute" data-testid="today-recompute" loading={recomputing} onClick={()=>void recompute()}>{recomputing?t.recomputing:t.recompute}</Button>
    </header>
+   {recomputeError&&<p className="pos-banner pos-banner--verify" role="status" data-testid="today-recompute-error">{t.recomputeFailed}</p>}
    {model&&<p className="pos-visually-hidden" role="status">{todaySummary(locale,{contact:model.counts.contact,verify:model.counts.verify,watched:model.counts.watched}).join(' ')}</p>}
    {paywall&&<div className="pos-banner pos-banner--verify" role="status"><p>{paywall.text}</p><Button size="sm" variant="primary" onClick={paywall.onAction}>{paywall.action}</Button>
     <button type="button" className="pos-iconbtn" aria-label={t.dismiss} onClick={paywall.onDismiss}><Icon name="close" size={18}/></button></div>}

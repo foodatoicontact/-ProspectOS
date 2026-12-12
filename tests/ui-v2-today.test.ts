@@ -115,10 +115,16 @@ test('completion — the evidence workflow, plus (UI-4) a declaration without a 
  // Owner decision (6 Dec. 2026, after the Today fix): two READ calls for the empty day — the confirmed target (watch-profile,
  // migration 072) and the internal count (home-preview) — neither writes anything nor exists in TodayPanel.
  const reads=['projects/${projectId}/watch-profile','projects/${projectId}/home-preview'];
- assert.deepEqual(calls,[...reads,'projects/${projectId}/next-best-actions/ensure-fresh','projects/${projectId}/next-best-actions/home','signals/${c.action.signalId}/review']);
+ // Owner decision (12 Dec. 2026): « Recalculer » on Today — the SAME computation as the « À faire » button (POST compute,
+ // entitlement checked by the server), followed by the same read (home). No other new call.
+ assert.deepEqual(calls,[...reads,'projects/${projectId}/next-best-actions/ensure-fresh','projects/${projectId}/next-best-actions/home','projects/${projectId}/next-best-actions/compute','projects/${projectId}/next-best-actions/home','signals/${c.action.signalId}/review']);
  assert.doesNotMatch(src,/api\(`projects\/\$\{projectId\}\/(watch-profile|home-preview)`,'(PUT|POST)'/,'read only');
  const legacy=read('../src/components/TodayPanel.tsx');
- for(const c of calls.filter(x=>!reads.includes(x!)))assert.ok(legacy.includes(c.replace('c.action.signalId','c.primary.signalId')),`same call as TodayPanel: ${c}`);
+ // Owner decision (12 Dec. 2026): the compute call is the « À faire » button's own (ActionsPanel), not TodayPanel's.
+ const COMPUTE='projects/${projectId}/next-best-actions/compute';
+ assert.ok(read('../src/components/ActionsPanel.tsx').includes(`api(\`${COMPUTE}\`,'POST',{})`),'same call as the « À faire » button');
+ assert.ok(src.includes(`api(\`${COMPUTE}\`,'POST',{})`));
+ for(const c of calls.filter(x=>!reads.includes(x!)&&x!==COMPUTE))assert.ok(legacy.includes(c.replace('c.action.signalId','c.primary.signalId')),`same call as TodayPanel: ${c}`);
 });
 test('observability — ZF_WHY_OPENED for level 2, ZF_ADVANCED_DETAILS_OPENED for level 3 only; project_id in the payload',()=>{
  assert.ok((ZF_KINDS as readonly string[]).includes('ZF_WHY_OPENED'));

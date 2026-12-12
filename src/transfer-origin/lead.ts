@@ -9,8 +9,11 @@
 import {nafLabel} from '../domain/naf-labels.ts';
 import {TABLE} from '../onboarding/target-table.ts';
 import {moveSentence,type Move} from './format.ts';
+import {addressFlagSentence,isAddressFlag} from '../nba/address-flags.ts';
 
-export type LeadFacts={name:string;eventLabel:string;naf:string|null;move:Move|null;ageDays:number|null;tradeKey:string|null;eventKey:string|null;verifiedAt:string|null};
+// addressFlag (A, owner decision of 12 Dec. 2026): the move's address is a group's administrative move or a probable
+// domiciliation — there are no new premises, so the explanation takes the place of the « pourquoi maintenant ».
+export type LeadFacts={name:string;eventLabel:string;naf:string|null;move:Move|null;ageDays:number|null;tradeKey:string|null;eventKey:string|null;verifiedAt:string|null;addressFlag?:string|null};
 export type LeadLines={name:string;event:string;activity:string|null;move:string|null;whyNow:string|null;verified:string|null};
 
 const line=(v:string,max=200)=>v.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
@@ -33,7 +36,7 @@ export function leadLines(f:LeadFacts):LeadLines{
  const when=dateFr(f.verifiedAt);
  return {name:line(f.name,120),event:line(f.eventLabel,80),activity:nafLabel(f.naf),
   move:f.move?`${moveSentence(f.move)}${f.ageDays===null?'':` · ${ageFr(f.ageDays)}`}`:null,
-  whyNow:whyNowOf(f.tradeKey,f.eventKey),verified:when?`Vérifiée dans les registres officiels le ${when}`:null};
+  whyNow:isAddressFlag(f.addressFlag)?addressFlagSentence(f.addressFlag,true):whyNowOf(f.tradeKey,f.eventKey),verified:when?`Vérifiée dans les registres officiels le ${when}`:null};
 }
 // The same lines, in the email's text order (one per element, in the card's order).
 export function leadText(l:LeadLines):string[]{

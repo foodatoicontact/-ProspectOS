@@ -137,7 +137,8 @@ test('measure shapes — a proven lead keeps CONTACT, an unproven Paris notice k
 test('profile zone: its own version re-states the reasons; projects without a profile keep theirs',async()=>{
  const {PROFILE_ZONE_VERSION}=await import('../src/nba/profile-zone.ts');
  const {TRADE_EVENT_V14}=await import('../src/nba/engine.ts');
- assert.equal(PROFILE_ZONE_VERSION,'nba-v1.5-2026-12');assert.notEqual(PROFILE_ZONE_VERSION,TRADE_EVENT_V14.version);
+ // Owner decision (12 Dec. 2026, A): domiciliation and the group rule re-state the same projects under v1.6.
+ assert.equal(PROFILE_ZONE_VERSION,'nba-v1.6-2026-12');assert.notEqual(PROFILE_ZONE_VERSION,TRADE_EVENT_V14.version);
  const src=(await import('node:fs')).readFileSync(new URL('../src/nba/engine.ts',import.meta.url),'utf8');
  assert.match(src,/const config:NbaConfig=pz\?\{\.\.\.base,version:PROFILE_ZONE_VERSION\}:input\.tradeEvents\?\{\.\.\.base,version:TRADE_EVENT_V14\.version\}:base;/);
 });

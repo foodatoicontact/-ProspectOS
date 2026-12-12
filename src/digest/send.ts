@@ -7,8 +7,19 @@ import {digestEmail,parisDayStart,unsubscribeUrl,type DigestSignal} from './morn
 import {noticeIdOf,type Move} from '../transfer-origin/format.ts';
 import {leadLines} from '../transfer-origin/lead.ts';
 import type {LeadFact} from '../transfer-origin/facts.ts';
+import {isAddressFlag} from '../nba/address-flags.ts';
 
 export type Rpc=(name:string,args:Record<string,unknown>)=>Promise<unknown>;
+// A (owner decision, 12 Dec. 2026, migration 086): a move to a group's or a domiciliation's address comes last in the
+// recap, its explanation in place of the « pourquoi maintenant » (the card's formatter). A failed read leaves it as before.
+export async function withAddressFlags(rpc:Rpc,signals:DigestSignal[]):Promise<DigestSignal[]>{
+ const ids=[...new Set(signals.map(s=>noticeIdOf(s.source_url)).filter((x):x is string=>!!x))];
+ if(!ids.length)return signals;
+ let map:Record<string,unknown>={};
+ try{const m=await rpc('address_flags',{p_notice_ids:ids});if(m&&typeof m==='object'&&!Array.isArray(m))map=m as Record<string,unknown>}catch{return signals}
+ const out=signals.map(s=>{const id=noticeIdOf(s.source_url);const f=id?map[id]:undefined;return isAddressFlag(f)?{...s,address_flag:f}:s});
+ return [...out.filter(s=>!s.address_flag),...out.filter(s=>s.address_flag)];
+}
 type Claimed={user_id:string;email:string;since:string;claimed_at:string};
 export type DigestSummary={claimed:number;sent:number;nothing_new:number;failed:number;stopped:string|null};
 const EMAIL=/^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
@@ -36,7 +47,7 @@ export async function withLeads(facts:DigestFacts|undefined,signals:DigestSignal
   const pub=s.published_at?new Date(s.published_at):null;
   const age=pub&&!Number.isNaN(pub.getTime())?Math.max(0,Math.floor((now.getTime()-pub.getTime())/86400000)):null;
   return {...s,lead:leadLines({name:s.prospect_name,eventLabel:'Transfert de siège',naf:x?.naf??null,move:s.move,ageDays:age,
-   tradeKey:x?.trade_key??null,eventKey:'TRANSFERT',verifiedAt:x?.verified_at??null})};
+   tradeKey:x?.trade_key??null,eventKey:'TRANSFERT',verifiedAt:x?.verified_at??null,addressFlag:s.address_flag??null})};
  });
 }
 
@@ -51,7 +62,7 @@ export async function runMorningDigest(d:{rpc:Rpc;facts?:DigestFacts;transport:(
  try{
   for(const r of rows){
    if(Date.now()-started>=budget){summary.stopped='TIME_BUDGET_REACHED';break}
-   const signals=await withLeads(d.facts,await withMoves(d.rpc,(await d.rpc('morning_digest_signals',{p_user:r.user_id,p_since:r.since,p_limit:30}) as DigestSignal[]|null)??[]),d.now());
+   const signals=await withLeads(d.facts,await withAddressFlags(d.rpc,await withMoves(d.rpc,(await d.rpc('morning_digest_signals',{p_user:r.user_id,p_since:r.since,p_limit:30}) as DigestSignal[]|null)??[])),d.now());
    const mail=EMAIL.test(r.email)?digestEmail(signals,{siteUrl:d.siteUrl,unsubscribe:unsubscribeUrl(d.siteUrl,d.secret,r.user_id),contact:d.contact}):null;
    // Nothing new (or no usable address): checked, no email.
    if(!mail){await d.rpc('mark_morning_digest',{p_user:r.user_id,p_checked_at:r.claimed_at,p_sent:false});summary.nothing_new++;continue}

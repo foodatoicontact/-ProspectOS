@@ -15,6 +15,7 @@ import {translate,type TKey} from '../../../i18n/index.ts';
 import type {Statement} from '../../../nba/engine.ts';
 import {statusForSection,type UiStatus} from '../status.ts';
 import type {Locale} from '../../../i18n/locale.ts';
+import {addressFlagSentence,isAddressFlag,type AddressFlag} from '../../../nba/address-flags.ts';
 
 export type V2Signal={kind:'signal'|'conversation';type:string;place:string|null;age:string|null};
 export type V2ActionTone='contact'|'primary';
@@ -91,7 +92,7 @@ export function leadOf(r:TodayRow,locale:Locale):LeadLines|null{
  if(locale!=='fr'||r.primary_kind!=='signal'||r.primary_signal_type!=='TRANSFERT_SIEGE'||!eventSourceUrl(r))return null;
  const label=REGISTRY.find(e=>e.type==='TRANSFERT_SIEGE')?.label.fr??'Transfert de siège';
  return leadLines({name:r.prospects?.name??'—',eventLabel:label,naf:r.lead?.naf??null,move:r.transfer??null,ageDays:r.signal_age_days,
-  tradeKey:r.lead?.trade_key??null,eventKey:'TRANSFERT',verifiedAt:r.lead?.verified_at??null});
+  tradeKey:r.lead?.trade_key??null,eventKey:'TRANSFERT',verifiedAt:r.lead?.verified_at??null,addressFlag:r.primary_detail?.address_flag??null});
 }
 
 // Owner decision (12 Dec. 2026, audit of the « Pourquoi cette recommandation ? » panel) — on a lead (an official event of
@@ -114,7 +115,9 @@ function panelItems(r:TodayRow,lead:boolean,fav:FavItem[],miss:MissItem[]):{favo
  const out:FavItem[]=[];
  for(const f of fav){
   if(f.label===ZONE)out.push({...f,text:PANEL_TEXT.zone(r.lead?.place??null)});
-  else if(f.label===EVENT){out.push({...f,text:PANEL_TEXT.event(event)});out.push({label:EVENT,basis:'note',text:PANEL_TEXT.eventNote})}
+  // A: a move to a group's or a domiciliation's address says so, in place of « intéresse souvent votre métier ».
+  else if(f.label===EVENT){const flagged=isAddressFlag(r.primary_detail?.address_flag)?addressFlagSentence(r.primary_detail!.address_flag as AddressFlag,true):null;
+   out.push({...f,text:PANEL_TEXT.event(event)});out.push({label:EVENT,basis:'note',text:flagged??PANEL_TEXT.eventNote})}
   else if(f.label===ACTIVITY)out.push({...f,text:PANEL_TEXT.activity(nafLabel(r.lead?.naf??null))});
   else out.push(f);
  }
@@ -131,6 +134,13 @@ function noteOf(c:TodayCard,locale:Locale):string|null{
  return fitMissing===1?'1 piece of information to document.':`${fitMissing} pieces of information to document.`;
 }
 
+// A (owner decision, 12 Dec. 2026): a creation whose address is a probable domiciliation keeps its « pourquoi maintenant »
+// and says it in one line (a move says it in its lead, in place of the « pourquoi maintenant »).
+function flagNoteOf(r:TodayRow,locale:Locale):string|null{
+ const f=r.primary_detail?.address_flag;
+ if(locale!=='fr'||!isAddressFlag(f)||r.primary_signal_type==='TRANSFERT_SIEGE')return null;
+ return addressFlagSentence(f,false);
+}
 export function v2CardOf(c:TodayCard,r:TodayRow,locale:Locale):V2Card{
  const profile=r.scores?.fit?.profile;
  const kind=c.primary.kind;
@@ -140,7 +150,7 @@ export function v2CardOf(c:TodayCard,r:TodayRow,locale:Locale):V2Card{
  const src=c.proof?.url??null;
  return {
   id:c.id,prospectId:c.prospectId,name:c.name,initial:(c.name.trim()[0]??'?').toUpperCase(),section:c.section,status:statusForSection(c.section),
-  signal:signalOf(r,locale),lead:identify?null:leadOf(r,locale),explanation:identify?IDENTIFY_TEXT[locale].body:c.whyCompany,note:identify?null:noteOf(c,locale),action,
+  signal:signalOf(r,locale),lead:identify?null:leadOf(r,locale),explanation:identify?IDENTIFY_TEXT[locale].body:c.whyCompany,note:identify?null:[flagNoteOf(r,locale),noteOf(c,locale)].filter(Boolean).join(' ')||null,action,
   level2:{source:src||c.proof?{label:sourceLabel(src)??(locale==='fr'?'source non liée':'no linked source'),url:safeUrl(src)}:null,proof:c.proof?.text??null,
    freshness:c.details.timing,place:c.details.place,favourable:c.details.favourable,missing:c.details.missing,
    ...panelItems(r,!identify&&!!leadOf(r,locale),

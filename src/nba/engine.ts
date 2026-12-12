@@ -14,6 +14,7 @@ import {relevanceOf,isGeoPlace,geoPlace,placeLabel,type GeoPlace,type GeoRelevan
 import {resolveScope} from '../geo/gazetteer.ts';
 import {frPlacesFromLegacyLocation} from '../geo/fr.ts';
 import {profileGeoOf,PROFILE_ZONE_VERSION} from './profile-zone.ts';
+import {addressFlagSentence,type AddressFlag} from './address-flags.ts';
 import type {ProfileZone} from '../autoverify/rules.ts';
 import {REGISTRY,entryOf,decayOf,fold,CONVERSATION_DECAY,CONVERSATION_TIMING_WEIGHT,CONVERSATION_TOPICS,
  type CommercialSignalType,type Decay,type RegistryEntry,type ConversationTopic} from './registry.ts';
@@ -153,7 +154,9 @@ export const TRADE_EVENT_V14={version:'nba-v1.4-2026-12',decay:{halfLifeDays:30,
 // null / absent = no watch profile, v1.3.
 // profileZone (owner decision, 12 Dec. 2026): the zone of the project's watch profile — it always wins over the locations
 // of an older target (icps); null / absent = the icps zone, as before (src/nba/profile-zone.ts).
-export type NbaTradeInput=NbaInput&{tradeEvents?:readonly string[]|null;profileZone?:ProfileZone|null};
+// addressFlags (A, owner decisions of 12 Dec. 2026, migration 086): per signal id, the flag of its official notice's address
+// — a group's administrative move or a probable domiciliation. Read only with a watch profile; absent, nothing changes.
+export type NbaTradeInput=NbaInput&{tradeEvents?:readonly string[]|null;profileZone?:ProfileZone|null;addressFlags?:Readonly<Record<string,AddressFlag>>|null};
 
 // The trade-table event an official notice stands for (src/onboarding/target-table.ts EVENT_KEYS). A purchase notice is
 // the buyer's (« REPRISE ») unless the signal says it is the seller's side; an absorbed company is never a lead.
@@ -334,7 +337,9 @@ export function scoresOf(input:NbaInput,classified:ClassifiedSignal[],conversati
 // ------------------------------------------------------------
 export type RuleId='CLOSED_PROSPECT'|'OFF_TARGET'|'EXPLICIT_RECENT_NEED'|'RELEVANT_CONVERSATION'|'CONTACT_SIGNAL'|'SIGNAL_TO_VERIFY'
  |'SOME_TIMING'|'FIT_FRESH_SIGNAL'|'FIT_WITHOUT_TIMING'|'UNKNOWN_FIT_FRESH_SIGNAL'|'INCOMPLETE_FIT_FRESH_SIGNAL'
- |'FIT_UNKNOWN_NO_TIMING'|'FIT_INCOMPLETE_NO_TIMING'|'LOW_FIT_NO_TIMING';
+ |'FIT_UNKNOWN_NO_TIMING'|'FIT_INCOMPLETE_NO_TIMING'|'LOW_FIT_NO_TIMING'
+ // A: a head-office move to a group's or a domiciliation's address — never decided by RULES, set after them.
+ |'ADMIN_MOVE';
 // v1.3.x: the former terminal rule, kept only to read recommendations stored before the split (never decided any more).
 export type LegacyRuleId='NOT_ENOUGH';
 type Ctx={input:NbaInput;scores:Scores;primary:Driver|null;signals:ClassifiedSignal[];conversation:Conversation|null;config:NbaConfig;zone:IcpZone|null};
@@ -411,6 +416,7 @@ function actionReason(c:Ctx,rule:RuleId):string{
  const offZone=outside?` Le signal récent (${named(outside)}) concerne ${outside.geo.place??'un lieu'}, hors de ${zoneName(c.zone)} : il ne compte pas pour votre cible.`:'';
  const fresh_=(x:ClassifiedSignal)=>Math.round(x.freshness*100);
  switch(rule){
+  case 'ADMIN_MOVE':return 'Le transfert de siège est probablement administratif (domiciliation ou regroupement de groupe) : il ne dit pas que l’entreprise change de locaux. À surveiller ; vous pouvez tout de même préparer un message.';
   case 'CLOSED_PROSPECT':return `Le prospect est déjà clos dans le pipeline (statut ${input.prospect.status}) : aucune nouvelle action.`;
   case 'OFF_TARGET':return counting?`Un signal récent existe (${named(counting)}), mais ${lowFit(fp).replace(/^D/,'d')}.`:`${lowFit(fp)}.${tooOld}${offZone}`;
   case 'EXPLICIT_RECENT_NEED':{const x=bestContact(c,'VERIFIED')!;return `Le besoin est écrit dans une source vérifiée et récent (${named(x)}, fraîcheur ${fresh_(x)} %) : une prise de contact directe est plus pertinente qu’une surveillance.`}
@@ -502,7 +508,7 @@ function explain(c:Ctx,rule:RuleId,target:Target):Explanation{
 // ------------------------------------------------------------
 export type Opportunity={
  prospect_id:string;project_id:string;recommended_action:NbaAction;rule:RuleId;scores:Scores;
- primary:{kind:'signal';signal_id:string;commercial_type:CommercialSignalType;evidence_status:EvidenceStatus;age_days:number;geo_relevance:GeoRelevance;place:string|null}
+ primary:{kind:'signal';signal_id:string;commercial_type:CommercialSignalType;evidence_status:EvidenceStatus;age_days:number;geo_relevance:GeoRelevance;place:string|null;address_flag?:AddressFlag}
   |{kind:'conversation';content_id:string;age_days:number;relevance_reason:string;suggested_angle:string}|null;
  signal_ids:string[];public_content_ids:string[];evidence_ids:string[];
  target:Target;explanation:Explanation;expires_at:string;fingerprint:string;config_version:string;computed_at:string;
@@ -537,7 +543,14 @@ export function buildOpportunity(input:NbaTradeInput):Opportunity{
  const roles=driver?.kind==='signal'?[...entryOf(driver.signal.commercial_type).targetRoles]:[];
  const target:Target={role:roles[0]??null,role_alternatives:roles.slice(1),role_basis:roles.length?'signal_type_rule':null,
   person:driver?.kind==='conversation'&&driver.conversation.author?{name:driver.conversation.author,basis:'public_content_author',ref:{kind:'public_content',id:driver.conversation.content_id,source_url:driver.conversation.source_url}}:null};
- const explanation=explain({...ctx,primary:driver},rule.id,target);
+ // A (owner decision, 12 Dec. 2026): a contact driven by a head-office move whose address is a group's administrative move or
+ // a probable domiciliation goes to « à surveiller » — never excluded, never below WATCH. Every other action is kept.
+ const flag:AddressFlag|null=driver?.kind==='signal'?input.addressFlags?.[driver.signal.signal_id]??null:null;
+ const admin=!!flag&&driver?.kind==='signal'&&driver.signal.commercial_type==='TRANSFERT_SIEGE'&&(rule.action==='CONTACT'||rule.action==='ENGAGE');
+ const ruleId:RuleId=admin?'ADMIN_MOVE':rule.id;const action:NbaAction=admin?'WATCH':rule.action;
+ const explanation=explain({...ctx,primary:driver},ruleId,target);
+ const flagLine=flag&&driver?.kind==='signal'?addressFlagSentence(flag,driver.signal.commercial_type==='TRANSFERT_SIEGE'):null;
+ if(flagLine&&driver?.kind==='signal')explanation.inferred.unshift({kind:'inference',text:flagLine,refs:[{kind:'signal',id:driver.signal.signal_id,source_url:driver.signal.source_url}]});
  // Expiry: when the driver stops counting (its age reaches the decay's max age, or the ENGAGE window closes); an
  // action with no dated driver is recomputed after the default horizon.
  const nowMs=input.now.getTime();
@@ -549,19 +562,19 @@ export function buildOpportunity(input:NbaTradeInput):Opportunity{
  const evidence_ids=[...new Set(scores.fit.lines.flatMap(l=>l.ref?[l.ref.id]:[]))].slice(0,50);
  const primaryOut:Opportunity['primary']=driver?.kind==='signal'
   ?{kind:'signal',signal_id:driver.signal.signal_id,commercial_type:driver.signal.commercial_type,evidence_status:driver.signal.evidence_status,age_days:driver.signal.age_days,
-   geo_relevance:driver.signal.geo.relevance,place:driver.signal.geo.place}
+   geo_relevance:driver.signal.geo.relevance,place:driver.signal.geo.place,...(flag?{address_flag:flag}:{})}
   :driver?.kind==='conversation'?{kind:'conversation',content_id:driver.conversation.content_id,age_days:driver.conversation.age_days,
    relevance_reason:`Le contenu mentionne « ${driver.conversation.matched} »${driver.conversation.topic?` (${driver.conversation.topic.label.fr})`:''}.`,
    suggested_angle:driver.conversation.topic?.angle.fr??`Intervenir sur « ${driver.conversation.matched} », un sujet de votre offre.`}:null;
  // The engine version is part of the identity: a new version always re-states its reasons, even for the same action.
- const baseFingerprint=[config.version,rule.action,primaryOut?.kind==='signal'?primaryOut.signal_id:primaryOut?.kind==='conversation'?primaryOut.content_id:'none'].join(':');
+ const baseFingerprint=[config.version,action,primaryOut?.kind==='signal'?primaryOut.signal_id:primaryOut?.kind==='conversation'?primaryOut.content_id:'none'].join(':');
  // UI-4: a person's declaration changes the FIT profile without necessarily changing the action or the driver; the
  // recommendation must then be re-stated, not kept as "unchanged". Only when declarations feed the estimate: without any,
  // the fingerprint is exactly the historical one.
  const declared=estimateFit(input.criteria,input.evidence,input.now).declarations;
  const fingerprint=declared.length?`${baseFingerprint}:ud${declarationHash(declared)}`:baseFingerprint;
  void corroborating;
- return {prospect_id:input.prospect.id,project_id:input.prospect.project_id,recommended_action:rule.action,rule:rule.id,scores,primary:primaryOut,
+ return {prospect_id:input.prospect.id,project_id:input.prospect.project_id,recommended_action:action,rule:ruleId,scores,primary:primaryOut,
   signal_ids,public_content_ids,evidence_ids,target,explanation,expires_at:new Date(expires).toISOString(),fingerprint,config_version:config.version,computed_at:input.now.toISOString()};
 }
 

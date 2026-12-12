@@ -174,7 +174,13 @@ test('9 — NBA v1.3 decisions unchanged: registry, content and core identical t
  assert.equal(cut(now,'type Ctx=',' // v1.3.x: the former terminal'),cut(before,'type Ctx='," {id:'NOT_ENOUGH'"),'rules 1–11');
  // UI-4: the only change after the rule lookup is the declaration suffix of the fingerprint (only when declarations
  // feed the estimate; tests/user-declared.test.ts proves the fingerprint is main's without any).
- const tail=(t:string)=>t.slice(t.indexOf(' const driver:Driver|null=')).replace(/ \/\/ UI-4: a person's declaration[\s\S]*?:baseFingerprint;\n/,'').replace(' const baseFingerprint=[',' const fingerprint=[');
+ // Owner decision (12 Dec. 2026, A — domiciliation and the group rule, src/nba/address-flags.ts): after the rule lookup the
+ // only change is that a contact driven by a move to a flagged address becomes WATCH (rule ADMIN_MOVE) with its explanation
+ // line, and the primary carries the flag. Undo exactly that and the tail is the one pinned before.
+ const unflagged=(t:string)=>t.replace(/ \/\/ A \(owner decision, 12 Dec\. 2026\): a contact driven[\s\S]*?\n const explanation=explain\(\{\.\.\.ctx,primary:driver\},ruleId,target\);\n const flagLine=[^\n]*\n if\(flagLine[^\n]*\n/,' const explanation=explain({...ctx,primary:driver},rule.id,target);\n')
+  .replace(',...(flag?{address_flag:flag}:{})}','}').replace(' const baseFingerprint=[config.version,action,',' const baseFingerprint=[config.version,rule.action,')
+  .replace('recommended_action:action,rule:ruleId,','recommended_action:rule.action,rule:rule.id,');
+ const tail=(t:string)=>unflagged(t.slice(t.indexOf(' const driver:Driver|null='))).replace(/ \/\/ UI-4: a person's declaration[\s\S]*?:baseFingerprint;\n/,'').replace(' const baseFingerprint=[',' const fingerprint=[');
  assert.equal(tail(now),tail(before),'everything after the rule lookup');
  assert.ok(now.includes("version:'nba-v1.3-2026-10'"),'config_version unchanged (docs: why no bump)');
  assert.equal(MOJO.rule,'INCOMPLETE_FIT_FRESH_SIGNAL');assert.equal(STRONG.rule,'EXPLICIT_RECENT_NEED');

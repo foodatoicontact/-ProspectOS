@@ -24,6 +24,7 @@ import {shouldRecompute,type RecomputeReason} from '../ux/zero-friction.ts';
 import {noticeIdOf,type Move} from '../transfer-origin/format.ts';
 import {readLeadFacts,type LeadFact} from '../transfer-origin/facts.ts';
 import type {ProfileZone} from '../autoverify/rules.ts';
+import {isAddressFlag,type AddressFlag} from './address-flags.ts';
 
 export function nextBestActionEnabled(env:Record<string,string|undefined>):boolean{
  const v=(env.NEXT_BEST_ACTION_ENABLED??'').trim().toLowerCase();
@@ -110,6 +111,17 @@ export async function withLeadFacts<T extends LeadRow>(db:SupabaseClient,rows:T[
 }
 const QUEUE_COLUMNS='id,project_id,prospect_id,recommended_action,rule,state,opportunity_score,fit_score,fit_basis,intent_score,timing_score,freshness_score,evidence_quality_score,primary_kind,primary_signal_type,primary_evidence_status,signal_age_days,primary_detail,target,explanation,prepared_content,computed_at,expires_at,snoozed_until,human_action,outcome,prospects(name,city,website,status,siren)';
 
+// A: the address flags of the signals' official notices (public.address_flags, member read), keyed by signal id.
+export async function readAddressFlags(db:SupabaseClient,signals:readonly {id:string;provider?:string|null;source_url:string|null}[]):Promise<Record<string,AddressFlag>|null>{
+ const bySignal=signals.flatMap(s=>{const n=s.provider==='bodacc'?noticeIdOf(s.source_url):null;return n?[[s.id,n] as const]:[]});
+ const ids=[...new Set(bySignal.map(([,n])=>n))];
+ if(!ids.length)return {};
+ const map:Record<string,unknown>={};
+ try{
+  for(let i=0;i<ids.length;i+=500){const {data,error}=await db.rpc('address_flags',{p_notice_ids:ids.slice(i,i+500)});if(error||!data||typeof data!=='object'||Array.isArray(data))return null;Object.assign(map,data)}
+ }catch{return null}
+ return Object.fromEntries(bySignal.flatMap(([sid,n])=>isAddressFlag(map[n])?[[sid,map[n] as AddressFlag]]:[]));
+}
 // Everything the engine needs for the project's prospects, read as the member (RLS).
 async function loadProject(db:SupabaseClient,projectId:string){
  const project=await checked(db.from('projects').select('id,offer,icps(*)').eq('id',projectId).single());
@@ -131,8 +143,11 @@ async function loadProject(db:SupabaseClient,projectId:string){
  // v1.4: the events of the client's trade saved with the project's watch profile decide which official events are actionable.
  // 12 Dec. 2026: and its zone is the zone the engine judges places against — always, over an older target's locations.
  const watch=await checked(db.from('watch_profiles').select('events,zone').eq('project_id',projectId).maybeSingle()) as {events:string[]|null;zone:ProfileZone|null}|null;
+ // A (owner decisions of 12 Dec. 2026, migration 086): with a watch profile, the address flag of each official notice — a
+ // group's administrative move or a probable domiciliation. A failure leaves the recommendations as before.
+ const addressFlags=watch?await readAddressFlags(db,signals):null;
  return {project,prospects,signals:withNoticeState(signals,reviews) as (NbaSignal&{prospect_id:string})[],content,profile:await intentProfileOf(db,projectId),
-  tradeEvents:Array.isArray(watch?.events)?watch!.events:null,profileZone:watch&&watch.zone&&typeof watch.zone==='object'?watch.zone:null};
+  tradeEvents:Array.isArray(watch?.events)?watch!.events:null,profileZone:watch&&watch.zone&&typeof watch.zone==='object'?watch.zone:null,addressFlags};
 }
 
 export function computeProject(data:Awaited<ReturnType<typeof loadProject>>,now:Date):{opportunities:Opportunity[];items:Record<string,unknown>[]}{
@@ -140,7 +155,7 @@ export function computeProject(data:Awaited<ReturnType<typeof loadProject>>,now:
  const opportunities:Opportunity[]=[];const items:Record<string,unknown>[]=[];
  for(const p of data.prospects as any[]){
   const signals=data.signals.filter(s=>s.prospect_id===p.id);const publicContent=data.content.filter(c=>c.prospect_id===p.id);
-  const o=buildOpportunity({prospect:{id:p.id,project_id:p.project_id,name:p.name,status:p.status},criteria,evidence:p.evidence??[],signals,publicContent,profile:data.profile,now,tradeEvents:data.tradeEvents??null,profileZone:data.profileZone??null});
+  const o=buildOpportunity({prospect:{id:p.id,project_id:p.project_id,name:p.name,status:p.status},criteria,evidence:p.evidence??[],signals,publicContent,profile:data.profile,now,tradeEvents:data.tradeEvents??null,profileZone:data.profileZone??null,addressFlags:data.addressFlags??null});
   const prepared=prepareContent({opportunity:o,name:p.name,offer:data.project.offer??'',criteria,evidence:p.evidence??[],signals,publicContent,profile:data.profile,now});
   opportunities.push(o);
   items.push({prospect_id:o.prospect_id,recommended_action:o.recommended_action,rule:o.rule,scores:o.scores,primary:o.primary,signal_ids:o.signal_ids,

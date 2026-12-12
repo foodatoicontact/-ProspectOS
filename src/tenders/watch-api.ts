@@ -6,6 +6,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {DEPARTMENTS} from '../discovery/geo-fr.ts';
 import {corpsLabel} from './table.ts';
+import {placeLabel as fichePlace} from '../autoverify/rules.ts';
 
 type Json=(data:unknown,status?:number)=>Response;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -21,12 +22,8 @@ type Feed={supported:boolean;reason?:string;needs_corps?:boolean;trade?:string;c
 const frDate=(iso:string)=>{const [y,m,d]=iso.slice(0,10).split('-');return `${d}/${m}/${y}`};
 export const UNPLACED='Publié dans votre département, lieu d’exécution non précisé';
 const deptList=(ds:readonly string[])=>ds.map(d=>NAMES.has(d)?`${NAMES.get(d)} (${d})`:d).join(', ');
-// « LA QUEUE-EN-BRIE » → « La Queue-en-Brie »: a name written in capitals only is shown in the usual case.
-const LOWER=new Set(['en','sur','sous','le','la','les','de','du','des','lès','lez','aux','au','et','d','l']);
-export function communeCase(s:string):string{
- if(s!==s.toUpperCase())return s;
- return s.toLowerCase().split(/([ \-'’])/).map((w,i)=>i>0&&LOWER.has(w)?w:w.charAt(0).toUpperCase()+w.slice(1)).join('');
-}
+// The commune said as on the fiches (« Paris 19e », « La Queue-en-Brie »), with its department.
+const communeLabel=(p:ExecRow)=>{const l=fichePlace({department:p.dep,commune:p.commune,postal_code:p.cp});return /^(Paris|Lyon|Marseille) \d/.test(l)?l:`${l} (${p.dep})`};
 /** The place of performance as the notice declares it. Owner decisions (12 Dec. 2026): a notice without a declared place is
  * in the zone only when published in the client's department and says so plainly, after every notice whose place is
  * certain; in « Départements voisins », it names the department where it was published. */
@@ -35,7 +32,7 @@ export function placeLabel(departments:string[],exec:readonly ExecRow[]=[],opts:
   if(opts.inZone===false&&opts.pub?.length)return `Département de publication : ${opts.pub.length>3?`${opts.pub.length} départements`:deptList(opts.pub)}, lieu d’exécution non précisé`;
   return UNPLACED;
  }
- const named=[...new Map(exec.filter(p=>p.commune).map(p=>[`${p.dep}|${p.commune!.toLowerCase()}`,`${communeCase(p.commune!)} (${p.cp})`])).values()];
+ const named=[...new Set(exec.filter(p=>p.commune).map(communeLabel))];
  if(named.length)return named.length>3?`${named.slice(0,3).join(', ')} et ${named.length-3} autres lieux`:named.join(', ');
  if(opts.source==='region')return `${departments.length} départements (région entière)`;
  if(departments.length>3)return `${departments.length} départements`;

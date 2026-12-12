@@ -13,7 +13,7 @@ import {NAF_CORPS,preselectCorps} from '../src/tenders/corps-naf.ts';
 import {placeOf,postalDepartment,NUTS3,execPlace,execPlacesInText,uniqueExecPlaces,communeName} from '../src/tenders/place.ts';
 import {readDonnees,toNotice,pubDepartment,decode} from '../src/tenders/parse.ts';
 import {collectBoamp,backfillSlice,pageUrl,QUOTA_FLOOR,COLLECT_GAP_HOURS} from '../src/tenders/collect.ts';
-import {present,placeLabel,sourceLine,handleBoampWatch,boampWatchEnabled,BOAMP_WATCH_DISABLED,communeCase} from '../src/tenders/watch-api.ts';
+import {present,placeLabel,sourceLine,handleBoampWatch,boampWatchEnabled,BOAMP_WATCH_DISABLED} from '../src/tenders/watch-api.ts';
 import {dilaReminderDue,DILA_FORUM_URL} from '../src/cockpit/dila-reminder.ts';
 
 const read=(p:string)=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
@@ -186,12 +186,13 @@ test('085 — places of performance read next to their postal code, never a town
 });
 
 test('085 screen — the place as declared; the zone and the neighbouring departments never mixed; the counter counts the zone', ()=>{
- assert.equal(placeLabel(['94'],[{cp:'94510',dep:'94',commune:'LA QUEUE-EN-BRIE'}]),'La Queue-en-Brie (94510)');
+ assert.equal(placeLabel(['94'],[{cp:'94510',dep:'94',commune:'LA QUEUE-EN-BRIE'}]),'La Queue-en-Brie (94)');
+ assert.equal(placeLabel(['75'],[{cp:'75019',dep:'75',commune:'Paris'}]),'Paris 19e','said as on the fiches');
  assert.equal(placeLabel(['94'],[{cp:'94270',dep:'94',commune:null}]),'Val-de-Marne (94)');
  assert.equal(placeLabel(['75','77','78','91','92','93','94','95'],[],{source:'region'}),'8 départements (région entière)');
  assert.equal(placeLabel([],[],{pub:['91'],inZone:false}),'Département de publication : Essonne (91), lieu d’exécution non précisé');
  assert.equal(placeLabel([],[],{pub:['77'],inZone:true}),'Publié dans votre département, lieu d’exécution non précisé');
- assert.equal(communeCase('SAINT-MAUR-DES-FOSSES'),'Saint-Maur-des-Fosses');assert.equal(communeCase('Bonneuil-sur-marne'),'Bonneuil-sur-marne');
+assert.equal(placeLabel(['94'],[{cp:'94380',dep:'94',commune:'Bonneuil-sur-marne'}]),'Bonneuil-sur-Marne (94)');
  const ui=read('src/ui/v2/today/TendersBlock.tsx');
  assert.match(ui,/Marchés publics ouverts dans votre zone · \{items\.length\}/,'the counter counts the zone only');
  assert.match(ui,/<details[^>]*>\s*<summary>Départements voisins · \{near\.length\}<\/summary>/,'neighbours folded under the block');

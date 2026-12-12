@@ -7,6 +7,7 @@
 //   Level 3  scores, coverage, rule, statements with their provenance (advanced).
 // WAIT and DISMISS never take space: they are counted. 0 CONTACT is a valid day. A DISMISS whose FIT is not documented
 // (v1.3.x FIT_UNKNOWN_NO_TIMING / FIT_INCOMPLETE_NO_TIMING) is counted apart, "à documenter": not rejected.
+import type {Move} from '../transfer-origin/format.ts';
 import {REGISTRY} from './registry.ts';
 import {placeName,placePhrase} from '../ux/place-phrase.ts';
 import type {Statement} from './engine.ts';
@@ -19,7 +20,11 @@ export type TodayRow={id:string;prospect_id:string;recommended_action:'CONTACT'|
  scores?:{fit?:{profile?:{state?:string;coverage?:number;supporting?:string[];missing?:string[];against?:string[];verified_supporting?:string[];declared?:string[];declared_false?:string[];verified_score?:number};lines?:{label:string}[]}}|null;
  target?:{role:string|null;person:{name:string}|null}|null;
  explanation:{why_this_account:Statement[];why_now:Statement[];why_this_action:Statement[];inferred:Statement[];unknown:Statement[]};
- prepared_content?:{kind:string}|null;computed_at?:string;prospects?:{name:string;siren?:string|null}|null};
+ prepared_content?:{kind:string}|null;computed_at?:string;prospects?:{name:string;siren?:string|null}|null;
+ // B: the head-office move's former and new place (migration 079), when the row is a move.
+ transfer?:Move;
+ // B: what the lead's five elements need (src/transfer-origin/facts.ts), when the row is a move.
+ lead?:{naf:string|null;trade_key:string|null;verified_at:string|null}};
 
 export type TodaySection='contact'|'verify'|'engage'|'watch';
 export type PrimaryAction={kind:'PREPARE_MESSAGE'|'OPEN_CONVERSATION'|'VERIFY_SIGNAL'|'VERIFY_INFORMATION'|'NONE';signalId?:string|null};

@@ -2,6 +2,7 @@ import {createAdminClient} from '../../../../src/server/admin-client';
 import {cronAuthorized} from '../../../../src/signals/monitor';
 import {digestSecret,morningDigestAvailable} from '../../../../src/digest/morning';
 import {runMorningDigest} from '../../../../src/digest/send';
+import {readDigestLeadFacts} from '../../../../src/transfer-origin/facts';
 import {smtpConfig} from '../../../../src/mail/config';
 import {smtpTransportFrom} from '../../../../src/mail/transport';
 import {SITE_URL} from '../../../../src/domain/seo';
@@ -23,7 +24,7 @@ export async function GET(request:Request){
  let admin;try{admin=createAdminClient()}catch{return json({error:'Configuration serveur incomplète.',code:'CONFIGURATION_REQUIRED'},503)}
  const rpc=async(name:string,args:Record<string,unknown>)=>{const {data,error}=await admin.rpc(name,args);if(error)throw Error('DATABASE_REQUEST_FAILED');return data};
  try{
-  const summary=await runMorningDigest({rpc,secret,siteUrl:SITE_URL,contact:EDITOR.legalEmail,messageDomain:cfg.fromEmail.split('@')[1]!,now:()=>new Date(),
+  const summary=await runMorningDigest({rpc,facts:items=>readDigestLeadFacts(admin,items),secret,siteUrl:SITE_URL,contact:EDITOR.legalEmail,messageDomain:cfg.fromEmail.split('@')[1]!,now:()=>new Date(),
    transport:async()=>smtpTransportFrom(cfg,await import('nodemailer')),log:event=>console.info(JSON.stringify(event))});
   console.info(JSON.stringify({event:'morning_digest',...summary}));
   return json(summary);

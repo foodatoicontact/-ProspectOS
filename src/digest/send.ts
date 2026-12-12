@@ -4,13 +4,43 @@
 import {randomUUID} from 'node:crypto';
 import type {MailTransport} from '../mail/transport.ts';
 import {digestEmail,parisDayStart,unsubscribeUrl,type DigestSignal} from './morning.ts';
+import {noticeIdOf,type Move} from '../transfer-origin/format.ts';
+import {leadLines} from '../transfer-origin/lead.ts';
+import type {LeadFact} from '../transfer-origin/facts.ts';
 
 export type Rpc=(name:string,args:Record<string,unknown>)=>Promise<unknown>;
 type Claimed={user_id:string;email:string;since:string;claimed_at:string};
 export type DigestSummary={claimed:number;sent:number;nothing_new:number;failed:number;stopped:string|null};
 const EMAIL=/^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
 
-export async function runMorningDigest(d:{rpc:Rpc;transport:()=>Promise<MailTransport>;secret:string;siteUrl:string;contact:string;messageDomain:string;
+// B (owner decision, 12 Dec. 2026): a head-office move in the recap says where from, as on the card. Read-only, one call
+// per recipient; a failure sends the recap as before (« a transféré son siège à … » is never invented, only omitted).
+export async function withMoves(rpc:Rpc,signals:DigestSignal[]):Promise<DigestSignal[]>{
+ const ids=[...new Set(signals.map(s=>noticeIdOf(s.source_url)).filter((x):x is string=>!!x))];
+ if(!ids.length)return signals;
+ let map:Record<string,Move>={};
+ try{const m=await rpc('transfer_origins',{p_notice_ids:ids});if(m&&typeof m==='object'&&!Array.isArray(m))map=m as Record<string,Move>}catch{/* recap unchanged */}
+ return signals.map(s=>{const id=noticeIdOf(s.source_url);const m=id?map[id]:undefined;return m?{...s,move:m}:s});
+}
+
+// B (owner decision, 12 Dec. 2026): a move in the recap carries the card's five elements (one formatter). facts reads the
+// proofs and the watch profile already stored (server read, the signals chosen for this member only); a failure, or no
+// reader, sends the recap as before.
+export type DigestFacts=(items:{signal_id:string;notice_id:string}[])=>Promise<Record<string,LeadFact>>;
+export async function withLeads(facts:DigestFacts|undefined,signals:DigestSignal[],now:Date):Promise<DigestSignal[]>{
+ const items=signals.flatMap(s=>{const n=s.move&&s.signal_id?noticeIdOf(s.source_url):null;return n?[{signal_id:s.signal_id!,notice_id:n}]:[]});
+ if(!facts||!items.length)return signals;
+ let f:Record<string,LeadFact>={};try{f=await facts(items)}catch{return signals}
+ return signals.map(s=>{
+  if(!s.move||!s.signal_id)return s;const x=f[s.signal_id];
+  const pub=s.published_at?new Date(s.published_at):null;
+  const age=pub&&!Number.isNaN(pub.getTime())?Math.max(0,Math.floor((now.getTime()-pub.getTime())/86400000)):null;
+  return {...s,lead:leadLines({name:s.prospect_name,eventLabel:'Transfert de siège',naf:x?.naf??null,move:s.move,ageDays:age,
+   tradeKey:x?.trade_key??null,eventKey:'TRANSFERT',verifiedAt:x?.verified_at??null})};
+ });
+}
+
+export async function runMorningDigest(d:{rpc:Rpc;facts?:DigestFacts;transport:()=>Promise<MailTransport>;secret:string;siteUrl:string;contact:string;messageDomain:string;
  now:()=>Date;batch?:number;budgetMs?:number;log?:(e:Record<string,string|number|null>)=>void}):Promise<DigestSummary>{
  const started=Date.now(),budget=d.budgetMs??45000;
  const claimed=await d.rpc('claim_morning_digests',{p_limit:d.batch??50,p_day_start:parisDayStart(d.now()).toISOString()}) as Claimed[]|null;
@@ -21,7 +51,7 @@ export async function runMorningDigest(d:{rpc:Rpc;transport:()=>Promise<MailTran
  try{
   for(const r of rows){
    if(Date.now()-started>=budget){summary.stopped='TIME_BUDGET_REACHED';break}
-   const signals=(await d.rpc('morning_digest_signals',{p_user:r.user_id,p_since:r.since,p_limit:30}) as DigestSignal[]|null)??[];
+   const signals=await withLeads(d.facts,await withMoves(d.rpc,(await d.rpc('morning_digest_signals',{p_user:r.user_id,p_since:r.since,p_limit:30}) as DigestSignal[]|null)??[]),d.now());
    const mail=EMAIL.test(r.email)?digestEmail(signals,{siteUrl:d.siteUrl,unsubscribe:unsubscribeUrl(d.siteUrl,d.secret,r.user_id),contact:d.contact}):null;
    // Nothing new (or no usable address): checked, no email.
    if(!mail){await d.rpc('mark_morning_digest',{p_user:r.user_id,p_checked_at:r.claimed_at,p_sent:false});summary.nothing_new++;continue}

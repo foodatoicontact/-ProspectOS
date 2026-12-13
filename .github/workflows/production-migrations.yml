@@ -2,8 +2,13 @@
 # list of migrations, and only those staging already ran from the very same file:
 #   1. verify-staging (Environment "prospectos-staging", secret SUPABASE_STAGING_DB_URL): each listed migration is
 #      recorded on staging by the staging runner with this commit's exact file text. Nothing is written.
-#   2. production (Environment "prospectos-production", required reviewers = the approval step, secret
-#      SUPABASE_PRODUCTION_DB_URL): mode "dry-run" runs everything then rolls back; mode "apply" commits.
+#   2. production (Environment "prospectos-production", required reviewers = the approval step): mode "dry-run" runs
+#      everything then rolls back; mode "apply" commits. Transport (owner decision, 13 Dec. 2026):
+#        - api (default): the Supabase Management API with the secret SUPABASE_ACCESS_TOKEN, a scoped personal access
+#          token (one project, Database read-write only, 7-day expiry), held ONLY by this Environment;
+#        - psql (off): the Environment variable PRODUCTION_MIGRATE_TRANSPORT=psql plus the secret
+#          SUPABASE_PRODUCTION_DB_URL in the same Environment switch back to a direct connection, without code change
+#          (see docs/PRODUCTION_MIGRATIONS.md).
 # The migrations come from `ref`, pinned to `expected_sha` (the commit reviewed); the runner
 # (scripts/production-migrate.sh, all database guards) comes from this workflow's own commit, so a branch cannot bring
 # its own runner. Production starts only after staging was verified.
@@ -108,16 +113,21 @@ jobs:
           path: target
           fetch-depth: 1
           persist-credentials: false
-      - name: PostgreSQL client
-        run: psql --version || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+      - name: PostgreSQL client, curl and jq
+        run: |
+          psql --version || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+          curl --version >/dev/null && jq --version
       - name: Apply the listed migrations to production (guarded)
         env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PRODUCTION_DB_URL: ${{ secrets.SUPABASE_PRODUCTION_DB_URL }}
+          PRODUCTION_MIGRATE_TRANSPORT: ${{ vars.PRODUCTION_MIGRATE_TRANSPORT || 'api' }}
           CONFIRM_PROJECT_REF: ${{ inputs.confirm_project_ref }}
           EXPECTED_SHA: ${{ inputs.expected_sha }}
           MIGRATIONS: ${{ inputs.migrations }}
           PRODUCTION_MIGRATE_MODE: ${{ inputs.mode }}
           PRODUCTION_MIGRATE_TARGET: target
         run: |
-          echo "::add-mask::$SUPABASE_PRODUCTION_DB_URL"
+          [ -z "$SUPABASE_ACCESS_TOKEN" ] || echo "::add-mask::$SUPABASE_ACCESS_TOKEN"
+          [ -z "$SUPABASE_PRODUCTION_DB_URL" ] || echo "::add-mask::$SUPABASE_PRODUCTION_DB_URL"
           bash tool/scripts/production-migrate.sh

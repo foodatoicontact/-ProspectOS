@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0",
-    "build": "next build",
+    "build": "node scripts/refuse-production.mjs --token-only Build && next build",
     "start": "next start --hostname 0.0.0.0",
     "test": "node scripts/refuse-production.mjs && node --experimental-strip-types --experimental-test-module-mocks --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
@@ -73,6 +73,7 @@
     "test:public-records-db": "node scripts/refuse-production.mjs && node --experimental-strip-types tests/public-records-db.mjs",
     "test:staging-migrate-realpg": "node scripts/refuse-production.mjs && bash tests/staging-migrate-realpg.sh",
     "test:production-migrate-realpg": "node scripts/refuse-production.mjs && bash tests/production-migrate-realpg.sh",
+    "test:production-migrate-api-realpg": "node scripts/refuse-production.mjs && bash tests/production-migrate-api-realpg.sh",
     "test:team-pool-concurrency-realpg": "node scripts/refuse-production.mjs && bash tests/team-pool-concurrency-realpg.sh",
     "test:discovery-trust-db": "node scripts/refuse-production.mjs && node tests/discovery-trust-boundary-db.mjs",
     "test:ai-quota-db": "node scripts/refuse-production.mjs && node tests/ai-quota-db.mjs",

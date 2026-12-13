@@ -14,12 +14,30 @@ export function productionTargets(env=process.env){
 }
 export const pointsToProduction=(env=process.env)=>productionTargets(env).length>0;
 
+// Owner decision (13 Dec. 2026): the Supabase access token that runs production migrations lives ONLY in the GitHub
+// Environment "prospectos-production", read by the production step of production-migrations.yml. Its value carries
+// no project reference, so it is refused by NAME: any test, seed, script or build (Vercel included) that sees it
+// stops. Never in Vercel, never in repository secrets, never in staging.
+export const ACCESS_TOKEN_NAMES=['SUPABASE_ACCESS_TOKEN'];
+export function forbiddenTokens(env=process.env){
+ return ACCESS_TOKEN_NAMES.filter(k=>typeof env[k]==='string'&&env[k]!=='');
+}
+
 /** Throws before anything runs when the environment targets production. */
 export function refuseProduction(what,env=process.env){
+ const tokens=forbiddenTokens(env);
+ if(tokens.length)throw new Error(`${what} refusé : ${tokens.join(', ')} est présent. Ce jeton n'existe que dans l'environnement GitHub prospectos-production, pour le runner de migrations de production.`);
  const names=productionTargets(env);
  if(names.length)throw new Error(`${what} refusé : ${names.join(', ')} pointe vers le projet Supabase de production. Les tests, seeds et scripts de vérification ne tournent jamais contre la production.`);
 }
 
 if(import.meta.url===`file://${process.argv[1]}`){
- try{refuseProduction(process.argv[2]||'Lancement')}catch(e){console.error(e.message);process.exit(1)}
+ // --token-only: the production BUILD (Vercel) legitimately points to the production project, so it checks only that
+ // the migration access token is absent; tests, seeds and scripts run the full check.
+ const tokenOnly=process.argv[2]==='--token-only';
+ const what=(tokenOnly?process.argv[3]:process.argv[2])||'Lancement';
+ try{
+  if(tokenOnly){const t=forbiddenTokens();if(t.length)throw new Error(`${what} refusé : ${t.join(', ')} est présent. Ce jeton n'existe que dans l'environnement GitHub prospectos-production, jamais dans Vercel.`)}
+  else refuseProduction(what);
+ }catch(e){console.error(e.message);process.exit(1)}
 }

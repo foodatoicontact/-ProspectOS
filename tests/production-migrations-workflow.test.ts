@@ -27,7 +27,11 @@ test('workflow: staging is verified first in its own Environment; production wai
  const s=job('verify-staging'),p=job('production');
  assert.match(s,/environment: prospectos-staging/);assert.match(p,/environment: prospectos-production/);assert.match(p,/needs: verify-staging/);
  assert.equal([...s.matchAll(/secrets\.[A-Z_]+/g)].map(m=>m[0]).join(','),'secrets.SUPABASE_STAGING_DB_URL');
- assert.equal([...p.matchAll(/secrets\.[A-Z_]+/g)].map(m=>m[0]).join(','),'secrets.SUPABASE_PRODUCTION_DB_URL');
+ // Owner decision (13 Dec. 2026): the production step reads the scoped access token (default API transport) and, for the
+ // documented psql fallback, the connection string — both from prospectos-production only.
+ assert.equal([...p.matchAll(/secrets\.[A-Z_]+/g)].map(m=>m[0]).join(','),'secrets.SUPABASE_ACCESS_TOKEN,secrets.SUPABASE_PRODUCTION_DB_URL');
+ assert.match(p,/PRODUCTION_MIGRATE_TRANSPORT: \$\{\{ vars\.PRODUCTION_MIGRATE_TRANSPORT \|\| 'api' \}\}/);
+ assert.match(p,/echo "::add-mask::\$SUPABASE_ACCESS_TOKEN"/);
  assert.match(s,/PRODUCTION_MIGRATE_MODE: verify-staging/);assert.match(s,new RegExp(`CONFIRM_PROJECT_REF: ${STAGING}`));
  assert.match(p,/PRODUCTION_MIGRATE_MODE: \$\{\{ inputs\.mode \}\}/);assert.match(p,/CONFIRM_PROJECT_REF: \$\{\{ inputs\.confirm_project_ref \}\}/);
  assert.match(s,/echo "::add-mask::\$SUPABASE_STAGING_DB_URL"/);assert.match(p,/echo "::add-mask::\$SUPABASE_PRODUCTION_DB_URL"/);
@@ -50,7 +54,9 @@ test('script: strict shell, explicit list, staging-first check, one locked sessi
  assert.match(script,/"\$ON_GITHUB" = 0 \]/,'the localhost switch is ignored on GitHub runners');
 });
 const sh=new URL('scripts/production-migrate.sh',root).pathname;
-const run=(env:Record<string,string>)=>spawnSync('bash',[sh],{env:{PATH:process.env.PATH!,PRODUCTION_MIGRATE_GUARD_ONLY:'1',...env},encoding:'utf8'});
+// These guard cases exercise the psql transport (owner decision, 13 Dec. 2026: off by default, kept as the fallback).
+const run=(env:Record<string,string>)=>spawnSync('bash',[sh],{env:{PATH:process.env.PATH!,PRODUCTION_MIGRATE_GUARD_ONLY:'1',PRODUCTION_MIGRATE_TRANSPORT:'psql',...env},encoding:'utf8'});
+const runApi=(env:Record<string,string>)=>spawnSync('bash',[sh],{env:{PATH:process.env.PATH!,PRODUCTION_MIGRATE_GUARD_ONLY:'1',...env},encoding:'utf8'});
 test('guards (no connection): each mode reaches only its own project; the other project refused in every form',()=>{
  const P=`postgresql://postgres:pw@db.${PROD}.supabase.co:5432/postgres?sslmode=require`,S=`postgresql://postgres:pw@db.${STAGING}.supabase.co:5432/postgres?sslmode=require`;
  const ok=run({PRODUCTION_MIGRATE_MODE:'apply',CONFIRM_PROJECT_REF:PROD,SUPABASE_PRODUCTION_DB_URL:P,MIGRATIONS:'036_outreach_evidence_revalidation'});
@@ -67,4 +73,36 @@ test('guards (no connection): each mode reaches only its own project; the other 
   [{PRODUCTION_MIGRATE_MODE:'apply',CONFIRM_PROJECT_REF:PROD,SUPABASE_PRODUCTION_DB_URL:P,MIGRATIONS:'036_outreach_evidence_revalidation',GITHUB_ACTIONS:'true'},/EXPECTED_SHA is required/],
  ];
  for(const [env,re] of bad){const r=run(env);assert.notEqual(r.status,0,JSON.stringify(env));assert.match(r.stderr,re);assert.doesNotMatch(r.stdout+r.stderr,/pw@/)}
+});
+
+// Owner decision (13 Dec. 2026): production migrations go through the Supabase Management API with a scoped access token.
+const TOKEN='sbp_fc'+'0123456789abcdef'.repeat(2);
+test('api transport (default): the target is fixed in the runner, the token is scoped, never printed, never in staging',()=>{
+ const base={PRODUCTION_MIGRATE_MODE:'apply',CONFIRM_PROJECT_REF:PROD,MIGRATIONS:'036_outreach_evidence_revalidation'};
+ const ok=runApi({...base,SUPABASE_ACCESS_TOKEN:TOKEN});assert.equal(ok.status,0,ok.stderr);assert.match(ok.stdout,/transport api/);
+ assert.match(script,/^ *ENDPOINT="\$API_BASE\/v1\/projects\/\$PRODUCTION_REF\/database\/query"$/m,'the address is built from the fixed production ref only');
+ assert.equal([...script.matchAll(/ENDPOINT=/g)].length,1);assert.match(script,/^PRODUCTION_REF="vptqxhlxwiljfbkybqej"$/m);
+ assert.match(script,/-K <\(printf 'header = "Authorization: Bearer %s"\\n' "\$TOKEN"\)/,'the token reaches curl on a file descriptor, not argv');
+ assert.doesNotMatch(script,/echo[^\n]*\$TOKEN|echo[^\n]*SUPABASE_ACCESS_TOKEN/,'the token is never echoed');
+ const bad:[Record<string,string>,RegExp][]=[
+  [{...base,CONFIRM_PROJECT_REF:STAGING,SUPABASE_ACCESS_TOKEN:TOKEN},/confirm_project_ref/],
+  [{...base,SUPABASE_ACCESS_TOKEN:''},/SUPABASE_ACCESS_TOKEN is empty/],
+  [{...base,SUPABASE_ACCESS_TOKEN:'sbp_'+'0123456789abcdef'.repeat(2)},/classic full-account token is refused/],
+  [{...base,SUPABASE_ACCESS_TOKEN:TOKEN,PRODUCTION_MIGRATE_API_BASE:'https://evil.example'},/local test server/],
+  [{...base,SUPABASE_ACCESS_TOKEN:TOKEN,PRODUCTION_MIGRATE_API_BASE:'http://127.0.0.1:9999',GITHUB_ACTIONS:'true',EXPECTED_SHA:'0'.repeat(40)},/refused on GitHub runners/],
+  [{...base,SUPABASE_ACCESS_TOKEN:TOKEN,PRODUCTION_MIGRATE_TRANSPORT:'http'},/must be api or psql/],
+  [{PRODUCTION_MIGRATE_MODE:'verify-staging',CONFIRM_PROJECT_REF:STAGING,MIGRATIONS:'036_outreach_evidence_revalidation',SUPABASE_ACCESS_TOKEN:TOKEN,SUPABASE_STAGING_DB_URL:`postgresql://postgres:pw@db.${STAGING}.supabase.co:5432/postgres?sslmode=require`},/must never reach the staging step/],
+ ];
+ for(const [env,re] of bad){const r=runApi(env);assert.notEqual(r.status,0,JSON.stringify(env));assert.match(r.stderr,re);assert.doesNotMatch(r.stdout+r.stderr,new RegExp(TOKEN))}
+});
+test('SUPABASE_ACCESS_TOKEN: read by the production step of production-migrations.yml only, nowhere else in any workflow',async()=>{
+ const {readdir}=await import('node:fs/promises');
+ const dir=new URL('.github/workflows/',root);
+ for(const f of await readdir(dir)){
+  const y=await readFile(new URL(f,dir),'utf8');
+  const n=[...y.matchAll(/SUPABASE_ACCESS_TOKEN/g)].length;
+  if(f!=='production-migrations.yml'){assert.equal(n,0,`${f} mentions SUPABASE_ACCESS_TOKEN`);continue}
+  assert.equal([...y.matchAll(/secrets\.SUPABASE_ACCESS_TOKEN/g)].length,1);
+  assert.doesNotMatch(job('verify-staging'),/SUPABASE_ACCESS_TOKEN/);assert.match(job('production'),/secrets\.SUPABASE_ACCESS_TOKEN/);
+ }
 });

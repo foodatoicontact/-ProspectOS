@@ -6,8 +6,8 @@
 // Owner decision (13 Dec. 2026, migration 088): once a code is typed, the client is told what the partner will see.
 import {useEffect} from 'react';
 import {rememberRef,storedRef} from './model.ts';
-const COPY={fr:{label:'Code partenaire',optional:'(facultatif)',hint:'Si un partenaire vous a recommandé ProspectOS.',placeholder:'Ex. AGENCE2026',sees:'Votre partenaire verra le nom de votre organisation, votre offre et les montants HT.'},
- en:{label:'Partner code',optional:'(optional)',hint:'If a partner recommended ProspectOS to you.',placeholder:'E.g. AGENCY2026',sees:'Your partner will see the name of your organisation, your plan and the amounts excluding VAT.'}} as const;
+const COPY={fr:{label:'Code partenaire',optional:'(facultatif)',hint:'Si un partenaire vous a recommandé ProspectOS.',placeholder:'Ex. AGENCE2026',sees:'Votre partenaire verra le nom de votre organisation, votre offre et les montants payés.'},
+ en:{label:'Partner code',optional:'(optional)',hint:'If a partner recommended ProspectOS to you.',placeholder:'E.g. AGENCY2026',sees:'Your partner will see the name of your organisation, your plan and the amounts paid.'}} as const;
 export function SignupCode({value,onChange,locale}:{value:string;onChange:(v:string)=>void;locale:string}){
  const t=COPY[locale==='en'?'en':'fr'];
  useEffect(()=>{

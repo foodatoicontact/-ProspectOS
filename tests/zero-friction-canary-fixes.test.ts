@@ -116,21 +116,23 @@ test('5 — FIRST_MEANINGFUL_ACTION only after a real human action',async()=>{
 });
 
 // ------------------------------------------------------------ 6–7 summary
-test('6 — the summary never counts a company twice ("à vérifier" ≠ "surveillé")',()=>{
+// Owner decision (13 Dec. 2026): the Today status reads « à confirmer » (the cards already say « Vérifiée dans les registres
+// officiels »; one word must not mean two things). Same counts and forms, new wording.
+test('6 — the summary never counts a company twice ("à confirmer" ≠ "surveillé")',()=>{
  const m=buildTodayModel([MOJO,OCROUSTI,QUICK,NOTHING]);
  assert.equal(m.sections.verify.length,3);assert.equal(m.watched,0,'the 3 cards to verify are not also "watched"');
- assert.deepEqual(todaySummary('fr',{contact:0,verify:m.sections.verify.length,watched:m.watched}),['Aucune entreprise à contacter aujourd’hui.','3 entreprises sont à vérifier.']);
+ assert.deepEqual(todaySummary('fr',{contact:0,verify:m.sections.verify.length,watched:m.watched}),['Aucune entreprise à contacter aujourd’hui.','3 entreprises sont à confirmer.']);
  // A WATCH with nothing to check is a distinct set: watched, mentioned once.
  const quiet={...MOJO,id:'a-quiet',prospect_id:'p-quiet',scores:{fit:{profile:{state:'SUFFICIENT',supporting:['x'],missing:[]}}}} as TodayRow;
  const m2=buildTodayModel([MOJO,quiet]);
  assert.deepEqual([m2.sections.verify.length,m2.sections.watch.length,m2.watched],[1,1,1]);
- assert.deepEqual(todaySummary('fr',{contact:0,verify:1,watched:m2.watched}),['Aucune entreprise à contacter aujourd’hui.','1 entreprise est à vérifier.','Nous surveillons 1 entreprise.']);
+ assert.deepEqual(todaySummary('fr',{contact:0,verify:1,watched:m2.watched}),['Aucune entreprise à contacter aujourd’hui.','1 entreprise est à confirmer.','Nous surveillons 1 entreprise.']);
 });
 test('7 — real singular / plural forms, no "(s)" / "(nt)"',async()=>{
- assert.deepEqual(todaySummary('fr',{contact:1,verify:3,watched:2}),['1 entreprise à contacter aujourd’hui.','3 entreprises sont à vérifier.','Nous surveillons 2 entreprises.']);
- assert.deepEqual(todaySummary('fr',{contact:2,verify:1,watched:1}),['2 entreprises à contacter aujourd’hui.','1 entreprise est à vérifier.','Nous surveillons 1 entreprise.']);
- assert.deepEqual(todaySummary('en',{contact:1,verify:3,watched:1}),['1 company to contact today.','3 companies to verify.','We are watching 1 company.']);
- assert.deepEqual(todaySummary('en',{contact:0,verify:1,watched:2}),['No company to contact today.','1 company to verify.','We are watching 2 companies.']);
+ assert.deepEqual(todaySummary('fr',{contact:1,verify:3,watched:2}),['1 entreprise à contacter aujourd’hui.','3 entreprises sont à confirmer.','Nous surveillons 2 entreprises.']);
+ assert.deepEqual(todaySummary('fr',{contact:2,verify:1,watched:1}),['2 entreprises à contacter aujourd’hui.','1 entreprise est à confirmer.','Nous surveillons 1 entreprise.']);
+ assert.deepEqual(todaySummary('en',{contact:1,verify:3,watched:1}),['1 company to contact today.','3 companies to confirm.','We are watching 1 company.']);
+ assert.deepEqual(todaySummary('en',{contact:0,verify:1,watched:2}),['No company to contact today.','1 company to confirm.','We are watching 2 companies.']);
  for(const dict of [fr,en])for(const [k,v] of Object.entries(dict))if(k.startsWith('today.'))assert.doesNotMatch(v,/\((s|nt|ies)\)/,k);
  assert.doesNotMatch(await read('src/components/TodayPanel.tsx'),/today\.(verifyCount|watchedCount|contactCount)/);
 });

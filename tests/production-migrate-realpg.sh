@@ -13,6 +13,8 @@
 #  P  owner decision (13 Dec. 2026): the real situation of 087 — older files never recorded on staging nor production
 #     (like 041, 043–052) and one new migration recorded on staging by the staging runner → verify-staging, dry-run and
 #     apply of that one migration alone pass; the older unrecorded files are neither required nor applied.
+#  (owner decision, 13 Dec. 2026: this file covers the psql transport, now off by default and enabled with
+#   PRODUCTION_MIGRATE_TRANSPORT=psql; the default API transport is tests/production-migrate-api-realpg.sh)
 #  G  guards: wrong project, the other project's ref, bad list, unknown file, psql meta-command, malformed transaction.
 # Needs local PostgreSQL server binaries; touches nothing else (local mode is refused on GitHub runners).
 set -euo pipefail
@@ -48,7 +50,7 @@ cp "$T/db/migrations/901_fixture_alpha.sql" "$WORK/alpha.sql"; chmod -R a+rX "$W
 
 SCRIPT="$ROOT/scripts/production-migrate.sh"
 SURL="postgresql://postgres.$STG@127.0.0.1:$PORT/stg"; PURL="postgresql://postgres.$PRD@127.0.0.1:$PORT/prd"
-mig(){ local mode="$1" list="$2"; shift 2; env -u GITHUB_ACTIONS PRODUCTION_MIGRATE_ALLOW_LOCALHOST=1 PRODUCTION_MIGRATE_TARGET="$T" PRODUCTION_MIGRATE_MODE="$mode" MIGRATIONS="$list" \
+mig(){ local mode="$1" list="$2"; shift 2; env -u GITHUB_ACTIONS -u SUPABASE_ACCESS_TOKEN PRODUCTION_MIGRATE_TRANSPORT=psql PRODUCTION_MIGRATE_ALLOW_LOCALHOST=1 PRODUCTION_MIGRATE_TARGET="$T" PRODUCTION_MIGRATE_MODE="$mode" MIGRATIONS="$list" \
   CONFIRM_PROJECT_REF="$([ "$mode" = verify-staging ] && echo $STG || echo $PRD)" SUPABASE_STAGING_DB_URL="$SURL" SUPABASE_PRODUCTION_DB_URL="$PURL" "$@" bash "$SCRIPT" 2>&1; }
 refused(){ local pat="$1"; shift; local out; if out="$("$@" 2>&1)"; then echo "FAIL (not refused): $*"; echo "$out"; exit 1; fi; grep -q -- "$pat" <<<"$out" || { echo "FAIL (wrong reason, wanted $pat): $out"; exit 1; }; }
 # psql interpolates :'f' only in a script (not in -c): the statement goes through stdin.
@@ -121,7 +123,7 @@ must [ "$(grep -c 'out of order' "$SCRIPT")" = 0 ]
 pass "P  one new migration alone (verify-staging, dry-run, apply), older unrecorded files neither required nor applied"
 
 # G
-refused "confirm_project_ref" env CONFIRM_PROJECT_REF=$STG PRODUCTION_MIGRATE_MODE=apply MIGRATIONS=901_fixture_alpha SUPABASE_PRODUCTION_DB_URL="$PURL" bash "$SCRIPT"
+refused "confirm_project_ref" env PRODUCTION_MIGRATE_TRANSPORT=psql CONFIRM_PROJECT_REF=$STG PRODUCTION_MIGRATE_MODE=apply MIGRATIONS=901_fixture_alpha SUPABASE_PRODUCTION_DB_URL="$PURL" bash "$SCRIPT"
 refused "mentions the other project" mig apply 902_fixture_beta SUPABASE_PRODUCTION_DB_URL="postgresql://postgres.$PRD@127.0.0.1:$PORT/prd?x=$STG"
 refused "mentions the other project" mig verify-staging 901_fixture_alpha SUPABASE_STAGING_DB_URL="postgresql://postgres.$PRD:pw@db.$PRD.supabase.co:5432/postgres"
 refused "host is not the production project" mig apply 902_fixture_beta SUPABASE_PRODUCTION_DB_URL="postgresql://postgres:pw@db.otherproject.supabase.co:5432/postgres"

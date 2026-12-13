@@ -19,8 +19,24 @@
 #  - MIGRATIONS is 1 to 10 distinct NNN_name entries, each a file of this commit, with exactly one leading begin; and
 #    one trailing commit; (or none), and no psql meta-command in it or in its check file.
 # Planning (read only), fail closed: a listed migration already recorded on production → refused, nothing applied.
-# One psql session holding a session-level advisory lock (another run is refused at once). The connection string is
-# never printed.
+#
+# Transport to PRODUCTION (owner decision, 13 Dec. 2026: no database password for the runner):
+#   api  (default) the Supabase Management API "run a query" endpoint (POST /v1/projects/<ref>/database/query), with
+#        SUPABASE_ACCESS_TOKEN: a SCOPED personal access token (sbp_fc…, one project, Database read-write only, 7-day
+#        expiry, recreated for each series). The project is fixed in this file (PRODUCTION_REF): the address is built
+#        from it and nothing else, so the token can never be pointed elsewhere by an input. ONE request per migration,
+#        one transaction: begin; transaction-level advisory lock; "not already recorded" check; the file's statements;
+#        its check file; the history row with the exact file text; commit; (rollback; in dry run). An error anywhere
+#        → nothing applied, nothing recorded. After any failed or interrupted request the runner re-reads the history
+#        (read only) to say exactly what happened, and never resends by itself. After apply it re-reads the history and
+#        fails unless the recorded md5 equals the file's.
+#   psql (disabled unless PRODUCTION_MIGRATE_TRANSPORT=psql) the original path: one psql session with a session-level
+#        advisory lock, secret SUPABASE_PRODUCTION_DB_URL. Kept, documented and tested for the day the experimental
+#        SQL endpoint changes: set the variable PRODUCTION_MIGRATE_TRANSPORT=psql on the prospectos-production
+#        Environment and create the SUPABASE_PRODUCTION_DB_URL secret there; nothing in this file needs rewriting.
+# verify-staging always uses psql with SUPABASE_STAGING_DB_URL, and refuses to run if an access token is present.
+# No secret (connection string or token) is ever printed; the token reaches curl through a config on a file
+# descriptor, never on the command line.
 set -euo pipefail
 
 STAGING_REF="ggilyurgopsjrpnvxovl"
@@ -32,38 +48,56 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TARGET="$(cd "${PRODUCTION_MIGRATE_TARGET:-$ROOT}" && pwd)"
 MIGRATIONS_DIR="$TARGET/db/migrations"
 ON_GITHUB=0; [ "${GITHUB_ACTIONS:-}" = "true" ] && ON_GITHUB=1
+API_BASE_DEFAULT="https://api.supabase.com"
 
 fail(){ echo "PRODUCTION-MIGRATE REFUSED: $*" >&2; exit 1; }
 
 # ——— 1. guards (no connection yet) ———
 MODE="${PRODUCTION_MIGRATE_MODE:-}"
 case "$MODE" in
-  verify-staging) REF="$STAGING_REF"; OTHER="$PRODUCTION_REF"; URL="${SUPABASE_STAGING_DB_URL:-}"; WHAT="staging";;
-  dry-run|apply)  REF="$PRODUCTION_REF"; OTHER="$STAGING_REF"; URL="${SUPABASE_PRODUCTION_DB_URL:-}"; WHAT="production";;
+  verify-staging) REF="$STAGING_REF"; OTHER="$PRODUCTION_REF"; URL="${SUPABASE_STAGING_DB_URL:-}"; WHAT="staging"; TRANSPORT="psql"
+    [ -z "${SUPABASE_ACCESS_TOKEN:-}" ] || fail "the Supabase access token must never reach the staging step";;
+  dry-run|apply)  REF="$PRODUCTION_REF"; OTHER="$STAGING_REF"; URL="${SUPABASE_PRODUCTION_DB_URL:-}"; WHAT="production"
+    TRANSPORT="${PRODUCTION_MIGRATE_TRANSPORT:-api}";;
   *) fail "PRODUCTION_MIGRATE_MODE must be verify-staging, dry-run or apply";;
 esac
+case "$TRANSPORT" in api|psql) ;; *) fail "PRODUCTION_MIGRATE_TRANSPORT must be api or psql";; esac
 [ "${CONFIRM_PROJECT_REF:-}" = "$REF" ] || fail "confirm_project_ref must be exactly the $WHAT project ref"
-[ -n "$URL" ] || fail "the $WHAT connection string is empty"
-case "$URL" in *"$OTHER"*) fail "the connection string mentions the other project (not $WHAT)";; esac
-re='^postgres(ql)?://([^:@/?#]+)(:[^@]*)?@([^:/?#]+)(:[0-9]+)?/([A-Za-z0-9_]+)(\?(.*))?$'
-[[ "$URL" =~ $re ]] || fail "connection string is not a plain postgresql://user[:password]@host[:port]/db URL"
-DB_USER="${BASH_REMATCH[2]}"; DB_HOST="${BASH_REMATCH[4]}"; DB_QUERY="${BASH_REMATCH[8]:-}"
-SSL=""
-if [ -n "$DB_QUERY" ]; then
-  IFS='&' read -ra params <<<"$DB_QUERY"
-  for p in "${params[@]}"; do case "$p" in sslmode=require|sslmode=verify-full|sslmode=verify-ca) SSL="$p";; *) fail "only sslmode may be set in the query string";; esac; done
-fi
-[ "$ON_GITHUB" = 0 ] || [ -n "$SSL" ] || fail "sslmode=require (or verify-*) is mandatory on GitHub runners"
-LOCAL_TEST=0
-if [ "${PRODUCTION_MIGRATE_ALLOW_LOCALHOST:-}" = "1" ] && [ "$ON_GITHUB" = 0 ]; then LOCAL_TEST=1; fi
-if [ "$DB_HOST" = "db.$REF.supabase.co" ]; then
-  [ "$DB_USER" = "postgres" ] || [ "$DB_USER" = "postgres.$REF" ] || fail "unexpected database user for the $WHAT host"
-elif [[ "$DB_HOST" =~ ^aws-[0-9]+-[a-z0-9-]+\.pooler\.supabase\.com$ ]]; then
-  [ "$DB_USER" = "postgres.$REF" ] || fail "pooler user must be postgres.$REF"
-elif [ "$LOCAL_TEST" = 1 ] && { [ "$DB_HOST" = "127.0.0.1" ] || [ "$DB_HOST" = "localhost" ]; }; then
-  [ "$DB_USER" = "postgres.$REF" ] || fail "local test user must be postgres.$REF"
+if [ "$TRANSPORT" = "api" ]; then
+  TOKEN="${SUPABASE_ACCESS_TOKEN:-}"
+  [ -n "$TOKEN" ] || fail "SUPABASE_ACCESS_TOKEN is empty (create the scoped token, then the secret in prospectos-production)"
+  [[ "$TOKEN" =~ ^sbp_fc[A-Za-z0-9_-]{16,}$ ]] || fail "SUPABASE_ACCESS_TOKEN is not a scoped personal access token (sbp_fc…): a classic full-account token is refused"
+  API_BASE="$API_BASE_DEFAULT"
+  if [ -n "${PRODUCTION_MIGRATE_API_BASE:-}" ]; then
+    [ "$ON_GITHUB" = 0 ] || fail "PRODUCTION_MIGRATE_API_BASE is a local test switch, refused on GitHub runners"
+    [[ "$PRODUCTION_MIGRATE_API_BASE" =~ ^http://127\.0\.0\.1:[0-9]{2,5}$ ]] || fail "PRODUCTION_MIGRATE_API_BASE may only be a local test server"
+    API_BASE="$PRODUCTION_MIGRATE_API_BASE"
+  fi
+  # The only address the token is ever sent to: the fixed production project, nothing taken from an input.
+  ENDPOINT="$API_BASE/v1/projects/$PRODUCTION_REF/database/query"
 else
-  fail "host is not the $WHAT project"
+  [ -n "$URL" ] || fail "the $WHAT connection string is empty"
+  case "$URL" in *"$OTHER"*) fail "the connection string mentions the other project (not $WHAT)";; esac
+  re='^postgres(ql)?://([^:@/?#]+)(:[^@]*)?@([^:/?#]+)(:[0-9]+)?/([A-Za-z0-9_]+)(\?(.*))?$'
+  [[ "$URL" =~ $re ]] || fail "connection string is not a plain postgresql://user[:password]@host[:port]/db URL"
+  DB_USER="${BASH_REMATCH[2]}"; DB_HOST="${BASH_REMATCH[4]}"; DB_QUERY="${BASH_REMATCH[8]:-}"
+  SSL=""
+  if [ -n "$DB_QUERY" ]; then
+    IFS='&' read -ra params <<<"$DB_QUERY"
+    for p in "${params[@]}"; do case "$p" in sslmode=require|sslmode=verify-full|sslmode=verify-ca) SSL="$p";; *) fail "only sslmode may be set in the query string";; esac; done
+  fi
+  [ "$ON_GITHUB" = 0 ] || [ -n "$SSL" ] || fail "sslmode=require (or verify-*) is mandatory on GitHub runners"
+  LOCAL_TEST=0
+  if [ "${PRODUCTION_MIGRATE_ALLOW_LOCALHOST:-}" = "1" ] && [ "$ON_GITHUB" = 0 ]; then LOCAL_TEST=1; fi
+  if [ "$DB_HOST" = "db.$REF.supabase.co" ]; then
+    [ "$DB_USER" = "postgres" ] || [ "$DB_USER" = "postgres.$REF" ] || fail "unexpected database user for the $WHAT host"
+  elif [[ "$DB_HOST" =~ ^aws-[0-9]+-[a-z0-9-]+\.pooler\.supabase\.com$ ]]; then
+    [ "$DB_USER" = "postgres.$REF" ] || fail "pooler user must be postgres.$REF"
+  elif [ "$LOCAL_TEST" = 1 ] && { [ "$DB_HOST" = "127.0.0.1" ] || [ "$DB_HOST" = "localhost" ]; }; then
+    [ "$DB_USER" = "postgres.$REF" ] || fail "local test user must be postgres.$REF"
+  else
+    fail "host is not the $WHAT project"
+  fi
 fi
 HEAD_SHA="$(git -C "$TARGET" rev-parse HEAD 2>/dev/null || echo unknown)"
 if [ "$ON_GITHUB" = 1 ] && [ -z "${EXPECTED_SHA:-}" ]; then fail "EXPECTED_SHA is required on GitHub runners"; fi
@@ -87,14 +121,42 @@ for n in "${NAMES[@]}"; do
   fi
   MD5_OF[$n]="$(md5sum "$f" | cut -d' ' -f1)"
 done
-echo "Guards passed: $WHAT project $REF, mode $MODE, commit $HEAD_SHA, ${#NAMES[@]} migration(s): $LIST"
+echo "Guards passed: $WHAT project $REF, mode $MODE, transport $TRANSPORT, commit $HEAD_SHA, ${#NAMES[@]} migration(s): $LIST"
 if [ "${PRODUCTION_MIGRATE_GUARD_ONLY:-}" = "1" ]; then echo "Guard-only mode: no connection made."; exit 0; fi
 
+# ——— API helpers (transport api only) ———
+WORK="$(mktemp -d)"; chmod 700 "$WORK"; trap 'rm -rf "$WORK"' EXIT
+# api_sql FILE READ_ONLY → response body on stdout. Return 0 (2xx), 2 (the API answered with an error: nothing was
+# kept by that request), 3 (no answer: the request may or may not have run — the caller re-reads the history).
+api_sql(){
+  local sqlfile="$1" ro="$2" body="$WORK/req.json" resp="$WORK/resp.json" code rc=0
+  jq -n --rawfile q "$sqlfile" --argjson ro "$ro" '{query:$q, read_only:$ro}' > "$body"
+  code="$(curl -sS --connect-timeout 15 --max-time 200 -o "$resp" -w '%{http_code}' \
+    -K <(printf 'header = "Authorization: Bearer %s"\n' "$TOKEN") -H 'Content-Type: application/json' \
+    --data-binary @"$body" "$ENDPOINT")" || rc=$?
+  if [ "$rc" != 0 ]; then echo "no answer from the Supabase API (curl exit $rc)" >&2; return 3; fi
+  case "$code" in 2??) cat "$resp"; return 0;; esac
+  echo "Supabase API answered HTTP $code: $(head -c 2000 "$resp" | tr -d '\r')" >&2; return 2
+}
+HISTORY_SQL="select coalesce(json_agg(json_build_object('n',name,'by',coalesce(created_by,''),'md5',coalesce(md5(statements[1]),'')) order by name),'[]'::json)::text as j from supabase_migrations.schema_migrations where name ~ '^[0-9]{3}_'"
+read_history(){
+  if [ "$TRANSPORT" = "api" ]; then
+    printf 'begin;\nset transaction read only;\n%s;\ncommit;\n' "$HISTORY_SQL" > "$WORK/history.sql"
+    local out; out="$(api_sql "$WORK/history.sql" false)" || fail "could not read the production migration history through the API"
+    jq -r '.[0].j | (if type=="string" then fromjson else . end) | .[] | [.n,.by,.md5] | @tsv' <<<"$out"
+  else
+    "${PSQL[@]}" -tA -F $'\t' -c "select name, coalesce(created_by,''), coalesce(md5(statements[1]),'') from supabase_migrations.schema_migrations where name ~ '^[0-9]{3}_' order by name"
+  fi
+}
+declare -A RECORDED_BY=() RECORDED_MD5=()
+load_history(){
+  RECORDED_BY=(); RECORDED_MD5=()
+  local h; h="$(read_history)"
+  while IFS=$'\t' read -r name by md5; do [ -n "$name" ] || continue; RECORDED_BY[$name]="$by"; RECORDED_MD5[$name]="$md5"; done <<<"$h"
+}
 export PGCONNECT_TIMEOUT=15 PGAPPNAME="$RUNNER_ID" PGOPTIONS="-c client_min_messages=warning"
 PSQL=(psql "$URL" -X -q -v ON_ERROR_STOP=1)
-HISTORY="$("${PSQL[@]}" -tA -F $'\t' -c "select name, coalesce(created_by,''), coalesce(md5(statements[1]),'') from supabase_migrations.schema_migrations where name ~ '^[0-9]{3}_' order by name")"
-declare -A RECORDED_BY=() RECORDED_MD5=()
-while IFS=$'\t' read -r name by md5; do [ -n "$name" ] || continue; RECORDED_BY[$name]="$by"; RECORDED_MD5[$name]="$md5"; done <<<"$HISTORY"
+load_history
 
 # ——— 3a. staging first: the same file, applied there by the staging runner ———
 if [ "$MODE" = "verify-staging" ]; then
@@ -111,10 +173,53 @@ fi
 for n in "${NAMES[@]}"; do [ -z "${RECORDED_BY[$n]+x}" ] || fail "$n is already recorded on production: nothing applied"; done
 echo "Plan ($MODE, commit $HEAD_SHA):"; for n in "${NAMES[@]}"; do echo "  $n  md5 ${MD5_OF[$n]}"; done
 
-# ——— 4. one session: lock, then each migration in its own all-or-nothing transaction ———
-WORK="$(mktemp -d)"; chmod 700 "$WORK"; trap 'rm -rf "$WORK"' EXIT
-DRIVER="$WORK/driver.sql"; VARS=()
+# ——— 4a. transport api: one request = one migration = one transaction ———
 END="commit;"; [ "$MODE" = "dry-run" ] && END="rollback;"
+if [ "$TRANSPORT" = "api" ]; then
+  done_n=0
+  for n in "${NAMES[@]}"; do
+    f="$MIGRATIONS_DIR/$n.sql"; req="$WORK/mig.sql"
+    tag="pm$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+    grep -qF "\$$tag\$" "$f" && fail "$n.sql contains the random quoting tag (retry)"
+    if [ -f "$MIGRATIONS_DIR/checks/$n.sql" ] && grep -qF "\$$tag\$" "$MIGRATIONS_DIR/checks/$n.sql"; then fail "checks/$n.sql contains the random quoting tag (retry)"; fi
+    {
+      echo "begin;"
+      echo "do \$lock\$ begin if not pg_try_advisory_xact_lock(hashtextextended('$LOCK_KEY',0)) then raise exception 'PRODUCTION-MIGRATE LOCKED: another production migration run holds the lock'; end if; end \$lock\$;"
+      echo "do \$chk\$ begin if exists(select 1 from supabase_migrations.schema_migrations where name='$n') then raise exception 'PRODUCTION-MIGRATE: $n is already recorded'; end if; end \$chk\$;"
+      grep -vx -e 'begin;' -e 'commit;' "$f"
+      if [ -f "$MIGRATIONS_DIR/checks/$n.sql" ]; then cat "$MIGRATIONS_DIR/checks/$n.sql"; echo; fi
+      echo "insert into supabase_migrations.schema_migrations(version,name,statements,created_by)"
+      echo " select greatest(to_char(clock_timestamp() at time zone 'utc','YYYYMMDDHH24MISS')::numeric, coalesce(max(version::numeric) filter (where version ~ '^[0-9]{14}\$'),0)+1)::text,"
+      printf "  '%s', array[\$%s\$" "$n" "$tag"; cat "$f"; printf "\$%s\$], '%s' from supabase_migrations.schema_migrations;\n" "$tag" "$RUNNER_ID"
+      echo "$END"
+    } > "$req"
+    rc=0; api_sql "$req" false >/dev/null || rc=$?
+    if [ "$rc" != 0 ]; then
+      # Say exactly what is on production now (read only), never resend.
+      load_history
+      if [ "$MODE" = "apply" ] && [ "${RECORDED_MD5[$n]:-}" = "${MD5_OF[$n]}" ] && [ "${RECORDED_BY[$n]:-}" = "$RUNNER_ID" ]; then
+        echo "$n: the answer was lost, but the history shows it APPLIED and recorded (md5 ${MD5_OF[$n]})."
+        fail "stopped after $n (applied, answer lost): check, then run the next migrations separately"
+      fi
+      [ -z "${RECORDED_BY[$n]+x}" ] || fail "$n: unexpected history row after a failed request — stop and check by hand"
+      fail "$n: NOT applied (nothing recorded on production; $done_n earlier migration(s) of this run $( [ "$MODE" = apply ] && echo kept || echo rolled back ))"
+    fi
+    if [ "$MODE" = "dry-run" ]; then echo "$n: applied, checked and recorded — then ROLLED BACK (dry run)."
+    else
+      load_history
+      [ "${RECORDED_MD5[$n]:-}" = "${MD5_OF[$n]}" ] || fail "$n: recorded md5 '${RECORDED_MD5[$n]:-none}' differs from the file's ${MD5_OF[$n]}"
+      [ "${RECORDED_BY[$n]:-}" = "$RUNNER_ID" ] || fail "$n: recorded by '${RECORDED_BY[$n]:-none}', not by this runner"
+      echo "$n: applied, checked and recorded (md5 ${MD5_OF[$n]} verified in the history)."
+    fi
+    done_n=$((done_n+1))
+  done
+  if [ "$MODE" = "dry-run" ]; then echo "Dry run done: ${#NAMES[@]} migration(s) would apply cleanly; nothing was kept."
+  else echo "Done: ${#NAMES[@]} migration(s) applied and recorded on the production project."; fi
+  exit 0
+fi
+
+# ——— 4b. transport psql: one session, lock, then each migration in its own all-or-nothing transaction ———
+DRIVER="$WORK/driver.sql"; VARS=()
 {
   echo "do \$lock\$ begin if not pg_try_advisory_lock(hashtextextended('$LOCK_KEY',0)) then raise exception 'PRODUCTION-MIGRATE LOCKED: another production migration run holds the lock'; end if; end \$lock\$;"
   i=0

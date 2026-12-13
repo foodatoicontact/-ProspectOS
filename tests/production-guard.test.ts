@@ -5,7 +5,7 @@ import test from 'node:test';
 import {strict as assert} from 'node:assert';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-import {pointsToProduction,productionTargets,refuseProduction,PRODUCTION_REF} from '../scripts/refuse-production.mjs';
+import {pointsToProduction,productionTargets,refuseProduction,forbiddenTokens,PRODUCTION_REF} from '../scripts/refuse-production.mjs';
 import {fixtureProviderAvailable,createDiscoveryProvider} from '../src/discovery/providers/index.ts';
 
 const PROD_URL=`https://${PRODUCTION_REF}.supabase.co`,STAGING_URL='https://ggilyurgopsjrpnvxovl.supabase.co';
@@ -55,4 +55,19 @@ test('the TEST discovery source is never available against production, even with
  assert.equal(fixtureProviderAvailable({DISCOVERY_FIXTURE_ENABLED:'true',NEXT_PUBLIC_SUPABASE_URL:STAGING_URL}),true);
  assert.throws(()=>createDiscoveryProvider('fixture',{NODE_ENV:'development',NEXT_PUBLIC_SUPABASE_URL:PROD_URL}));
  assert.match(read('src/discovery/providers/index.ts'),new RegExp(`PRODUCTION_REF='${PRODUCTION_REF}'`),'same reference as the guard');
+});
+
+// Owner decision (13 Dec. 2026): the production migration access token exists only in the GitHub Environment
+// prospectos-production; anywhere else (tests, seeds, scripts, the Vercel build) its presence alone stops everything.
+test('SUPABASE_ACCESS_TOKEN is refused by name: tests, scripts and the build',async()=>{
+ assert.deepEqual(forbiddenTokens({SUPABASE_ACCESS_TOKEN:'sbp_fcx'}),['SUPABASE_ACCESS_TOKEN']);assert.deepEqual(forbiddenTokens({}),[]);
+ assert.throws(()=>refuseProduction('Suite',{SUPABASE_ACCESS_TOKEN:'sbp_fcsecretvalue'}),/SUPABASE_ACCESS_TOKEN est présent/);
+ try{refuseProduction('Suite',{SUPABASE_ACCESS_TOKEN:'sbp_fcsecretvalue'})}catch(e){assert.doesNotMatch((e as Error).message,/secretvalue/)}
+ const {spawnSync}=await import('node:child_process');const script=new URL('../scripts/refuse-production.mjs',import.meta.url).pathname;
+ const base={PATH:process.env.PATH!};
+ assert.equal(spawnSync('node',[script,'--token-only','Build'],{env:{...base,NEXT_PUBLIC_SUPABASE_URL:`https://${PRODUCTION_REF}.supabase.co`}}).status,0,'the production build may point to production');
+ const r=spawnSync('node',[script,'--token-only','Build'],{env:{...base,SUPABASE_ACCESS_TOKEN:'sbp_fcsecretvalue'},encoding:'utf8'});
+ assert.equal(r.status,1);assert.match(r.stderr,/Build refusé/);assert.doesNotMatch(r.stderr,/secretvalue/);
+ const pkg=JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../package.json',import.meta.url),'utf8'));
+ assert.equal(pkg.scripts.build,'node scripts/refuse-production.mjs --token-only Build && next build');
 });

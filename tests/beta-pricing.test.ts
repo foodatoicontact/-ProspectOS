@@ -85,6 +85,16 @@ test('Counters — paid: Discovery X / 100, Analyses prospects X / 250, Analyses
  assert.match(usageResetLabel('fr',v.periodEnd),/^Réinitialisation le \d{2}\/\d{2}\/2026$/);
  assert.match(usageResetLabel('en',v.periodEnd),/^Resets on /);
 });
+// Owner decision (13 Dec. 2026, migration 089): quotas stay monthly even when billed annually — « Réinitialisation le … » is
+// the end of the monthly window the server counts over (usage_period_end), never the end of the paid year.
+test('Counters — annual: the reset date is the end of this month’s window, not the end of the paid year',()=>{
+ const annual={...paid,period_end:'2027-11-30T10:00:00Z',usage_period_start:'2026-11-30T10:00:00Z',usage_period_end:'2026-12-30T10:00:00Z'};
+ const v=usageView(annual,NOW)!;
+ assert.equal(v.periodEnd,'2026-12-30T10:00:00Z');assert.equal(v.active,true);
+ assert.equal(usageResetLabel('fr',v.periodEnd),'Réinitialisation le 30/12/2026');
+ assert.equal(usageView({...paid,usage_period_end:'nope'},NOW)!.periodEnd,paid.period_end,'an unreadable window: the period end, as before');
+ assert.equal(usageView(paid,NOW)!.periodEnd,paid.period_end,'an older server without the window: unchanged');
+});
 test('Counters — nothing is shown for INTERNAL, no entitlement, a missing migration or a malformed answer',()=>{
  for(const raw of [null,undefined,{plan:null},{plan:'INTERNAL',status:'ACTIVE'},{...trial,discovery_used:'3'},{...trial,period_end:'nope'},{...trial,analysis_limit:-1},{...trial,ai_offer_limit:undefined},'x'])assert.equal(usageView(raw,NOW),null);
 });

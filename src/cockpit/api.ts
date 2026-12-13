@@ -9,7 +9,12 @@
 //   GET cockpit/activation?days=30                       the 48-hour indicator (migration 071): counts only
 //   GET cockpit/test-accounts                            the organizations marked « compte de test » (ids and dates)
 //   POST cockpit/clients/<id>/test-account {test}        mark or unmark a test account (left out of every measure)
+//   GET cockpit/demo-links                               every demo link with its openings (date and time only), and the
+//                                                        projects a link « Aujourd'hui » can be made for (migration 087)
+//   POST cockpit/demo-links {project_id}                 a link « Aujourd'hui », 7 days — its address is shown this once
+//   POST cockpit/demo-links/<id>/revoke                  the link stops at once (« Lien expiré ou invalide »)
 import {z} from 'zod';
+import {newDemoToken,demoTokenHash,demoLink} from '../demo-share/token.ts';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {FEED_KINDS,PIPELINE_STAGES,TRIAL_REACTIVATION_DAYS} from './model.ts';
 import {stripeDashboard,type InvoiceReader} from './clients.ts';
@@ -46,6 +51,31 @@ export async function handleCockpit(request:Request,path:string[],db:SupabaseCli
   if(!(ACTIVATION_DAYS as readonly number[]).includes(days))return json({error:'Période invalide (7, 30 ou 90 jours).',code:'INVALID'},422);
   const {data,error}=await db.rpc('admin_activation',{p_days:days});
   return error?refusal(error,json):json(data);
+ }
+ if(path[1]==='demo-links'){
+  if(request.method==='GET'&&path.length===2){
+   const {data,error}=await db.rpc('admin_demo_shares',{p_limit:100});
+   return error?refusal(error,json):json(data);
+  }
+  if(request.method==='POST'&&path.length===2){
+   let body:unknown;try{body=JSON.parse((await request.text())||'{}')}catch{return json({error:'JSON invalide'},400)}
+   const p=z.object({project_id:uuid}).strict().safeParse(body);if(!p.success)return json({error:'Projet requis.',code:'INVALID'},422);
+   // The token is drawn here and only its SHA-256 reaches the database: the address below is shown this one time.
+   const token=newDemoToken();
+   const {data,error}=await db.rpc('admin_demo_today_create',{p_project_id:p.data.project_id,p_token_hash:demoTokenHash(token)});
+   if(error){
+    if(/demo_share_limit/.test(String(error.message??'')))return json({error:'Ce projet a déjà 20 liens actifs. Révoquez-en un avant d’en créer un autre.',code:'DEMO_SHARE_LIMIT'},409);
+    if(error.code==='P0002')return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);
+    return refusal(error,json);
+   }
+   return json({link:demoLink(new URL(request.url).origin,token),share:data},201);
+  }
+  if(request.method==='POST'&&path.length===4&&path[3]==='revoke'){
+   if(!uuid.safeParse(path[2]).success)return json({error:'Lien introuvable.',code:'NOT_FOUND'},404);
+   const {error}=await db.rpc('admin_demo_share_revoke',{p_id:path[2]});
+   if(error){if(error.code==='P0002')return json({error:'Lien introuvable.',code:'NOT_FOUND'},404);return refusal(error,json)}
+   return json({revoked:true});
+  }
  }
  if(path[1]==='test-accounts'&&request.method==='GET'&&path.length===2){
   const {data,error}=await db.rpc('admin_test_accounts');

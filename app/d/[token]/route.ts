@@ -8,6 +8,9 @@ import {DemoViewSchema} from '../../../src/demo-share/view';
 import {demoTargetView} from '../../../src/demo-share/target';
 import {renderDemoPage,renderDemoUnavailable} from '../../../src/demo-share/page';
 import {notifyFirstView} from '../../../src/demo-share/notify';
+import {demoTodayView} from '../../../src/demo-share/today';
+import {renderDemoTodayPage,demoTodayCtaPath} from '../../../src/demo-share/today-page';
+import {boampWatchEnabled} from '../../../src/tenders/watch-api';
 import {smtpConfig} from '../../../src/mail/config';
 import {smtpTransportFrom} from '../../../src/mail/transport';
 import {SITE_URL} from '../../../src/domain/seo';
@@ -34,10 +37,19 @@ export async function GET(request:Request,context:{params:Promise<{token:string}
  if(!isDemoToken(token))return unavailable();
  const hash=demoTokenHash(token);
  let admin;try{admin=createAdminClient()}catch{return html(renderDemoUnavailable('unavailable'),503,null)}
- const {data,error}=await admin.rpc('read_demo_share',{p_token_hash:hash});
- if(error)return html(renderDemoUnavailable('unavailable'),503,null);
- const view=DemoViewSchema.safeParse(data);
- if(!data||!view.success)return unavailable();
+ // A link « Aujourd'hui » (migration 087): the project's Today, read-only. Checked by the database on every load (expiry,
+ // revocation, kind) — a revoked link shows « Lien expiré ou invalide » at once: nothing is cached (no-store).
+ const {data:today,error:todayError}=await admin.rpc('read_demo_today',{p_token_hash:hash,p_with_tenders:boampWatchEnabled(process.env)});
+ if(todayError)return html(renderDemoUnavailable('unavailable'),503,null);
+ const todayView=today?demoTodayView(today):null;
+ if(today&&!todayView)return unavailable();
+ let view:ReturnType<typeof DemoViewSchema.safeParse>|null=null;
+ if(!todayView){
+  const {data,error}=await admin.rpc('read_demo_share',{p_token_hash:hash});
+  if(error)return html(renderDemoUnavailable('unavailable'),503,null);
+  view=DemoViewSchema.safeParse(data);
+  if(!data||!view.success)return unavailable();
+ }
  // A person opening the link: counted once per load, after the page is sent. A preview robot or a prefetch: not counted.
  if(!isPreviewBot(request.headers.get('user-agent'))&&!isPrefetch(request.headers)){
   after(async()=>{
@@ -51,12 +63,13 @@ export async function GET(request:Request,context:{params:Promise<{token:string}
    }catch{/* the page was already served; a failed count never surfaces to the visitor */}
   });
  }
+ if(todayView)return html(renderDemoTodayPage(todayView,{author:process.env.DEMO_SHARE_AUTHOR,ctaPath:demoTodayCtaPath(process.env)}),200,null);
  // « Votre cible », read-only (migration 077): the same token, checked again by the database (expired or revoked → null).
  // Counts only. Missing or failing: the page is served without this section, never an error for the visitor.
  let target=null;
  try{const {data:t,error:te}=await admin.rpc('read_demo_target',{p_token_hash:hash});if(!te)target=demoTargetView(t)}catch{/* section left out */}
  const nonce=randomBytes(16).toString('base64');
- return html(renderDemoPage(view.data,{token,nonce,author:process.env.DEMO_SHARE_AUTHOR,target}),200,nonce);
+ return html(renderDemoPage(view!.data!,{token,nonce,author:process.env.DEMO_SHARE_AUTHOR,target}),200,nonce);
 }
 // HEAD answers the headers of the neutral page shape without reading or counting anything.
 export async function HEAD(){return new Response(null,{status:200,headers:{'content-type':'text/html; charset=utf-8','cache-control':'private, no-store','x-robots-tag':'noindex, nofollow, noarchive'}})}

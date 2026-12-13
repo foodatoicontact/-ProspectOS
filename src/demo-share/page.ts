@@ -10,7 +10,7 @@ export function frenchDate(iso:string|null):string|null{
  const month=MONTHS[Number(m[2])-1];if(!month)return null;
  return `${Number(m[3])===1?'1er':Number(m[3])} ${month} ${m[1]}`;
 }
-const CSS=`*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:#0b0f24;color:#eef0fb;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+export const CSS=`*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:#0b0f24;color:#eef0fb;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 a{color:inherit}.wrap{max-width:720px;margin:0 auto;padding:0 16px 120px}
 .by{background:#141a3a;border-bottom:1px solid #262d57;font-size:13.5px;color:#c9cdf0;padding:10px 16px;text-align:center}
 .by b{color:#fff}
@@ -48,7 +48,7 @@ h2{font-size:15px;margin:28px 0 10px;color:#c9cdf0;font-weight:600}
 .solo{max-width:520px;margin:14vh auto;padding:0 20px;text-align:center}.solo h1{font-size:24px}.solo p{color:#c9cdf0}
 .solo a{display:inline-flex;align-items:center;min-height:44px;color:#fff}
 @media(min-width:640px){h1{font-size:38px}.card{padding:18px}}`;
-const HEAD=(title:string)=>`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+export const HEAD=(title:string)=>`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0b0f24">
 <title>${esc(title)}</title><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="Une sélection d’entreprises issue de sources publiques officielles, préparée avec ProspectOS."><meta property="og:type" content="website">
 <style>${CSS}</style></head>`;

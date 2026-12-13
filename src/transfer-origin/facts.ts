@@ -28,16 +28,23 @@ export async function readLeadFacts(db:Db,items:{key:string;prospect_id:string;p
   }
   const wp=await db.from('watch_profiles').select('project_id,trade_key').in('project_id',projects) as Q;
   const trade=new Map(((wp.error?[]:wp.data??[]) as {project_id:string;trade_key:string}[]).map(w=>[w.project_id,w.trade_key]));
-  for(const i of items){
-   const mine=ev.filter(e=>e.prospect_id===i.prospect_id);
-   const naf=mine.map(e=>activityCodeOf(e.excerpt)).find((x):x is string=>!!x)??null;
-   // The automatic verification of THIS event: the proof quoting its own notice; the earliest one is when it was verified.
-   const own=i.notice_id?mine.filter(e=>noticeIdOf(e.source_url)===i.notice_id):[];
-   const verified=own.map(e=>e.created_at).sort()[0]??null;
-   const place=own.map(e=>zoneProofPlace(e.excerpt)).find((x):x is string=>!!x)??null;
-   out[i.key]={naf,trade_key:trade.get(i.project_id)??null,verified_at:verified,place};
-  }
+  return leadFactsFrom(items,ev,trade);
  }catch{/* card and email unchanged */}
+ return out;
+}
+export type LeadEvidence={prospect_id:string;excerpt:string|null;source_url:string|null;created_at:string};
+// The same facts from rows already read (the app above; the public demo link 087 reads them in one server call).
+export function leadFactsFrom(items:{key:string;prospect_id:string;project_id:string;notice_id:string|null}[],ev:LeadEvidence[],trade:Map<string,string>):Record<string,LeadFact>{
+ const out:Record<string,LeadFact>={};
+ for(const i of items){
+  const mine=ev.filter(e=>e.prospect_id===i.prospect_id);
+  const naf=mine.map(e=>activityCodeOf(e.excerpt)).find((x):x is string=>!!x)??null;
+  // The automatic verification of THIS event: the proof quoting its own notice; the earliest one is when it was verified.
+  const own=i.notice_id?mine.filter(e=>noticeIdOf(e.source_url)===i.notice_id):[];
+  const verified=own.map(e=>e.created_at).sort()[0]??null;
+  const place=own.map(e=>zoneProofPlace(e.excerpt)).find((x):x is string=>!!x)??null;
+  out[i.key]={naf,trade_key:trade.get(i.project_id)??null,verified_at:verified,place};
+ }
  return out;
 }
 

@@ -252,7 +252,11 @@ test('privacy policy: section 13 states what the programme keeps, and the 6-mont
  assert.match(page,/exécution du contrat \(les conditions du programme partenaires\) et respect des obligations comptables/);
  assert.match(page,/supprimée automatiquement au plus tard 6 mois après son envoi/);
  assert.match(page,/uniquement pour calculer la commission du partenaire/);
- assert.match(page,/Le partenaire ne reçoit que des montants/);
+ // Owner decision (13 Dec. 2026, partner space 088): the partner sees the organization's name, sign-up date, status, offer
+ // and HT amounts — never a person's name (unless used as the organization's name), e-mail, phone or prospecting data.
+ assert.doesNotMatch(page,/ne reçoit que des montants/);
+ assert.match(page,/il voit, pour le calcul de sa commission : le nom de votre organisation, votre date d’inscription, votre statut \(essai, abonné, résilié\), votre offre et les montants que vous avez payés/);
+ assert.match(page,/Il ne voit jamais le nom d’une personne, sauf si vous l’avez utilisé comme nom d’organisation, ni votre e-mail, votre téléphone ou vos données de prospection/);
  assert.match(page,/Ce n’est pas un cookie/);
  const m=read('../db/migrations/053_partner_applications_retention.sql');
  assert.match(m,/a\.created_at<now\(\)-interval '6 months'/);

@@ -181,7 +181,7 @@ export default function Page(){
    <ul>
     <li>Le code partenaire utilisé à l’inscription (saisi, ou venu du lien d’un partenaire) est enregistré sur votre compte, uniquement pour calculer la commission du partenaire.</li>
     <li>Aucun cookie de suivi n’est utilisé (voir section 7).</li>
-    <li>Le partenaire ne reçoit que des montants, rattachés à une référence anonyme : jamais votre nom, celui de votre entreprise ni vos coordonnées.</li>
+    <li><b>Programme partenaires.</b> Si vous vous inscrivez avec le lien ou le code d’un partenaire de ProspectOS, ou si ce partenaire vous a présenté à ProspectOS, il voit, pour le calcul de sa commission : le nom de votre organisation, votre date d’inscription, votre statut (essai, abonné, résilié), votre offre et les montants que vous avez payés. Il ne voit jamais le nom d’une personne, sauf si vous l’avez utilisé comme nom d’organisation, ni votre e-mail, votre téléphone ou vos données de prospection. Ces informations lui restent accessibles pendant la période de commission de 12 mois. Les relevés de commission sont conservés aussi longtemps que l’exigent nos obligations comptables.</li>
    </ul>
   </section>
 

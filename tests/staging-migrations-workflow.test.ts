@@ -43,7 +43,11 @@ test('workflow: the migrations come from the selected ref, pinned to its SHA; th
 
 test('script: generic (no migration name or MD5 hard-coded), strict shell, one session holding an advisory lock, atomic apply + record',async()=>{
  assert.match(script,/^set -euo pipefail$/m);assert.match(script,/ON_ERROR_STOP=1/);
- assert.doesNotMatch(script,/[0-9]{3}_[a-z]+_[a-z]/,'no migration name in the runner');assert.doesNotMatch(script,/[0-9a-f]{32}/,'no pinned checksum');
+ // Owner decision (13 Dec. 2026): migration names appear ONLY in the two frozen legacy lists (checked name by name in the
+ // legacy test below); nowhere else in the runner.
+ const outsideLegacy=script.replace(/^LEGACY_APPLIED_UNRECORDED=\([^)]*\)$/m,'').replace(/^LEGACY_NEVER_APPLIED=\([^)]*\)$/m,'');
+ assert.equal([...script.matchAll(/^LEGACY_(APPLIED_UNRECORDED|NEVER_APPLIED)=\(/gm)].length,2,'exactly the two frozen lists');
+ assert.doesNotMatch(outsideLegacy,/[0-9]{3}_[a-z]+_[a-z]/,'no migration name in the runner outside the frozen legacy lists');assert.doesNotMatch(script,/[0-9a-f]{32}/,'no pinned checksum');
  assert.match(script,/pg_try_advisory_lock\(hashtextextended\('\$LOCK_KEY',0\)\)/);assert.match(script,/LOCK_KEY="prospectos:staging-migrations"/);
  assert.equal([...script.matchAll(/"\$\{PSQL\[@\]\}" "\$\{VARS\[@\]\}" -f "\$DRIVER"/g)].length,1,'all migrations run through ONE psql session');
  const driver=script.slice(script.indexOf('echo "begin;"'),script.indexOf('echo "commit;"'));
@@ -94,4 +98,36 @@ test('ref pinning: the target checkout must be exactly EXPECTED_SHA; its migrati
  const bad=ok(DIRECT,{STAGING_MIGRATE_TARGET:dir,EXPECTED_SHA:'0'.repeat(40)});assert.notEqual(bad.status,0);assert.match(bad.stderr,/is not the expected commit/);
  execSync(`printf 'select 1;\\n' > ${dir}/db/migrations/${next}_fixture_dup.sql`);
  const dup=ok(DIRECT,{STAGING_MIGRATE_TARGET:dir});assert.notEqual(dup.status,0);assert.match(dup.stderr,new RegExp(`two migration files use number ${next}`));
+});
+
+// Owner decision (13 Dec. 2026): the staging runner skips exactly these legacy files when unrecorded — 043–052 applied
+// but never recorded (objects checked present on staging and production), 041 never applied with its feature switched
+// off. The list is frozen: adding or removing a name fails here. 041 may stay in the "never applied" list only while
+// « Importer mon entreprise » is OFF by default; turning the switch on by default must fail this test first.
+test('staging runner: the frozen legacy list (041 never applied, 043–052 applied unrecorded), and the ICP switch off by default', async () => {
+ const script = await readFile(new URL('../scripts/staging-migrate.sh', import.meta.url), 'utf8');
+ const list = (name: string) => {
+  const m = new RegExp(`^${name}=\\(([^)]*)\\)`, 'm').exec(script);
+  assert.ok(m, `${name} declared`); return m![1].trim().split(/\s+/);
+ };
+ assert.deepEqual(list('LEGACY_APPLIED_UNRECORDED'), ['043_dedicated_tracking', '044_notification_state', '045_public_events',
+  '046_prospect_lists', '047_rate_limits', '048_retention', '049_lead_base', '050_prospect_siren', '051_bodacc_sale_signal', '052_partner_program']);
+ assert.deepEqual(list('LEGACY_NEVER_APPLIED'), ['041_icp_import']);
+ const files = new Set((await readdir(new URL('../db/migrations/', import.meta.url))).filter(f => f.endsWith('.sql')).map(f => f.slice(0, -4)));
+ for (const n of [...list('LEGACY_APPLIED_UNRECORDED'), ...list('LEGACY_NEVER_APPLIED')]) assert.ok(files.has(n), `${n}.sql exists`);
+ assert.match(script, /if \[ -n "\$\{LEGACY\[\$n\]:-\}" \]; then echo "  \$n  skipped \(legacy: \$\{LEGACY\[\$n\]\}\)"; continue; fi\n  \[ \$\(\(10#\$\{n:0:3\}\)\) -gt "\$max_recorded" \] \|\| fail "\$n is older than the newest recorded migration \(out of order\)"/,
+  'only a listed name is skipped; every other older unrecorded file is still refused');
+ const {icpImportEnabled} = await import('../src/icp-import/flag.ts');
+ assert.equal(icpImportEnabled({}), false, 'ICP import OFF when the variable is absent');
+ for (const v of ['', 'false', '0', 'no', 'on']) assert.equal(icpImportEnabled({ICP_IMPORT_ENABLED: v}), false, `OFF for ${JSON.stringify(v)}`);
+});
+
+// Owner decision (13 Dec. 2026): no GitHub action left on the deprecated Node.js 20 runtime.
+test('workflows: checkout and setup-node on v5 (Node.js 24), none on v4', async () => {
+ const dir = new URL('../.github/workflows/', import.meta.url);
+ for (const f of (await readdir(dir)).filter(f => f.endsWith('.yml'))) {
+  const y = await readFile(new URL(f, dir), 'utf8');
+  assert.doesNotMatch(y, /actions\/(checkout|setup-node)@v4\b/, `${f}: no v4 action`);
+  for (const m of y.matchAll(/uses:\s*actions\/(checkout|setup-node)@(\S+)/g)) assert.equal(m[2], 'v5', `${f}: ${m[1]}@v5`);
+ }
 });

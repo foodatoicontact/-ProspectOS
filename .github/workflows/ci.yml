@@ -25,10 +25,10 @@ jobs:
     steps:
       # Full history: several scope tests assert on fixed commit ranges (git diff <sha> <sha>), which a
       # depth-1 checkout cannot resolve — main CI failed on daf49e3 for exactly that reason.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: 'npm'

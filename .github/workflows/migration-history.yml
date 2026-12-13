@@ -29,12 +29,12 @@ jobs:
     environment: prospectos-staging
     steps:
       - name: Checkout the comparison script (base branch, trusted)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           path: tool
           persist-credentials: false
       - name: Checkout the migrations to compare (read as data only)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           path: target

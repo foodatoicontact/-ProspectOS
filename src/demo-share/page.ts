@@ -11,7 +11,7 @@ export function frenchDate(iso:string|null):string|null{
  return `${Number(m[3])===1?'1er':Number(m[3])} ${month} ${m[1]}`;
 }
 export const CSS=`*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:#0b0f24;color:#eef0fb;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-a{color:inherit}.wrap{max-width:720px;margin:0 auto;padding:0 16px 120px}
+a{color:inherit}.wrap{max-width:720px;margin:0 auto;padding:0 16px calc(150px + env(safe-area-inset-bottom))}
 .by{background:#141a3a;border-bottom:1px solid #262d57;font-size:13.5px;color:#c9cdf0;padding:10px 16px;text-align:center}
 .by b{color:#fff}
 header{padding:28px 0 8px}.logo{display:inline-flex;align-items:center;gap:8px;font-weight:700;text-decoration:none;color:#fff}

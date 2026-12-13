@@ -75,6 +75,18 @@ for f in "$MIGRATIONS_DIR"/*.sql; do
 done
 # db/schema.sql is the baseline, recorded on Supabase as 001_schema; it is never applied by this runner.
 BASELINE="001_schema"
+# Legacy gaps — owner decision (13 Dec. 2026). These exact files predate the use of this runner and were never recorded
+# in the staging history (nor in production's). They are skipped when unrecorded; any OTHER unrecorded file older than the
+# newest recorded migration is still refused (out of order). A legacy file that is recorded behaves like any other.
+#  · applied, never recorded: every object they declare was checked present on staging AND production (13 Dec. 2026);
+LEGACY_APPLIED_UNRECORDED=(043_dedicated_tracking 044_notification_state 045_public_events 046_prospect_lists 047_rate_limits
+  048_retention 049_lead_base 050_prospect_siren 051_bodacc_sale_signal 052_partner_program)
+#  · never applied, feature switched off: « Importer mon entreprise » (ICP_IMPORT_ENABLED, off by default). None of its
+#    objects exists on staging or production. Applying it one day is a decision of its own (renumbered after the newest).
+LEGACY_NEVER_APPLIED=(041_icp_import)
+declare -A LEGACY=()
+for n in "${LEGACY_APPLIED_UNRECORDED[@]}"; do LEGACY[$n]="applied, never recorded"; done
+for n in "${LEGACY_NEVER_APPLIED[@]}"; do LEGACY[$n]="never applied, feature switched off"; done
 echo "Guards passed: staging project $STAGING_REF, commit $HEAD_SHA, ${#NAMES[@]} migration files."
 if [ "${STAGING_MIGRATE_GUARD_ONLY:-}" = "1" ]; then echo "Guard-only mode: no connection made."; exit 0; fi
 
@@ -100,6 +112,7 @@ for n in "${NAMES[@]}"; do
     fi
     continue
   fi
+  if [ -n "${LEGACY[$n]:-}" ]; then echo "  $n  skipped (legacy: ${LEGACY[$n]})"; continue; fi
   [ $((10#${n:0:3})) -gt "$max_recorded" ] || fail "$n is older than the newest recorded migration (out of order)"
   PENDING+=("$n")
 done

@@ -41,12 +41,12 @@ jobs:
           [[ "$INPUT_REF" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$ && "$INPUT_REF" != *..* && "$INPUT_REF" != *//* ]] || { echo "invalid ref"; exit 1; }
           [[ "$INPUT_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "expected_sha must be a full 40-character lowercase commit SHA"; exit 1; }
       - name: Checkout the runner (this workflow's own commit)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           path: tool
           persist-credentials: false
       - name: Checkout the migrations of the selected ref (read only, no persisted credentials)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref }}
           path: target

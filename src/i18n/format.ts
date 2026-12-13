@@ -114,7 +114,7 @@ export function todaySummary(locale:Locale,n:{contact:number;verify:number;watch
  const fr=locale==='fr';
  const out=[n.contact===0?(fr?'Aucune entreprise à contacter aujourd’hui.':'No company to contact today.')
   :fr?`${n.contact} entreprise${n.contact>1?'s':''} à contacter aujourd’hui.`:`${n.contact} compan${n.contact>1?'ies':'y'} to contact today.`];
- if(n.verify>0)out.push(fr?(n.verify>1?`${n.verify} entreprises sont à vérifier.`:'1 entreprise est à vérifier.'):(n.verify>1?`${n.verify} companies to verify.`:'1 company to verify.'));
+ if(n.verify>0)out.push(fr?(n.verify>1?`${n.verify} entreprises sont à confirmer.`:'1 entreprise est à confirmer.'):(n.verify>1?`${n.verify} companies to confirm.`:'1 company to confirm.'));
  if(n.watched>0)out.push(fr?(n.watched>1?`Nous surveillons ${n.watched} entreprises.`:'Nous surveillons 1 entreprise.'):(n.watched>1?`We are watching ${n.watched} companies.`:'We are watching 1 company.'));
  return out;
 }

@@ -9,6 +9,9 @@ import {DEFAULT_RATE_PERCENT,COMMISSION_MONTHS,PAYMENT_DAYS} from './model.ts';
 
 // Fixed by the owner when the programme is switched back on, e.g. '1er janvier 2027'. Empty: the public page stays hidden.
 export const PARTNER_TERMS_VERSION_DATE:string='';
+// Owner decision (13 Dec. 2026): « Devenir partenaire » applications are accepted only while the conditions are published —
+// the flag alone (which opens the partner space and the cockpit tab) never opens them.
+export const partnerApplicationsOpen=(flagOn:boolean,versionDate:string=PARTNER_TERMS_VERSION_DATE)=>flagOn&&versionDate.trim()!=='';
 
 const RATE=`${DEFAULT_RATE_PERCENT} %`;
 const MONTHS=`${COMMISSION_MONTHS} mois`;

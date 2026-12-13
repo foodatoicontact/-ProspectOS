@@ -181,6 +181,23 @@ test('pages and job: behind the flag; the public page through the legal envelope
  assert.match(form,/submit_partner_application/);assert.match(form,/hitForAddress/);assert.match(form,/partnersEnabledIn\(process\.env\)/);
  assert.ok(existsSync(new URL('../docs/PARTNERS.md',import.meta.url)));
 });
+// Owner decision (13 Dec. 2026): with the flag on (partner space and cockpit open), no « Devenir partenaire » application
+// is accepted while the conditions are unpublished — the same rule as the 404 of /partenaires, checked first in the route.
+test('applications: refused while the conditions are unpublished, whatever the flag',async()=>{
+ const {partnerApplicationsOpen,PARTNER_TERMS_VERSION_DATE}=await import('../src/partners/terms.ts');
+ assert.equal(PARTNER_TERMS_VERSION_DATE,'','the conditions are not published yet');
+ assert.equal(partnerApplicationsOpen(true),false,'flag on, no version date: refused');
+ assert.equal(partnerApplicationsOpen(true,'  '),false);
+ assert.equal(partnerApplicationsOpen(false,'1er janvier 2027'),false,'flag off: refused');
+ assert.equal(partnerApplicationsOpen(true,'1er janvier 2027'),true,'published and flag on: accepted');
+ const route=read('../app/api/public/partenaires/route.ts');
+ const post=route.slice(route.indexOf('export async function POST('));
+ const guard=post.indexOf("if(!partnerApplicationsOpen(partnersEnabledIn(process.env)))return json(404,{error:'NOT_FOUND'})");
+ assert.ok(guard>0,'the route checks the publication');
+ for(const later of ['request.headers','throttle(','createAdminClient()','hitForAddress(','request.text()','submit_partner_application'])
+  assert.ok(guard<post.indexOf(later),`refused before ${later}`);
+ assert.doesNotMatch(post,/if\(!partnersEnabledIn\(process\.env\)\)return/,'never the flag alone');
+});
 // Owner decision (13 Dec. 2026, contrat v3 art. B4, conditions art. 9): the partner sees the organization's name, its
 // sign-up date, status, offer and HT amounts — never an e-mail, a phone or a person's name (the view cannot render one).
 test('space: the organization, sign-up, status, offer and HT amounts — never an e-mail, a phone or a person',()=>{

@@ -45,6 +45,11 @@ test('sign-up: the code (from the link or typed, optional, editable) goes with t
  assert.match(page,/\{PARTNERS&&authView==='signup'&&<SignupCode value=\{partnerCode\} onChange=\{setPartnerCode\} locale=\{locale\}\/>\}/,'the field only with the flag, only at sign-up');
  const field=read('../src/partners/SignupCode.tsx');
  assert.match(field,/Code partenaire/);assert.doesNotMatch(field,/<input[^>]*\srequired/,'optional');
+ // Owner decision (14 Dec. 2026): the client-facing sentence matches the privacy policy — VAT franchise, so never « HT »,
+ // « hors taxes » or « excluding VAT » on the client side; the amounts are the amounts paid.
+ assert.match(field,/Votre partenaire verra le nom de votre organisation, votre offre et les montants payés\./);
+ assert.match(field,/Your partner will see the name of your organisation, your plan and the amounts paid\./);
+ assert.doesNotMatch(field,/\bHT\b|hors taxes|excl(?:uding|\.)? VAT|tax(?:es)? excluded/i,'no « HT » on the client side');
  assert.match(read('../app/layout.tsx'),/<PartnerRefCapture\/>/);assert.doesNotMatch(read('../app/layout.tsx'),/process\.env/,'the layout stays flag-free');
  assert.match(read('../src/partners/RefCapture.tsx'),/if\(!PARTNERS\)return/);
 });

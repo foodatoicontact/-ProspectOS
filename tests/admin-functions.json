@@ -19,6 +19,7 @@
  "admin_set_lead_profile",
  "admin_set_test_account",
  "admin_test_accounts",
+ "attribute_presented_client",
  "beta_analytics",
  "create_dedicated_delivery",
  "create_partner",
@@ -26,9 +27,15 @@
  "dedicated_find_organizations",
  "mark_partner_statement_paid",
  "partner_admin_overview",
+ "partner_find_organizations",
+ "partner_statement_lines",
  "propose_dedicated_watch",
+ "record_dedicated_cashed",
+ "record_dedicated_refund",
+ "record_partner_statement_invoice",
  "replace_dedicated_proposal",
  "set_organization_referral",
+ "set_partner_pro_access",
  "set_partner_status",
  "terminate_dedicated_contract"
 ]

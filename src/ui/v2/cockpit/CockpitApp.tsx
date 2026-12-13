@@ -8,6 +8,7 @@ import {CockpitFeed,type FeedFilters} from './CockpitFeed.tsx';
 import {CockpitClients} from './CockpitClients.tsx';
 import {CockpitPipeline} from './CockpitPipeline.tsx';
 import {CockpitDemoLinks} from './CockpitDemoLinks.tsx';
+import {CockpitPartners} from './CockpitPartners.tsx';
 import {Chip,ChipGroup} from '../primitives.tsx';
 import {FEED_GROUPS,type Feed,type FeedEvent} from '../../../cockpit/model.ts';
 import {DilaReminder} from './DilaReminder.tsx';
@@ -20,9 +21,9 @@ export function feedQuery(f:FeedFilters,before:number|null){
  if(kinds.length)q.set('kinds',kinds.join(','));if(f.from)q.set('from',f.from);if(f.to)q.set('to',f.to);if(before)q.set('before',String(before));
  return `cockpit/feed?${q}`;
 }
-type Tab='feed'|'clients'|'pipeline'|'demo';
-const HASH:Record<Tab,string>={feed:'#fil',clients:'#clients',pipeline:'#pipeline',demo:'#demos'};
-const TAB_OF:Record<string,Tab>={'#fil':'feed','#clients':'clients','#pipeline':'pipeline','#demos':'demo'};
+type Tab='feed'|'clients'|'pipeline'|'demo'|'partners';
+const HASH:Record<Tab,string>={feed:'#fil',clients:'#clients',pipeline:'#pipeline',demo:'#demos',partners:'#partenaires'};
+const TAB_OF:Record<string,Tab>={'#fil':'feed','#clients':'clients','#pipeline':'pipeline','#demos':'demo','#partenaires':'partners'};
 export function CockpitApp(){
  const [token,setToken]=useState<string|null|undefined>(undefined);
  const [filters,setFilters]=useState<FeedFilters>({groups:[],from:'',to:''});
@@ -52,10 +53,12 @@ export function CockpitApp(){
  const tabs=<><DilaReminder/><nav className="pos-cockpit__tabs" aria-label="Écrans du cockpit"><ChipGroup label="Écrans du cockpit" variant="segmented">
   <Chip pressed={tab==='feed'} onPressedChange={()=>show('feed')}>Fil</Chip><Chip pressed={tab==='clients'} onPressedChange={()=>show('clients')}>Clients</Chip>
   <Chip pressed={tab==='pipeline'} onPressedChange={()=>show('pipeline')}>Pipeline</Chip>
-  <Chip pressed={tab==='demo'} onPressedChange={()=>show('demo')}>Liens de démo</Chip></ChipGroup></nav></>;
+  <Chip pressed={tab==='demo'} onPressedChange={()=>show('demo')}>Liens de démo</Chip>
+  <Chip pressed={tab==='partners'} onPressedChange={()=>show('partners')}>Partenaires</Chip></ChipGroup></nav></>;
  if(tab==='clients')return <>{tabs}<CockpitClients api={api}/></>;
  if(tab==='pipeline')return <>{tabs}<CockpitPipeline api={api}/></>;
  if(tab==='demo')return <>{tabs}<CockpitDemoLinks api={api}/></>;
+ if(tab==='partners')return <>{tabs}<CockpitPartners api={api}/></>;
  if(error&&!events.length)return <>{tabs}<div className="pos-ded"><h2>Cockpit</h2><p className="pos-ded__note pos-ded__note--error" role="alert">{error}</p></div></>;
  return <>{tabs}
   {error&&<div className="pos-ded" style={{paddingBottom:0}}><p className="pos-ded__note pos-ded__note--error" role="alert">{error}</p></div>}

@@ -3,8 +3,9 @@
 // an unknown code is ignored, a suspended partner / self-referral / existing organization is refused; referred_by is locked
 // except for the journaled administrator change; invoice.paid makes one line per invoice (30 % of the amount HT paid), never
 // two on a replay, nothing after 12 months; a refund makes a negative line; the ledger refuses UPDATE/DELETE/TRUNCATE;
-// the monthly statement carries the balance (payable from 50 €), paid once by the administrator; a partner sees only their
-// own figures, with anonymous client references. Fictitious data only. WITHOUT_052=1 runs the checks without the migration:
+// the monthly statement carries the balance, paid once by the administrator; a partner sees only their own figures.
+// Owner decision (13 Dec. 2026, migration 088, contrat v3): no payout threshold — any positive balance is payable, once the
+// partner's invoice is received; the partner sees the names of the organizations they brought (never a person). Fictitious data only. WITHOUT_052=1 runs the checks without the migration:
 // they must fail.
 import { strict as assert } from 'node:assert';
 import { readFile, readdir } from 'node:fs/promises';
@@ -186,11 +187,11 @@ try {
   });
 
   let sept, oct;
-  await check('STATEMENT: on the 1st, per partner — clients brought, payments, month’s commissions, cumulative balance; below 50 € carried over', async () => {
+  await check('STATEMENT: on the 1st, per partner — clients brought, payments, month’s commissions, cumulative balance; any positive balance payable (Owner decision 13 Dec. 2026: no threshold)', async () => {
     const g = (await asService(`select public.generate_partner_statements('2026-09-01') r`)).rows[0].r;
     assert.equal(g.generated, 2);
     sept = (await sql(`select * from public.partner_statements where partner_id=$1 and month='2026-09-01'`, [A])).rows[0];
-    assert.deepEqual([sept.referred_count, sept.paying_clients, sept.payments_count, Number(sept.month_commissions_cents), Number(sept.balance_cents), sept.payable], [1, 1, 1, 2970, 2970, false]);
+    assert.deepEqual([sept.referred_count, sept.paying_clients, sept.payments_count, Number(sept.month_commissions_cents), Number(sept.balance_cents), sept.payable], [1, 1, 1, 2970, 2970, true]); // Owner decision (13 Dec. 2026): 29,70 € is payable, no threshold
     const sb = (await sql(`select * from public.partner_statements where partner_id=$1 and month='2026-09-01'`, [B])).rows[0];
     assert.deepEqual([sb.payments_count, Number(sb.month_commissions_cents), Number(sb.balance_cents), sb.payable], [1, 2970, 5940, true], 'B: Sept. 2025 + Sept. 2026, from 50 € payable');
     assert.equal((await asService(`select public.generate_partner_statements('2026-09-01') r`)).rows[0].r.generated, 0, 'idempotent');
@@ -199,28 +200,33 @@ try {
     oct = (await sql(`select * from public.partner_statements where partner_id=$1 and month='2026-10-01'`, [A])).rows[0];
     assert.deepEqual([Number(oct.month_commissions_cents), Number(oct.balance_cents), oct.payable], [2970, 5940, true], 'the refund (made in November) counts in November');
   });
-  await check('PAYOUT: the administrator marks the latest payable statement paid (date, transfer reference) — once; nothing below 50 €', async () => {
-    await refused(() => as(K, `select public.mark_partner_statement_paid($1,'2026-11-05','VIR-001')`, [sept.id]), /partner_statement_below_threshold/, 'paying below 50 €');
+  // Owner decision (13 Dec. 2026, contrat v3 art. B4): no threshold; paid only after the partner's invoice is received.
+  await check('PAYOUT: the administrator marks the latest payable statement paid (date, transfer reference) — once; only after the partner invoice', async () => {
+    await refused(() => as(K, `select public.mark_partner_statement_paid($1,'2026-11-05','VIR-001')`, [sept.id]), /partner_invoice_missing/, 'an older statement of A without the partner invoice');
     // Partner B: 29,70 € (Sept. 2025) + 29,70 € (Sept. 2026) = 59,40 €, payable; its October statement carries it.
     const ob = (await sql(`select * from public.partner_statements where partner_id=$1 and month='2026-10-01'`, [B])).rows[0];
-    assert.equal(ob.payable, Number(ob.balance_cents) >= 5000);
+    assert.equal(ob.payable, Number(ob.balance_cents) > 0);
     assert.ok(ob.payable, `balance ${ob.balance_cents}`);
     const sb = (await sql(`select id from public.partner_statements where partner_id=$1 and month='2026-09-01'`, [B])).rows[0];
-    await refused(() => as(K, `select public.mark_partner_statement_paid($1,'2026-11-05','VIR-000')`, [sb.id]), /partner_statement_below_threshold|partner_statement_superseded/, 'an older statement');
+    await refused(() => as(K, `select public.mark_partner_statement_paid($1,'2026-11-05','VIR-000')`, [sb.id]), /partner_invoice_missing/, 'an older statement without the partner invoice');
     await refused(() => as(PB, `select public.mark_partner_statement_paid($1,'2026-11-05','VIR-002')`, [ob.id]), /Admin access required/, 'the partner marking it paid');
-    await refused(() => as(K, `select public.mark_partner_statement_paid($1,'2026-10-15','VIR-002')`, [ob.id]), /partner_paid_on_invalid/, 'a payment date before the month ended');
-    const paid = (await as(K, `select public.mark_partner_statement_paid($1,'2026-11-05','VIR-002') r`, [ob.id])).rows[0].r;
+    await refused(() => as(K, `select public.mark_partner_statement_paid($1,'2026-11-05','VIR-002')`, [ob.id]), /partner_invoice_missing/, 'paying before the partner invoice is received');
+    const today = (await sql(`select prospectos_private.paris_today()::text d`)).rows[0].d;
+    await as(K, `select public.record_partner_statement_invoice($1,$2::date)`, [ob.id, today]);
+    await refused(() => as(K, `select public.mark_partner_statement_paid($1,'2026-10-15','VIR-002')`, [ob.id]), /partner_paid_on_invalid/, 'a payment date before the invoice was received');
+    const paid = (await as(K, `select public.mark_partner_statement_paid($1,$2::date,'VIR-002') r`, [ob.id, today])).rows[0].r;
     assert.equal(paid.amount_cents, Number(ob.balance_cents));
-    await refused(() => as(K, `select public.mark_partner_statement_paid($1,'2026-11-06','VIR-003')`, [ob.id]), /partner_statement_already_paid/, 'paying twice');
+    await refused(() => as(K, `select public.mark_partner_statement_paid($1,$2::date,'VIR-003')`, [ob.id, today]), /partner_statement_already_paid/, 'paying twice');
     const space = (await as(PB, 'select public.partner_space() s')).rows[0].s;
     assert.equal(space.balance_cents, -2970, 'after the payout: the refunds made in November, carried to the next statement');
   });
-  await check('VISIBILITY: a partner sees only their own figures, clients as anonymous references; nobody else sees a partner’s data', async () => {
+  // Owner decision (13 Dec. 2026, contrat v3 art. B4 / conditions art. 9): the partner sees the organization's name, never a person.
+  await check('VISIBILITY: a partner sees only their own figures and the names of the organizations they brought; nobody else sees a partner’s data', async () => {
     const a = (await as(PA, 'select public.partner_space() s')).rows[0].s;
     assert.equal(a.partner.code, 'AGENCEA'); assert.equal(a.signups, 1); assert.equal(a.paying_clients, 1);
-    assert.ok(a.lines.length >= 3 && a.lines.every(l => /^C-[0-9A-F]{6}$/.test(l.client)), 'anonymous references');
+    assert.ok(a.lines.length >= 3 && a.lines.every(l => l.organization === 'Org' && !('client' in l)), 'the organization name, nothing else about the client');
     const text = JSON.stringify(a);
-    for (const leak of [o1, o2, C1, 'client1@exemple.test', 'Org', 'conseil'])assert.ok(!text.includes(leak), `no ${leak} in the partner space`);
+    for (const leak of [o1, o2, C1, 'client1@exemple.test', 'conseil'])assert.ok(!text.includes(leak), `no ${leak} in the partner space`);
     assert.ok(!JSON.stringify((await as(PB, 'select public.partner_space() s')).rows[0].s).includes('AGENCEA'), 'B never sees A');
     assert.equal((await as(PA, 'select count(*)::int n from public.partner_statements')).rows[0].n, 2, 'A reads its 2 statements only');
     assert.equal((await as(PA, 'select count(*)::int n from public.partners')).rows[0].n, 1, 'A reads its own partner row only');

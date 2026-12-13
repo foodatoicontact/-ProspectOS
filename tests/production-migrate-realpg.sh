@@ -10,6 +10,9 @@
 #  X  a failing migration after a good one: the good one is kept, the failing one leaves nothing, the run stops.
 #  K  a failing check shipped with a migration rolls that migration back.
 #  L  another session holding the lock → refused at once.
+#  P  owner decision (13 Dec. 2026): the real situation of 087 — older files never recorded on staging nor production
+#     (like 041, 043–052) and one new migration recorded on staging by the staging runner → verify-staging, dry-run and
+#     apply of that one migration alone pass; the older unrecorded files are neither required nor applied.
 #  G  guards: wrong project, the other project's ref, bad list, unknown file, psql meta-command, malformed transaction.
 # Needs local PostgreSQL server binaries; touches nothing else (local mode is refused on GitHub runners).
 set -euo pipefail
@@ -98,6 +101,24 @@ pass "K  a failing check rolls its migration back"
 sleep 1; refused "LOCKED" mig apply 902_fixture_beta; wait
 must [ "$(q prd "select count(*) from pg_tables where tablename='fx_beta'")" = 0 ]
 pass "L  another run holding the lock → refused at once"
+
+# P — one migration alone, whatever older files staging and production never recorded (no ordering rule here)
+"${ADMIN[@]}" -d stg -c "delete from supabase_migrations.schema_migrations"
+"${ADMIN[@]}" -d prd -c "delete from supabase_migrations.schema_migrations; drop table if exists public.fx_alpha, public.fx_beta, public.fx_p_old, public.fx_p_new"
+T2="$WORK/target_p"; mkdir -p "$T2/db/migrations"
+printf -- '-- older, never recorded anywhere\nbegin;\ncreate table public.fx_p_old(id int);\ncommit;\n' > "$T2/db/migrations/941_fixture_old.sql"
+printf -- '-- the new one\nbegin;\ncreate table public.fx_p_new(id int);\ncommit;\n' > "$T2/db/migrations/987_fixture_new.sql"
+git -C "$T2" init -q && git -C "$T2" -c user.email=t@t -c user.name=t add -A && git -C "$T2" -c user.email=t@t -c user.name=t commit -qm p; chmod -R a+rX "$T2"
+stg_record 987_fixture_new "$T2/db/migrations/987_fixture_new.sql" prospectos-staging-migrate
+must grep -q "Staging verified" <<<"$(mig verify-staging 987_fixture_new PRODUCTION_MIGRATE_TARGET="$T2")"
+out="$(mig dry-run 987_fixture_new PRODUCTION_MIGRATE_TARGET="$T2")"; must grep -q "Dry run done" <<<"$out"
+must [ "$(q prd "select count(*) from supabase_migrations.schema_migrations")" = 0 ]
+must grep -q "Done: 1 migration" <<<"$(mig apply 987_fixture_new PRODUCTION_MIGRATE_TARGET="$T2")"
+must [ "$(q prd "select string_agg(name,',') from supabase_migrations.schema_migrations")" = "987_fixture_new" ]
+must [ "$(q prd "select count(*) from pg_tables where tablename='fx_p_new'")" = 1 ]
+must [ "$(q prd "select count(*) from pg_tables where tablename='fx_p_old'")" = 0 ]
+must [ "$(grep -c 'out of order' "$SCRIPT")" = 0 ]
+pass "P  one new migration alone (verify-staging, dry-run, apply), older unrecorded files neither required nor applied"
 
 # G
 refused "confirm_project_ref" env CONFIRM_PROJECT_REF=$STG PRODUCTION_MIGRATE_MODE=apply MIGRATIONS=901_fixture_alpha SUPABASE_PRODUCTION_DB_URL="$PURL" bash "$SCRIPT"

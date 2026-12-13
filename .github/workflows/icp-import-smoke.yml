@@ -45,7 +45,7 @@ jobs:
     # soon as it is dispatched by hand.
     environment: icp-smoke
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       # The script lives on the feature branch until it is merged: on a ref without it, stop here with a clear message.
       - name: Check that the smoke script exists on this ref
         run: |
@@ -78,7 +78,7 @@ jobs:
           else
             refuse "renseignez document_path (fichier sous tests/fixtures/icp/) ou document_text."
           fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: 'npm'

@@ -14,6 +14,8 @@
 #     that ends is released by the server
 #  F  the history insert fails → that migration rolled back with it, the run stops, the next one is not attempted
 #  X  a migration failing halfway → stopped, not recorded, none of its objects left; the previous one kept
+#  L  legacy gaps (owner decision 13 Dec. 2026): the 11 frozen files (041, 043–052) unrecorded → skipped, the new ones
+#     applied; any other unrecorded older file is still refused (out of order)
 # Needs local PostgreSQL server binaries; touches nothing else (local mode is refused on GitHub runners).
 set -euo pipefail
 PGBIN="${PGBIN:-$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1)}"
@@ -159,4 +161,23 @@ set +e; migrate failcase "$R12" > /dev/null 2>&1; s=$?; set -e
 must [ "$s" != 0 ]; must [ "$(fixtures failcase)" = "$N1" ]
 must [ -z "$(q failcase "select to_regclass('public.fixture_beta')")" ]
 pass "X — error halfway through a migration: stopped, not recorded, none of its objects left; the previous one kept"
-echo "STAGING-MIGRATE REAL POSTGRES: 8/8 PASS"
+# ——— L: the frozen legacy gaps (041, 043–052), and nothing else ———
+LEGACY_LIST="041_icp_import 043_dedicated_tracking 044_notification_state 045_public_events 046_prospect_lists 047_rate_limits 048_retention 049_lead_base 050_prospect_siren 051_bodacc_sale_signal 052_partner_program"
+in_list(){ local x; for x in $LEGACY_LIST; do [ "$x" = "$1" ] && return 0; done; return 1; }
+for n in $LEGACY_LIST; do must test -f "$ROOT/db/migrations/$n.sql"; done
+setup legacy
+"${ADMIN[@]}" -d legacy -c "delete from supabase_migrations.schema_migrations where name in ($(for n in $LEGACY_LIST; do printf "'%s'," "$n"; done | sed 's/,$//'))"
+migrate legacy "$R12" > "$WORK/l.out"
+must [ "$(fixtures legacy)" = "$N1,$N2" ]
+for n in $LEGACY_LIST; do must grep -q "$n  skipped (legacy" "$WORK/l.out"; done
+must grep -q "041_icp_import  skipped (legacy: never applied, feature switched off)" "$WORK/l.out"
+must grep -q "052_partner_program  skipped (legacy: applied, never recorded)" "$WORK/l.out"
+must [ "$(q legacy "select count(*) from supabase_migrations.schema_migrations where name in ($(for n in $LEGACY_LIST; do printf "'%s'," "$n"; done | sed 's/,$//'))")" = 0 ]
+# any other older file, unrecorded → still refused (040 and 053, just around the frozen range)
+for other in 040_morning_digest 053_partner_applications_retention; do
+ in_list "$other" && { echo "FAIL: $other must not be frozen"; exit 1; }
+ setup "o${other:0:3}"; "${ADMIN[@]}" -d "o${other:0:3}" -c "delete from supabase_migrations.schema_migrations where name='$other'"
+ refused "o${other:0:3}" "$R12" "$other is older than the newest recorded migration (out of order)"; must [ "$(fixtures "o${other:0:3}")" = "" ]; done
+must [ "$(grep -c '^LEGACY_APPLIED_UNRECORDED=\|^LEGACY_NEVER_APPLIED=' "$ROOT/scripts/staging-migrate.sh")" = 2 ]
+pass "L — the 11 frozen legacy files unrecorded: skipped (041 as never applied), the new ones applied; 040 or 053 unrecorded → still refused"
+echo "STAGING-MIGRATE REAL POSTGRES: 9/9 PASS"

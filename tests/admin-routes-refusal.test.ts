@@ -40,7 +40,14 @@ const ROUTES:Record<string,{handle:(r:Request,p:string[])=>Promise<Response|null
  partners:{handle:(r,p)=>handlePartners(r,p,db,json,{enabled:true,origin:'https://prospectos.fr'}),cases:[
   ['GET','partners/admin'],['POST','partners/admin/partners',{name:'Partenaire',company:'Société',siret,email:'partenaire@exemple.test',code:'PART2026'}],
   ['POST',`partners/admin/partners/${ID}/status`,{status:'ACTIVE'}],['POST',`partners/admin/statements/${ID}/paid`,{paid_on:'2026-12-01',reference:'VIR-001'}],
-  ['POST',`partners/admin/organizations/${ID}/referral`,{partner_id:null,reason:'Raison du changement'}]]},
+  ['POST',`partners/admin/organizations/${ID}/referral`,{partner_id:null,reason:'Raison du changement'}],
+  // Owner decision (13 Dec. 2026, partner space 088): the new partner routes of the cockpit refuse an ordinary account too —
+  // the statement lines included (an account that is neither the administrator nor a partner is refused before any read).
+  ['GET','partners/admin/organizations?q=boulangerie'],['GET',`partners/admin/statements/${ID}/lines`],['GET',`partners/me/statements/${ID}/lines`],
+  ['POST',`partners/admin/partners/${ID}/status`,{status:'TERMINATED'}],['POST',`partners/admin/partners/${ID}/pro-access`,{grant:true}],
+  ['POST',`partners/admin/statements/${ID}/invoice`,{received_on:'2026-12-01'}],
+  ['POST',`partners/admin/organizations/${ID}/presented`,{partner_id:ID,presented_on:'2026-12-01',note:'Présenté par courriel'}],
+  ['POST',`partners/admin/dedicated/${ID}/cashed`,{cashed_on:'2026-12-01'}],['POST',`partners/admin/dedicated/${ID}/refund`,{refunded_total_ht_cents:1000,refunded_on:'2026-12-01'}]]},
  dedicated:{handle:(r,p)=>handleDedicated(r,p,db,json,{enabled:true,now:()=>new Date('2026-12-12T12:00:00Z')}),cases:[
   ['GET','dedicated/admin'],['GET','dedicated/admin/organizations?q=boulangerie'],
   ['POST','dedicated/admin/proposals',{organization_id:ID,label:'Veille',minimum_eur:100,commission_eur:50,trial_starts_on:'2026-12-01',first_statement_month:'2027-01-01',file_name:'proposition.pdf',pdf_base64:PDF}],

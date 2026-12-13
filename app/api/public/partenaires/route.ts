@@ -7,6 +7,7 @@ import {createAdminClient} from '../../../../src/server/admin-client';
 import {hitForAddress} from '../../../../src/server/rate-limit';
 import {siretValid} from '../../../../src/partners/model';
 import {partnersEnabledIn} from '../../../../src/partners/flag';
+import {partnerApplicationsOpen} from '../../../../src/partners/terms';
 // « Devenir partenaire » (/partenaires, migration 052): the application is stored (partner_applications, read by the
 // administrator only) and announced to ProspectOS's own mailbox (best effort). Nothing is sent to the applicant and no
 // partner is created: the administrator validates by hand. Same-origin posts only, small bodies, a honeypot, a burst
@@ -18,7 +19,8 @@ const json=(status:number,body:Record<string,unknown>)=>new Response(JSON.string
 const Application=z.object({name:z.string().trim().min(2).max(120),company:z.string().trim().min(2).max(160),siret:z.string().trim().refine(siretValid),
  email:z.string().trim().toLowerCase().email().max(254),pitch:z.string().trim().min(10).max(2000),consent:z.literal(true),website:z.string().max(0).optional()}).strict();
 export async function POST(request:Request){
- if(!partnersEnabledIn(process.env))return json(404,{error:'NOT_FOUND'});
+ // Flag off, or the conditions not published yet (/partenaires answers 404): no application, before anything is read.
+ if(!partnerApplicationsOpen(partnersEnabledIn(process.env)))return json(404,{error:'NOT_FOUND'});
  const origin=request.headers.get('origin'),host=request.headers.get('host');
  try{if(!origin||!host||new URL(origin).host!==host)return json(403,{error:'FORBIDDEN'})}catch{return json(403,{error:'FORBIDDEN'})}
  const ip=(request.headers.get('x-forwarded-for')??'').split(',')[0]!.trim()||'unknown';

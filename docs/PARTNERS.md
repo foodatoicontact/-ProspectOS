@@ -1,10 +1,10 @@
 # Programme partenaires
 
-Migration 052 · `src/partners/` · `src/server/billing/partners.ts` · `src/ui/v2/partners/` · tests `tests/partner-program*.{ts,mjs}`.
+Migrations 052 et 088 (espace partenaire, contrat d'apport d'affaires v3 du 13/12/2026) · `src/partners/` · `src/server/billing/partners.ts` · `src/ui/v2/partners/` · tests `tests/partner-program*.{ts,mjs}`.
 
 ## But
 
-Un partenaire (agence, consultant, expert-comptable…) recommande ProspectOS. Il reçoit **30 % du montant HT payé** par chaque client qu'il apporte, pendant les **12 mois** qui suivent le premier paiement de ce client.
+Un partenaire (agence, consultant, expert-comptable…) recommande ProspectOS. Il reçoit **30 % du montant HT encaissé** sur les abonnements et les prestations de veille de chaque client qu'il apporte (options comprises, remises et remboursements déduits), pendant les **12 mois** qui suivent le premier paiement de ce client.
 
 Le programme suit la même logique que la veille dédiée (migration 043) :
 
@@ -30,9 +30,10 @@ La variable est lue au **build** côté navigateur (préfixe `NEXT_PUBLIC_`) : a
   - e-mail ;
   - code unique : 3 à 20 lettres majuscules ou chiffres ;
   - taux : 30 % par défaut, 50 % au plus.
-- **Statut** : actif ou suspendu.
-  - Suspendu : les nouvelles inscriptions ne lui sont plus attribuées.
-  - Ses commissions déjà acquises restent dues et continuent d'être comptées.
+- **Statut** : actif, suspendu ou résilié.
+  - Suspendu (réversible) : les nouvelles inscriptions ne lui sont plus attribuées. Ses commissions restent dues et continuent d'être comptées.
+  - Résilié (définitif, 088) : son espace et son accès Pro se ferment, aucune nouvelle attribution. Les commissions sur ses clients déjà attribués courent jusqu'au terme de leurs 12 mois ; ses relevés restent établis et payables depuis le cockpit.
+- **Accès Pro offert** (088) : l'administrateur ouvre au partenaire un plan Pro sans paiement Stripe (jusqu'au 1er janvier 2100, la marque de cet accès), révocable, retiré d'office à la résiliation. Jamais par-dessus un abonnement payé ou un accès administrateur.
 - **Compte ProspectOS** : facultatif. L'espace `/partenaires/espace` s'ouvre au compte dont l'**e-mail confirmé** est celui du partenaire. Il est relié à ce compte à la première ouverture.
 
 ## Attribution, sans cookie
@@ -45,8 +46,11 @@ La variable est lue au **build** côté navigateur (préfixe `NEXT_PUBLIC_`) : a
    - **Refusés et inscrits au journal** :
      - un partenaire suspendu ;
      - l'e-mail ou le compte du partenaire lui-même (auto-parrainage) ;
-     - un compte qui avait déjà une organisation.
-5. **Verrou** : ensuite, `referred_by` et `referred_at` ne changent plus. Seule exception : `set_organization_referral` (administrateur), qui exige une raison et l'inscrit au journal (ancien partenaire, nouveau partenaire, raison).
+     - un compte qui avait déjà une organisation ;
+     - une organisation de la structure du partenaire (088).
+5. **Présentation par écrit** (088) : l'administrateur attribue à la main un client que le partenaire lui a présenté par écrit, avec la date de présentation et sa preuve. Refusé (et inscrit au journal) si le client s'est inscrit avant cette date. L'attribution court depuis l'inscription du client.
+6. **Structure du partenaire** (088) : une organisation dont le compte du partenaire est propriétaire ou membre, dont un membre a l'e-mail du partenaire, ou dont le SIREN (« Votre cible ») est celui du partenaire, n'est jamais attribuée (code ou à la main) et ne donne aucune commission. Chaque blocage est inscrit au journal et visible dans le cockpit avec son motif.
+7. **Verrou** : ensuite, `referred_by` et `referred_at` ne changent plus. Seule exception : `set_organization_referral` (administrateur), qui exige une raison et l'inscrit au journal (ancien partenaire, nouveau partenaire, raison).
 
 ## Commissions
 
@@ -66,6 +70,7 @@ La variable est lue au **build** côté navigateur (préfixe `NEXT_PUBLIC_`) : a
   - une autre devise que l'euro ;
   - une facture à 0 € ;
   - une facture payée plus de 12 mois après le premier paiement.
+- **Veille sur devis** (088) : quand l'administrateur saisit « encaissé le … » sur un relevé de veille dédiée validé, une ligne de 30 % du HT du relevé est créée pour le partenaire du client, dans la même fenêtre de 12 mois. La saisie d'un remboursement (total remboursé à ce jour) crée la ligne négative proportionnelle.
 - **Journal en ajout seul** : `partner_commissions`, `partner_journal`, `partner_first_payments`, `partner_statements` et `partner_payouts` refusent tout `UPDATE`, `DELETE` et `TRUNCATE`, pour tous les rôles, propriétaire compris.
 
 ## Relevé et versement
@@ -75,8 +80,8 @@ La variable est lue au **build** côté navigateur (préfixe `NEXT_PUBLIC_`) : a
   - les paiements ;
   - les commissions du mois ;
   - le solde cumulé (commissions − versements).
-- **Seuil** : 50 €. En dessous, le relevé est « reporté » et le solde passe au relevé suivant.
-- **Versement** : l'administrateur marque **le dernier relevé payable** d'un partenaire comme payé, avec la date et la référence du virement. Il n'y a **aucun virement automatique**.
+- **Versement, quel qu'en soit le montant** (088) : tout solde positif est à payer. Le partenaire émet une facture du montant du relevé ; tant que l'administrateur n'a pas saisi sa date de réception, le relevé indique « en attente de facture », puis « à payer avant le » réception + 30 jours. L'administrateur marque ensuite **le dernier relevé** comme payé, avec la date et la référence du virement. Il n'y a **aucun virement automatique**.
+- **Relevé CSV** : téléchargeable dans l'espace partenaire et dans le cockpit (lignes du mois, organisation, montants).
 - **Alerte** : quand des relevés sont établis, un e-mail le signale à l'administrateur, s'il y a une configuration SMTP. Il est envoyé à `DEDICATED_NOTIFY_EMAIL`, à défaut à l'adresse de contact.
 
 ## Espaces
@@ -85,10 +90,11 @@ La variable est lue au **build** côté navigateur (préfixe `NEXT_PUBLIC_`) : a
   - son lien et son code ;
   - le nombre d'inscrits et de clients payants ;
   - les commissions du mois et le solde ;
-  - chaque ligne de commission et chaque relevé.
+  - ses clients : nom de l'organisation, date d'inscription, statut (essai, abonné, résilié), offre, montants HT encaissés, fin de la période de commission ;
+  - chaque ligne de commission et chaque relevé, avec son état et son CSV.
 
-  Chaque client n'apparaît que sous une **référence anonyme** (`C-XXXXXX`), avec un montant : jamais de nom, d'e-mail ni d'organisation.
-- **`/partenaires/admin`** (administrateur) :
+  Jamais d'e-mail, de téléphone ni de nom de personne, aucun autre client, aucune donnée de prospection (088).
+- **Cockpit, onglet « Partenaires »** et **`/partenaires/admin`** (administrateur) :
   - les relevés à payer ;
   - tous les partenaires avec leurs soldes ;
   - la création d'un partenaire, éventuellement pré-remplie depuis une candidature ;
@@ -105,7 +111,8 @@ La variable est lue au **build** côté navigateur (préfixe `NEXT_PUBLIC_`) : a
 |---|---|---|---|
 | `partners` | tout | sa ligne | rien |
 | `partner_statements`, `partner_payouts` | tout | les siens | rien |
-| `partner_commissions`, `partner_journal`, `partner_first_payments`, `partner_applications` | tout | rien (il les voit via `partner_space()`, anonymisés) | rien |
+| `partner_commissions`, `partner_journal`, `partner_first_payments`, `partner_applications` | tout | rien (il les voit via `partner_space()`) | rien |
+| `partner_statement_invoices`, `dedicated_cash_events` (088) | tout | rien | rien |
 
 ## Configuration Stripe
 

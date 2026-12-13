@@ -1,8 +1,11 @@
-// Programme partenaires (migration 052) — pure rules shared by the browser and the server. The database decides
+// Programme partenaires (migrations 052, 088) — pure rules shared by the browser and the server. The database decides
 // (attribution, commission, window, statements); these helpers only shape what is sent and shown.
 export const PARTNER_CODE=/^[A-Z0-9]{3,20}$/;
 export const REF_STORAGE_KEY='prospectos.partner_ref';
-export const PAYOUT_THRESHOLD_CENTS=5000;
+// Owner decision (13 Dec. 2026, contrat v3 art. B4, migration 088): no payout threshold — any commission due is paid,
+// whatever the amount, within PAYMENT_DAYS of the partner's invoice.
+export const PAYOUT_THRESHOLD_CENTS=0;
+export const PAYMENT_DAYS=30;
 export const DEFAULT_RATE_PERCENT=30;
 export const COMMISSION_MONTHS=12;
 
@@ -59,3 +62,18 @@ export const commissionOf=(htCents:number,ratePercent:number)=>Math.round(htCent
 export const euros=(cents:number)=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(cents/100);
 export const monthLabel=(iso:string)=>new Date(`${iso.slice(0,10)}T12:00:00Z`).toLocaleDateString('fr-FR',{month:'long',year:'numeric',timeZone:'UTC'});
 export const dayLabel=(iso:string)=>new Date(iso.length===10?`${iso}T12:00:00Z`:iso).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/Paris'});
+
+// Why an attribution or a commission was refused (migration 088: journaled and shown in the cockpit, never silent).
+export const BLOCK_REASON_LABEL:Record<string,string>={
+ partner_account_member:'le compte du partenaire est membre de cette organisation',
+ partner_email_member:'un membre utilise l’adresse e-mail du partenaire',
+ partner_same_siren:'même SIREN que le partenaire (« Votre cible »)',
+ self_referral:'compte du partenaire lui-même',
+ existing_organization:'le compte avait déjà une organisation',
+ signed_up_before_presentation:'inscrit avant la date de présentation',
+ already_attributed:'déjà attribué à un partenaire',
+ partner_not_active:'partenaire non actif',
+ partner_suspended:'partenaire suspendu',
+ partner_terminated:'partenaire résilié',
+};
+export const blockReason=(r:string|null)=>r?BLOCK_REASON_LABEL[r]??r:'motif non précisé';

@@ -126,3 +126,16 @@ test('revocation shows « Lien expiré ou invalide » at once: read on every loa
  assert.doesNotMatch(route.slice(route.indexOf('export async function HEAD')),/rpc\(/);
  assert.match(renderDemoUnavailable('invalid'),/Lien expiré ou invalide/);
 });
+
+// Owner decision (13 Dec. 2026): the fixed "Recevoir cette liste chaque lundi" bar must never cover the end of the last card
+// or of the tenders, including on iPhones with a home bar. The page's bottom space follows the same safe area as the bar
+// and stays larger than the bar itself (50 px button + 2×10 px padding + note line + 6 px margin ≈ 95 px, up to ~110 px
+// when the note wraps at 360 px), so ~40 px of air remain whatever the device.
+test('the bottom bar never covers the last content: bottom space includes the iPhone safe area', () => {
+ const css=readFileSync(new URL('../src/demo-share/page.ts',import.meta.url),'utf8');
+ const wrap=/\.wrap\{[^}]*padding:0 16px calc\((\d+)px \+ env\(safe-area-inset-bottom\)\)\}/.exec(css);
+ assert.ok(wrap,'the page bottom space adds env(safe-area-inset-bottom)');
+ assert.ok(Number(wrap[1])>=150,'at least 150 px above the safe area');
+ assert.match(css,/\.cta\{position:fixed;[^}]*padding:10px 16px calc\(10px \+ env\(safe-area-inset-bottom\)\)\}/,'the bar itself sits above the home bar');
+ assert.match(css,/viewport-fit=cover/,'the safe area is exposed to the page');
+});

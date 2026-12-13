@@ -76,7 +76,8 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // and the quote form; section 5 its legal basis; section 6 ntfy (push without any personal data); section 8 the 12 months.
   // Owner decision (26 nov. 2026, RGPD, PWA — migration 057): section 3.8 (installed app and notifications, the four measured
   // facts), section 6 the browsers' push services, section 7 the local storage and cache of the installed app, section 8.
-  'app/confidentialite/page.tsx':'b25b3883ff30b0a7e2ff0e40ad0abd994110939bb776a83dd7a4e3835c0e7b04',
+  // Owner decision (13 Dec. 2026, partner space 088): section 13.2 states what a partner sees (the validated paragraph).
+  'app/confidentialite/page.tsx':'c6705546772a8406ff3fceffdf8ff39006dad56bdf838d300d648f302bee9880',
   'app/mentions-legales/page.tsx':'2efbad023e459aa36de624415f119b61f8372d80cecd1c60722f1a9f23b0f65e',
   // Owner decision (14 nov. 2026): ACTIVITY_FORMALITY.filedAt corrected to 13/11/2026, the date the INPI formality was signed.
   // Owner decision (18 nov. 2026, RGPD): PRIVACY_VERSION 2026-11-18 for the retention lines above; terms unchanged.
@@ -84,7 +85,8 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner decision (25 nov. 2026, external audit): EDITOR.vatStatus « TVA non applicable, article 293 B du CGI »; the Stripe
   // transfer text prepared behind STRIPE_SCC_CONFIRMED (false: the policy is unchanged); RCS untouched.
   // Owner decision (26 nov. 2026, RGPD): PRIVACY_VERSION 2026-11-26 for the forms stored above; terms unchanged.
-  'src/domain/legal.ts':'4c8a91314b8b8326f07b1be1c74ff80165415d3c66a33f3462abc8784447a384',
+  // Owner decision (13 Dec. 2026, partner space 088): PRIVACY_VERSION 2026-12-14 for the partner paragraph of section 13.2.
+  'src/domain/legal.ts':'8f80f79116661a5fc216317d99445e7288d315bd3cec89c734052b9bef3ecfe3',
   // WEB-2.1 / 2.2: the /a-propos entry (demo wording, recommendation instead of score, its date) and the /prospection-b2b
   // closing call to action only; every other page is main's text.
   // Owner decision (11 nov. 2026, SEO): the /tarifs and /a-propos titles, descriptions and dates rewritten.

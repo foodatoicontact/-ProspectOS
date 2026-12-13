@@ -65,11 +65,15 @@ export async function handleBoampWatch(request:Request,path:string[],db:Supabase
  if(!b||!UUID.test(b))return json({error:'Identifiant invalide'},400);
  const {data,error}=await db.rpc('boamp_for_project',{p_project:b});
  if(error){if(error.code==='42501'||/Project access required/.test(error.message))return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);throw Error('DATABASE_REQUEST_FAILED')}
- const f=data as Feed;
- if(!f?.supported)return json({supported:false,reason:f?.reason??'TRADE'});
- if(f.needs_corps)return json({supported:true,needs_corps:true,notices:[],neighbours:[],provenance:BOAMP_SOURCE});
+ return json(presentFeed(data as Feed));
+}
+// The feed as the screen shows it — the « Aujourd'hui » block and the public demo link 087 (the same function).
+export function presentFeed(f:Feed|null|undefined){
+ if(!f?.supported)return {supported:false as const,reason:f?.reason??'TRADE'};
+ if(f.needs_corps)return {supported:true as const,needs_corps:true,notices:[],neighbours:[],provenance:BOAMP_SOURCE};
  const chosen=f.trade==='btp-second-oeuvre'?f.corps??[]:null;
  // Owner decision (12 Dec. 2026): the zone and the neighbouring departments are two separate lists, never mixed.
- return json({supported:true,needs_corps:false,notices:(f.notices??[]).map(r=>present(r,chosen,true)),
-  neighbours:(f.neighbours??[]).map(r=>present(r,chosen,false)),provenance:BOAMP_SOURCE});
+ return {supported:true as const,needs_corps:false,notices:(f.notices??[]).map(r=>present(r,chosen,true)),
+  neighbours:(f.neighbours??[]).map(r=>present(r,chosen,false)),provenance:BOAMP_SOURCE};
 }
+export type PresentedTender=ReturnType<typeof present>;

@@ -101,16 +101,20 @@ export async function withTransferOrigins<T extends HomeRow>(db:SupabaseClient,r
  if(!ids.length)return rows;
  let map:Record<string,Move>={};
  try{const {data,error}=await db.rpc('transfer_origins',{p_notice_ids:ids});if(!error&&data&&typeof data==='object')map=data as Record<string,Move>}catch{/* cards unchanged */}
- return rows.map(r=>{const id=moveNoticeOf(r);const m=id?map[id]:undefined;return m?{...r,transfer:m}:r});
+ return attachTransfers(rows,map);
 }
+// The same attachment from a map already read (the public demo link 087 reads it in its one server call).
+export const attachTransfers=<T extends HomeRow>(rows:T[],map:Record<string,Move>):T[]=>
+ rows.map(r=>{const id=moveNoticeOf(r);const m=id?map[id]:undefined;return m?{...r,transfer:m}:r});
 // B (owner decision, 12 Dec. 2026): a move's card says the activity, the trade's « pourquoi maintenant » and the date of the
 // automatic verification — read as the member, from the proofs and the watch profile already stored.
 type LeadRow=HomeRow&{id:string;prospect_id:string;project_id:string;lead?:LeadFact};
+export const leadItemsOf=(rows:LeadRow[])=>rows.flatMap(r=>{const n=moveNoticeOf(r);return n?[{key:r.id,prospect_id:r.prospect_id,project_id:r.project_id,notice_id:n}]:[]});
+export const attachLeadFacts=<T extends LeadRow>(rows:T[],facts:Record<string,LeadFact>):T[]=>rows.map(r=>facts[r.id]?{...r,lead:facts[r.id]}:r);
 export async function withLeadFacts<T extends LeadRow>(db:SupabaseClient,rows:T[]):Promise<T[]>{
- const items=rows.flatMap(r=>{const n=moveNoticeOf(r);return n?[{key:r.id,prospect_id:r.prospect_id,project_id:r.project_id,notice_id:n}]:[]});
+ const items=leadItemsOf(rows);
  if(!items.length)return rows;
- const facts=await readLeadFacts(db,items);
- return rows.map(r=>facts[r.id]?{...r,lead:facts[r.id]}:r);
+ return attachLeadFacts(rows,await readLeadFacts(db,items));
 }
 const QUEUE_COLUMNS='id,project_id,prospect_id,recommended_action,rule,state,opportunity_score,fit_score,fit_basis,intent_score,timing_score,freshness_score,evidence_quality_score,primary_kind,primary_signal_type,primary_evidence_status,signal_age_days,primary_detail,target,explanation,prepared_content,computed_at,expires_at,snoozed_until,human_action,outcome,prospects(name,city,website,status,siren)';
 

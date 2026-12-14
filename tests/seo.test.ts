@@ -5,7 +5,9 @@ import {SITE_URL,siteMetadata,seoPages,robotsPolicy,sitemapEntries,softwareAppli
 
 test('site metadata targets generic B2B prospecting rather than only Foodatoi',()=>{
   assert.match(siteMetadata.title,/ProspectOS/i);
-  assert.match(siteMetadata.description,/prospection B2B/i);
+  // Owner decision (14 Dec. 2026, positioning): the description is the positioning sentence (validated word for word); the
+  // generic B2B intent stays carried by the content pages (« logiciel de prospection B2B », « prospection B2B »).
+  assert.match(siteMetadata.description,/ProspectOS vous dit quelles entreprises appeler cette semaine dans votre zone, et pourquoi maintenant\./);
   assert.doesNotMatch(siteMetadata.description,/Verticale Foodatoi/i);
   assert.equal(siteMetadata.canonical,SITE_URL);
 });
@@ -42,7 +44,8 @@ test('structured data identifies ProspectOS as a SoftwareApplication',()=>{
   assert.equal(softwareApplicationJsonLd['@type'],'SoftwareApplication');
   assert.equal(softwareApplicationJsonLd.name,'ProspectOS');
   assert.equal(softwareApplicationJsonLd.url,SITE_URL);
-  assert.match(String(softwareApplicationJsonLd.description),/prospection B2B/i);
+  // Owner decision (14 Dec. 2026, positioning): the same sentence as the site description.
+  assert.equal(String(softwareApplicationJsonLd.description),siteMetadata.description);
 });
 
 

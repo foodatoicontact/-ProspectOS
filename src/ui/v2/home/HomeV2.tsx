@@ -56,9 +56,19 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
    <section className="pos-home__section pos-home__wrap" aria-labelledby="pos-home-positioning">
     <h2 id="pos-home-positioning" className="pos-home__statement"><span>{copy.positioning.line1}</span> <span className="pos-home__accent">{copy.positioning.line2}</span></h2>
     <ul className="pos-home__pillars">{copy.positioning.pillars.map((p,i)=><li key={p.key} className={`pos-home__pillar pos-home__pillar--${i}`}>
-     <p className="pos-home__pillar-key"><Icon name={(['prospects','signal','verified'] as const)[i]!} size={18}/>{p.key}</p>
+     <p className="pos-home__pillar-key"><Icon name={(['signal','prospects','verified','contact'] as const)[i]!} size={18}/>{p.key}</p>
      <h3>{p.question}</h3><p>{p.body}</p>
     </li>)}</ul>
+    <figure className="pos-home__example" aria-labelledby="pos-home-example">
+     <p id="pos-home-example" className="pos-home__example-label">{copy.example.label}</p>
+     <div className="pos-home__example-card">
+      <p className="pos-home__example-company">{copy.example.company}</p>
+      <p className="pos-home__example-event"><Icon name="signal" size={18}/>{copy.example.event}</p>
+      <p className="pos-home__example-reason"><strong>{copy.example.reasonTitle}</strong> {copy.example.reason}</p>
+      <p className="pos-home__example-source"><Icon name="sources" size={16}/>{copy.example.source}</p>
+     </div>
+     <figcaption className="pos-home__example-caption">{copy.example.caption}</figcaption>
+    </figure>
     <p className="pos-home__guarantee"><Icon name="check" size={18}/>{copy.workflow.guarantee}</p>
     <a className="pos-home__textlink pos-home__software" href="/logiciel-prospection-b2b">{copy.positioning.software} <span aria-hidden="true">→</span></a>
    </section>

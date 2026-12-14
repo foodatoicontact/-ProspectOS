@@ -211,7 +211,13 @@ test('11 — commercial copy is NOT changed by ZF1 (the trial stays as on main u
  // the offers block; it is set aside before comparing. Prices, quotas and the trial wording stay main's.
  const withoutWatch=(t:string)=>t.replace(/  \{\/\* Owner decision \(14 nov\. 2026\): the dedicated watch[\s\S]*?Demander un devis<\/a><\/p>\n/,'')
   // Owner decision (18 nov. 2026, /prospection-agences-consultants): geo.ts learns the SEO « table » block (llms-full.txt); set aside too.
-  .replace("b.type==='table'?[`**${b.caption}**`,`| ${b.head.join(' | ')} |`,`|${b.head.map(()=>' --- ').join('|')}|`,...b.rows.map(r=>`| ${r.map(abs).join(' | ')} |`)].join('\\n'):",'');
+  .replace("b.type==='table'?[`**${b.caption}**`,`| ${b.head.join(' | ')} |`,`|${b.head.map(()=>' --- ').join('|')}|`,...b.rows.map(r=>`| ${r.map(abs).join(' | ')} |`)].join('\\n'):",'')
+  // Owner decision (14 Dec. 2026, positioning): the llms.txt opening paragraph becomes the positioning sentence and the four
+  // pillars (geoSummary, BOAMP only with its switch); that block and the two signatures that carry the switch are set aside.
+  .replace(/\/\/ Owner decision \(14 Dec\. 2026\): the positioning sentence[\s\S]*?\n\}\n/,GEO_SUMMARY_MAIN+'\n')
+  .replace('export function llmsTxt(o:{tenders?:boolean}={}):string{','export function llmsTxt():string{').replace('> ${geoSummary(o)}','> ${GEO_SUMMARY}')
+  .replace('export function llmsFullTxt(o:{tenders?:boolean}={}):string{','export function llmsFullTxt():string{').replace('return `${llmsTxt(o)}\\n---','return `${llmsTxt()}\\n---');
+ const GEO_SUMMARY_MAIN=execSync('git show cca808c:src/domain/geo.ts',{cwd:new URL('..',import.meta.url),encoding:'utf8'}).split('\n').find(l=>l.startsWith('export const GEO_SUMMARY='))!;
  for(const f of ['src/components/PricingPage.tsx','src/domain/geo.ts','src/components/DemoModeBanner.tsx']){
   const main=execSync(`git show cca808c:${f}`,{cwd:new URL('..',import.meta.url),encoding:'utf8'});
   assert.equal(withoutWatch(await read(f)),main,f);
@@ -241,7 +247,21 @@ test('11 — commercial copy is NOT changed by ZF1 (the trial stays as on main u
   // Owner decision (18 nov. 2026, /prospection-agences-consultants): the page's frozen real counts (AGENCY_FIGURES, with their
   // date) and the trial length read from pricing.ts are declared at the top of the file; set aside before comparing.
   const agencies=(t:string)=>t.replace("import {BETA_OFFER} from './pricing.ts';\n",'').replace(/\/\/ Real counts quoted on \/prospection-agences-consultants[\s\S]*?const TRIAL_DAYS=BETA_OFFER\.trialDays;\n\n/,'');
-  const outside=(t:string)=>logiciel(tarifsSeo(watch(agencies(t).split(ABOUT)[0]!))).replace(/cta:\{title:'Voir la méthode appliquée',text:'[^']*'\}/,'CTA');
+  // Owner decision (14 Dec. 2026, positioning): the titles, H1 and first sentence of /prospection-b2b, /prospection-ia and
+  // /lead-scoring, and the first sentence of /tarifs, carry the positioning sentence; reverted to main's text before comparing.
+  const P='ProspectOS vous dit quelles entreprises appeler cette semaine dans votre zone, et pourquoi maintenant.';
+  const positioning=(t:string)=>t
+   .replace("title:'Prospection B2B : appeler les bonnes entreprises au bon moment | ProspectOS',","title:'Prospection B2B : qualifier avant de contacter | ProspectOS',")
+   .replace("h1:'Prospection B2B : appeler les bonnes entreprises au bon moment',","h1:'Prospection B2B : qualifier avant de contacter',")
+   .replace(`intro:'${P} La plupart`,"intro:'La plupart")
+   .replace("title:'Prospection IA : l’IA prépare, les registres officiels disent qui appeler',","title:'Prospection IA : l’IA sans supposition présentée comme fait | ProspectOS',")
+   .replace("h1:'Prospection IA : savoir qui appeler cette semaine, sans supposition présentée comme fait',","h1:'Prospection IA : utiliser l’IA sans transformer une supposition en fait',")
+   .replace("intro:'ProspectOS vous dit quelles entreprises appeler cette semaine dans votre zone, et pourquoi maintenant ; l’IA n’intervient qu’ensuite, pour préparer un premier message. L’IA rend","intro:'L’IA rend")
+   .replace("title:'Lead scoring explicable : un outil pour ordonner vos appels | ProspectOS',","title:'Lead scoring explicable : un score de priorité sourcé | ProspectOS',")
+   .replace("h1:'Lead scoring explicable : un outil pour ordonner les entreprises à appeler, pas une probabilité de vente',","h1:'Lead scoring explicable : un score de priorité, pas une probabilité de vente',")
+   .replace("intro:'Dans ProspectOS, la raison d’appeler vient d’un événement officiel (création, transfert de siège, reprise) ; le score sert seulement à ordonner ces entreprises. Un score","intro:'Un score")
+   .replace(`intro:'${P} Commencez`,"intro:'ProspectOS vous aide à décider quelles entreprises contacter, pourquoi maintenant, et sur la base de quelles preuves. Commencez");
+  const outside=(t:string)=>logiciel(tarifsSeo(watch(agencies(positioning(t)).split(ABOUT)[0]!))).replace(/cta:\{title:'Voir la méthode appliquée',text:'[^']*'\}/,'CTA');
   assert.equal(outside(now),outside(main),'seo-content.ts outside /a-propos and the /prospection-b2b call to action');
   const commercial=(t:string)=>t.split(ABOUT)[1]!.split('\n').filter(l=>/essai|€|_EUR|Solo|Pro |Équipe|tarifs|offre/.test(l)&&!/démonstration publique/.test(l));
   assert.deepEqual(commercial(now),commercial(main),'commercial lines of /a-propos');

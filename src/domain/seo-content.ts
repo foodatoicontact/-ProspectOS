@@ -31,11 +31,11 @@ export const seoPages:SeoPage[]=[
     navLabel:'Prospection B2B : la méthode',
     updated:'2026-10-06',
     keywords:{primary:'prospection B2B',secondary:['méthode de prospection B2B','qualification commerciale','ICP B2B']},
-    title:'Prospection B2B : qualifier avant de contacter | ProspectOS',
+    title:'Prospection B2B : appeler les bonnes entreprises au bon moment | ProspectOS',
     description:'Méthode de prospection B2B en sept étapes : ICP, découverte, signaux, preuves, qualification, priorisation et approche commerciale préparée à partir de faits.',
     eyebrow:'PROSPECTION B2B · MÉTHODE',
-    h1:'Prospection B2B : qualifier avant de contacter',
-    intro:'La plupart des difficultés de prospection B2B ne viennent pas du message, mais de la liste. Contacter une entreprise sans savoir pourquoi elle correspond à votre offre produit des relances sans réponse et une image de marque abîmée. Cette page décrit une méthode simple : décider qui mérite d’être contacté, pour quelle raison, et sur la base de quelles preuves, avant d’écrire la moindre ligne.',
+    h1:'Prospection B2B : appeler les bonnes entreprises au bon moment',
+    intro:'ProspectOS vous dit quelles entreprises appeler cette semaine dans votre zone, et pourquoi maintenant. La plupart des difficultés de prospection B2B ne viennent pas du message, mais de la liste. Contacter une entreprise sans savoir pourquoi elle correspond à votre offre produit des relances sans réponse et une image de marque abîmée. Cette page décrit une méthode simple : décider qui mérite d’être contacté, pour quelle raison, et sur la base de quelles preuves, avant d’écrire la moindre ligne.',
     sections:[
       {h2:'Pourquoi la prospection B2B commence avant le premier message',blocks:[
         {type:'p',text:'Une liste de prospects est souvent construite par filtres : secteur, taille, zone. Ces filtres décrivent une population, pas des opportunités. Deux entreprises du même secteur et de la même ville peuvent avoir des besoins opposés, et rien dans une ligne de tableur ne permet de les distinguer.'},
@@ -81,11 +81,11 @@ export const seoPages:SeoPage[]=[
     navLabel:'Prospection B2B assistée par IA',
     updated:'2026-10-06',
     keywords:{primary:'prospection IA',secondary:['IA prospection B2B','IA sans hallucination','validation humaine']},
-    title:'Prospection IA : l’IA sans supposition présentée comme fait | ProspectOS',
+    title:'Prospection IA : l’IA prépare, les registres officiels disent qui appeler',
     description:'Prospection B2B et IA : ce que l’IA peut préparer, ce qu’elle ne doit pas prétendre savoir, et pourquoi chaque information doit être observée, sourcée et validée.',
     eyebrow:'PROSPECTION & IA',
-    h1:'Prospection IA : utiliser l’IA sans transformer une supposition en fait',
-    intro:'L’IA rend facile la personnalisation de milliers de messages. Elle ne dit pas, en revanche, pourquoi ces prospects méritent d’être contactés. Le risque principal n’est pas un message mal écrit, mais un message bien écrit qui affirme quelque chose de faux. Cette page explique où l’IA aide réellement en prospection B2B, où elle doit s’arrêter, et comment garder une validation humaine sur ce qui compte.',
+    h1:'Prospection IA : savoir qui appeler cette semaine, sans supposition présentée comme fait',
+    intro:'ProspectOS vous dit quelles entreprises appeler cette semaine dans votre zone, et pourquoi maintenant ; l’IA n’intervient qu’ensuite, pour préparer un premier message. L’IA rend facile la personnalisation de milliers de messages. Elle ne dit pas, en revanche, pourquoi ces prospects méritent d’être contactés. Le risque principal n’est pas un message mal écrit, mais un message bien écrit qui affirme quelque chose de faux. Cette page explique où l’IA aide réellement en prospection B2B, où elle doit s’arrêter, et comment garder une validation humaine sur ce qui compte.',
     sections:[
       {h2:'Ce que l’IA peut préparer en prospection',blocks:[
         {type:'ul',items:[
@@ -139,11 +139,11 @@ export const seoPages:SeoPage[]=[
     navLabel:'Lead scoring explicable',
     updated:'2026-10-06',
     keywords:{primary:'lead scoring explicable',secondary:['lead scoring B2B','scoring prospects avec preuves','score de priorité']},
-    title:'Lead scoring explicable : un score de priorité sourcé | ProspectOS',
+    title:'Lead scoring explicable : un outil pour ordonner vos appels | ProspectOS',
     description:'Lead scoring explicable : critères pondérés, preuves vérifiées, couverture, informations inconnues et contradictions. Un score de priorité, pas une probabilité de vente.',
     eyebrow:'LEAD SCORING EXPLICABLE',
-    h1:'Lead scoring explicable : un score de priorité, pas une probabilité de vente',
-    intro:'Un score de prospect n’est utile que si l’on peut dire d’où vient chaque point. Un chiffre opaque, même précis en apparence, ne permet ni de décider ni de corriger. Cette page décrit un lead scoring explicable : des critères pondérés, des points accordés uniquement sur preuve vérifiée, et une distinction nette entre ce qui est faux et ce qui est simplement inconnu.',
+    h1:'Lead scoring explicable : un outil pour ordonner les entreprises à appeler, pas une probabilité de vente',
+    intro:'Dans ProspectOS, la raison d’appeler vient d’un événement officiel (création, transfert de siège, reprise) ; le score sert seulement à ordonner ces entreprises. Un score de prospect n’est utile que si l’on peut dire d’où vient chaque point. Un chiffre opaque, même précis en apparence, ne permet ni de décider ni de corriger. Cette page décrit un lead scoring explicable : des critères pondérés, des points accordés uniquement sur preuve vérifiée, et une distinction nette entre ce qui est faux et ce qui est simplement inconnu.',
     sections:[
       {h2:'Ce que mesure un lead scoring explicable',blocks:[
         {type:'p',text:'Le score mesure à quel point un prospect correspond à votre ICP. ProspectOS en affiche deux lectures : un score estimé, calculé automatiquement à partir des sources trouvées et pondéré par leur fiabilité, et un score vérifié, qui ne compte que ce qu’une personne a confirmé. Il ne mesure pas l’intention d’achat, ni une probabilité de signer. Deux usages en découlent : ordonner le travail commercial, et repérer ce qui manque pour décider.'},
@@ -352,7 +352,7 @@ export const seoPages:SeoPage[]=[
     description:`Dès ${SOLO_EUR} € par mois, sans engagement, après un essai gratuit de 7 jours : repérez les entreprises qui viennent de bouger, sources officielles à l’appui.`,
     eyebrow:'TARIFS · OFFRES',
     h1:'Tarifs ProspectOS : essayez 7 jours gratuitement, puis choisissez Solo ou Pro',
-    intro:'ProspectOS vous aide à décider quelles entreprises contacter, pourquoi maintenant, et sur la base de quelles preuves. Commencez par 7 jours d’essai gratuit, sans carte bancaire, puis choisissez un abonnement mensuel sans engagement. Les principes sont identiques dans chaque offre : sources visibles, vérification humaine des preuves, aucun envoi automatique de message. Seuls les volumes changent.',
+    intro:'ProspectOS vous dit quelles entreprises appeler cette semaine dans votre zone, et pourquoi maintenant. Commencez par 7 jours d’essai gratuit, sans carte bancaire, puis choisissez un abonnement mensuel sans engagement. Les principes sont identiques dans chaque offre : sources visibles, vérification humaine des preuves, aucun envoi automatique de message. Seuls les volumes changent.',
     sections:[
       {h2:'Les offres et leurs prix mensuels',blocks:[
         {type:'ul',items:[
@@ -407,11 +407,11 @@ export const seoPages:SeoPage[]=[
     navLabel:'Logiciel de prospection B2B',
     updated:'2026-12-05',
     keywords:{primary:'logiciel de prospection B2B',secondary:['outil de prospection commerciale','comparatif des outils de prospection','prospection BODACC','appels d’offres BOAMP']},
-    title:'Logiciel de prospection B2B : sources officielles et preuves | ProspectOS',
+    title:'Logiciel de prospection B2B : qui appeler cette semaine | ProspectOS',
     description:'Logiciel de prospection B2B : entreprises repérées dans le registre, le BODACC et le BOAMP, chaque fait sourcé et vérifié, aucun envoi automatique. Essai de 7 jours.',
     eyebrow:'LOGICIEL · PROSPECTION B2B',
-    h1:'Logiciel de prospection B2B : qui contacter, pourquoi maintenant, sur quelle source',
-    intro:'Un logiciel de prospection B2B doit répondre à trois questions avant tout envoi : quelle entreprise contacter, pourquoi maintenant, et sur quelle source repose cette réponse. ProspectOS y répond à partir de sources officielles françaises : le registre des entreprises, les annonces légales du BODACC et les appels d’offres du BOAMP. Chaque fait garde son lien vers la source, une personne le vérifie, et aucun message ne part automatiquement. Cette page compare les grandes approches de prospection, décrit ce que fait le logiciel et dit aussi ce qu’il ne fait pas.',
+    h1:'Logiciel de prospection B2B : les entreprises à appeler cette semaine dans votre zone, et pourquoi maintenant',
+    intro:'ProspectOS vous dit quelles entreprises appeler cette semaine dans votre zone, et pourquoi maintenant. Un logiciel de prospection B2B doit répondre à trois questions avant tout envoi : quelle entreprise contacter, pourquoi maintenant, et sur quelle source repose cette réponse. ProspectOS y répond à partir de sources officielles françaises : le registre des entreprises, les annonces légales du BODACC et les appels d’offres du BOAMP. Chaque fait garde son lien vers la source, une personne le vérifie, et aucun message ne part automatiquement. Cette page compare les grandes approches de prospection, décrit ce que fait le logiciel et dit aussi ce qu’il ne fait pas.',
     sections:[
       {h2:'Quatre façons de trouver des prospects B2B, et leurs limites',blocks:[
         {type:'p',text:'Aucune approche n’est parfaite. Le bon choix dépend de ce que vous vendez, du volume visé et du temps que vous pouvez consacrer à chaque contact.'},

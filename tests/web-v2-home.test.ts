@@ -64,15 +64,22 @@ test('demo — invented companies only, labelled as such; no real brand, logo or
 test('copy — the hero, positioning and workflow asked for; no generic SaaS claims',()=>{
  const fr=HOME_COPY.fr;
  // Owner decision (1 nov. 2026, after Lucas Iannone's feedback): the title says what the visitor gets, not what to stop.
- assert.equal(fr.hero.title,'Chaque matin, les entreprises à contacter, et pourquoi maintenant.');
+ // Owner decision (14 Dec. 2026, positioning): « Les entreprises à appeler cette semaine dans votre zone, et pourquoi
+ // maintenant. » — the full sentence with « ProspectOS vous dit » stays in the meta description, llms.txt, /tarifs and the
+ // content pages (the logo already says ProspectOS).
+ assert.equal(fr.hero.title,'Les entreprises à appeler cette semaine dans votre zone, et pourquoi maintenant.');
  assert.match(home,/<h1 id="pos-home-title" className="pos-home__title">\{copy\.hero\.title\}<\/h1>\n     <p className="pos-home__lead pos-home__subtitle">\{copy\.hero\.subtitle\}<\/p>/,'the subtitle under the title');
- assert.deepEqual(fr.hero.lines,['Qui contacter.','Pourquoi maintenant.','Avec quelles preuves.']);
- assert.equal(fr.hero.subtitle,'Créations, ouvertures, recrutements : ProspectOS repère les bons moments dans des sources publiques, avec la source de chaque fait. Vous n’appelez plus au hasard.');
+ assert.deepEqual(fr.hero.lines,['Qui appeler.','Pourquoi maintenant.','Sur quelle source.']);
+ // Owner decision (14 Dec. 2026): only the events read in the official registers (no « ouvertures, recrutements »).
+ assert.equal(fr.hero.subtitle,'Créations, transferts de siège, reprises : ProspectOS les lit chaque jour dans les registres officiels et vous dit lesquelles appeler, avec la raison et la source.');
  // Owner decision (30 nov. 2026): hero.how (« Voir comment ça fonctionne ») is withdrawn with the video.
  assert.ok(!('how' in fr.hero));
  assert.equal(fr.positioning.line1,'Une liste vous dit qui existe.');
  assert.equal(fr.positioning.line2,'ProspectOS vous dit qui mérite votre attention maintenant.');
- assert.deepEqual(fr.positioning.pillars.map(p=>[p.key,p.question]),[['Fit','Est-ce la bonne entreprise ?'],['Timing','Pourquoi maintenant ?'],['Preuve','Sur quoi repose la recommandation ?']]);
+ // Owner decision (14 Dec. 2026): four pillars, in this order; the score and the AI site analysis are not promises here.
+ assert.deepEqual(fr.positioning.pillars.map(p=>[p.key,p.question]),[['Le bon moment','Pourquoi appeler maintenant ?'],['Votre zone, votre métier','Comment le régler ?'],['Prospecter proprement','Puis-je l’appeler ?'],['Prêt à appeler','Que lui dire ?']]);
+ assert.match(fr.positioning.pillars[2]!.body,/opposées à la prospection et les entrepreneurs individuels sont retirés/);
+ assert.doesNotMatch(fr.positioning.pillars.map(p=>p.body).join(' '),/score|recrutement|levée de fonds|ouverture/i);
  assert.deepEqual(fr.workflow.steps.map(s=>s.name),['Cible','Signaux publics','Preuves','Recommandation','Action humaine']);
  assert.deepEqual(fr.workflow.motto,['L’IA propose.','Vous vérifiez.','Vous décidez.']);
  assert.match(fr.workflow.guarantee,/Aucun envoi automatique.*sans votre validation/);
@@ -137,4 +144,27 @@ test('presentation video — withdrawn everywhere, not replaced; the demo link s
  assert.doesNotMatch(home+css,/<video|HOME_VIDEO|prospectos-presentation|\/videos\/|pos-home__video|pos-home__transcript/,'no player, link or poster left');
  for(const l of ['fr','en'] as const)assert.ok(!('video' in HOME_COPY[l]),'no video text left');
  assert.match(home,/onClick=\{onDemo\}>\{demoLabel\}/,'the demo link of app/page.tsx stays on the page');
+});
+
+// Owner decision (14 Dec. 2026, positioning): the masked example record — real activity, month and department of an
+// official notice whose company carries neither a domiciliation nor a group mark (073, 086); never an exact date, a
+// relative date, a real commune, a company name or « HT »; the « why now » is the trade table's real sentence.
+test('example — masked: activity, month, department; generic communes; no date, no name, no HT',()=>{
+ for(const l of ['fr','en'] as const){
+  const e=HOME_COPY[l].example;const all=Object.values(e).join(' ');
+  assert.doesNotMatch(all,/\b\d{1,2}(er)? (janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b|il y a \d|\d+ (days|jours) ago|\bHT\b|hors taxes/i);
+  assert.doesNotMatch(all,/\bSAS\b|\bSARL\b|\bEURL\b|\bSCI\b/,'no legal name pattern');
+ }
+ const fr=HOME_COPY.fr.example;
+ assert.equal(fr.company,'Une société de restauration traditionnelle · novembre 2026 · Paris');
+ assert.equal(fr.event,'A transféré son siège de Commune A à Commune B');
+ assert.equal(fr.reason,'Elle a transféré son siège : quand une entreprise change de locaux, elle a souvent besoin de les équiper et de les faire vérifier (extincteurs, alarme, registre de sécurité).');
+ assert.match(fr.source,/BODACC/);assert.match(fr.caption,/Exemple masqué/);assert.match(HOME_COPY.en.example.caption,/Masked example/);
+ assert.match(home,/<figure className="pos-home__example"/);
+ assert.ok(home.indexOf('pos-home__pillars')<home.indexOf('pos-home__example'),'under the four pillars');
+});
+test('signup — the bottom title speaks of pasting the site; the button keeps the trial label from src/i18n',()=>{
+ assert.equal(HOME_COPY.fr.signup.title,'Collez votre site, ProspectOS règle votre zone et votre métier.');
+ assert.doesNotMatch(home,/Collez votre site<\/(a|button)>/,'no button promising an action that first needs a sign-up');
+ assert.match(home,/data-testid="home-cta">\{cta\.label\}<\/a>/,'the CTA label is unchanged and comes from src/i18n');
 });

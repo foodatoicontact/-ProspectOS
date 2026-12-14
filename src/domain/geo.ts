@@ -14,13 +14,23 @@ const abs=(text:string)=>text.replace(/\[([^\]]+)\]\((\/[^)]*)\)/g,(_,a:string,h
 const price=(id:'BETA'|'PRO')=>OFFERS.find(o=>o.id===id)!.priceEurExclVatPerMonth;
 const quota=(q:{discovery:number;analysis:number;aiOffer:number})=>`${q.discovery} recherches, ${q.analysis} analyses de prospects, ${q.aiOffer} analyses d’offre IA`;
 
-export const GEO_SUMMARY='ProspectOS est un logiciel français de prospection B2B assisté par IA : il trouve des entreprises (registre public des entreprises et recherche web), rattache chaque observation à sa source, estime automatiquement un score selon la fiabilité de chaque source, le confirme par les preuves vérifiées par une personne et prépare une approche personnalisée. Il n’envoie jamais de message automatiquement.';
+// Owner decision (14 Dec. 2026): the positioning sentence and the four pillars open the file. The BOAMP (public tenders) is
+// named only when its switch is on (BOAMP_WATCH_ENABLED, read by the route at build time).
+export function geoSummary(o:{tenders?:boolean}={}):string{
+ return ['ProspectOS vous dit quelles entreprises appeler cette semaine dans votre zone, et pourquoi maintenant.',
+  o.tenders?'Il lit chaque jour les créations, transferts de siège et reprises publiés au BODACC et dans le registre national des entreprises, et les marchés publics du BOAMP.'
+   :'Il lit chaque jour les créations, transferts de siège et reprises publiés au BODACC et dans le registre national des entreprises.',
+  'La zone et le métier se règlent en collant l’adresse de son site, sans filtres à configurer.',
+  'Les entreprises inscrites avec une opposition à la prospection et les entrepreneurs individuels sont retirés avant d’être proposés, et chaque fiche renvoie à sa source officielle.',
+  'Pour chaque entreprise, ProspectOS donne la raison d’appeler maintenant et un premier message prêt à adapter.',
+  'Le score de 0 à 100 et l’analyse de site par l’IA servent à ordonner et à préparer ; aucun message ne part automatiquement.'].join(' ');
+}
 
-export function llmsTxt():string{
+export function llmsTxt(o:{tenders?:boolean}={}):string{
  const page=(p:SeoPage)=>`- [${p.h1}](${SITE_URL}/${p.slug}): ${p.description}`;
  return `# ProspectOS
 
-> ${GEO_SUMMARY}
+> ${geoSummary(o)}
 
 Édité par ${EDITOR.name} (entrepreneur individuel, Toulouse, France). Application web, interface en français et en anglais. Site : ${SITE_URL}
 
@@ -57,9 +67,9 @@ ${seoPages.map(page).join('\n')}
 }
 
 const block=(b:SeoBlock)=>b.type==='table'?[`**${b.caption}**`,`| ${b.head.join(' | ')} |`,`|${b.head.map(()=>' --- ').join('|')}|`,...b.rows.map(r=>`| ${r.map(abs).join(' | ')} |`)].join('\n'):b.type==='p'?abs(b.text):b.type==='h3'?`### ${b.text}`:b.type==='callout'?`> **${b.title}** — ${abs(b.text)}`:b.items.map((it,i)=>`${b.type==='ol'?`${i+1}.`:'-'} ${abs(it)}`).join('\n');
-export function llmsFullTxt():string{
+export function llmsFullTxt(o:{tenders?:boolean}={}):string{
  const pages=seoPages.map(p=>[`# ${p.h1}`,`Source : ${SITE_URL}/${p.slug} — mis à jour le ${p.updated}`,abs(p.intro),
   ...p.sections.flatMap(s=>[`## ${s.h2}`,...s.blocks.map(block)]),
   '## Questions fréquentes',...p.faq.flatMap(f=>[`### ${f.q}`,abs(f.a)])].join('\n\n'));
- return `${llmsTxt()}\n---\n\n${pages.join('\n\n---\n\n')}\n`;
+ return `${llmsTxt(o)}\n---\n\n${pages.join('\n\n---\n\n')}\n`;
 }

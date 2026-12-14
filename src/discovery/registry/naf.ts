@@ -2,7 +2,7 @@
 // group carries its official label and an explanation shown to the user, who confirms it. A word that matches no
 // group is reported as unmapped — never guessed, never sent to the register.
 export type NafDivision={code:string;label:string};
-export type NafGroup={key:'industriel'|'agroalimentaire';terms:string[];label:string;explanation:string;section:'C'|null;divisions:NafDivision[];codes:string[]};
+export type NafGroup={key:'industriel'|'agroalimentaire'|'btp';terms:string[];label:string;explanation:string;section:'C'|'F'|null;divisions:NafDivision[];codes:string[]};
 
 const fold=(s:string)=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const words=(s:string)=>fold(s).split(/[^a-z0-9-]+/).filter(Boolean);
@@ -18,11 +18,16 @@ const GROUPS:Array<{key:NafGroup['key'];match:RegExp;build:()=>Omit<NafGroup,'ke
  {key:'agroalimentaire',match:/^agro-?aliment/,build:()=>({label:'Divisions 10 et 11 — Industries alimentaires, Fabrication de boissons',section:null,
   divisions:[{code:'10',label:'Division 10 — Industries alimentaires'},{code:'11',label:'Division 11 — Fabrication de boissons'}],codes:AGRIFOOD_CODES,
   explanation:'« agroalimentaire » est traduit par les divisions 10 (Industries alimentaires) et 11 (Fabrication de boissons) de la NAF, recherchées à part pour ne pas être noyées dans l’industrie en général.'})},
+ // Owner decision (14 Dec. 2026, partner feedback): the building trades are searchable in the register, in priority.
+ // Generic words only (BTP, bâtiment, construction, gros/second œuvre): the whole section F; a trade word
+ // (plâtrerie, plomberie…) stays unmapped until it has its own NAF codes, never widened to the whole section by guess.
+ {key:'btp',match:/^(?:btp|batiments?|construction|gros-oeuvre|second-oeuvre)$/,build:()=>({label:'Section F — Construction',section:'F',divisions:[],codes:[],
+  explanation:'« BTP » ou « bâtiment » est traduit par la section F de la NAF (Construction) : construction de bâtiments, génie civil et travaux de construction spécialisés (second œuvre).'})},
 ];
 
 // NAF rév. 2 sections → their divisions (INSEE). Only the sections a group declares need to be listed; a section
 // missing here is never considered to contain anything (the groups are then simply kept side by side).
-const SECTION_DIVISIONS:Record<string,string[]>={C:Array.from({length:24},(_,i)=>String(10+i))};// C: divisions 10–33
+const SECTION_DIVISIONS:Record<string,string[]>={C:Array.from({length:24},(_,i)=>String(10+i)),F:['41','42','43']};// C: divisions 10–33, F: 41–43
 type NafScope={key:string;section:string|null;codes:string[]};
 // True when every activity of `inner` is also an activity of `outer` — computed from the declared scopes only.
 function within(inner:NafScope,outer:NafScope):boolean{

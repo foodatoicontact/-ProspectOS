@@ -60,6 +60,10 @@ export function foundLine(locale:Locale,pct:number,source:string):string{
  return locale==='fr'?`Fiabilité ${pct} % · via ${from}`:`Reliability ${pct}% · via ${from}`;
 }
 // The legacy state wording (DiscoveryPanel STATE_LABEL), same keys.
+// Owner decision (14 Dec. 2026): a register search that could not start says why, never an unexplained 0.
+const NOT_COVERED:Record<Locale,Record<'zone'|'sector',string>>={
+ fr:{zone:'Zone non reconnue par le registre : indiquez « France », une région ou des départements.',sector:'Cette activité n’est pas encore couverte par la recherche registre (industrie, agroalimentaire, BTP). Lancez la recherche sans filtre de taille.'},
+ en:{zone:'Area not recognised by the register: enter « France », a region or departments.',sector:'This activity is not covered by the register search yet (industry, food, construction). Search without the size filter.'}};
 const STATE_KEY:Record<'candidate'|'added'|'ignored'|'unresolved',TKey>={candidate:'discovery.state.candidate',added:'discovery.addedToProject',ignored:'discovery.ignoredBadge',unresolved:'discovery.state.unresolved'};
 const VERIFY_ICON:Record<VerificationKind,'verified'|'info'|'verify'|'excluded'>={verified:'verified',estimated:'info',document:'verify',unknown:'excluded'};
 const TABS=['ALL','NEW','SEEN','ADDED','IGNORED','CURRENT_RUN_DUPLICATE'] as const;
@@ -201,6 +205,7 @@ function Results({m}:{m:DiscoveryView}){
   {/* Owner rule (5 Dec. 2026): the companies that refused prospecting are never shown — only how many, discreetly. */}
   {opposedHiddenLine(c?.opposed_hidden??0,locale)&&<p className="pos-sres__muted" data-testid="search-opposed-hidden">{opposedHiddenLine(c?.opposed_hidden??0,locale)}</p>}
   {c?.reused&&<p role="status" className="pos-snote">{tr('discovery.reusedNote').replace('{email}',c.reused.by_email??tr('discovery.reusedTeammate')).replace('{date}',runDateLabel(locale,c.reused.started_at))}</p>}
+  {c?.not_covered&&<p role="status" className="pos-snote pos-snote--warn" data-testid="search-not-covered">{NOT_COVERED[locale][c.not_covered]}</p>}
   {c?.partial&&<p role="status" className="pos-snote pos-snote--warn"><b>{tr('discovery.partialSearch')}</b>{c.partial.failed_groups.length>0&&<> {tr('discovery.partialGroups')} {c.partial.failed_groups.map(k=>nafGroupLabel(k)??k).join(' · ')}.</>}{c.partial.failure_codes.includes('HTTP_429')&&<> {tr('discovery.partialRateLimited')}</>}</p>}
   {m.hasNovelty&&<div className="pos-snovelty">
    <p className="pos-sres__muted">{noveltySummaryLabel(locale,m.noveltyTotals)}</p>

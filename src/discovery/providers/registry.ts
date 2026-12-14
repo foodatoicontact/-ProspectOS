@@ -5,7 +5,7 @@
 // company's IDENTITY, activity and places: never a need, never a signal, never evidence (no observation is made).
 import {CandidateSchema,type Candidate,type DiscoveryInput,type DiscoveryProvider,type ProviderSearchReport} from '../types.ts';
 import {proposeNafGroups,type NafGroup} from '../registry/naf.ts';
-import {resolveRegistryZone,type RegistryZone} from '../registry/zone.ts';
+import {registryZoneFor,type RegistryZone} from '../registry/zone.ts';
 import {admitRegistryCompany,employeeTranchesFor,type Admission,type RegistryCompany,type RejectionReason} from '../registry/admission.ts';
 
 export const REGISTRY_ENDPOINT='https://recherche-entreprises.api.gouv.fr/search';
@@ -51,7 +51,7 @@ type Options={fetch?:typeof fetch;wait?:(ms:number)=>Promise<void>;maxPagesPerGr
 export function registryUrl(group:NafGroup,zone:RegistryZone,tranches:string[],page:number):URL{
  const url=new URL(REGISTRY_ENDPOINT);
  if(group.section)url.searchParams.set('section_activite_principale',group.section);else url.searchParams.set('activite_principale',group.codes.join(','));
- url.searchParams.set(zone.kind==='region'?'region':'departement',zone.kind==='departments'?zone.codes.join(','):zone.code);
+ if(zone.kind!=='country')url.searchParams.set(zone.kind==='region'?'region':'departement',zone.kind==='departments'?zone.codes.join(','):zone.code);
  if(tranches.length)url.searchParams.set('tranche_effectif_salarie',tranches.join(','));
  url.searchParams.set('etat_administratif','A');url.searchParams.set('per_page',String(PER_PAGE));url.searchParams.set('page',String(page));
  return url;
@@ -69,7 +69,7 @@ export class RegistryProvider implements DiscoveryProvider {
   // Same objects as the admission report: the run metrics read the final counts once the search is over.
   report.registry={groups_requested:requested,groups_kept:groups.map(g=>g.key),narrowed,naf_scope:groups.map(g=>g.section?`${g.key}:section:${g.section}`:`${g.key}:codes:${g.codes.length}`),
    naf_code_count:groups.reduce((n,g)=>n+(g.section?0:g.codes.length),0),get examined(){return admission.examined},get admitted(){return admission.admitted},get rejected(){return admission.rejected},get duplicates(){return admission.duplicates}};
-  const zone=resolveRegistryZone(input.location);
+  const zone=registryZoneFor(input.location);
   if(!zone){report.failure_codes.push('REGISTRY_ZONE_UNMAPPED');return []}
   if(!groups.length){report.failure_codes.push('REGISTRY_SECTOR_UNMAPPED');return []}
   report.queries_planned=groups.length;

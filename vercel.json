@@ -82,6 +82,10 @@
       "schedule": "29 6 * * 1"
     },
     {
+      "path": "/api/cron/watch/coverage",
+      "schedule": "37 6 * * *"
+    },
+    {
       "path": "/api/cron/watch/remind",
       "schedule": "3 10 * * 1"
     },

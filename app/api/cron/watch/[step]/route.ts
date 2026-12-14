@@ -7,10 +7,12 @@ import {SITE_URL} from '../../../../../src/domain/seo';
 import {EDITOR} from '../../../../../src/domain/legal';
 import {dedicatedNotifyEmail} from '../../../../../src/dedicated/flag';
 import {mondayOf,customerDeliveryEmail,scopeLabel} from '../../../../../src/watch/model';
+import {enrichDepartments} from '../../../../../src/collect/config';
+import {runCoverageCheck} from '../../../../../src/watch/coverage';
 import {runWatchPrepare,runWatchRemind,watchDeliveryDirect} from '../../../../../src/watch/run';
 // Veille en libre-service (migration 090, src/watch): « prepare » on Monday morning, « remind » around noon (Paris).
 // The reminder runs from two UTC slots, « remind » and « noon » (summer/winter time) and only acts from 12:00 Paris; each list is reminded once
-// (claim_watch_reminders). Nothing is ever sent to a customer here while VEILLE_DELIVERY_DIRECT is absent.
+// (claim_watch_reminders). « coverage » runs every day after the night's re-reads (migration 091). Nothing is ever sent to a customer here while VEILLE_DELIVERY_DIRECT is absent.
 export const runtime='nodejs';
 export const maxDuration=60;
 export const dynamic='force-dynamic';
@@ -21,7 +23,7 @@ export async function GET(request:Request,{params}:{params:Promise<{step:string}
  if(auth==='not_configured')return json({error:'Veille non configurée.',code:'CRON_NOT_CONFIGURED'},503);
  if(auth!=='ok')return json({error:'Non autorisé.'},401);
  const {step}=await params;
- if(step!=='prepare'&&step!=='remind'&&step!=='noon')return json({error:'Introuvable.'},404);
+ if(step!=='prepare'&&step!=='remind'&&step!=='noon'&&step!=='coverage')return json({error:'Introuvable.'},404);
  let admin;try{admin=createAdminClient()}catch{return json({error:'Configuration serveur incomplète.',code:'CONFIGURATION_REQUIRED'},503)}
  const rpc=async(name:string,args:Record<string,unknown>)=>{const {data,error}=await admin.rpc(name,args);if(error)throw Error('DATABASE_REQUEST_FAILED');return data};
  const cfg=smtpConfig(process.env);
@@ -33,6 +35,12 @@ export async function GET(request:Request,{params}:{params:Promise<{step:string}
  const notifyAdmin=(mail:{subject:string;text:string})=>send(dedicatedNotifyEmail(process.env,EDITOR.legalEmail),mail);
  const now=new Date();const week=mondayOf(now);
  try{
+  if(step==='coverage'){
+   // Couverture mesurée (migration 091), daily after the night's re-reads: the administrator is told when a region
+   // closes (new subscriptions stop, existing ones untouched) or opens.
+   const r=await runCoverageCheck({rpc,listed:enrichDepartments(process.env),notifyAdmin});
+   console.info(JSON.stringify({event:'watch_coverage',...r}));return json(r);
+  }
   if(step==='remind'||step==='noon'){
    if(parisHour(now)<12)return json({skipped:'BEFORE_NOON',week});
    const r=await runWatchRemind({rpc,week,notifyAdmin,siteUrl:SITE_URL});

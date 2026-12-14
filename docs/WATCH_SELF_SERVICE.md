@@ -34,6 +34,19 @@ formule au résultat et l'exclusivité.
 7. Résiliation : depuis le compte (portail Stripe). L'accès et les livraisons continuent jusqu'à la fin de la période
    payée, sans remboursement au prorata (CGV, section 5).
 
+## Zones proposées en ligne (couverture mesurée, migration 091)
+
+« On ne vend jamais une zone qu'on ne lit pas » (décision du 14 déc. 2026). Une région n'est proposée en libre-service que si :
+
+1. tous ses départements sont dans `PUBLIC_EVENTS_ENRICH_DEPARTMENTS` (la relecture au registre les couvre) ;
+2. sur les 14 derniers jours (aujourd'hui exclu), au moins 80 % des annonces BODACC de la région ont été relues au registre ;
+3. aucun département de la région n'est sous 70 % (un département sans annonce sur la période ne bloque pas).
+
+- La mesure est calculée par la base (`watch_department_rates`) au plus une fois par heure : l'écran « Votre veille » et le paiement lisent la valeur en cache, jamais un recomptage à chaque affichage.
+- Le serveur refuse une région fermée même si la requête est forgée (400 `WATCH_ZONE_NOT_COVERED`, aucun appel Stripe). Si la mesure échoue, rien n'est proposé.
+- Une région fermée reste affichée « Bientôt disponible, demandez un devis ». « France entière » n'est proposée en ligne que si toutes les régions sont ouvertes ; sinon, sur devis.
+- Chaque jour à 6 h 37 UTC (après la dernière relecture de la nuit), `/api/cron/watch/coverage` refait la mesure et prévient l'administrateur par e-mail quand une région ferme (les nouvelles souscriptions s'arrêtent, les abonnements en cours ne changent pas) ou ouvre. Aucun e-mail si rien ne change.
+
 ## Livraison du lundi
 
 - 06:29 UTC (`/api/cron/watch/prepare`) : une liste par veille active, au plus 50 entreprises par région, 150 pour la
@@ -64,3 +77,5 @@ de la 088 (30 % du HT encaissé, 12 mois à partir du premier paiement). Testé 
 
 Supprimer les tables `watch_deliveries`, `watch_subscriptions`, `prospectos_private.watch_stripe_events` et les fonctions
 de la 090 ; retirer les crons `watch/*` de `vercel.json`. Aucune autre table n'est modifiée.
+Pour la 091 seule : supprimer `watch_record_open_regions`, `watch_department_rates` et `prospectos_private.watch_coverage` ;
+sans elles, aucune région n'est proposée en ligne (la mesure échoue, donc rien n'est ouvert).

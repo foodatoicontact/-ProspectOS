@@ -12,6 +12,8 @@ import {signPayload} from '../src/server/billing/signature.ts';
 import type {StripeApi,StripePrice,StripeSubscription} from '../src/server/billing/stripe-client.ts';
 import type {BillingStore} from '../src/server/billing/store.ts';
 import {WATCH_PRICES,watchLines,watchAmount,watchWeeklyLimit,WATCH_FRANCE_SUGGESTED_FROM,WATCH_REGIONS,ANNUAL_BADGE,planUnitAmount,teamTiers,ALL_DEPARTMENTS,coveredRegions,franceCovered,scopeCovered} from '../src/domain/billing-catalog.ts';
+import {openCoverage,regionOpen,scopeOpen,ratesFrom,NO_COVERAGE,type Rates} from '../src/domain/watch-coverage.ts';
+import {loadWatchCoverage,runCoverageCheck,COVERAGE_MAX_AGE_MINUTES} from '../src/watch/coverage.ts';
 import {watchQuery,toItem,deliveryCsv,deliveryPdf,mondayOf} from '../src/watch/model.ts';
 import {runWatchPrepare,runWatchRemind,watchDeliveryDirect} from '../src/watch/run.ts';
 
@@ -65,10 +67,13 @@ function fakeWatchStore(o:{exists?:boolean;forbidden?:boolean;live?:WatchRecord|
 const body=(over:Record<string,unknown>={})=>({organization_id:ORG,scope:'REGIONS',regions:['11'],trade_key:'securite-incendie',interval:'month',...over});
 // Every department read by default (the tests of the lines); the coverage tests narrow it.
 const ALL_READ=ALL_DEPARTMENTS();
-async function checkout(b:unknown,o:{env?:Record<string,string>;stripe?:ReturnType<typeof fakeStripe>;watch?:ReturnType<typeof fakeWatchStore>;covered?:readonly string[]}={}){
+// Every listed department fully re-read, unless a test gives its own measure (migration 091).
+const fullRates=(deps:readonly string[]):Rates=>Object.fromEntries(deps.map(d=>[d,{events:10,read:10}]));
+async function checkout(b:unknown,o:{env?:Record<string,string>;stripe?:ReturnType<typeof fakeStripe>;watch?:ReturnType<typeof fakeWatchStore>;covered?:readonly string[];rates?:Rates;coverageFails?:boolean}={}){
  const stripe=o.stripe??fakeStripe();const watch=o.watch??fakeWatchStore();const billing=fakeBillingStore();
  const r=await startWatchCheckout({userId:USER,email:'client@example.test',body:b,origin:'https://preview.example.test'},
-  {config:o.env?billingConfig(o.env):config,stripe:stripe.api,store:billing.store,watch:watch.watch,coveredDepartments:o.covered??ALL_READ});
+  {config:o.env?billingConfig(o.env):config,stripe:stripe.api,store:billing.store,watch:watch.watch,
+   coverage:async()=>{if(o.coverageFails)throw Error('DATABASE_REQUEST_FAILED');const listed=o.covered??ALL_READ;return openCoverage(listed,o.rates??fullRates(listed))}});
  return {r,stripe,watch,billing};
 }
 
@@ -175,9 +180,75 @@ test('coverage — « Votre veille » greys the regions not read and hides Franc
  assert.match(ui,/data\.france_available&&<label/);
  assert.match(ui,/filter\(r=>covered\.has\(r\)\)/,'a prefilled region outside the coverage is dropped');
  const api=await read('../src/watch/api.ts');
- assert.match(api,/covered_regions:coveredRegions\(deps\.coveredDepartments\(\)\)/);
+ assert.match(api,/covered_regions:c\.regions,france_available:c\.france/);
+ assert.match(api,/deps\.coverage\(\)\.catch\(\(\)=>NO_COVERAGE\)/,'a failed measure shows nothing open');
  const route=await read('../app/api/v1/[...path]/route.ts');
- assert.match(route,/coveredDepartments:enrichDepartments\(process\.env\)\}\)/,'the checkout reads the same departments as the collection');
+ assert.match(route,/const watchCoverage=\(\)=>loadWatchCoverage\(createAdminClient,enrichDepartments\(process\.env\)\)/,'the same departments as the collection, the measured rates');
+ assert.match(route,/coverage:watchCoverage\}\)\}/,'the checkout checks the same coverage as the screen');
+ assert.match(route,/coverage:watchCoverage,/);
+});
+
+// ---------------------------------------------------------------- measured coverage (owner decision, 14 Dec. 2026, migration 091)
+const NORMANDIE=['14','27','50','61','76'];
+const rate=(read:number,events=100)=>({events,read});
+test('measured coverage — a listed region opens only at ≥ 80 % re-read over 14 days and no department under 70 %',()=>{
+ const listed=[...IDF,...NORMANDIE];
+ const base:Rates={...fullRates(IDF),'14':rate(85),'27':rate(82),'50':rate(80),'61':rate(75),'76':rate(90)};
+ assert.deepEqual(openCoverage(listed,base).regions,['11','28'],'Normandie at 82 %, lowest 75 %: open');
+ assert.deepEqual(openCoverage(listed,{...base,'61':rate(69)}).regions,['11'],'one department under 70 %: closed');
+ assert.deepEqual(openCoverage(listed,{...base,'14':rate(72),'27':rate(72),'50':rate(72),'61':rate(72),'76':rate(80)}).regions,['11'],'region under 80 %: closed');
+ assert.equal(regionOpen('28',{...base,'61':rate(0,0)}),true,'a department with no event that fortnight does not block');
+ assert.equal(regionOpen('28',{}),false,'nothing measured: not open');
+ assert.deepEqual(openCoverage(IDF,base).regions,['11'],'measured but not listed: Normandie stays closed');
+ assert.deepEqual(openCoverage([...IDF,'14','27','50','61'],base).regions,['11'],'one department not listed: closed whatever the rate');
+ assert.equal(openCoverage(ALL_DEPARTMENTS(),fullRates(ALL_DEPARTMENTS())).france,true);
+ assert.equal(openCoverage(ALL_DEPARTMENTS(),{...fullRates(ALL_DEPARTMENTS()),'976':rate(10)}).france,false,'France needs every region open');
+ assert.equal(scopeOpen({scope:'REGIONS',regions:['11','28']},{regions:['11'],france:false}),false);
+});
+test('measured coverage — the database answer is read defensively',()=>{
+ assert.deepEqual(ratesFrom({rates:{'75':{events:10,read:12},'XX':{events:1,read:1},'92':{events:-3,read:'a'},'2A':{events:4,read:3}}}),
+  {'75':{events:10,read:10},'92':{events:0,read:0},'2A':{events:4,read:3}},'read capped at events; bad codes and values dropped');
+ assert.deepEqual(ratesFrom(null),{});assert.deepEqual(ratesFrom({rates:[1]}),{});
+});
+test('measured coverage — the server refuses a listed region below the threshold, and refuses everything when the measure fails',async()=>{
+ const listed=[...IDF,...NORMANDIE];const low:Rates={...fullRates(listed),'61':rate(50)};
+ const ok=await checkout(body({regions:['11']}),{covered:listed,rates:low});assert.equal(ok.r.status,200);
+ const {r,stripe,watch}=await checkout(body({regions:['28']}),{covered:listed,rates:low});
+ assert.equal(r.status,400);assert.equal(r.body.code,'WATCH_ZONE_NOT_COVERED');
+ assert.equal(stripe.calls.length,0);assert.equal(watch.intents.length,0);
+ const failed=await checkout(body({regions:['11']}),{coverageFails:true});
+ assert.equal(failed.r.status,400,'a failed measure never sells a zone');assert.equal(failed.stripe.calls.length,0);
+});
+test('measured coverage — computed by the database at most once an hour; any failure opens nothing',async()=>{
+ const calls:unknown[][]=[];
+ const admin=()=>({rpc:async(name:string,args:Record<string,unknown>)=>{calls.push([name,args]);return {data:{rates:fullRates(IDF)},error:null}}});
+ assert.deepEqual(await loadWatchCoverage(admin,IDF),{regions:['11'],france:false});
+ assert.deepEqual(calls,[['watch_department_rates',{p_max_age_minutes:60}]]);assert.equal(COVERAGE_MAX_AGE_MINUTES,60);
+ assert.deepEqual(await loadWatchCoverage(()=>{throw Error('no service key')},IDF),NO_COVERAGE);
+ assert.deepEqual(await loadWatchCoverage(()=>({rpc:async()=>({data:null,error:{message:'x'}})}),IDF),NO_COVERAGE);
+ const sql=await read('../db/migrations/091_watch_coverage.sql');
+ assert.match(sql,/v_row\.computed_at > now\(\) - make_interval\(mins => p_max_age_minutes\)/,'the cached measure is reused while fresh');
+ assert.match(sql,/published_on between current_date - 14 and current_date - 1/,'14 days, today excluded');
+ assert.match(sql,/grant execute on function public\.watch_department_rates\(integer\) to service_role;/);
+ assert.doesNotMatch(sql,/watch_subscriptions/,'the measure never touches a subscription');
+});
+test('measured coverage — the daily check warns the administrator when a region closes, and never touches a subscription',async()=>{
+ const listed=[...IDF,...NORMANDIE];const calls:unknown[][]=[];const mails:{subject:string;text:string}[]=[];
+ const run=(rates:Rates,before:string[])=>runCoverageCheck({listed,notifyAdmin:async m=>{mails.push(m);return true},
+  rpc:async(name,args)=>{calls.push([name,args]);return name==='watch_department_rates'?{rates}:before}});
+ const closed=await run({...fullRates(listed),'61':rate(60)},['11','28']);
+ assert.deepEqual(closed.closed,['28']);assert.equal(closed.alerted,true);
+ assert.match(mails[0].subject,/1 région\(s\) fermée\(s\)/);
+ assert.match(mails[0].text,/Normandie/);assert.match(mails[0].text,/les abonnements en cours ne changent pas/);
+ assert.deepEqual(calls[0],['watch_department_rates',{p_max_age_minutes:0}],'the daily check takes a fresh measure');
+ assert.deepEqual(calls[1],['watch_record_open_regions',{p_regions:['11']}]);
+ assert.ok(calls.every(c=>/^watch_(department_rates|record_open_regions)$/.test(String(c[0]))),'no other call: subscriptions untouched');
+ const opened=await run(fullRates(listed),['11']);assert.deepEqual(opened.opened,['28']);assert.match(mails[1].subject,/ouverte/);
+ const same=await run(fullRates(listed),['11','28']);assert.equal(same.alerted,false);assert.equal(mails.length,2,'no mail when nothing changed');
+ const cron=await read('../app/api/cron/watch/[step]/route.ts');
+ assert.match(cron,/runCoverageCheck\(\{rpc,listed:enrichDepartments\(process\.env\),notifyAdmin\}\)/);
+ const vercel=JSON.parse(await read('../vercel.json'));
+ assert.deepEqual(vercel.crons.filter((c:{path:string})=>c.path==='/api/cron/watch/coverage'),[{path:'/api/cron/watch/coverage',schedule:'37 6 * * *'}],'daily, after enrich/3 (6:07 UTC)');
 });
 
 // ---------------------------------------------------------------- webhook

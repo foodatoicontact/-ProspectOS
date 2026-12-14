@@ -68,6 +68,7 @@ import {startWatchCheckout,switchWatchToAnnual} from '../../../../src/server/bil
 import {enrichDepartments} from '../../../../src/collect/config';
 import {handleWatch} from '../../../../src/watch/api';
 import {notifyWatchCustomer} from '../../../../src/watch/send';
+import {loadWatchCoverage} from '../../../../src/watch/coverage';
 import {billingConfig,checkoutAvailability} from '../../../../src/server/billing/config';
 import {saveProviderCredential,listProviderCredentials,deleteProviderCredential,resolveProviderCredential,parseProviderCredentialSave} from '../../../../src/server/byok';
 import {DEFAULT_CRITERIA,OUTREACH_STATUSES,validateCriteria,generateOutreach,scoreProspect,csv,safeLink} from '../../../../src/domain/core';
@@ -168,11 +169,12 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  if(boampResponse)return boampResponse;
  // Veille en libre-service (migration 090, src/watch/api.ts): the customer's watch (members only, RLS), its Stripe
  // checkout (the server builds the lines; WATCH_CHECKOUT_ENABLED required) and the administrator's « Valider l'envoi ».
+ const watchCoverage=()=>loadWatchCoverage(createAdminClient,enrichDepartments(process.env));
  const watchResponse=await handleWatch(request,path,db,json,{user:{id:user.id,email:user.email??null},
-  checkout:b=>{const d=billingDeps();return startWatchCheckout({userId:user.id,email:user.email??null,body:b,origin:appOrigin(request)},{...d,watch:supabaseWatchStore(db),coveredDepartments:enrichDepartments(process.env)})},
+  checkout:b=>{const d=billingDeps();return startWatchCheckout({userId:user.id,email:user.email??null,body:b,origin:appOrigin(request)},{...d,watch:supabaseWatchStore(db),coverage:watchCoverage})},
   annual:b=>{const d=billingDeps();return switchWatchToAnnual({userId:user.id,body:b},{...d,watch:supabaseWatchStore(db)})},
   availability:()=>checkoutAvailability(billingConfig()).watch,
-  coveredDepartments:()=>enrichDepartments(process.env),
+  coverage:watchCoverage,
   notifyCustomer:async v=>{await notifyWatchCustomer(v)}});
  if(watchResponse)return watchResponse;
  // Programme partenaires (migration 052, src/partners/api.ts): the partner space and the administrator's dashboard, behind

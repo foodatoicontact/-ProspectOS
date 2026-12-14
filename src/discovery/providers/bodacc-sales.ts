@@ -70,6 +70,7 @@ export function readCancellation(rec:unknown,state:CancellationRead):boolean{
 export function salesZoneClause(zone:RegistryZone):string{
  if(zone.kind==='department'){if(!DEPT.test(zone.code))throw new SalesRequestError('ZONE_INVALID');return `numerodepartement="${zone.code}"`}
  if(zone.kind==='departments'){if(!zone.codes.length||zone.codes.some(c=>!DEPT.test(c)))throw new SalesRequestError('ZONE_INVALID');return `(${zone.codes.map(c=>`numerodepartement="${c}"`).join(' or ')})`}
+ if(zone.kind==='country')throw new SalesRequestError('ZONE_INVALID');// never reached: resolveRegistryZone has no country zone
  if(!REGION.test(zone.code))throw new SalesRequestError('ZONE_INVALID');
  return `region_code=${Number(zone.code)}`;
 }

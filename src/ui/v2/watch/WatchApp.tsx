@@ -15,7 +15,8 @@ const TRADES=TABLE.filter(t=>t.status==='VALIDE');
 type Watch={id:string;scope:'REGIONS'|'FRANCE';regions:string[];trade_key:string;billing_interval:BillingInterval;status:string;
  current_period_end:string|null;cancel_at_period_end:boolean;first_delivery_on:string|null;scope_label:string};
 type Data={organization_id:string;watch:Watch|null;deliveries:{id:string;week_start:string;item_count:number}[];
- prefill:{trade_key:string|null;regions:string[]}|null;offers:{month:boolean;year:boolean};france_suggested_from:number};
+ prefill:{trade_key:string|null;regions:string[]}|null;offers:{month:boolean;year:boolean};france_suggested_from:number;
+ covered_regions:string[];france_available:boolean};
 const fr=(iso:string)=>new Date(`${iso.slice(0,10)}T12:00:00Z`).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
 const per=(i:BillingInterval)=>i==='year'?'/ an':'/ mois';
 
@@ -76,12 +77,14 @@ function WatchStatus({data,busy,onDownload,onAnnual}:{data:Data;busy:boolean;onD
 function WatchSubscribe({data,busy,onSubmit}:{data:Data;busy:boolean;onSubmit:(c:{scope:'REGIONS'|'FRANCE';regions:string[];trade_key:string;interval:BillingInterval})=>void}){
  const [interval,setInterval]=useState<BillingInterval>('month');
  const [france,setFrance]=useState(false);
- const [regions,setRegions]=useState<string[]>(data.prefill?.regions??[]);
+ // Only the regions read today can be chosen (owner decision, 14 Dec. 2026): a prefilled region outside them is dropped.
+ const covered=useMemo(()=>new Set(data.covered_regions??[]),[data.covered_regions]);
+ const [regions,setRegions]=useState<string[]>((data.prefill?.regions??[]).filter(r=>covered.has(r)));
  const [trade,setTrade]=useState(data.prefill?.trade_key??'');
  const scope=useMemo(()=>france?{scope:'FRANCE' as const}:{scope:'REGIONS' as const,regions},[france,regions]);
  const total=france||regions.length?watchAmount(scope,interval):null;
  const open=interval==='year'?data.offers.year:data.offers.month;
- const suggestFrance=!france&&regions.length>=data.france_suggested_from;
+ const suggestFrance=data.france_available&&!france&&regions.length>=data.france_suggested_from;
  const toggle=(code:string)=>setRegions(r=>r.includes(code)?r.filter(x=>x!==code):[...r,code].sort());
  return <form onSubmit={e=>{e.preventDefault();if(trade&&(france||regions.length))onSubmit({scope:scope.scope,regions:france?[]:regions,trade_key:trade,interval})}}>
   <p className="pos-ded__muted">Chaque lundi, les entreprises de votre zone qui viennent de se créer, de transférer leur siège, de reprendre un fonds ou d’ouvrir un établissement, avec la raison de les appeler et la source officielle. Sans exclusivité ; aucun volume minimum promis.</p>
@@ -95,9 +98,12 @@ function WatchSubscribe({data,busy,onSubmit}:{data:Data;busy:boolean;onSubmit:(c
     <option value="">Choisissez…</option>{TRADES.map(t=><option key={t.key} value={t.key}>{t.label}</option>)}</select>
   </fieldset>
   <fieldset><legend>Votre zone</legend>
-   <label className="pos-ded__choice"><input type="checkbox" checked={france} onChange={e=>setFrance(e.target.checked)}/> France entière — {euros(WATCH_PRICES.WATCH_FRANCE[interval])} {per(interval)}</label>
+   {data.france_available&&<label className="pos-ded__choice"><input type="checkbox" checked={france} onChange={e=>setFrance(e.target.checked)}/> France entière — {euros(WATCH_PRICES.WATCH_FRANCE[interval])} {per(interval)}</label>}
    {!france&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(210px,1fr))',gap:4,marginTop:8}}>
-    {WATCH_REGIONS.map(r=><label key={r.code} className="pos-ded__choice"><input type="checkbox" checked={regions.includes(r.code)} onChange={()=>toggle(r.code)}/> {r.name}</label>)}</div>}
+    {WATCH_REGIONS.map(r=>covered.has(r.code)
+     ?<label key={r.code} className="pos-ded__choice"><input type="checkbox" checked={regions.includes(r.code)} onChange={()=>toggle(r.code)}/> {r.name}</label>
+     :<label key={r.code} className="pos-ded__choice pos-ded__choice--off"><input type="checkbox" disabled checked={false} readOnly/> <span>{r.name} · <a href="/demande-veille">Bientôt disponible, demandez un devis</a></span></label>)}</div>}
+   {!data.france_available&&<p className="pos-ded__muted">France entière : <a href="/demande-veille">sur devis</a>.</p>}
    {!france&&<p className="pos-ded__muted">1 région : {euros(WATCH_PRICES.WATCH_REGION[interval])} {per(interval)}, puis {euros(WATCH_PRICES.WATCH_EXTRA[interval])} {per(interval)} par région supplémentaire.</p>}
    {suggestFrance&&<p className="pos-ded__note">À partir de {data.france_suggested_from} régions, la France entière ({euros(WATCH_PRICES.WATCH_FRANCE[interval])} {per(interval)}) vous coûte moins cher.</p>}
   </fieldset>

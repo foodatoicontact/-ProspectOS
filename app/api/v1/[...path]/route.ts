@@ -65,6 +65,7 @@ import {safeFetch} from '../../../../src/discovery/safe-fetch';
 import {startCheckout,openPortal} from '../../../../src/server/billing/checkout';
 import {billingDeps,appOrigin,supabaseWatchStore} from '../../../../src/server/billing';
 import {startWatchCheckout,switchWatchToAnnual} from '../../../../src/server/billing/watch';
+import {enrichDepartments} from '../../../../src/collect/config';
 import {handleWatch} from '../../../../src/watch/api';
 import {notifyWatchCustomer} from '../../../../src/watch/send';
 import {billingConfig,checkoutAvailability} from '../../../../src/server/billing/config';
@@ -168,9 +169,10 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // Veille en libre-service (migration 090, src/watch/api.ts): the customer's watch (members only, RLS), its Stripe
  // checkout (the server builds the lines; WATCH_CHECKOUT_ENABLED required) and the administrator's « Valider l'envoi ».
  const watchResponse=await handleWatch(request,path,db,json,{user:{id:user.id,email:user.email??null},
-  checkout:b=>{const d=billingDeps();return startWatchCheckout({userId:user.id,email:user.email??null,body:b,origin:appOrigin(request)},{...d,watch:supabaseWatchStore(db)})},
+  checkout:b=>{const d=billingDeps();return startWatchCheckout({userId:user.id,email:user.email??null,body:b,origin:appOrigin(request)},{...d,watch:supabaseWatchStore(db),coveredDepartments:enrichDepartments(process.env)})},
   annual:b=>{const d=billingDeps();return switchWatchToAnnual({userId:user.id,body:b},{...d,watch:supabaseWatchStore(db)})},
   availability:()=>checkoutAvailability(billingConfig()).watch,
+  coveredDepartments:()=>enrichDepartments(process.env),
   notifyCustomer:async v=>{await notifyWatchCustomer(v)}});
  if(watchResponse)return watchResponse;
  // Programme partenaires (migration 052, src/partners/api.ts): the partner space and the administrator's dashboard, behind

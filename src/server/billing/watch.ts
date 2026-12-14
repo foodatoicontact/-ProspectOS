@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {WATCH_PRICES,isWatchRegion,watchLines,type BillingInterval,type WatchPriceKey,type WatchScope} from '../../domain/billing-catalog.ts';
+import {WATCH_PRICES,isWatchRegion,watchLines,scopeCovered,type BillingInterval,type WatchPriceKey,type WatchScope} from '../../domain/billing-catalog.ts';
 import {tradeByKey} from '../../onboarding/target-table.ts';
 import {watchPriceFor,type BillingConfig} from './config.ts';
 import {recurringMatches,type BillingResult} from './checkout.ts';
@@ -29,6 +29,8 @@ export interface WatchAdminStore{
 }
 export type WatchWebhookDeps={store:WatchAdminStore};
 export type WatchCheckoutDeps={config:BillingConfig|null;stripe:StripeApi;store:BillingStore;watch:WatchStore;log?:(m:string)=>void;
+ // The departments actually read (PUBLIC_EVENTS_ENRICH_DEPARTMENTS): a zone outside them is never sold online.
+ coveredDepartments?:readonly string[];
  partnerOf?:(userId:string)=>Promise<string|null>};
 
 const fail=(status:number,code:string,error:string):BillingResult=>({status,body:{error,code}});
@@ -59,6 +61,8 @@ export async function startWatchCheckout(input:{userId:string;email:string|null;
  const {config,stripe,store}=deps;
  if(!config||!config.checkoutEnabled||!config.watchCheckoutEnabled)return UNAVAILABLE();
  const scope:WatchScope=b.scope==='FRANCE'?{scope:'FRANCE'}:{scope:'REGIONS',regions};
+ // Never sell a zone that is not read — even when the request is forged (owner decision, 14 Dec. 2026).
+ if(!scopeCovered(scope,deps.coveredDepartments??[]))return fail(400,'WATCH_ZONE_NOT_COVERED','Cette zone n’est pas encore disponible en ligne : demandez un devis.');
  const lines=watchLines(scope);
  // Every configured price is re-read and checked before anything is stored or created.
  const priced:{price:string;quantity:number}[]=[];

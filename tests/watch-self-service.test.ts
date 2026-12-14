@@ -11,7 +11,7 @@ import {handleStripeWebhook} from '../src/server/billing/webhook.ts';
 import {signPayload} from '../src/server/billing/signature.ts';
 import type {StripeApi,StripePrice,StripeSubscription} from '../src/server/billing/stripe-client.ts';
 import type {BillingStore} from '../src/server/billing/store.ts';
-import {WATCH_PRICES,watchLines,watchAmount,watchWeeklyLimit,WATCH_FRANCE_SUGGESTED_FROM,WATCH_REGIONS,ANNUAL_BADGE,planUnitAmount,teamTiers} from '../src/domain/billing-catalog.ts';
+import {WATCH_PRICES,watchLines,watchAmount,watchWeeklyLimit,WATCH_FRANCE_SUGGESTED_FROM,WATCH_REGIONS,ANNUAL_BADGE,planUnitAmount,teamTiers,ALL_DEPARTMENTS,coveredRegions,franceCovered,scopeCovered} from '../src/domain/billing-catalog.ts';
 import {watchQuery,toItem,deliveryCsv,deliveryPdf,mondayOf} from '../src/watch/model.ts';
 import {runWatchPrepare,runWatchRemind,watchDeliveryDirect} from '../src/watch/run.ts';
 
@@ -63,10 +63,12 @@ function fakeWatchStore(o:{exists?:boolean;forbidden?:boolean;live?:WatchRecord|
  return {watch,intents};
 }
 const body=(over:Record<string,unknown>={})=>({organization_id:ORG,scope:'REGIONS',regions:['11'],trade_key:'securite-incendie',interval:'month',...over});
-async function checkout(b:unknown,o:{env?:Record<string,string>;stripe?:ReturnType<typeof fakeStripe>;watch?:ReturnType<typeof fakeWatchStore>}={}){
+// Every department read by default (the tests of the lines); the coverage tests narrow it.
+const ALL_READ=ALL_DEPARTMENTS();
+async function checkout(b:unknown,o:{env?:Record<string,string>;stripe?:ReturnType<typeof fakeStripe>;watch?:ReturnType<typeof fakeWatchStore>;covered?:readonly string[]}={}){
  const stripe=o.stripe??fakeStripe();const watch=o.watch??fakeWatchStore();const billing=fakeBillingStore();
  const r=await startWatchCheckout({userId:USER,email:'client@example.test',body:b,origin:'https://preview.example.test'},
-  {config:o.env?billingConfig(o.env):config,stripe:stripe.api,store:billing.store,watch:watch.watch});
+  {config:o.env?billingConfig(o.env):config,stripe:stripe.api,store:billing.store,watch:watch.watch,coveredDepartments:o.covered??ALL_READ});
  return {r,stripe,watch,billing};
 }
 
@@ -145,6 +147,37 @@ test('checkout — an organization that already has a watch gets 409; a non-memb
  assert.equal(ex.r.status,409);assert.equal(ex.r.body.code,'WATCH_EXISTS');assert.equal(ex.stripe.calls.some(c=>c[0]==='session'),false);
  const nm=await checkout(body(),{watch:fakeWatchStore({forbidden:true})});
  assert.equal(nm.r.status,403);
+});
+
+// ---------------------------------------------------------------- coverage (owner decision, 14 Dec. 2026)
+const IDF=['75','77','78','91','92','93','94','95'];
+test('coverage — a region is offered only when all its departments are read; France only when every department is',()=>{
+ assert.deepEqual(coveredRegions(IDF),['11']);
+ assert.deepEqual(coveredRegions(IDF.slice(0,7)),[],'one Île-de-France department missing: the region is not offered');
+ assert.deepEqual(coveredRegions([...IDF,'14','27','50','61']),['11'],'Normandie needs its 5 departments');
+ assert.equal(franceCovered(IDF),false);assert.equal(franceCovered(ALL_DEPARTMENTS()),true);
+ assert.equal(scopeCovered({scope:'REGIONS',regions:['11','28']},IDF),false,'one region not read is enough to refuse');
+});
+test('coverage — the server refuses a zone that is not read, even when the request is forged',async()=>{
+ const ok=await checkout(body({regions:['11']}),{covered:IDF});
+ assert.equal(ok.r.status,200);
+ for(const b of [body({regions:['28']}),body({regions:['11','28']}),body({scope:'FRANCE',regions:[]})]){
+  const {r,stripe,watch}=await checkout(b,{covered:IDF});
+  assert.equal(r.status,400,JSON.stringify(b));assert.equal(r.body.code,'WATCH_ZONE_NOT_COVERED');
+  assert.equal(stripe.calls.length,0,'no price read, no session');assert.equal(watch.intents.length,0,'nothing stored');
+ }
+ const none=await checkout(body(),{covered:[]});
+ assert.equal(none.r.status,400,'no department read: nothing is sold online');
+});
+test('coverage — « Votre veille » greys the regions not read and hides France unless every department is read',async()=>{
+ const ui=await read('../src/ui/v2/watch/WatchApp.tsx');
+ assert.match(ui,/Bientôt disponible, demandez un devis/);
+ assert.match(ui,/data\.france_available&&<label/);
+ assert.match(ui,/filter\(r=>covered\.has\(r\)\)/,'a prefilled region outside the coverage is dropped');
+ const api=await read('../src/watch/api.ts');
+ assert.match(api,/covered_regions:coveredRegions\(deps\.coveredDepartments\(\)\)/);
+ const route=await read('../app/api/v1/[...path]/route.ts');
+ assert.match(route,/coveredDepartments:enrichDepartments\(process\.env\)\}\)/,'the checkout reads the same departments as the collection');
 });
 
 // ---------------------------------------------------------------- webhook

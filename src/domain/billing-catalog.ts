@@ -70,3 +70,18 @@ export function watchAmount(s:WatchScope,interval:BillingInterval):number{
 export const watchWeeklyLimit=(s:WatchScope)=>s.scope==='FRANCE'?WATCH_FRANCE_WEEKLY_LIMIT:WATCH_WEEKLY_LIMIT*s.regions.length;
 // "1 790 €" — euros, French grouping, no decimals when whole.
 export const euros=(cents:number)=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:cents%100?2:0}).format(cents/100);
+
+// Coverage (owner decision, 14 Dec. 2026): « on ne vend jamais une zone qu'on ne lit pas ». A region is offered online only
+// when EVERY one of its departments is read (PUBLIC_EVENTS_ENRICH_DEPARTMENTS); the whole of France only when every
+// department is. The others stay on quote (« Bientôt disponible, demandez un devis »).
+export function coveredRegions(departments:readonly string[]):string[]{
+ const read=new Set(departments.map(d=>d.toUpperCase()));
+ return WATCH_REGIONS.filter(r=>{const ds=regionDepartments(r.code);return ds.length>0&&ds.every(d=>read.has(d))}).map(r=>r.code);
+}
+export function franceCovered(departments:readonly string[]):boolean{
+ const read=new Set(departments.map(d=>d.toUpperCase()));return ALL_DEPARTMENTS().every(d=>read.has(d));
+}
+export function scopeCovered(s:WatchScope,departments:readonly string[]):boolean{
+ if(s.scope==='FRANCE')return franceCovered(departments);
+ const ok=new Set(coveredRegions(departments));return s.regions.length>0&&s.regions.every(r=>ok.has(r));
+}

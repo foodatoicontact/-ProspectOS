@@ -8,7 +8,7 @@
 //   POST watch/admin/deliveries/<id>/validate   administrator: « Valider l'envoi » (then the customer is told by e-mail)
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {z} from 'zod';
-import {regionOfDepartment,WATCH_FRANCE_SUGGESTED_FROM} from '../domain/billing-catalog.ts';
+import {regionOfDepartment,WATCH_FRANCE_SUGGESTED_FROM,coveredRegions,franceCovered} from '../domain/billing-catalog.ts';
 import {tradeByKey} from '../onboarding/target-table.ts';
 import {deliveryCsv,deliveryPdf,scopeLabel,type DeliveryItem} from './model.ts';
 import type {BillingResult} from '../server/billing/checkout.ts';
@@ -18,6 +18,7 @@ export type WatchApiDeps={
  checkout:(body:unknown)=>Promise<BillingResult>;
  annual:(body:unknown)=>Promise<BillingResult>;
  availability:()=>{month:boolean;year:boolean};
+ coveredDepartments:()=>readonly string[];
  notifyCustomer:(validated:{owner_user_id:string;week_start:string;count:number;subscription_id:string})=>Promise<void>;
 };
 const uuid=z.string().uuid();
@@ -57,7 +58,8 @@ export async function handleWatch(request:Request,path:string[],db:SupabaseClien
    if(d.error)throw Error('DATABASE_REQUEST_FAILED');deliveries=d.data??[];
   }
   return json({organization_id:org,watch:watch?{...watch,scope_label:scopeLabel(watch)}:null,deliveries,prefill:await prefill(db,org),
-   offers:deps.availability(),france_suggested_from:WATCH_FRANCE_SUGGESTED_FROM});
+   offers:deps.availability(),france_suggested_from:WATCH_FRANCE_SUGGESTED_FROM,
+   covered_regions:coveredRegions(deps.coveredDepartments()),france_available:franceCovered(deps.coveredDepartments())});
  }
  if(method==='GET'&&a==='deliveries'&&b&&!c){
   if(!uuid.safeParse(b).success)return json({error:'Livraison introuvable.'},404);

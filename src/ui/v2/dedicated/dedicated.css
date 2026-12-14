@@ -64,3 +64,6 @@
 /* « Votre veille » (090): a radio or checkbox sits on the same line as its label, not on a line of its own. */
 .pos-ui .pos-ded__form label.pos-ded__choice,.pos-ui .pos-ded label.pos-ded__choice{display:flex;align-items:center;gap:8px;margin:0;min-height:var(--pos-size-target);font-size:var(--pos-text-sm);color:var(--pos-text-1)}
 .pos-ui .pos-ded label.pos-ded__choice input[type=checkbox],.pos-ui .pos-ded label.pos-ded__choice input[type=radio]{width:20px;min-width:20px;max-width:20px;height:20px;min-height:20px;margin:0;padding:0;flex:none;accent-color:var(--pos-accent)}
+/* A region not read yet: greyed, never selectable, with the quote link. */
+.pos-ui .pos-ded label.pos-ded__choice--off{color:var(--pos-text-3,var(--pos-text-2));font-weight:var(--pos-weight-regular,400)}
+.pos-ui .pos-ded label.pos-ded__choice--off input[type=checkbox]{opacity:.45}

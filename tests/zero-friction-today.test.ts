@@ -212,7 +212,13 @@ test('11 — commercial copy is NOT changed by ZF1 (the trial stays as on main u
  const withoutWatch=(t:string)=>t.replace(/  \{\/\* Owner decision \(14 nov\. 2026\): the dedicated watch[\s\S]*?Demander un devis<\/a><\/p>\n/,'')
   // Owner decision (18 nov. 2026, /prospection-agences-consultants): geo.ts learns the SEO « table » block (llms-full.txt); set aside too.
   .replace("b.type==='table'?[`**${b.caption}**`,`| ${b.head.join(' | ')} |`,`|${b.head.map(()=>' --- ').join('|')}|`,...b.rows.map(r=>`| ${r.map(abs).join(' | ')} |`)].join('\\n'):",'');
- for(const f of ['src/components/PricingPage.tsx','src/domain/geo.ts','src/components/DemoModeBanner.tsx']){
+ // Owner decision (13-14 Dec. 2026): the offers of /tarifs moved to PricingOffers (Monthly / Annual, the self-service watch);
+ // the trial banner and its call to action stay exactly main's.
+ {const main=execSync('git show cca808c:src/components/PricingPage.tsx',{cwd:new URL('..',import.meta.url),encoding:'utf8'});const now=await read('src/components/PricingPage.tsx');
+  const trial=(t:string)=>t.slice(t.indexOf('  <div className="pricing-trial">'),t.indexOf('  </div>\n',t.indexOf('<Link href={TRIAL_SIGNUP_HREF}'))+9);
+  assert.ok(trial(main).length>200);assert.equal(trial(now),trial(main),'the trial banner');
+  assert.match(now,/export const TRIAL_SIGNUP_HREF='\/#inscription';/);}
+ for(const f of ['src/domain/geo.ts','src/components/DemoModeBanner.tsx']){
   const main=execSync(`git show cca808c:${f}`,{cwd:new URL('..',import.meta.url),encoding:'utf8'});
   assert.equal(withoutWatch(await read(f)),main,f);
  }

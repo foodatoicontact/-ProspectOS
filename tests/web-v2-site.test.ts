@@ -34,7 +34,9 @@ test('flag — one build-time switch for the whole public site',()=>{
 test('inventory — every public page renders through one of the three envelopes',()=>{
  // Owner decision (26 nov. 2026): /cockpit is the administrator's page (migration 056), never indexed — not a public page.
  // Owner decision (26 nov. 2026, PWA): /app is the start page of the installed app (the application itself), never indexed.
- const routes=readdirSync(new URL('app',root),{withFileTypes:true}).filter(d=>d.isDirectory()&&!['api','ui-v2','cockpit','app'].includes(d.name)&&existsSync(new URL(`app/${d.name}/page.tsx`,root))).map(d=>d.name);
+ // Owner decision (13-14 Dec. 2026): /abonnement (Solo, Pro, Équipe monthly or annual) and /veille (« Votre veille ») are
+ // signed-in screens of the application, never indexed — not public pages.
+ const routes=readdirSync(new URL('app',root),{withFileTypes:true}).filter(d=>d.isDirectory()&&!['api','ui-v2','cockpit','app','abonnement','veille'].includes(d.name)&&existsSync(new URL(`app/${d.name}/page.tsx`,root))).map(d=>d.name);
  assert.ok(routes.length>=13,routes.join(','));
  for(const r of routes){
   const src=read(`app/${r}/page.tsx`);
@@ -67,7 +69,9 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
  // Nothing else in these files changed: their hashes below are those of that change.
  const FROZEN:Record<string,string>={
   'app/cgu/page.tsx':'7287810445b66f0b67763eb06e8713b3fe42127521502eefe3cf15d6a485121c',
-  'app/cgv/page.tsx':'49c80e19478f219668144f1c4039fca7464a15d5003584193db990bfb0269208',
+  // Owner decision (13-14 Dec. 2026): the validated annual-billing sentence in section 5 (« et, pour la veille, les
+  // livraisons »), and « mensuels ou annuels … et veille » in the page description; nothing else.
+  'app/cgv/page.tsx':'eb1ddfc5b0a7397b4b5d0450ef41b8eb7afa43e4981c06b920b0ed703b487124',
   // 1 nov. 2026 (migration 040): the privacy policy also describes the opt-in morning recap (sections 3.7, 5, 6, 8).
   // Owner decision (18 nov. 2026, RGPD): section 8 states the retention applied by migration 048 — contact details 3 years without activity, signals, BODACC announcements.
   // Owner decision (25 nov. 2026, RGPD): section 13 « Programme partenaires » (candidates and partners, clients signed up with a
@@ -108,7 +112,9 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   'src/domain/seo.ts':'cbcc121af8e9d32328bfe84e6dc0ed1fed0967b447e2b4f76fc0ba5e8214a880',
   // Owner decision (14 nov. 2026, /tarifs): the « Veille dédiée, sur devis » service is stated next to the self-service plans.
   // Owner decision (26 nov. 2026, admin cockpit): « Demander un devis » links to the quote form /demande-veille, not a mailto.
-  'src/components/PricingPage.tsx':'d97e34a033d4afd1c001cc3757b80060bf17fb25b0dcb62dcbc5819f6ccd0477',
+  // Owner decision (13-14 Dec. 2026): the offers move to PricingOffers (Monthly / Annual toggle, « 2 mois offerts », the
+  // self-service watch with « Souscrire la veille » next to « Demander un devis »); the trial banner is unchanged.
+  'src/components/PricingPage.tsx':'e4941ede5d0ae02bb364332c82b86ab0c58da88b5188adebb8ae5ff4b9422382',
   'src/components/PricingPlans.tsx':'fc49929e18df6b472f2b70bb36c80bd53dcfb4c85b9f86192b1e142ddb691773',
   'src/domain/plans.ts':'cf5e701c415bb9cfbadf4caf1d60e3e9b6d80822de5d30ed3648b7d1c2e60a02',
   // Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon in the interface (« votre cible », « vos critères »), the

@@ -1,5 +1,6 @@
 import {z} from 'zod';
-import {CHECKOUT_PRICES,TEAM_PRICING,type CheckoutPlan} from '../../domain/plans.ts';
+import {TEAM_PRICING,type CheckoutPlan} from '../../domain/plans.ts';
+import {planUnitAmount,teamTiers,type BillingInterval} from '../../domain/billing-catalog.ts';
 import type {BillingConfig} from './config.ts';
 import type {StripeApi,StripePrice} from './stripe-client.ts';
 import type {BillingStore} from './store.ts';
@@ -12,7 +13,8 @@ export type BillingResult={status:number;body:Record<string,unknown>};
 // partnerOf: the partner programme (052), only when its flag is on — the referring partner, copied into the Stripe metadata.
 export type BillingDeps={config:BillingConfig|null;stripe:StripeApi;store:BillingStore;log?:(message:string)=>void;partnerOf?:(userId:string)=>Promise<string|null>};
 // Strict: a price_id, amount, currency, customer_id or any other key is refused, never ignored silently.
-const CheckoutBody=z.object({plan:z.string()}).strict();
+// interval: 'month' (default, unchanged) or 'year' (owner decision, 13 Dec. 2026). The browser never names a price.
+const CheckoutBody=z.object({plan:z.string(),interval:z.enum(['month','year']).optional()}).strict();
 const PortalBody=z.object({}).strict();
 // A subscription in one of these states already covers (or still bills) the account: manage it in the portal.
 const BLOCKING=new Set(['active','trialing','past_due','unpaid','paused']);
@@ -20,32 +22,35 @@ const fail=(status:number,code:string,error:string):BillingResult=>({status,body
 
 // ProspectOS Équipe: exactly two graduated tiers — up to `includedSeats` for the flat base amount, then
 // `extraSeatAmount` per account. Any other shape (volume tiers, another amount or bound) is not the offer.
-export function teamTiersMatch(price:Pick<StripePrice,'billing_scheme'|'tiers_mode'|'tiers'>):boolean{
- const t=price.tiers;
+export function teamTiersMatch(price:Pick<StripePrice,'billing_scheme'|'tiers_mode'|'tiers'>,interval:BillingInterval='month'):boolean{
+ const t=price.tiers;const e=teamTiers(interval);
  return price.billing_scheme==='tiered'&&price.tiers_mode==='graduated'&&Array.isArray(t)&&t.length===2
-  &&t[0].up_to===TEAM_PRICING.includedSeats&&t[0].flat_amount===TEAM_PRICING.baseAmount&&!t[0].unit_amount
-  &&t[1].up_to===null&&!t[1].flat_amount&&t[1].unit_amount===TEAM_PRICING.extraSeatAmount;
+  &&t[0].up_to===TEAM_PRICING.includedSeats&&t[0].flat_amount===e.baseAmount&&!t[0].unit_amount
+  &&t[1].up_to===null&&!t[1].flat_amount&&t[1].unit_amount===e.extraSeatAmount;
 }
-export function priceMatches(price:StripePrice,plan:CheckoutPlan,mode:BillingConfig['mode']):boolean{
- const recurring=price.active===true&&price.type==='recurring'&&price.recurring?.interval==='month'&&price.recurring.interval_count===1&&price.livemode===(mode==='live');
- if(plan==='TEAM')return recurring&&price.currency===TEAM_PRICING.currency&&teamTiersMatch(price);
- const expected=CHECKOUT_PRICES[plan];
- return recurring&&price.billing_scheme!=='tiered'&&price.currency===expected.currency&&price.unit_amount===expected.unitAmount;
+// A recurring EUR price billed every month or every year (never every 3 months, never a one-off), in the deployment's mode.
+export function recurringMatches(price:StripePrice,interval:BillingInterval,mode:BillingConfig['mode']):boolean{
+ return price.active===true&&price.type==='recurring'&&price.recurring?.interval===interval&&price.recurring.interval_count===1&&price.livemode===(mode==='live')&&price.currency==='eur';
+}
+export function priceMatches(price:StripePrice,plan:CheckoutPlan,mode:BillingConfig['mode'],interval:BillingInterval='month'):boolean{
+ if(!recurringMatches(price,interval,mode))return false;
+ if(plan==='TEAM')return teamTiersMatch(price,interval);
+ return price.billing_scheme!=='tiered'&&price.unit_amount===planUnitAmount(plan,interval);
 }
 
 export async function startCheckout(input:{userId:string;email:string|null;body:unknown;origin:string;now?:number},deps:BillingDeps):Promise<BillingResult>{
  const parsed=CheckoutBody.safeParse(input.body);
  if(!parsed.success)return fail(400,'INVALID_CHECKOUT_REQUEST','Offre invalide.');
- const plan=parsed.data.plan;
+ const plan=parsed.data.plan;const interval:BillingInterval=parsed.data.interval??'month';
  if(plan==='ENTERPRISE')return fail(400,'ENTERPRISE_QUOTE_ONLY','Les configurations spécifiques sont sur devis : écrivez-nous à contact@prospectos.fr.');
  if(plan!=='BETA'&&plan!=='PRO'&&plan!=='TEAM')return fail(400,'INVALID_CHECKOUT_REQUEST','Offre invalide.');
  const {config,stripe,store}=deps;
  if(!config||!config.checkoutEnabled)return fail(503,'BILLING_UNAVAILABLE','Le paiement en ligne n’est pas disponible pour le moment.');
  if(plan==='BETA'&&!config.betaCheckoutOpen)return fail(409,'BETA_OFFER_CLOSED','L’offre ProspectOS Solo n’est plus proposée aux nouveaux abonnés.');
- const priceId=config.prices[plan];
+ const priceId=interval==='year'?config.yearPrices[plan]:config.prices[plan];
  if(!priceId)return fail(503,'BILLING_UNAVAILABLE','Le paiement en ligne n’est pas disponible pour le moment.');
  const price=await stripe.retrievePrice(priceId,plan==='TEAM');
- if(!priceMatches(price,plan,config.mode)){deps.log?.(`billing: configured ${plan} price does not match the offer`);return fail(503,'BILLING_UNAVAILABLE','Le paiement en ligne n’est pas disponible pour le moment.')}
+ if(!priceMatches(price,plan,config.mode,interval)){deps.log?.(`billing: configured ${plan} ${interval} price does not match the offer`);return fail(503,'BILLING_UNAVAILABLE','Le paiement en ligne n’est pas disponible pour le moment.')}
  const account=await store.getAccount(input.userId);
  if(account?.subscription_status&&BLOCKING.has(account.subscription_status))return fail(409,'SUBSCRIPTION_EXISTS','Vous avez déjà un abonnement. Gérez-le depuis « Gérer mon abonnement ».');
  // One Stripe customer per user, even for two checkouts started at the same moment: the idempotency key makes
@@ -54,7 +59,7 @@ export async function startCheckout(input:{userId:string;email:string|null;body:
  const customerId=account?.stripe_customer_id??await store.linkCustomer(input.userId,(await stripe.createCustomer({email:input.email,userId:input.userId,...(partnerId?{partnerId}:{})},`prospectos-customer-${input.userId}`)).id);
  // An existing customer gets the partner id too (best effort: the commission is decided by the database, not by this field).
  if(partnerId&&account?.stripe_customer_id&&stripe.updateCustomerMetadata)await stripe.updateCustomerMetadata(customerId,{prospectos_partner_id:partnerId}).catch(()=>deps.log?.('billing: partner metadata not copied to the customer'));
- const metadata={prospectos_user_id:input.userId,prospectos_plan:plan,...(partnerId?{prospectos_partner_id:partnerId}:{})};
+ const metadata={prospectos_user_id:input.userId,prospectos_plan:plan,...(interval==='year'?{prospectos_interval:'year'}:{}),...(partnerId?{prospectos_partner_id:partnerId}:{})};
  // Same user + offer within 5 minutes (double click, retry) → Stripe returns the same session.
  const bucket=Math.floor((input.now??Date.now())/300000);
  const session=await stripe.createCheckoutSession({
@@ -68,7 +73,7 @@ export async function startCheckout(input:{userId:string;email:string|null;body:
   billing_address_collection:'required',tax_id_collection:{enabled:true},customer_update:{name:'auto',address:'auto'},
   allow_promotion_codes:false,
   ...(config.automaticTax?{automatic_tax:{enabled:true}}:{}),
- },`prospectos-checkout-${input.userId}-${plan}-${bucket}`);
+ },`prospectos-checkout-${input.userId}-${plan}${interval==='year'?'-year':''}-${bucket}`);
  if(!session.url||!/^https:\/\/checkout\.stripe\.com\//.test(session.url))throw Error('STRIPE_REQUEST_FAILED');
  return {status:200,body:{url:session.url}};
 }

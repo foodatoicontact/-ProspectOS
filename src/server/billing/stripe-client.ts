@@ -13,7 +13,7 @@ export type StripeInvoice={id:string;status:string|null;paid?:boolean};
 export type StripeSubscription={
  id:string;customer:string;status:string;cancel_at_period_end:boolean;livemode:boolean;
  current_period_start?:number;current_period_end?:number;
- items:{data:{price:{id:string}&Partial<StripePrice>;quantity?:number;current_period_start?:number;current_period_end?:number}[]};
+ items:{data:{id?:string;price:{id:string}&Partial<StripePrice>;quantity?:number;current_period_start?:number;current_period_end?:number}[]};
  latest_invoice:string|StripeInvoice|null;metadata?:Record<string,string>;
 };
 // Programme partenaires (052): an invoice and a charge as re-read from Stripe, never as sent in a webhook body.
@@ -37,6 +37,8 @@ export interface StripeApi{
  createCheckoutSession(params:Record<string,unknown>,idempotencyKey:string):Promise<{id:string;url:string|null}>;
  createPortalSession(params:Record<string,unknown>):Promise<{url:string}>;
  retrieveSubscription(id:string):Promise<StripeSubscription>;
+ // Veille en libre-service (090): monthly → annual (absent from test doubles that do not need it).
+ updateSubscription?(id:string,params:Record<string,unknown>,idempotencyKey:string):Promise<unknown>;
  // Programme partenaires only (absent from test doubles that do not need it).
  updateCustomerMetadata?(customerId:string,metadata:Record<string,string>):Promise<unknown>;
 }
@@ -78,6 +80,7 @@ export function createStripeClient(secretKey:string,fetchImpl:typeof fetch=fetch
   createCheckoutSession:(params,key)=>call('POST','/checkout/sessions',params,key),
   createPortalSession:params=>call('POST','/billing_portal/sessions',params),
   retrieveSubscription:async subId=>call('GET',`/subscriptions/${id(subId,'sub')}`,{expand:['latest_invoice']}),
+  updateSubscription:(subId,params,key)=>call('POST',`/subscriptions/${id(subId,'sub')}`,params,key),
   retrieveInvoice:async invId=>call('GET',`/invoices/${id(invId,'in')}`),
   retrieveCharge:async chId=>call('GET',`/charges/${/^py_/.test(chId)?id(chId,'py'):id(chId,'ch')}`),
   invoiceForPaymentIntent:async pi=>{

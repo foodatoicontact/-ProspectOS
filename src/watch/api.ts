@@ -1,0 +1,100 @@
+// Veille en libre-service — routes /api/v1/watch/… (migration 090, docs/WATCH_SELF_SERVICE.md). Every read runs as the
+// signed-in user: the database decides what they see (RLS: members of the organization; a delivery only once SENT).
+//   GET  watch                              the caller's organization: its watch, its sent deliveries, the prefill from « Votre cible »
+//   GET  watch/deliveries/<id>?format=csv|pdf   one sent delivery (JSON by default)
+//   POST watch/checkout                     {organization_id,scope,regions,trade_key,interval} → Stripe Checkout URL
+//   POST watch/annual                       {organization_id} → the watch moves to annual billing (Stripe proration)
+//   GET  watch/admin/deliveries             administrator: the lists of the last 8 weeks (to validate first)
+//   POST watch/admin/deliveries/<id>/validate   administrator: « Valider l'envoi » (then the customer is told by e-mail)
+import type {SupabaseClient} from '@supabase/supabase-js';
+import {z} from 'zod';
+import {regionOfDepartment,WATCH_FRANCE_SUGGESTED_FROM} from '../domain/billing-catalog.ts';
+import {tradeByKey} from '../onboarding/target-table.ts';
+import {deliveryCsv,deliveryPdf,scopeLabel,type DeliveryItem} from './model.ts';
+import type {BillingResult} from '../server/billing/checkout.ts';
+type Json=(value:unknown,status?:number)=>Response;
+export type WatchApiDeps={
+ user:{id:string;email:string|null};
+ checkout:(body:unknown)=>Promise<BillingResult>;
+ annual:(body:unknown)=>Promise<BillingResult>;
+ availability:()=>{month:boolean;year:boolean};
+ notifyCustomer:(validated:{owner_user_id:string;week_start:string;count:number;subscription_id:string})=>Promise<void>;
+};
+const uuid=z.string().uuid();
+const frWeek=(iso:string)=>new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+
+async function callerOrganization(db:SupabaseClient):Promise<string|null>{
+ const {data,error}=await db.from('memberships').select('organization_id,role');
+ if(error)throw Error('DATABASE_REQUEST_FAILED');
+ const rows=(data??[]) as {organization_id:string;role:string}[];
+ return (rows.find(m=>m.role==='member')??rows[0])?.organization_id??null;
+}
+// « Votre cible » (072): the trade and the regions of its zone, to prefill the choice — the customer can change both.
+async function prefill(db:SupabaseClient,organizationId:string){
+ const {data}=await db.from('watch_profiles').select('trade_key,zone,updated_at').eq('organization_id',organizationId).order('updated_at',{ascending:false}).limit(1);
+ const w=(data??[])[0] as {trade_key:string|null;zone:{departments?:string[]}|null}|undefined;
+ if(!w)return null;
+ const regions=[...new Set((w.zone?.departments??[]).map(regionOfDepartment).filter((r):r is string=>!!r))].sort();
+ return {trade_key:w.trade_key&&tradeByKey(w.trade_key)?w.trade_key:null,regions};
+}
+
+export async function handleWatch(request:Request,path:string[],db:SupabaseClient,json:Json,deps:WatchApiDeps):Promise<Response|null>{
+ if(path[0]!=='watch')return null;
+ const [,a,b,c]=path;const method=request.method;
+ const body=method==='POST'?await request.json().catch(()=>null):null;
+ const answer=(r:BillingResult)=>json(r.body,r.status);
+
+ if(method==='GET'&&!a){
+  const org=await callerOrganization(db);
+  if(!org)return json({error:'Aucune organisation.'},404);
+  const {data:subs,error}=await db.from('watch_subscriptions').select('id,scope,regions,trade_key,billing_interval,status,current_period_end,cancel_at_period_end,first_delivery_on,activated_at')
+   .eq('organization_id',org).in('status',['ACTIVE','PAST_DUE','CANCELED']).order('created_at',{ascending:false}).limit(1);
+  if(error)throw Error('DATABASE_REQUEST_FAILED');
+  const watch=(subs??[])[0]??null;
+  let deliveries:unknown[]=[];
+  if(watch){
+   const d=await db.from('watch_deliveries').select('id,week_start,item_count,sent_at').eq('subscription_id',watch.id).eq('status','SENT').order('week_start',{ascending:false}).limit(12);
+   if(d.error)throw Error('DATABASE_REQUEST_FAILED');deliveries=d.data??[];
+  }
+  return json({organization_id:org,watch:watch?{...watch,scope_label:scopeLabel(watch)}:null,deliveries,prefill:await prefill(db,org),
+   offers:deps.availability(),france_suggested_from:WATCH_FRANCE_SUGGESTED_FROM});
+ }
+ if(method==='GET'&&a==='deliveries'&&b&&!c){
+  if(!uuid.safeParse(b).success)return json({error:'Livraison introuvable.'},404);
+  // RLS: a member of the watch's organization, and only a SENT delivery.
+  const {data,error}=await db.from('watch_deliveries').select('id,week_start,items,item_count,subscription_id').eq('id',b).eq('status','SENT').maybeSingle();
+  if(error)throw Error('DATABASE_REQUEST_FAILED');
+  if(!data)return json({error:'Livraison introuvable.'},404);
+  const items=data.items as DeliveryItem[];
+  const format=new URL(request.url).searchParams.get('format');
+  const file=`veille-${data.week_start}`;
+  if(format==='csv')return new Response(deliveryCsv(items),{headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="${file}.csv"`,'Cache-Control':'no-store'}});
+  if(format==='pdf'){
+   const pdf=deliveryPdf({title:`Votre veille — semaine du ${frWeek(data.week_start)}`,subtitle:'Les entreprises à appeler cette semaine, avec la raison et la source officielle.',items});
+   return new Response(pdf as unknown as BodyInit,{headers:{'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="${file}.pdf"`,'Cache-Control':'no-store'}});
+  }
+  return json({id:data.id,week_start:data.week_start,items});
+ }
+ if(method==='POST'&&a==='checkout'&&!b)return answer(await deps.checkout(body));
+ if(method==='POST'&&a==='annual'&&!b)return answer(await deps.annual(body));
+ if(a==='admin'&&b==='deliveries'){
+  if(method==='GET'&&!c){
+   const {data,error}=await db.rpc('admin_watch_deliveries');
+   if(error){if(/Admin access required/.test(error.message))return json({error:'Accès administrateur requis.',code:'ADMIN_ACCESS_REQUIRED'},403);throw Error('DATABASE_REQUEST_FAILED')}
+   return json({deliveries:data});
+  }
+  if(method==='POST'&&c&&path[4]==='validate'&&!path[5]){
+   if(!uuid.safeParse(c).success)return json({error:'Livraison introuvable.'},404);
+   const {data,error}=await db.rpc('admin_validate_watch_delivery',{p_delivery_id:c});
+   if(error){
+    if(/Admin access required/.test(error.message))return json({error:'Accès administrateur requis.',code:'ADMIN_ACCESS_REQUIRED'},403);
+    if(/delivery_not_to_validate/.test(error.message))return json({error:'Cette liste a déjà été envoyée.'},409);
+    throw Error('DATABASE_REQUEST_FAILED');
+   }
+   // The delivery is SENT (the customer sees it in the app); the e-mail is best effort.
+   await deps.notifyCustomer(data).catch(()=>console.warn('watch: customer e-mail not sent'));
+   return json({validated:true,id:data.id});
+  }
+ }
+ return json({error:'Introuvable.'},404);
+}

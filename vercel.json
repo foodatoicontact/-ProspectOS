@@ -76,6 +76,18 @@
     {
       "path": "/api/cron/creations/2",
       "schedule": "43 5 * * *"
+    },
+    {
+      "path": "/api/cron/watch/prepare",
+      "schedule": "29 6 * * 1"
+    },
+    {
+      "path": "/api/cron/watch/remind",
+      "schedule": "3 10 * * 1"
+    },
+    {
+      "path": "/api/cron/watch/noon",
+      "schedule": "3 11 * * 1"
     }
   ]
 }

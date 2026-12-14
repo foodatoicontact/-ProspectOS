@@ -1,0 +1,262 @@
+// Veille en libre-service (migration 090; owner decisions, 12-14 Dec. 2026) — server logic with a fake Stripe API:
+// the catalogue, what the browser may send, which lines the server charges, what the webhook does with a watch
+// subscription (never a Solo/Pro plan), the partner commission on a watch invoice, monthly → annual, the Monday list.
+// The database side (membership, activation, RLS, exclusions 068) is proven in tests/watch-self-service-db.mjs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {billingConfig,checkoutAvailability} from '../src/server/billing/config.ts';
+import {startWatchCheckout,watchSubscriptionShape,switchWatchToAnnual,isWatchSubscription,type WatchStore,type WatchRecord} from '../src/server/billing/watch.ts';
+import {handleStripeWebhook} from '../src/server/billing/webhook.ts';
+import {signPayload} from '../src/server/billing/signature.ts';
+import type {StripeApi,StripePrice,StripeSubscription} from '../src/server/billing/stripe-client.ts';
+import type {BillingStore} from '../src/server/billing/store.ts';
+import {WATCH_PRICES,watchLines,watchAmount,watchWeeklyLimit,WATCH_FRANCE_SUGGESTED_FROM,WATCH_REGIONS,ANNUAL_BADGE,planUnitAmount,teamTiers} from '../src/domain/billing-catalog.ts';
+import {watchQuery,toItem,deliveryCsv,deliveryPdf,mondayOf} from '../src/watch/model.ts';
+import {runWatchPrepare,runWatchRemind,watchDeliveryDirect} from '../src/watch/run.ts';
+
+const read=(p:string)=>readFile(new URL(p,import.meta.url),'utf8');
+const KEY=['sk','test','unitfake000'].join('_');
+const WHSEC=['whsec','unitfake000'].join('_');
+const WATCH_ENV={STRIPE_PRICE_WATCH_REGION:'price_wrm',STRIPE_PRICE_WATCH_REGION_YEAR:'price_wry',STRIPE_PRICE_WATCH_EXTRA:'price_wem',
+ STRIPE_PRICE_WATCH_EXTRA_YEAR:'price_wey',STRIPE_PRICE_WATCH_FRANCE:'price_wfm',STRIPE_PRICE_WATCH_FRANCE_YEAR:'price_wfy'};
+const ENV={STRIPE_SECRET_KEY:KEY,STRIPE_WEBHOOK_SECRET:WHSEC,STRIPE_PRICE_BETA:'price_beta49',STRIPE_PRICE_PRO:'price_pro99',BILLING_ENABLED:'true',
+ VERCEL_ENV:'preview',WATCH_CHECKOUT_ENABLED:'true',...WATCH_ENV};
+const config=billingConfig(ENV)!;
+const USER='00000000-0000-4000-8000-000000000001';
+const ORG='00000000-0000-4000-8000-0000000000aa';
+const WATCH_ID='00000000-0000-4000-8000-0000000000bb';
+const price=(id:string,unit:number,interval:'month'|'year'='month',over:Partial<StripePrice>={}):StripePrice=>({id,active:true,currency:'eur',unit_amount:unit,livemode:false,recurring:{interval,interval_count:1},type:'recurring',...over});
+const PRICES:Record<string,StripePrice>={
+ price_wrm:price('price_wrm',17900),price_wem:price('price_wem',6000),price_wfm:price('price_wfm',39900),
+ price_wry:price('price_wry',179000,'year'),price_wey:price('price_wey',60000,'year'),price_wfy:price('price_wfy',399000,'year'),
+};
+function fakeStripe(prices=PRICES,subs:Record<string,StripeSubscription>={},invoices:Record<string,any>={}){
+ const calls:any[]=[];
+ const api:any={
+  retrievePrice:async(id:string)=>{calls.push(['price',id]);const p=prices[id];if(!p)throw Error('STRIPE_REQUEST_FAILED');return p},
+  createCustomer:async(params:any,key:string)=>{calls.push(['customer',params,key]);return {id:'cus_new'}},
+  createCheckoutSession:async(params:any,key:string)=>{calls.push(['session',params,key]);return {id:'cs_test_1',url:'https://checkout.stripe.com/c/pay/cs_test_1'}},
+  createPortalSession:async()=>({url:'https://billing.stripe.com/p/session/test_1'}),
+  retrieveSubscription:async(id:string)=>{calls.push(['subscription',id]);const s=subs[id];if(!s)throw Error('STRIPE_REQUEST_FAILED');return s},
+  updateSubscription:async(id:string,params:any,key:string)=>{calls.push(['update',id,params,key]);return {id}},
+  retrieveInvoice:async(id:string)=>{calls.push(['invoice',id]);return invoices[id]},
+  retrieveCharge:async()=>{throw Error('unused')},invoiceForPaymentIntent:async()=>null,updateCustomerMetadata:async()=>({}),
+ };
+ return {api:api as StripeApi&Record<string,any>,calls};
+}
+function fakeBillingStore(customer:string|null='cus_x'){
+ const applied:any[]=[];
+ const store:BillingStore={
+  getAccount:async u=>customer?{user_id:u,stripe_customer_id:customer,stripe_subscription_id:null,stripe_price_id:null,plan:null,subscription_status:null,current_period_start:null,current_period_end:null,cancel_at_period_end:false}:null,
+  linkCustomer:async(_u,c)=>c,
+  applyState:async s=>{applied.push(s);return {outcome:'granted',user_id:USER}},
+ };
+ return {store,applied};
+}
+function fakeWatchStore(o:{exists?:boolean;forbidden?:boolean;live?:WatchRecord|null}={}){
+ const intents:any[]=[];
+ const watch:WatchStore={
+  createIntent:async i=>{intents.push(i);if(o.forbidden)throw Error('Organization access required');if(o.exists)throw Error('watch_exists');return {id:WATCH_ID}},
+  liveWatch:async()=>o.live??null,
+ };
+ return {watch,intents};
+}
+const body=(over:Record<string,unknown>={})=>({organization_id:ORG,scope:'REGIONS',regions:['11'],trade_key:'securite-incendie',interval:'month',...over});
+async function checkout(b:unknown,o:{env?:Record<string,string>;stripe?:ReturnType<typeof fakeStripe>;watch?:ReturnType<typeof fakeWatchStore>}={}){
+ const stripe=o.stripe??fakeStripe();const watch=o.watch??fakeWatchStore();const billing=fakeBillingStore();
+ const r=await startWatchCheckout({userId:USER,email:'client@example.test',body:b,origin:'https://preview.example.test'},
+  {config:o.env?billingConfig(o.env):config,stripe:stripe.api,store:billing.store,watch:watch.watch});
+ return {r,stripe,watch,billing};
+}
+
+// ---------------------------------------------------------------- catalogue
+test('catalogue — the validated prices, monthly and annual (2 mois offerts)',()=>{
+ assert.deepEqual(WATCH_PRICES,{WATCH_REGION:{month:17900,year:179000},WATCH_EXTRA:{month:6000,year:60000},WATCH_FRANCE:{month:39900,year:399000}});
+ assert.equal(planUnitAmount('BETA','year'),49000);assert.equal(planUnitAmount('PRO','year'),99000);
+ assert.deepEqual(teamTiers('year'),{baseAmount:179000,extraSeatAmount:60000});
+ assert.equal(ANNUAL_BADGE,'2 mois offerts');
+ for(const k of Object.keys(WATCH_PRICES) as (keyof typeof WATCH_PRICES)[])assert.equal(WATCH_PRICES[k].year,WATCH_PRICES[k].month*10,`${k}: 12 mois pour le prix de 10`);
+ assert.equal(WATCH_REGIONS.length,18);
+});
+test('catalogue — lines built from the regions: 1 region, 3 regions (1 + 2 extra), whole of France',()=>{
+ assert.deepEqual(watchLines({scope:'REGIONS',regions:['11']}),[{key:'WATCH_REGION',quantity:1}]);
+ assert.deepEqual(watchLines({scope:'REGIONS',regions:['11','28','52']}),[{key:'WATCH_REGION',quantity:1},{key:'WATCH_EXTRA',quantity:2}]);
+ assert.deepEqual(watchLines({scope:'FRANCE'}),[{key:'WATCH_FRANCE',quantity:1}]);
+ assert.equal(watchAmount({scope:'REGIONS',regions:['11','28','52']},'month'),29900);
+ assert.equal(watchAmount({scope:'REGIONS',regions:['11','28','52']},'year'),299000);
+});
+test('catalogue — the whole of France is suggested from 5 regions, monthly and annual',()=>{
+ assert.equal(WATCH_FRANCE_SUGGESTED_FROM,5);
+ const regions=(n:number)=>WATCH_REGIONS.slice(0,n).map(r=>r.code);
+ for(const i of ['month','year'] as const){
+  assert.ok(watchAmount({scope:'REGIONS',regions:regions(4)},i)<watchAmount({scope:'FRANCE'},i),`${i}: 4 regions stay cheaper`);
+  assert.ok(watchAmount({scope:'REGIONS',regions:regions(5)},i)>watchAmount({scope:'FRANCE'},i),`${i}: from 5 regions France is cheaper`);
+ }
+});
+test('catalogue — weekly volume: 50 per region, 150 for the whole of France',()=>{
+ assert.equal(watchWeeklyLimit({scope:'REGIONS',regions:['11']}),50);
+ assert.equal(watchWeeklyLimit({scope:'REGIONS',regions:['11','28']}),100);
+ assert.equal(watchWeeklyLimit({scope:'FRANCE'}),150);
+});
+
+// ---------------------------------------------------------------- checkout
+test('checkout — closed without WATCH_CHECKOUT_ENABLED (Production until the owner confirms Vercel Pro)',async()=>{
+ const {WATCH_CHECKOUT_ENABLED:_,...off}=ENV;
+ const {r,stripe,watch}=await checkout(body(),{env:off});
+ assert.equal(r.status,503);assert.equal(r.body.code,'WATCH_CHECKOUT_UNAVAILABLE');
+ assert.equal(stripe.calls.length,0);assert.equal(watch.intents.length,0);
+ assert.deepEqual(checkoutAvailability(billingConfig(off)).watch,{month:false,year:false});
+ assert.deepEqual(checkoutAvailability(config).watch,{month:true,year:true});
+});
+test('checkout — the browser never names a price, an amount or a quantity (strict body)',async()=>{
+ for(const extra of [{price:'price_wfm'},{amount:100},{quantity:1},{lines:[]},{regions_count:1}]){
+  const {r,stripe}=await checkout(body(extra));
+  assert.equal(r.status,400,JSON.stringify(extra));assert.equal(stripe.calls.length,0);
+ }
+ for(const bad of [body({regions:[]}),body({regions:['99']}),body({regions:['11','11']}),body({trade_key:'gestion-patrimoine'}),body({trade_key:'inconnu'}),body({interval:'week'})]){
+  const {r}=await checkout(bad);assert.equal(r.status,400,JSON.stringify(bad));
+ }
+});
+test('checkout — server-built lines: 1 region, 3 regions (REGION ×1 + EXTRA ×2), whole of France, monthly and annual',async()=>{
+ const one=await checkout(body());
+ assert.equal(one.r.status,200);
+ const s1=one.stripe.calls.find(c=>c[0]==='session');
+ assert.deepEqual(s1[1].line_items,[{price:'price_wrm',quantity:1}]);
+ assert.equal(s1[1].mode,'subscription');
+ assert.equal(JSON.stringify(s1[1]).includes('adjustable_quantity'),false,'the number of regions is never adjustable on Stripe');
+ assert.equal(s1[1].metadata.prospectos_kind,'watch');assert.equal(s1[1].subscription_data.metadata.prospectos_watch_id,WATCH_ID);
+ assert.equal(s1[2],`prospectos-watch-${WATCH_ID}`);
+ assert.equal(s1[1].success_url,'https://preview.example.test/veille?souscription=ok');
+ const three=await checkout(body({regions:['52','11','28'],interval:'year'}));
+ assert.deepEqual(three.stripe.calls.find(c=>c[0]==='session')[1].line_items,[{price:'price_wry',quantity:1},{price:'price_wey',quantity:2}]);
+ assert.deepEqual(three.watch.intents[0].regions,['11','28','52'],'regions stored sorted');
+ const fr=await checkout(body({scope:'FRANCE',regions:[]}));
+ assert.deepEqual(fr.stripe.calls.find(c=>c[0]==='session')[1].line_items,[{price:'price_wfm',quantity:1}]);
+});
+test('checkout — every price is re-read: a wrong amount, currency or interval sells nothing',async()=>{
+ for(const bad of [price('price_wrm',17800),price('price_wrm',17900,'month',{currency:'usd'}),price('price_wrm',17900,'year'),price('price_wrm',17900,'month',{livemode:true}),price('price_wrm',17900,'month',{active:false})]){
+  const {r,stripe,watch}=await checkout(body(),{stripe:fakeStripe({...PRICES,price_wrm:bad})});
+  assert.equal(r.status,503);assert.equal(stripe.calls.some(c=>c[0]==='session'),false);assert.equal(watch.intents.length,0,'nothing stored before the prices are checked');
+ }
+});
+test('checkout — an organization that already has a watch gets 409; a non-member gets 403',async()=>{
+ const ex=await checkout(body(),{watch:fakeWatchStore({exists:true})});
+ assert.equal(ex.r.status,409);assert.equal(ex.r.body.code,'WATCH_EXISTS');assert.equal(ex.stripe.calls.some(c=>c[0]==='session'),false);
+ const nm=await checkout(body(),{watch:fakeWatchStore({forbidden:true})});
+ assert.equal(nm.r.status,403);
+});
+
+// ---------------------------------------------------------------- webhook
+const sub=(over:Partial<StripeSubscription>&{lines?:[string,number][]}={}):StripeSubscription=>{
+ const {lines=[['price_wrm',1]],...rest}=over;
+ return {id:'sub_w1',customer:'cus_x',status:'active',livemode:false,cancel_at_period_end:false,
+  metadata:{prospectos_kind:'watch',prospectos_watch_id:WATCH_ID},
+  items:{data:lines.map(([p,q],i)=>({id:`si_${i}`,quantity:q,current_period_end:1799999999,price:PRICES[p]??price(p,1)}))},...rest} as unknown as StripeSubscription;
+};
+function signed(event:Record<string,unknown>){
+ const raw=JSON.stringify({livemode:false,...event});const t=Math.floor(Date.now()/1000);
+ return {raw,sig:`t=${t},v1=${signPayload(raw,WHSEC,t)}`};
+}
+function watchAdmin(){
+ const applied:any[]=[];
+ return {applied,deps:{store:{apply:async(i:any)=>{applied.push(i);return {outcome:'applied',status:'ACTIVE'}}}}};
+}
+test('webhook — a watch subscription activates the watch, never a Solo/Pro/Équipe plan',async()=>{
+ const stripe=fakeStripe(PRICES,{sub_w1:sub({lines:[['price_wrm',1],['price_wem',2]]})});
+ const billing=fakeBillingStore();const w=watchAdmin();
+ const {raw,sig}=signed({id:'evt_w1',type:'customer.subscription.created',data:{object:{id:'sub_w1'}}});
+ const r=await handleStripeWebhook(raw,sig,{config,stripe:stripe.api,store:billing.store,watch:w.deps});
+ assert.equal(r.status,200);assert.equal(r.body.watch,'applied');
+ assert.equal(billing.applied.length,0,'apply_stripe_subscription_state is never called for a watch');
+ assert.equal(w.applied.length,1);
+ assert.deepEqual({france:w.applied[0].france,regionCount:w.applied[0].regionCount,interval:w.applied[0].interval,watchId:w.applied[0].watchId},
+  {france:false,regionCount:3,interval:'month',watchId:WATCH_ID});
+ assert.equal(isWatchSubscription({metadata:{prospectos_kind:'watch'}}),true);
+ assert.equal(isWatchSubscription({metadata:{}}),false);
+});
+test('webhook — lines that are not exactly the catalogue are refused (invalid_lines), nothing applied',()=>{
+ const ok=(lines:[string,number][])=>watchSubscriptionShape(sub({lines}),config);
+ assert.deepEqual(ok([['price_wfy',1]]),{interval:'year',france:true,regionCount:0});
+ assert.deepEqual(ok([['price_wry',1],['price_wey',17]]),{interval:'year',france:false,regionCount:18});
+ for(const bad of [[['price_wrm',2]],[['price_wfm',2]],[['price_wrm',1],['price_wey',1]],[['price_wrm',1],['price_wfm',1]],
+  [['price_wem',1]],[['price_wrm',1],['price_wem',18]],[['price_beta49',1]],[]] as [string,number][][])
+  assert.equal(ok(bad),null,JSON.stringify(bad));
+ const tampered=sub();(tampered.items.data[0] as any).price={...PRICES.price_wrm,unit_amount:100};
+ assert.equal(watchSubscriptionShape(tampered,config),null,'an amount that is not the catalogue’s is refused');
+});
+test('webhook — partner commission: a watch invoice paid by an attributed client goes through the 088 calculation',async()=>{
+ const invoice={id:'in_w1',status:'paid',customer:'cus_x',currency:'eur',livemode:false,amount_paid:29900,total:29900,total_excluding_tax:29900,status_transitions:{paid_at:1765700000}};
+ const stripe=fakeStripe(PRICES,{sub_w1:sub({lines:[['price_wrm',1],['price_wem',2]]})},{in_w1:invoice});
+ const recorded:any[]=[];
+ const partners={stripe:stripe.api as any,store:{recordInvoice:async(a:any)=>{recorded.push(a);return {outcome:'recorded'}},recordRefund:async()=>({outcome:'unused'})}};
+ const {raw,sig}=signed({id:'evt_inv1',type:'invoice.paid',data:{object:{id:'in_w1',subscription:'sub_w1'}}});
+ const r=await handleStripeWebhook(raw,sig,{config,stripe:stripe.api,store:fakeBillingStore().store,watch:watchAdmin().deps,partners});
+ assert.equal(r.status,200);assert.equal(r.body.partner,'recorded');assert.equal(r.body.watch,'applied');
+ assert.deepEqual(recorded,[{eventId:'evt_inv1',invoiceId:'in_w1',customerId:'cus_x',paidAt:new Date(1765700000*1000).toISOString(),paidCents:29900,paidHtCents:29900,currency:'eur'}],
+  'the same customer as the user: the database finds the partner, the 12-month window and the 30 % (052/088)');
+});
+
+// ---------------------------------------------------------------- monthly → annual
+test('annual — monthly → annual moves every line to its annual price, same quantity, prorated and billed now',async()=>{
+ const live:WatchRecord={id:WATCH_ID,organization_id:ORG,scope:'REGIONS',regions:['11','28'],trade_key:'nettoyage',billing_interval:'month',status:'ACTIVE',stripe_subscription_id:'sub_w1'};
+ const stripe=fakeStripe(PRICES,{sub_w1:sub({lines:[['price_wrm',1],['price_wem',1]]})});
+ const r=await switchWatchToAnnual({userId:USER,body:{organization_id:ORG}},{config,stripe:stripe.api,store:fakeBillingStore().store,watch:fakeWatchStore({live}).watch});
+ assert.equal(r.status,200);
+ const u=stripe.calls.find(c=>c[0]==='update');
+ assert.deepEqual(u[2].items,[{id:'si_0',price:'price_wry',quantity:1},{id:'si_1',price:'price_wey',quantity:1}]);
+ assert.equal(u[2].proration_behavior,'always_invoice');assert.equal(u[3],'prospectos-watch-annual-sub_w1');
+ const already=await switchWatchToAnnual({userId:USER,body:{organization_id:ORG}},{config,stripe:fakeStripe().api,store:fakeBillingStore().store,watch:fakeWatchStore({live:{...live,billing_interval:'year'}}).watch});
+ assert.equal(already.status,409,'annual → monthly is never offered here');
+ const none=await switchWatchToAnnual({userId:USER,body:{organization_id:ORG}},{config,stripe:fakeStripe().api,store:fakeBillingStore().store,watch:fakeWatchStore().watch});
+ assert.equal(none.status,404);
+});
+
+// ---------------------------------------------------------------- the Monday list
+test('model — query: the regions’ departments, the trade’s events, its activity codes and the weekly limit',()=>{
+ const q=watchQuery({scope:'REGIONS',regions:['11'],trade_key:'securite-incendie'})!;
+ assert.ok(q.departments.includes('77')&&q.departments.includes('75')&&!q.departments.includes('13'));
+ assert.ok(q.kinds.includes('TRANSFERT_SIEGE')&&q.kinds.includes('CREATION')&&!q.kinds.includes('FUSION'));
+ assert.equal(q.limit,50);
+ assert.equal(watchQuery({scope:'FRANCE',regions:[],trade_key:'nettoyage'})!.limit,150);
+ assert.equal(watchQuery({scope:'REGIONS',regions:['11'],trade_key:'inconnu'}),null);
+});
+test('model — a move to a domiciliation or a group address replaces the reason; a domiciliation creation gets a note',()=>{
+ const c={siren:'123456789',event_id:1,kind:'TRANSFERT_SIEGE',event_on:'2026-12-01',source_url:'https://www.bodacc.fr/x',name:'X',naf:'56.10A',department:'77',commune:'Meaux',activity:null,address_flag:null};
+ const plain=toItem(c,'securite-incendie');
+ assert.match(plain.why,/souvent/);assert.doesNotMatch(plain.why,/a déménagé/);assert.equal(plain.note,null);
+ const dom=toItem({...c,address_flag:'DOMICILIATION'},'securite-incendie');
+ assert.notEqual(dom.why,plain.why);assert.equal(dom.note,null);
+ const grp=toItem({...c,address_flag:'GROUP'},'securite-incendie');assert.notEqual(grp.why,plain.why);
+ const cre=toItem({...c,kind:'CREATION',address_flag:'DOMICILIATION'},'securite-incendie');
+ assert.ok(cre.why.length>0);assert.ok(cre.note);
+});
+test('model — CSV neutralises formulas; the PDF is a PDF; the week starts on Monday (Paris)',()=>{
+ const item={siren:'123456789',event_id:1,kind:'CREATION',event_on:'2026-12-01',source_url:'https://www.bodacc.fr/x',name:'=HYPERLINK("x")',naf:'56.10A',department:'77',commune:'Meaux',why:'+1',note:null};
+ const csv=deliveryCsv([item]);
+ assert.ok(csv.startsWith('﻿'));assert.ok(csv.includes(`"'=HYPERLINK(""x"")"`));assert.ok(csv.includes(";'+1;"));
+ const pdf=deliveryPdf({title:'Veille',subtitle:'Île-de-France',items:[item]});
+ assert.equal(new TextDecoder().decode(pdf.slice(0,5)),'%PDF-');
+ assert.equal(mondayOf(new Date('2026-12-14T05:00:00Z')),'2026-12-14');
+ assert.equal(mondayOf(new Date('2026-12-20T23:30:00Z')),'2026-12-21','Sunday 23:30 UTC is already Monday 00:30 in Paris');
+});
+test('run — the Monday list stays « à valider »: only the administrator is alerted, no customer e-mail',async()=>{
+ assert.equal(watchDeliveryDirect({}),false);assert.equal(watchDeliveryDirect({VEILLE_DELIVERY_DIRECT:'false'}),false);
+ const calls:any[]=[];const admin:any[]=[];let customers=0;
+ const rpc=async(name:string,args:Record<string,unknown>)=>{calls.push([name,args]);
+  if(name==='watches_to_deliver')return [{id:WATCH_ID,owner_user_id:USER,scope:'REGIONS',regions:['11'],trade_key:'nettoyage'}];
+  if(name==='watch_candidates')return [{siren:'123456789',event_id:1,kind:'CREATION',event_on:'2026-12-10',source_url:'https://www.bodacc.fr/x',name:'X',naf:'81.21Z',department:'77',commune:null,activity:null,address_flag:null}];
+  if(name==='prepare_watch_delivery')return {outcome:'prepared',id:'d1',count:1};
+  return null};
+ const r=await runWatchPrepare({rpc,week:'2026-12-14',direct:false,notifyAdmin:async m=>{admin.push(m);return true},siteUrl:'https://prospectos.fr',notifyCustomers:async()=>{customers++}});
+ assert.equal(r.prepared,1);assert.equal(r.alerted,true);assert.equal(customers,0);assert.equal(admin.length,1);
+ assert.equal(calls.find(c=>c[0]==='prepare_watch_delivery')[1].p_direct,false);
+ assert.equal(calls.find(c=>c[0]==='watch_candidates')[1].p_limit,50);
+ const remind=await runWatchRemind({rpc:async()=>[{id:'d1',count:1}],week:'2026-12-14',notifyAdmin:async()=>true,siteUrl:'https://prospectos.fr'});
+ assert.deepEqual(remind,{week:'2026-12-14',to_validate:1,reminded:true});
+});
+test('cron — reminders never before 12:00 Paris; prepare follows VEILLE_DELIVERY_DIRECT only',async()=>{
+ const src=await read('../app/api/cron/watch/[step]/route.ts');
+ assert.match(src,/cronAuthorized/);assert.match(src,/watchDeliveryDirect\(/);
+ assert.doesNotMatch(src,/notifyWatchCustomer|sendMail/,'the cron never e-mails a customer itself');
+});

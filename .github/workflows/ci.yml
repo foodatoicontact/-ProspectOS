@@ -61,6 +61,7 @@ jobs:
       - run: npm run test:partner-program-db
       - run: npm run test:partner-space-db
       - run: npm run test:monthly-quotas-db
+      - run: npm run test:watch-self-service-db
       - run: npm run test:partner-retention-db
       - run: npm run test:bodacc-sale-rules-db
       - run: npm run test:public-event-reclassification-db

@@ -10,6 +10,7 @@ import {handleCockpit} from '../src/cockpit/api.ts';
 import {handleLeads} from '../src/leads/api.ts';
 import {handlePartners} from '../src/partners/api.ts';
 import {handleDedicated} from '../src/dedicated/api.ts';
+import {handleWatch} from '../src/watch/api.ts';
 import {siretValid} from '../src/partners/model.ts';
 import {authenticatedDb} from '../src/server/db.ts';
 
@@ -48,6 +49,10 @@ const ROUTES:Record<string,{handle:(r:Request,p:string[])=>Promise<Response|null
   ['POST',`partners/admin/statements/${ID}/invoice`,{received_on:'2026-12-01'}],
   ['POST',`partners/admin/organizations/${ID}/presented`,{partner_id:ID,presented_on:'2026-12-01',note:'Présenté par courriel'}],
   ['POST',`partners/admin/dedicated/${ID}/cashed`,{cashed_on:'2026-12-01'}],['POST',`partners/admin/dedicated/${ID}/refund`,{refunded_total_ht_cents:1000,refunded_on:'2026-12-01'}]]},
+ // Owner decision (14 Dec. 2026, migration 090): the self-service watch's lists and « Valider l'envoi » are the administrator's only.
+ watch:{handle:(r,p)=>handleWatch(r,p,db,json,{user:{id:ID,email:null},checkout:async()=>{throw Error('never')},annual:async()=>{throw Error('never')},
+  availability:()=>({month:false,year:false}),notifyCustomer:async()=>{throw Error('never told before the database said yes')}}),cases:[
+  ['GET','watch/admin/deliveries'],['POST',`watch/admin/deliveries/${ID}/validate`,{}]]},
  dedicated:{handle:(r,p)=>handleDedicated(r,p,db,json,{enabled:true,now:()=>new Date('2026-12-12T12:00:00Z')}),cases:[
   ['GET','dedicated/admin'],['GET','dedicated/admin/organizations?q=boulangerie'],
   ['POST','dedicated/admin/proposals',{organization_id:ID,label:'Veille',minimum_eur:100,commission_eur:50,trial_starts_on:'2026-12-01',first_statement_month:'2027-01-01',file_name:'proposition.pdf',pdf_base64:PDF}],
@@ -68,7 +73,7 @@ test('ordinary account — every administrator API route answers 403 ADMIN_ACCES
 });
 
 test('inventory — every administrator function the API modules call is reached by a case above',()=>{
- const files=['src/cockpit/api.ts','src/leads/api.ts','src/partners/api.ts','src/dedicated/api.ts'];
+ const files=['src/cockpit/api.ts','src/leads/api.ts','src/partners/api.ts','src/dedicated/api.ts','src/watch/api.ts'];
  const named=new Set(files.flatMap(f=>[...readFileSync(new URL(`../${f}`,import.meta.url),'utf8').matchAll(/(?:rpc|call)\('([a-z_]+)'/g)].map(m=>m[1])));
  const adminCalled=[...named].filter(n=>ADMIN_FUNCTIONS.includes(n)).sort();
  assert.ok(adminCalled.length>=25,String(adminCalled.length));
@@ -92,7 +97,7 @@ test('visitor not signed in — refused before any route: no session, no databas
  const route=readFileSync(new URL('../app/api/v1/[...path]/route.ts',import.meta.url),'utf8');
  const handler=route.slice(route.indexOf('async function handler('));
  const first=handler.indexOf('await authenticatedDb(request)');
- for(const h of ['handleDedicated(','handleLeads(','handlePartners(','handleCockpit(',"rpc('beta_analytics')"])
+ for(const h of ['handleDedicated(','handleLeads(','handlePartners(','handleCockpit(','handleWatch(',"rpc('beta_analytics')"])
   assert.ok(first>0&&first<handler.indexOf(h),`${h} is reached only after the session check`);
  assert.match(route,/code==='UNAUTHORIZED'\?401/);
 });

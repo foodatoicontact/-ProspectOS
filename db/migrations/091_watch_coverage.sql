@@ -12,8 +12,11 @@
 --    check). service_role only.
 --  * public.watch_record_open_regions(p_regions): stores the regions open now and returns those open before, so the
 --    daily check can warn the administrator when a region closes. Existing subscriptions are never touched here.
+--  * public.watch_coverage_status(): when the last measure and the last daily check were made, and the open regions —
+--    read by the cockpit job, which warns the administrator (e-mail and cockpit feed) when the daily check is missing or
+--    older than 26 hours: otherwise a silent failure would block the online sale, Île-de-France included. service_role only.
 --
--- Rollback: drop function public.watch_record_open_regions(text[]), public.watch_department_rates(integer), then drop
+-- Rollback: drop function public.watch_coverage_status(), public.watch_record_open_regions(text[]), public.watch_department_rates(integer), then drop
 -- table prospectos_private.watch_coverage (nothing depends on them).
 begin;
 
@@ -80,7 +83,22 @@ begin
 end;
 $$;
 
+create or replace function public.watch_coverage_status()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+ select coalesce((select jsonb_build_object('computed_at', nullif(computed_at, '-infinity'::timestamptz), 'open_checked_at', open_checked_at,
+                  'open_regions', to_jsonb(open_regions))
+                    from prospectos_private.watch_coverage where id),
+                 jsonb_build_object('computed_at', null, 'open_checked_at', null, 'open_regions', '[]'::jsonb));
+$$;
+
 revoke all on function public.watch_department_rates(integer) from public, anon, authenticated;
+revoke all on function public.watch_coverage_status() from public, anon, authenticated;
+grant execute on function public.watch_coverage_status() to service_role;
 revoke all on function public.watch_record_open_regions(text[]) from public, anon, authenticated;
 grant execute on function public.watch_department_rates(integer) to service_role;
 grant execute on function public.watch_record_open_regions(text[]) to service_role;

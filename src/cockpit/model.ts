@@ -56,7 +56,12 @@ export function eventSummary(e:FeedEvent):string{
   case 'PARTNER_APPLIED':return src?`${s(src.company)??'—'}`:'Candidature supprimée (non retenue, 6 mois écoulés)';
   case 'PARTNER_CREATED':return src?`${s(src.company)??'—'} (code ${s(src.code)??'—'})`:'—';
   case 'COMMISSION_DUE':return src?`${s(src.company)??'—'} — solde ${euros(src.balance_cents)}${src.paid?' · payé':''}`:'—';
-  case 'COLLECT_FAILED':return `Tâche ${s(e.detail.job)??'—'} — ${s(e.detail.code)??'erreur'}`;
+  case 'COLLECT_FAILED':{
+   // Couverture mesurée de la veille (migration 091): said in plain words, the online sale may be blocked.
+   const code=s(e.detail.code);
+   if(code==='COVERAGE_FAILED')return 'Veille en ligne : la mesure de couverture a échoué — aucune région n’est proposée tant qu’elle n’est pas refaite';
+   if(code==='COVERAGE_STALE')return 'Veille en ligne : la mesure de couverture a plus de 26 heures — la vente en ligne est peut-être bloquée';
+   return `Tâche ${s(e.detail.job)??'—'} — ${code??'erreur'}`;}
   case 'INSTALL_PROMPT_SHOWN':case 'INSTALL_PROMPT_REFUSED':case 'APP_INSTALLED':case 'PUSH_ENABLED':
    return `${org} — ${PLATFORM_LABEL[String(e.detail.platform)]??'appareil inconnu'}`;
  }

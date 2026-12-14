@@ -55,11 +55,16 @@ try{
   await refused(()=>rec(null),/INVALID_REGIONS/,'null');
   assert.ok((await rates(60)).rates,'the measure survives storing the regions');
  });
+ await check('STATUS: the last measure and the last daily check, for the cockpit job',async()=>{
+  const st=(await asService('select public.watch_coverage_status() r')).rows[0].r;
+  assert.ok(st.computed_at,'measured');assert.ok(st.open_checked_at,'checked');assert.deepEqual(st.open_regions,['11']);
+ });
  await check('RIGHTS: neither a visitor nor a signed-in user can run the functions or read the table',async()=>{
   for(const who of [undefined,USER]){
    await refused(()=>as(who,'select public.watch_department_rates(60)'),/permission denied/,'rates from a browser');
    await refused(()=>as(who,`select public.watch_record_open_regions('{}'::text[])`),/permission denied/,'regions from a browser');
    await refused(()=>as(who,'select * from prospectos_private.watch_coverage'),/permission denied/,'the table from a browser');
+   await refused(()=>as(who,'select public.watch_coverage_status()'),/permission denied/,'the status from a browser');
   }
  });
  await check('NO SUBSCRIPTION TOUCHED: the measure never writes the watch tables',async()=>{

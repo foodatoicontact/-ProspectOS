@@ -8,7 +8,7 @@ import {EDITOR} from '../../../../../src/domain/legal';
 import {dedicatedNotifyEmail} from '../../../../../src/dedicated/flag';
 import {mondayOf,customerDeliveryEmail,scopeLabel} from '../../../../../src/watch/model';
 import {enrichDepartments} from '../../../../../src/collect/config';
-import {runCoverageCheck} from '../../../../../src/watch/coverage';
+import {runCoverageCheck,MAIL_COVERAGE_FAILED} from '../../../../../src/watch/coverage';
 import {runWatchPrepare,runWatchRemind,watchDeliveryDirect} from '../../../../../src/watch/run';
 // Veille en libre-service (migration 090, src/watch): « prepare » on Monday morning, « remind » around noon (Paris).
 // The reminder runs from two UTC slots, « remind » and « noon » (summer/winter time) and only acts from 12:00 Paris; each list is reminded once
@@ -38,8 +38,15 @@ export async function GET(request:Request,{params}:{params:Promise<{step:string}
   if(step==='coverage'){
    // Couverture mesurée (migration 091), daily after the night's re-reads: the administrator is told when a region
    // closes (new subscriptions stop, existing ones untouched) or opens.
-   const r=await runCoverageCheck({rpc,listed:enrichDepartments(process.env),notifyAdmin});
-   console.info(JSON.stringify({event:'watch_coverage',...r}));return json(r);
+   // It only warns the administrator: nothing is sent to a customer, nothing is published, no subscription changes.
+   try{
+    const r=await runCoverageCheck({rpc,listed:enrichDepartments(process.env),notifyAdmin});
+    console.info(JSON.stringify({event:'watch_coverage',...r}));return json(r);
+   }catch{
+    try{await rpc('record_collect_failure',{p_job:'watch-coverage',p_code:'COVERAGE_FAILED'})}catch{}
+    await notifyAdmin(MAIL_COVERAGE_FAILED);
+    return json({error:'Mesure de couverture momentanément indisponible.',code:'COVERAGE_FAILED'},500);
+   }
   }
   if(step==='remind'||step==='noon'){
    if(parisHour(now)<12)return json({skipped:'BEFORE_NOON',week});

@@ -13,7 +13,8 @@ import type {StripeApi,StripePrice,StripeSubscription} from '../src/server/billi
 import type {BillingStore} from '../src/server/billing/store.ts';
 import {WATCH_PRICES,watchLines,watchAmount,watchWeeklyLimit,WATCH_FRANCE_SUGGESTED_FROM,WATCH_REGIONS,ANNUAL_BADGE,planUnitAmount,teamTiers,ALL_DEPARTMENTS,coveredRegions,franceCovered,scopeCovered} from '../src/domain/billing-catalog.ts';
 import {openCoverage,regionOpen,scopeOpen,ratesFrom,NO_COVERAGE,type Rates} from '../src/domain/watch-coverage.ts';
-import {loadWatchCoverage,runCoverageCheck,COVERAGE_MAX_AGE_MINUTES} from '../src/watch/coverage.ts';
+import {loadWatchCoverage,runCoverageCheck,COVERAGE_MAX_AGE_MINUTES,coverageStaleness,runCoverageFreshnessCheck,COVERAGE_STALE_HOURS} from '../src/watch/coverage.ts';
+import {eventSummary} from '../src/cockpit/model.ts';
 import {watchQuery,toItem,deliveryCsv,deliveryPdf,mondayOf} from '../src/watch/model.ts';
 import {runWatchPrepare,runWatchRemind,watchDeliveryDirect} from '../src/watch/run.ts';
 
@@ -363,4 +364,38 @@ test('cron — reminders never before 12:00 Paris; prepare follows VEILLE_DELIVE
  const src=await read('../app/api/cron/watch/[step]/route.ts');
  assert.match(src,/cronAuthorized/);assert.match(src,/watchDeliveryDirect\(/);
  assert.doesNotMatch(src,/notifyWatchCustomer|sendMail/,'the cron never e-mails a customer itself');
+});
+
+// ---------------------------------------------------------------- coverage freshness (owner decision, 14 Dec. 2026)
+test('coverage freshness — a check missing or older than 26 hours warns the administrator by e-mail and in the cockpit',async()=>{
+ const now=new Date('2026-12-15T08:00:00Z');const at=(h:number)=>({open_checked_at:new Date(now.getTime()-h*3600_000).toISOString()});
+ assert.equal(COVERAGE_STALE_HOURS,26);
+ assert.equal(coverageStaleness(at(25),now),'FRESH');assert.equal(coverageStaleness(at(27),now),'STALE');
+ assert.equal(coverageStaleness({open_checked_at:null},now),'NEVER');assert.equal(coverageStaleness(null,now),'NEVER');
+ const run=async(status:unknown,fail=false)=>{const calls:unknown[][]=[];const mails:{subject:string}[]=[];
+  const r=await runCoverageFreshnessCheck({now,notifyAdmin:async m=>{mails.push(m);return true},
+   rpc:async(name,args)=>{calls.push([name,args]);if(name==='watch_coverage_status'){if(fail)throw Error('DATABASE_REQUEST_FAILED');return status}return {recorded:true}}});
+  return {r,calls,mails}};
+ const fresh=await run(at(2));assert.deepEqual(fresh.r,{state:'FRESH',alerted:false});assert.equal(fresh.mails.length,0);assert.equal(fresh.calls.length,1);
+ for(const [status,fail,state] of [[at(30),false,'STALE'],[{open_checked_at:null},false,'NEVER'],[null,true,'UNREADABLE']] as const){
+  const x=await run(status,fail);
+  assert.equal(x.r.state,state);assert.equal(x.r.alerted,true);
+  assert.match(x.mails[0].subject,/vente en ligne peut-être bloquée/);
+  assert.deepEqual(x.calls.find(c=>c[0]==='record_collect_failure'),['record_collect_failure',{p_job:'watch-coverage',p_code:'COVERAGE_STALE'}],'shown in the cockpit feed');
+  assert.ok(x.calls.every(c=>/^(watch_coverage_status|record_collect_failure)$/.test(String(c[0]))),'nothing else: no customer, no subscription');
+ }
+ const feed=(code:string)=>eventSummary({kind:'COLLECT_FAILED',detail:{job:'watch-coverage',code}} as never);
+ assert.match(feed('COVERAGE_STALE'),/plus de 26 heures/);assert.match(feed('COVERAGE_FAILED'),/aucune région n’est proposée/);
+ const cockpit=await read('../app/api/cron/cockpit/route.ts');
+ assert.match(cockpit,/runCoverageFreshnessCheck\(\{rpc,now:new Date\(\),notifyAdmin\}\)/);
+ assert.match(cockpit,/to:dedicatedNotifyEmail\(process\.env,EDITOR\.legalEmail\)/,'the administrator only');
+});
+test('coverage check — a failed daily check warns the administrator (e-mail and cockpit); the 7:37 task only warns',async()=>{
+ const cron=await read('../app/api/cron/watch/[step]/route.ts');
+ const branch=cron.slice(cron.indexOf("if(step==='coverage')"),cron.indexOf("if(step==='remind'||step==='noon')"));
+ assert.match(branch,/rpc\('record_collect_failure',\{p_job:'watch-coverage',p_code:'COVERAGE_FAILED'\}\)/);
+ assert.match(branch,/await notifyAdmin\(MAIL_COVERAGE_FAILED\)/);
+ assert.doesNotMatch(branch,/notifyCustomers|customerDeliveryEmail|send\(to|getUserById|watch_subscriptions|prepare_watch_delivery|admin_validate/,'never a customer, a delivery or a subscription');
+ const src=await read('../src/watch/coverage.ts');
+ assert.doesNotMatch(src.split('\n').filter(l=>!l.trim().startsWith('//')).join('\n'),/watch_subscriptions|watch_deliveries|customer|stripe/i,'the coverage module touches no subscription, delivery, customer or payment');
 });

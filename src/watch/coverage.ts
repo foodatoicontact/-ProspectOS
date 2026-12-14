@@ -39,3 +39,30 @@ export async function runCoverageCheck(o:{rpc:Rpc;listed:readonly string[];notif
  }
  return {open:c.regions,france:c.france,closed,opened,alerted};
 }
+
+// Freshness (owner decision, 14 Dec. 2026): if the daily check failed or is older than 26 hours, the administrator is told
+// by e-mail and in the cockpit feed — otherwise a silent failure would block the online sale, Île-de-France included.
+// Read by the daily cockpit job (an hour after the coverage check). It only warns: nothing is sent to a customer, nothing
+// is published, no subscription changes.
+export const COVERAGE_STALE_HOURS=26;
+export function coverageStaleness(status:unknown,now:Date):'FRESH'|'NEVER'|'STALE'{
+ const at=status&&typeof status==='object'?(status as {open_checked_at?:unknown}).open_checked_at:null;
+ const t=typeof at==='string'?Date.parse(at):NaN;
+ if(!Number.isFinite(t))return 'NEVER';
+ return now.getTime()-t>COVERAGE_STALE_HOURS*3600_000?'STALE':'FRESH';
+}
+const MAIL_STALE={subject:'Veille : mesure de couverture trop ancienne — vente en ligne peut-être bloquée',
+ text:['La vérification quotidienne de la couverture de la veille n’a pas eu lieu depuis plus de 26 heures (ou jamais).',
+  'Tant qu’elle n’est pas refaite, les régions proposées en ligne peuvent être fausses ou absentes, Île-de-France comprise.',
+  'Rien n’a été envoyé aux clients ni modifié dans les abonnements. À vérifier : la tâche /api/cron/watch/coverage (7 h 37, heure de Paris).'].join('\n')};
+export const MAIL_COVERAGE_FAILED={subject:'Veille : la mesure de couverture a échoué — vente en ligne peut-être bloquée',
+ text:['La vérification quotidienne de la couverture de la veille a échoué.',
+  'Si la mesure ne peut pas être lue, aucune région n’est proposée en ligne, Île-de-France comprise.',
+  'Rien n’a été envoyé aux clients ni modifié dans les abonnements. La tâche réessaiera demain à 7 h 37 (heure de Paris).'].join('\n')};
+export async function runCoverageFreshnessCheck(o:{rpc:Rpc;now:Date;notifyAdmin:(m:{subject:string;text:string})=>Promise<boolean>}){
+ let state:'FRESH'|'NEVER'|'STALE'|'UNREADABLE';
+ try{state=coverageStaleness(await o.rpc('watch_coverage_status',{}),o.now)}catch{state='UNREADABLE'}
+ if(state==='FRESH')return {state,alerted:false};
+ try{await o.rpc('record_collect_failure',{p_job:'watch-coverage',p_code:'COVERAGE_STALE'})}catch{}
+ return {state,alerted:await o.notifyAdmin(MAIL_STALE).catch(()=>false)};
+}

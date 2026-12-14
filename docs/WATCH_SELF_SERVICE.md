@@ -45,7 +45,9 @@ formule au résultat et l'exclusivité.
 - La mesure est calculée par la base (`watch_department_rates`) au plus une fois par heure : l'écran « Votre veille » et le paiement lisent la valeur en cache, jamais un recomptage à chaque affichage.
 - Le serveur refuse une région fermée même si la requête est forgée (400 `WATCH_ZONE_NOT_COVERED`, aucun appel Stripe). Si la mesure échoue, rien n'est proposé.
 - Une région fermée reste affichée « Bientôt disponible, demandez un devis ». « France entière » n'est proposée en ligne que si toutes les régions sont ouvertes ; sinon, sur devis.
-- Chaque jour à 6 h 37 UTC (après la dernière relecture de la nuit), `/api/cron/watch/coverage` refait la mesure et prévient l'administrateur par e-mail quand une région ferme (les nouvelles souscriptions s'arrêtent, les abonnements en cours ne changent pas) ou ouvre. Aucun e-mail si rien ne change.
+- Chaque jour à 7 h 37 (heure de Paris, 6 h 37 UTC) (après la dernière relecture de la nuit), `/api/cron/watch/coverage` refait la mesure et prévient l'administrateur par e-mail quand une région ferme (les nouvelles souscriptions s'arrêtent, les abonnements en cours ne changent pas) ou ouvre. Aucun e-mail si rien ne change.
+- Si cette vérification échoue, ou si elle n'a pas eu lieu depuis plus de 26 heures (contrôlé par la tâche du cockpit à 8 h 37, heure de Paris), l'administrateur reçoit le même type d'e-mail et une ligne apparaît dans le fil du cockpit : la vente en ligne est peut-être bloquée, Île-de-France comprise.
+- Ces tâches ne font que prévenir l'administrateur : elles n'écrivent à aucun client, ne publient rien et ne changent aucun abonnement.
 
 ## Livraison du lundi
 

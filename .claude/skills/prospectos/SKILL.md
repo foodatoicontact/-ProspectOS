@@ -20,11 +20,15 @@ Each one exists because the alternative is irreversible or exposes a real person
 - Migrations go through the GitHub runners only, staging then production, each run approved by the owner. No other tool
   applies a migration anywhere: a hand-applied migration is how staging and production history diverged before.
 - People: no personal phone or e-mail stored; no company opposed to prospecting ever proposed; no executive name outside
-  the company sheet, and none in a public demo. Public tenders: never a buyer person's name, phone or e-mail.
-- No LinkedIn scraping (see §7).
-- An audit stays read-only until the owner says « go ».
-- Demo data is written only by a versioned script guarded to its one target project, dry run first (§6).
-- No strategic, investor or legal document in this public repository: give it to the owner as text.
+  the company sheet, and none in a public demo — these are personal data of people who never asked to be contacted,
+  and an opposition is their stated refusal.
+- Public tenders: never a buyer person's name, phone or e-mail — only the buying body is public information.
+- No LinkedIn scraping: it breaks the site's terms and collects people's data without a legal basis (see §7).
+- An audit stays read-only until the owner says « go »: the owner decides what changes after reading the findings.
+- Demo data is written only by a versioned script guarded to its one target project, dry run first (§6), so a demo
+  write can be reviewed, replayed and can never land in another account.
+- No strategic, investor or legal document in this public repository: anyone can read it; give such a document to the
+  owner as text.
 
 ## 1. Evidence-first (never break it)
 

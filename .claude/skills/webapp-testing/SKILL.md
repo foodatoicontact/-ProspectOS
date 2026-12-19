@@ -6,15 +6,14 @@ license: Complete terms in LICENSE.txt
 
 # Web Application Testing
 
-In this repository, read `.claude/skills/prospectos/SKILL.md` §8 first: it overrides this generic guide (Node
-Playwright in CommonJS, production build with `next start`, wait on `load`, no Python Playwright installed).
-
-To test local web applications, write native Python Playwright scripts.
+In this repository, read `.claude/skills/prospectos/SKILL.md` §8 first: it overrides this generic guide. Write the
+automation with the preinstalled Node Playwright, in CommonJS (`check.cjs`); the Python Playwright of the examples below
+is not installed. Test the production build with `next start` and wait on `load`.
 
 **Helper Scripts Available**:
 - `scripts/with_server.py` - Manages server lifecycle (supports multiple servers)
 
-Run a helper with `--help` to see its usage; its source is long, so read it only when the helper cannot do the job. These scripts can be very large and thus pollute your context window. They exist to be called directly as black-box scripts rather than ingested into your context window.
+Run a helper with `--help` to see its usage; its source is long, so read it only when the helper cannot do the job.
 
 ## Decision Tree: Choosing Your Approach
 

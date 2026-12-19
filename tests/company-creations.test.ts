@@ -282,10 +282,14 @@ test('pages — titles, descriptions and wording stay within the SEO rules, no n
  // rendered HTML is checked on the built site (tests/seo-html.mjs pattern) by the person on the Preview.
  const src=read('src/components/CompanyCreations.tsx');
  // 11 nov. 2026 (owner decision): department and region pages are written for B2B prospectors; France keeps the barometer title.
- assert.match(src,/title:prospectingTitle\(dep\.in\)/);
+ // Owner decision (19 Dec. 2026): the department title and H1 carry « BODACC <code> ».
+ assert.match(src,/title:prospectingTitle\(dep\.in,dep\.code\)/);
  assert.match(src,/title:france\?creationsTitle\(place\.in,null,month\):prospectingTitle\(place\.in\)/);
- assert.match(src,/h1:`Nouvelles entreprises \$\{dep\.in\}`/);
+ assert.match(src,/h1:`Nouvelles entreprises \$\{dep\.in\} \(BODACC \$\{dep\.code\}\)`/);
  for(const d of CREATIONS_DEPARTMENTS)assert.ok(prospectingTitle(d.in).length<=75,d.name);
+ // Owner decision (19 Dec. 2026, Search Console): every department page title names « BODACC NN », within 75 characters.
+ for(const d of CREATIONS_DEPARTMENTS){const t=prospectingTitle(d.in,d.code);assert.ok(t.length<=75,d.name);assert.ok(t.includes(`(BODACC ${d.code})`),d.name)}
+ assert.equal(prospectingTitle('dans l’Hérault','34'),'Nouvelles entreprises dans l’Hérault (BODACC 34) | ProspectOS');
  for(const r of CREATIONS_REGIONS)assert.ok(prospectingTitle(r.in).length<=75,r.name);
  assert.equal(prospectingTitle('à Paris'),'Nouvelles entreprises à Paris : créations récentes (BODACC) | ProspectOS','the brand when it fits in 75 characters');
  assert.equal(prospectingTitle('dans le Rhône'),'Nouvelles entreprises dans le Rhône : créations récentes (BODACC)');

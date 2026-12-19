@@ -254,7 +254,8 @@ test('11 — commercial copy is NOT changed by ZF1 (the trial stays as on main u
    .replace("title:'Prospection B2B : appeler les bonnes entreprises au bon moment | ProspectOS',","title:'Prospection B2B : qualifier avant de contacter | ProspectOS',")
    .replace("h1:'Prospection B2B : appeler les bonnes entreprises au bon moment',","h1:'Prospection B2B : qualifier avant de contacter',")
    .replace(`intro:'${P} La plupart`,"intro:'La plupart")
-   .replace("title:'Prospection IA : l’IA prépare, les registres officiels disent qui appeler',","title:'Prospection IA : l’IA sans supposition présentée comme fait | ProspectOS',")
+   // Owner decision (19 Dec. 2026): the /prospection-ia title becomes « Prospection IA : qui appeler cette semaine et pourquoi | ProspectOS ».
+   .replace("title:'Prospection IA : qui appeler cette semaine et pourquoi | ProspectOS',","title:'Prospection IA : l’IA sans supposition présentée comme fait | ProspectOS',")
    .replace("h1:'Prospection IA : savoir qui appeler cette semaine, sans supposition présentée comme fait',","h1:'Prospection IA : utiliser l’IA sans transformer une supposition en fait',")
    .replace("intro:'ProspectOS vous dit quelles entreprises appeler cette semaine dans votre zone, et pourquoi maintenant ; l’IA n’intervient qu’ensuite, pour préparer un premier message. L’IA rend","intro:'L’IA rend")
    .replace("title:'Lead scoring explicable : un outil pour ordonner vos appels | ProspectOS',","title:'Lead scoring explicable : un score de priorité sourcé | ProspectOS',")

@@ -105,7 +105,8 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // cette semaine dans votre zone, et pourquoi maintenant. » (validated texts); nothing else changed.
   // Owner decision (19 Dec. 2026): the two « Appels d’offres ouverts » lines removed from the public pages (that block is
   // switched off in production).
-  'src/domain/seo-content.ts':'e0e0ae4fa4d6cccf3360d663a908fa4aefc439916e362ce7e427a2d9f6917ad3',
+  // Same day: the /prospection-ia title « Prospection IA : qui appeler cette semaine et pourquoi | ProspectOS ».
+  'src/domain/seo-content.ts':'6efee05f7414baa89c7f64829b918f41910b6c3414bbd2c03df2a49fbc186ed8',
   // Owner decision (11 nov. 2026, SEO): prospectos.fr as the default site address, robots closing the connected and
   // technical routes, the LinkedIn pages of ProspectOS and of its founder as sameAs.
   // Owner request (13 nov. 2026, demo links, migration 042): robots also closes /d/ (private demo pages) — that one entry only.

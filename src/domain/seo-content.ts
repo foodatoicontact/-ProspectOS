@@ -81,7 +81,7 @@ export const seoPages:SeoPage[]=[
     navLabel:'Prospection B2B assistée par IA',
     updated:'2026-10-06',
     keywords:{primary:'prospection IA',secondary:['IA prospection B2B','IA sans hallucination','validation humaine']},
-    title:'Prospection IA : l’IA prépare, les registres officiels disent qui appeler',
+    title:'Prospection IA : qui appeler cette semaine et pourquoi | ProspectOS',
     description:'Prospection B2B et IA : ce que l’IA peut préparer, ce qu’elle ne doit pas prétendre savoir, et pourquoi chaque information doit être observée, sourcée et validée.',
     eyebrow:'PROSPECTION & IA',
     h1:'Prospection IA : savoir qui appeler cette semaine, sans supposition présentée comme fait',

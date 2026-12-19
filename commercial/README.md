@@ -11,17 +11,17 @@ Les CGV du site ne couvrent que les abonnements en libre-service. Chaque documen
 | `vendeur.json` | oui | Identité du vendeur, **valeurs vides** : aucun identifiant n'est inventé. |
 | `vendeur.local.json` | **non** (`.gitignore`) | Les valeurs réelles, une fois l'immatriculation finalisée, et l'IBAN. Elles complètent `vendeur.json` champ par champ. |
 | `clients/exemple.json` | oui | Client **fictif**, modèle à copier. |
-| `clients/<slug>.json` | **non** | Un fichier par client (alexandre, sajil, greg…). |
+| `clients/<slug>.json` | **non** | Un fichier par client (un par client, par exemple `client-a.json`). |
 | `sortie/` | **non** | Les PDF produits. |
 | `.compteur-devis.json` | **non** | Le dernier numéro de devis attribué, par année. |
 
 ## Commandes
 
 ```bash
-cp commercial/clients/exemple.json commercial/clients/alexandre.json   # puis compléter
-npm run devis -- --client alexandre                    # proposition commerciale (par défaut)
-npm run devis -- --client alexandre --mode devis       # devis numéroté DEV-AAAA-NNNN
-npm run devis -- --client alexandre --date 2026-11-20  # date du document (aujourd'hui par défaut)
+cp commercial/clients/exemple.json commercial/clients/client-a.json   # puis compléter
+npm run devis -- --client client-a                    # proposition commerciale (par défaut)
+npm run devis -- --client client-a --mode devis       # devis numéroté DEV-AAAA-NNNN
+npm run devis -- --client client-a --date 2026-11-20  # date du document (aujourd'hui par défaut)
 ```
 
 - **Proposition** : utilisable sans SIREN. Elle porte la mention « Société en cours d'immatriculation », sans numéro

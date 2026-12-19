@@ -88,7 +88,7 @@ test('the seller file stays empty: a local file completes it without touching it
 
 test('git: client files, the local seller file, outputs and the counter are ignored; the example is versioned',()=>{
  const ignored=(p:string)=>spawnSync('git',['check-ignore','-q',p],{cwd:root}).status===0;
- for(const p of ['commercial/clients/alexandre.json','commercial/clients/sajil.json','commercial/vendeur.local.json','commercial/sortie/x.pdf','commercial/.compteur-devis.json'])assert.ok(ignored(p),p);
+ for(const p of ['commercial/clients/client-a.json','commercial/clients/client-b.json','commercial/vendeur.local.json','commercial/sortie/x.pdf','commercial/.compteur-devis.json'])assert.ok(ignored(p),p);
  for(const p of ['commercial/clients/exemple.json','commercial/vendeur.json','commercial/conditions-veille.md','commercial/devis.ts'])assert.ok(!ignored(p),p);
  assert.ok(execFileSync('git',['ls-files','commercial/clients'],{cwd:root,encoding:'utf8'}).trim().split('\n').every(f=>f===''||f==='commercial/clients/exemple.json'));
 });

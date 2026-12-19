@@ -1,4 +1,4 @@
-// Migration 091 — couverture mesurée de la veille (owner decision, 14 Dec. 2026), on real PostgreSQL (PGlite) with the
+// Migration 094 — couverture mesurée de la veille (owner decision, 14 Dec. 2026), on real PostgreSQL (PGlite) with the
 // full migration chain: per-department share of the last 14 days' events re-read in the registry (today excluded), the
 // measure reused while fresh (at most once an hour for /veille), the open regions stored for the daily check, service_role
 // only, and no subscription ever touched.
@@ -6,7 +6,7 @@ import {strict as assert} from 'node:assert';
 import {readFile,readdir} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 
-const WITHOUT=process.env.WITHOUT_091==='1';
+const WITHOUT=process.env.WITHOUT_094==='1';
 const db=new PGlite();const sql=(t,p=[])=>db.query(t,p);
 async function as(user,text,params=[]){await sql('reset role');await sql("select set_config('request.jwt.claim.sub',$1,false)",[user??'']);await sql(`set role ${user===undefined?'anon':'authenticated'}`);try{return await sql(text,params)}finally{await sql('reset role')}}
 async function asService(text,params=[]){await sql('reset role');await sql("select set_config('request.jwt.claim.sub','',false)");await sql('set role service_role');try{return await sql(text,params)}finally{await sql('reset role')}}
@@ -19,7 +19,7 @@ try{
   grant usage on schema auth,public to anon,authenticated,service_role;grant execute on function auth.uid() to anon,authenticated,service_role;
   set timezone='UTC';`);
  await db.exec(await readFile(new URL('../db/schema.sql',import.meta.url),'utf8'));
- const files=(await readdir(new URL('../db/migrations/',import.meta.url))).filter(f=>f.endsWith('.sql')).filter(f=>!(WITHOUT&&f.startsWith('091_'))).sort();
+ const files=(await readdir(new URL('../db/migrations/',import.meta.url))).filter(f=>f.endsWith('.sql')).filter(f=>!(WITHOUT&&f.startsWith('094_'))).sort();
  for(const f of files)await db.exec(await readFile(new URL(`../db/migrations/${f}`,import.meta.url),'utf8'));
  const USER='00000000-0000-4000-8000-000000000001';
  await sql(`insert into auth.users(id,email,email_confirmed_at) values($1::uuid,'u@t',now())`,[USER]);

@@ -1,4 +1,4 @@
-// Migration 090 — self-service watch (owner decisions, 12-14 Dec. 2026), on real PostgreSQL (PGlite) with the full
+// Migration 093 — self-service watch (owner decisions, 12-14 Dec. 2026), on real PostgreSQL (PGlite) with the full
 // migration chain: the intent is a member's own, the webhook activates only what was stored before the payment and is
 // idempotent, the Monday list respects exclusion 068 and never repeats a company, a member never sees a list before
 // the administrator validates it, and nothing touches a Solo/Pro/Équipe entitlement.
@@ -6,7 +6,7 @@ import {strict as assert} from 'node:assert';
 import {readFile,readdir} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 
-const WITHOUT=process.env.WITHOUT_090==='1';
+const WITHOUT=process.env.WITHOUT_093==='1';
 const db=new PGlite();const sql=(t,p=[])=>db.query(t,p);
 async function as(user,text,params=[]){await sql('reset role');await sql("select set_config('request.jwt.claim.sub',$1,false)",[user??'']);await sql(`set role ${user===undefined?'anon':'authenticated'}`);try{return await sql(text,params)}finally{await sql('reset role')}}
 async function asService(text,params=[]){await sql('reset role');await sql("select set_config('request.jwt.claim.sub','',false)");await sql('set role service_role');try{return await sql(text,params)}finally{await sql('reset role')}}
@@ -21,7 +21,7 @@ try{
   grant usage on schema auth,public to anon,authenticated,service_role;grant execute on function auth.uid() to anon,authenticated,service_role;
   set timezone='UTC';`);
  await db.exec(await readFile(new URL('../db/schema.sql',import.meta.url),'utf8'));
- const files=(await readdir(new URL('../db/migrations/',import.meta.url))).filter(f=>f.endsWith('.sql')).filter(f=>!(WITHOUT&&f.startsWith('090_'))).sort();
+ const files=(await readdir(new URL('../db/migrations/',import.meta.url))).filter(f=>f.endsWith('.sql')).filter(f=>!(WITHOUT&&f.startsWith('093_'))).sort();
  for(const f of files)await db.exec(await readFile(new URL(`../db/migrations/${f}`,import.meta.url),'utf8'));
  const U=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
  const OWNER=U(1),COLLEAGUE=U(2),STRANGER=U(3),ADMIN=U(4);

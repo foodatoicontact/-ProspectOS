@@ -15,7 +15,7 @@ do $$ begin
  if exists(select 1 from public.public_events where published_on >= current_date - 14 and source_id not like 'FICTIF-TEST-%') then
   raise exception 'STAGING_FIXTURE_REFUSED: this database has real recent events (production?)';
  end if;
- if to_regclass('prospectos_private.watch_coverage') is null then raise exception 'STAGING_FIXTURE_REFUSED: migration 091 missing'; end if;
+ if to_regclass('prospectos_private.watch_coverage') is null then raise exception 'STAGING_FIXTURE_REFUSED: migration 094 missing'; end if;
 end $$;
 
 with ev as (

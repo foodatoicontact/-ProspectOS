@@ -10,7 +10,7 @@ import {SITE_URL,socialImage,type SeoPage} from '../domain/seo';
 import {TRIAL_SIGNUP_HREF} from './PricingPage';
 import {neighborsOf} from '../domain/department-neighbors';
 import {ACTIVITY_RULES,BODACC_LICENSE,prospectingTitle,BODACC_PUBLIC_PAGE,CREATIONS_DEPARTMENTS,CREATIONS_HUB,CREATIONS_REGIONS,MIN_COMMUNE_NOTICES,creationsPath,creationsTitle,last12Months,monthLabel,percentChange,regionOf,shortMonthLabel,
- type CreationsDepartment,type CreationsRegion,type DepartmentCreations,type MonthCount,type Purchases,type Recent,type ZoneCreations} from '../domain/company-creations';
+ type CreationsDepartment,type CreationsRegion,watchCtaHref,watchCtaText,type DepartmentCreations,type MonthCount,type Purchases,type Recent,type ZoneCreations} from '../domain/company-creations';
 
 const nf=new Intl.NumberFormat('fr-FR');
 const n=(v:number)=>nf.format(v);
@@ -155,6 +155,7 @@ const CSS=`
 .pos-creations__kpi dt{font-size:var(--pos-text-sm,14px);color:var(--pos-text-3)}
 .pos-creations__kpi dd{margin:4px 0 0;font-family:var(--pos-font-display);font-size:clamp(24px,5vw,32px);font-weight:var(--pos-weight-heavy,800);letter-spacing:-.03em;color:var(--pos-text-1)}
 .pos-creations__kpi dd small{display:block;font-family:inherit;font-size:var(--pos-text-sm,14px);font-weight:400;letter-spacing:0;color:var(--pos-text-3)}
+.pos-creations__watch{display:grid;gap:12px;margin:var(--pos-space-5,20px) 0}.pos-creations__watch h2{margin:0}.pos-creations__watch p{margin:0}.pos-creations__watch a{justify-self:start;min-height:44px;display:inline-flex;align-items:center}
 .pos-creations__card{padding:var(--pos-space-5,20px);background:var(--pos-surface-card);border:1px solid var(--pos-border);border-radius:var(--pos-radius-xl,16px);box-shadow:var(--pos-shadow-card)}
 .pos-creations__card h2{margin:0 0 var(--pos-space-1,4px);font-size:var(--pos-text-xl,20px);font-weight:var(--pos-weight-heavy,800);letter-spacing:-.02em;color:var(--pos-text-1)}
 .pos-creations__card p.pos-creations__sub{margin:0 0 var(--pos-space-4,16px);font-size:var(--pos-text-sm,14px);color:var(--pos-text-3)}
@@ -318,6 +319,16 @@ function PurchasesTile({p}:{p:Purchases|null}){
 
 const Source=({month,sales}:{month?:string;sales?:boolean})=><p className="pos-creations__source">Source : <a href={BODACC_PUBLIC_PAGE} rel="noopener">BODACC</a>, DILA, données ouvertes sous <a href={BODACC_LICENSE} rel="noopener">Licence Ouverte 2.0</a>.{month&&<> Annonces de{sales?<>s familles « Créations » et « Ventes et cessions »</>:<> la famille « Créations »</>} publiées en {monthLabel(month)}.</>} Totaux calculés par ProspectOS.</p>;
 
+// Owner decision (19 Dec. 2026): each department page offers the weekly watch, with the validated wording, towards the
+// quote form with the department preselected (every department, covered or not). It moves to /veille once the
+// self-service watch is live.
+function WatchCta({department}:{department:CreationsDepartment}){
+ return <section className="pos-creations__card pos-creations__watch" aria-labelledby="creations-watch">
+  <h2 id="creations-watch">Veille chaque lundi</h2>
+  <p>{watchCtaText(department)}</p>
+  <a className="primary" href={watchCtaHref(department)}>Demander la veille de ce département</a>
+ </section>;
+}
 export function DepartmentCreationsBlock({d,page}:{d:DepartmentCreations;page:SeoPage}){
  const month=monthLabel(d.month);
  const companies=d.kinds.company+d.kinds.companyNoActivity;
@@ -325,6 +336,7 @@ export function DepartmentCreationsBlock({d,page}:{d:DepartmentCreations;page:Se
   <Styles/>
   <script type="application/ld+json" dangerouslySetInnerHTML={{__html:datasetJsonLd(page.h1,page.description,`${SITE_URL}/${page.slug}`,page.updated,`${d.department.name}, France`)}}/>
   <QuickFacts recent={d.recent} month={d.month} activities={d.activities} communes={d.communes} updated={page.updated}/>
+  <WatchCta department={d.department}/>
   <dl className="pos-creations__kpis">
    <div className="pos-creations__kpi"><dt>Annonces de création, {month}</dt><dd>{n(d.total)}</dd></div>
    <div className="pos-creations__kpi"><dt>Par rapport au mois précédent</dt><dd>{signed(percentChange(d.total,d.previous?.count))}<small>{d.previous?`${n(d.previous.count)} en ${monthLabel(d.previous.month)}`:'—'}</small></dd></div>

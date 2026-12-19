@@ -481,3 +481,23 @@ test('creations pages: brand colours from the design tokens, scoped to these pag
  const lum=(h:string)=>{const [r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(c=>c<=0.03928?c/12.92:((c+0.055)/1.055)**2.4);return 0.2126*r!+0.7152*g!+0.0722*b!};
  for(let i=1;i<steps.length;i++)assert.ok(lum(steps[i]!)<lum(steps[i-1]!),`${steps[i]} plus foncé que ${steps[i-1]}`);
 });
+
+// Owner decision (19 Dec. 2026): every department page offers the weekly watch with the validated wording, towards the
+// quote form with its department preselected; the form ignores an unknown code.
+// Owner decision (19 Dec. 2026, 2nd pass): place first, capitalised.
+test('department pages: weekly watch button to /demande-veille with the department preselected',async()=>{
+ const {watchCtaText,watchCtaHref}=await import('../src/domain/company-creations.ts');
+ for(const d of CREATIONS_DEPARTMENTS){
+  assert.equal(watchCtaHref(d),`/demande-veille?departement=${d.code}`);
+  const text=watchCtaText(d);
+  assert.ok(text.startsWith(d.in.charAt(0).toUpperCase()+d.in.slice(1)+', recevez chaque lundi les entreprises qui viennent d’être créées, de transférer leur siège ou d’être reprises.'),text);
+  assert.match(text,/^[A-ZÀÂÉÈ]/,'capital first letter');
+ }
+ const block=readFileSync(new URL('../src/components/CompanyCreations.tsx',import.meta.url),'utf8');
+ assert.ok(block.includes('<WatchCta department={d.department}/>'));
+ assert.equal(watchCtaText({in:'dans l’Hérault'}),'Dans l’Hérault, recevez chaque lundi les entreprises qui viennent d’être créées, de transférer leur siège ou d’être reprises.');
+ assert.equal(watchCtaText({in:'à Paris'}).slice(0,8),'À Paris,');
+ const form=readFileSync(new URL('../src/components/WatchRequestForm.tsx',import.meta.url),'utf8');
+ assert.ok(form.includes(".get('departement')")&&form.includes('CREATIONS_DEPARTMENTS.some(d=>d.code===c)'));
+ assert.ok(!/localStorage|sessionStorage|document\.cookie/.test(form),'nothing stored in the browser');
+});

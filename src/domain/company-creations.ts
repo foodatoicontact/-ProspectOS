@@ -405,3 +405,9 @@ export function prospectingTitle(place:string,department?:string):string{
   :[`Nouvelles entreprises ${place} : créations récentes (BODACC) | ProspectOS`,`Nouvelles entreprises ${place} : créations récentes (BODACC)`,`Nouvelles entreprises ${place} : créations récentes`];
  return candidates.find(t=>t.length<=75)??candidates[candidates.length-1]!;
 }
+
+// Owner decision (19 Dec. 2026): the weekly watch offered on each department page (validated wording), towards the quote
+// form with the department preselected; it moves to /veille once the self-service watch is live.
+// Owner decision (19 Dec. 2026, 2nd pass): the place leads the sentence, capitalised (« Dans l’Hérault », « À Paris », « En Gironde »).
+export const watchCtaText=(dep:{in:string})=>`${dep.in.charAt(0).toUpperCase()}${dep.in.slice(1)}, recevez chaque lundi les entreprises qui viennent d’être créées, de transférer leur siège ou d’être reprises.`;
+export const watchCtaHref=(dep:{code:string})=>`/demande-veille?departement=${encodeURIComponent(dep.code)}`;

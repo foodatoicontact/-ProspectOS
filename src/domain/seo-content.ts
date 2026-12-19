@@ -475,7 +475,7 @@ export const seoPages:SeoPage[]=[
     description:'Veille entreprises dédiée : chaque lundi, les sociétés qui viennent de s’installer, de déménager ou d’être reprises dans vos zones, vérifiées et sourcées au BODACC.',
     eyebrow:'SERVICE · VEILLE DÉDIÉE',
     h1:'Veille entreprises : les sociétés à appeler cette semaine, livrées chaque lundi',
-    intro:'Une entreprise qui vient de s’installer, d’ouvrir un établissement, de déménager son siège ou d’être reprise revoit ses prestataires : locaux à équiper, contrats à renégocier, vérifications à programmer. Ces événements sont publics, datés et publiés chaque jour. La veille dédiée de ProspectOS les repère pour vous, les vérifie et vous livre chaque lundi la liste des entreprises à appeler dans vos zones, avec la raison de l’appel et le lien vers la source officielle.',
+    intro:'Une entreprise qui vient d’être créée, de transférer son siège ou d’être reprise revoit ses prestataires : locaux à équiper, contrats à renégocier, vérifications à programmer. Ces événements sont publics, datés et publiés chaque jour. La veille dédiée de ProspectOS les repère pour vous, les vérifie et vous livre chaque lundi la liste des entreprises à appeler dans vos zones, avec la raison de l’appel et le lien vers la source officielle.',
     sections:[
       {h2:'Ce que vous recevez chaque lundi',blocks:[
         {type:'ul',items:[

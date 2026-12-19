@@ -106,7 +106,9 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner decision (19 Dec. 2026): the two « Appels d’offres ouverts » lines removed from the public pages (that block is
   // switched off in production).
   // Same day: the /prospection-ia title « Prospection IA : qui appeler cette semaine et pourquoi | ProspectOS ».
-  'src/domain/seo-content.ts':'6efee05f7414baa89c7f64829b918f41910b6c3414bbd2c03df2a49fbc186ed8',
+  // Owner decision (19 Dec. 2026, GEO): the watch intro no longer promises establishment openings (no source wired);
+  // it says « vient d’être créée, de transférer son siège ou d’être reprise ». Guarded by geo-no-establishment-claims.
+  'src/domain/seo-content.ts':'0cb7acf659adacb9906f3ce0cab0a3d2d1cf2664b0c027370d26e0dd4298ea3c',
   // Owner decision (11 nov. 2026, SEO): prospectos.fr as the default site address, robots closing the connected and
   // technical routes, the LinkedIn pages of ProspectOS and of its founder as sameAs.
   // Owner request (13 nov. 2026, demo links, migration 042): robots also closes /d/ (private demo pages) — that one entry only.

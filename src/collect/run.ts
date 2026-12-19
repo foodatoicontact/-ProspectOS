@@ -31,7 +31,7 @@ export async function runCollection(rpc:Rpc,fetchJson:Fetcher,c:CollectConfig):P
 // what is left for the next one is the least useful.
 export const ENRICH_PRIORITY:EventKind[]=['VENTE_FONDS','TRANSFERT_SIEGE','ETABLISSEMENT','CREATION'];
 export type EnrichConfig={enrich:{departments:string[];kinds:EventKind[];since:string;limit:number};deadline:number;now:()=>number;sleep:(ms:number)=>Promise<void>};
-export async function enrichCompanies(rpc:Rpc,fetchJson:Fetcher,c:EnrichConfig,report:{enriched:number;enrichFailed:number}):Promise<void>{
+export async function enrichCompanies(rpc:Rpc,fetchJson:Fetcher,c:EnrichConfig,report:{enriched:number;enrichFailed:number;rateLimited?:number}):Promise<void>{
  const list:string[]=[];const seen=new Set<string>();
  for(const kind of ENRICH_PRIORITY.filter(k=>c.enrich.kinds.includes(k))){
   const room=c.enrich.limit-list.length;if(room<=0)break;
@@ -50,7 +50,8 @@ export async function enrichCompanies(rpc:Rpc,fetchJson:Fetcher,c:EnrichConfig,r
    await pace();
    if(c.now()>c.deadline-3000)return;
    try{const row=parseCompany(siren,await fetchJson(`${RECHERCHE}?${new URLSearchParams({q:siren,per_page:'1'})}`,8000) as Record<string,unknown>);if(row){rows.push(row);report.enriched++}else report.enrichFailed++}
-   catch{report.enrichFailed++}
+   // A refusal by the API (HTTP 429) is counted apart, so the nightly measure shows whether the pace is too high.
+   catch(e){report.enrichFailed++;if(e instanceof Error&&e.message==='HTTP_429'&&report.rateLimited!==undefined)report.rateLimited++}
    if(rows.length>=200)await rpc('upsert_company_cache',{p_rows:rows.splice(0)});
   }
  };

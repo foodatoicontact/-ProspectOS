@@ -6,12 +6,15 @@ license: Complete terms in LICENSE.txt
 
 # Web Application Testing
 
+In this repository, read `.claude/skills/prospectos/SKILL.md` §8 first: it overrides this generic guide (Node
+Playwright in CommonJS, production build with `next start`, wait on `load`, no Python Playwright installed).
+
 To test local web applications, write native Python Playwright scripts.
 
 **Helper Scripts Available**:
 - `scripts/with_server.py` - Manages server lifecycle (supports multiple servers)
 
-**Always run scripts with `--help` first** to see usage. DO NOT read the source until you try running the script first and find that a customized solution is abslutely necessary. These scripts can be very large and thus pollute your context window. They exist to be called directly as black-box scripts rather than ingested into your context window.
+Run a helper with `--help` to see its usage; its source is long, so read it only when the helper cannot do the job. These scripts can be very large and thus pollute your context window. They exist to be called directly as black-box scripts rather than ingested into your context window.
 
 ## Decision Tree: Choosing Your Approach
 
@@ -57,7 +60,7 @@ with sync_playwright() as p:
     browser = p.chromium.launch(headless=True) # Always launch chromium in headless mode
     page = browser.new_page()
     page.goto('http://localhost:5173') # Server already running and ready
-    page.wait_for_load_state('networkidle') # CRITICAL: Wait for JS to execute
+    page.wait_for_load_state('load') # this app keeps connections open: 'networkidle' can hang
     # ... your automation logic
     browser.close()
 ```
@@ -77,8 +80,8 @@ with sync_playwright() as p:
 
 ## Common Pitfall
 
-❌ **Don't** inspect the DOM before waiting for `networkidle` on dynamic apps
-✅ **Do** wait for `page.wait_for_load_state('networkidle')` before inspection
+Inspect the DOM only after the page has loaded (`load`, or a selector you expect): this app keeps connections open,
+so `networkidle` may never come.
 
 ## Best Practices
 

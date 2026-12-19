@@ -221,3 +221,13 @@ test('mixed formula: the follow-up is the ProspectOS follow-up space, not a shar
   'espace de suivi ProspectOS fait foi','Journal : les actions des deux parties','cette validation valant attestation de son exactitude'])
   assert.ok(h.includes(piece),piece);
 });
+
+// Owner decision (19 Dec. 2026): franchise en base de TVA, the quote table shows no « HT » on its price labels; the
+// mention « TVA non applicable, art. 293 B du CGI » stays.
+test('quote table labels carry no « HT », the franchise mention stays',()=>{
+ const src=readFileSync(new URL('../commercial/devis.ts',import.meta.url),'utf8');
+ assert.ok(src.includes('<th class="n">Prix unitaire</th><th class="n">Montant</th>'));
+ assert.ok(src.includes('<tr><td>Total</td>'));
+ assert.ok(!/Prix unitaire HT|Montant HT|Total HT/.test(src));
+ assert.ok(src.includes('TVA non applicable, art. 293 B du CGI'));
+});

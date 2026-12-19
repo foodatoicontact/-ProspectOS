@@ -397,7 +397,11 @@ export function creationsTitle(place:string,code:string|null,month:string|null):
 
 // Pages written for B2B prospectors (11 nov. 2026): « Nouvelles entreprises <dans le Rhône> ». Within 75 characters: the
 // full form, then without the brand, then without « (BODACC) ».
-export function prospectingTitle(place:string):string{
- const candidates=[`Nouvelles entreprises ${place} : créations récentes (BODACC) | ProspectOS`,`Nouvelles entreprises ${place} : créations récentes (BODACC)`,`Nouvelles entreprises ${place} : créations récentes`];
+// Owner decision (19 Dec. 2026, Search Console): a department page names its BODACC number (« BODACC 34 »), the query
+// people type; within 75 characters too, the brand dropped first.
+export function prospectingTitle(place:string,department?:string):string{
+ const candidates=department
+  ?[`Nouvelles entreprises ${place} (BODACC ${department}) | ProspectOS`,`Nouvelles entreprises ${place} (BODACC ${department})`]
+  :[`Nouvelles entreprises ${place} : créations récentes (BODACC) | ProspectOS`,`Nouvelles entreprises ${place} : créations récentes (BODACC)`,`Nouvelles entreprises ${place} : créations récentes`];
  return candidates.find(t=>t.length<=75)??candidates[candidates.length-1]!;
 }

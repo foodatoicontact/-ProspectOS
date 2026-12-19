@@ -84,10 +84,10 @@ export function departmentSeoPage(d:DepartmentCreations):SeoPage{
  return {
   slug:creationsPath(dep),navLabel:`Créations ${dep.in}`,updated:d.source.retrievedAt.slice(0,10),
   keywords:{primary:`créations d'entreprises ${dep.name}`,secondary:[`nouvelles entreprises ${dep.prefecture}`,`entreprises créées récemment ${dep.name}`]},
-  title:prospectingTitle(dep.in),
-  description:`Entreprises créées ${dep.in}${d.recent?` : ${n(d.recent.count)} en 30 jours`:''}, par secteur et par commune. Mise à jour quotidienne depuis le BODACC. Repérez vos prospects au bon moment.`,
+  title:prospectingTitle(dep.in,dep.code),
+  description:`BODACC ${dep.code} : entreprises créées ${dep.in}${d.recent?`, ${n(d.recent.count)} en 30 jours`:''}, par secteur et par commune. Mise à jour quotidienne depuis le BODACC. Repérez vos prospects au bon moment.`,
   eyebrow:`Nouvelles entreprises · ${dep.name} (${dep.code})`,
-  h1:`Nouvelles entreprises ${dep.in}`,
+  h1:`Nouvelles entreprises ${dep.in} (BODACC ${dep.code})`,
   intro:recentSentence(d.recent,dep.in)+`Sur le dernier mois complet (${month}), ${n(d.total)} annonces de création d’entreprise ont été publiées au BODACC ${dep.in}`
    +(change!==null?`, soit ${signed(change)} par rapport au mois précédent`:'')
    +(yoy!==null?` et ${signed(yoy)} sur un an`:'')+'.'

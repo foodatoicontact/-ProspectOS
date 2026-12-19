@@ -19,7 +19,7 @@ export const DemoTodaySchema=z.object({
 });
 export type DemoToday=z.infer<typeof DemoTodaySchema>;
 export type DemoTodayCard={section:'contact'|'confirm'|'watch';name:string;lead:V2Card['lead'];explanation:string;url:string|null};
-export type DemoTodayView={projectName:string;expiresAt:string;contact:DemoTodayCard[];confirm:DemoTodayCard[];watch:DemoTodayCard[];identify:number;
+export type DemoTodayView={projectName:string;expiresAt:string;tradeKey?:string|null;contact:DemoTodayCard[];confirm:DemoTodayCard[];watch:DemoTodayCard[];identify:number;
  tenders:{notices:PresentedTender[];neighbours:PresentedTender[]}|null};
 
 const isMove=(m:unknown):m is Move=>!!m&&typeof m==='object'&&['FOUND','NOT_FOUND'].includes(String((m as {status?:unknown}).status));
@@ -36,7 +36,7 @@ export function demoTodayView(raw:unknown):DemoTodayView|null{
   return {section,name:c.name,lead:c.lead,explanation:c.explanation,url:r?eventSourceUrl(r as TodayRow):null}};
  // The sections the screen shows (owner decision, 13 Dec. 2026): « à contacter », « à confirmer », « en veille ».
  const t=d.tenders===undefined||d.tenders===null?null:presentFeed(d.tenders as Parameters<typeof presentFeed>[0]);
- return {projectName:d.project.name,expiresAt:d.expires_at,
+ return {projectName:d.project.name,expiresAt:d.expires_at,tradeKey:d.trade_key??null,
   contact:m.cards.filter(c=>c.section==='contact').map(card('contact')),
   confirm:m.cards.filter(c=>c.section==='verify').map(card('confirm')),
   watch:m.watched.map(card('watch')),identify:m.identify.length,

@@ -41,6 +41,8 @@ test('ELIGIBILITY: a seller and an absorbed company are never actionable for a t
  assert.equal(classifySignal(sale('seller'),NOW,NBA_DEFAULT_CONFIG,null,ALL)!.affinity,'watch','a seller for a trade without CEDANT');
  assert.equal(classifySignal(sale('seller'),NOW,NBA_DEFAULT_CONFIG,null,[...ALL,'CEDANT'])!.affinity,'contact','a seller for a trade listing it');
  for(const events of [ALL,[...ALL,'CEDANT']])assert.equal(classifySignal(sale('absorbed'),NOW,NBA_DEFAULT_CONFIG,null,events)!.affinity,'watch','an absorbed company, never');
+ // Owner decision (19 Dec. 2026): same for the « Agence digitale et IA » trade, which lists FUSION (absorbing side only).
+ assert.equal(classifySignal(sale('absorbed'),NOW,NBA_DEFAULT_CONFIG,null,['CREATION','REPRISE','TRANSFERT','ETABLISSEMENT','FUSION'])!.affinity,'watch','agence-ia: an absorbed company, never');
  assert.equal(classifySignal(sale(),NOW,NBA_DEFAULT_CONFIG,null,['TRANSFERT'])!.affinity,'watch','a takeover for a trade that does not list it');
  assert.equal(classifySignal(notice(),NOW,NBA_DEFAULT_CONFIG,null,['REPRISE'])!.affinity,'watch','a move for a trade that does not list it');
 });

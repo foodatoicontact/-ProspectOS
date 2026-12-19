@@ -15,10 +15,12 @@ const order=(k:string)=>tradeByKey(k)!.events.map(e=>e.key);
 test('table v1: the version and the event order of every trade, as frozen',()=>{
  // Owner decision (7 Dec. 2026): table v2 — two reclassifications (TABLE_RECLASS), the trades unchanged.
  // Owner decision (12 Dec. 2026): table v3 — the sentences « pourquoi maintenant » only.
- assert.equal(TABLE_VERSION,'v3-2026-12-12');
+ // Owner decision (19 Dec. 2026): v4 adds the trade « Agence digitale et IA »; nothing else changes.
+ assert.equal(TABLE_VERSION,'v4-2026-12-19');
  assert.deepEqual(Object.fromEntries(TABLE.map(t=>[t.key,t.events.map(e=>e.key)])),{
   'securite-incendie':['TRANSFERT','ETABLISSEMENT','REPRISE','CREATION','FUSION'],
   'agence-web-seo':['REPRISE','CREATION','TRANSFERT','ETABLISSEMENT','FUSION'],
+  'agence-ia':['CREATION','REPRISE','TRANSFERT','ETABLISSEMENT','FUSION'],
   'nettoyage':['TRANSFERT','ETABLISSEMENT','REPRISE','CREATION','FUSION'],
   'expert-comptable':['REPRISE','CREATION','CEDANT','FUSION','TRANSFERT','ETABLISSEMENT'],
   'courtage-assurance':['CREATION','REPRISE','TRANSFERT','ETABLISSEMENT','FUSION'],
@@ -112,7 +114,7 @@ test('C1-bis: a trade that is not recognised gives no proposal (Protec Minéral:
 import {TABLE_RECLASS,TABLE_HISTORY} from '../src/onboarding/target-table.ts';
 import {activityTarget,categoryOf,type ProfileTarget} from '../src/autoverify/rules.ts';
 test('table v2: the two reclassifications, exactly, and the history',()=>{
- assert.deepEqual(TABLE_HISTORY.map(h=>h.version),['v1-2026-12-06','v2-2026-12-07','v3-2026-12-12']);
+ assert.deepEqual(TABLE_HISTORY.map(h=>h.version),['v1-2026-12-06','v2-2026-12-07','v3-2026-12-12','v4-2026-12-19']);
  assert.deepEqual([...TABLE_RECLASS.shop.naf],['10.71C','10.71D']);assert.deepEqual([...TABLE_RECLASS.shop.targets],['boulangeries','commerces']);
  assert.deepEqual([...TABLE_RECLASS.secondary.naf],['47.91A','47.91B']);assert.deepEqual([...TABLE_RECLASS.secondary.targets],['tertiaire']);
  assert.equal(TABLE_RECLASS.secondary.label,'bureaux / entrepôt (vente à distance)');
@@ -213,11 +215,30 @@ test('table v3 — needs said as frequent, never certain; a transfer never asser
  for(const {trade,why} of transfers){
   assert.match(why,/^Elle a transféré son siège : /,trade);
   assert.doesNotMatch(why,/déménag|s’install|s'install|nouveaux locaux|quitte son/i,`${trade}: a transfer asserts a move`);
-  if(/\blocaux?\b/.test(why))assert.match(why,/quand une entreprise change de locaux/,`${trade}: premises named without the condition`);
+  // Owner decision (19 Dec. 2026): « si elle a changé de locaux » (agence-ia) is the same condition, worded by the owner.
+  if(/\blocaux?\b/.test(why))assert.match(why,/quand une entreprise change de locaux|si elle a changé de locaux/,`${trade}: premises named without the condition`);
  }
  // The five trades the owner named say the change of premises as a condition.
  for(const k of ['securite-incendie','nettoyage','courtage-assurance','btp-second-oeuvre','recrutement-interim'])
   assert.match(transfers.find(x=>x.trade===k)!.why,/quand une entreprise change de locaux/,k);
  assert.equal(tradeByKey('securite-incendie')!.events.find(e=>e.key==='TRANSFERT')!.why,
   'Elle a transféré son siège : quand une entreprise change de locaux, elle a souvent besoin de les équiper et de les faire vérifier (extincteurs, alarme, registre de sécurité).');
+});
+
+// Owner decision (19 Dec. 2026): the « Agence digitale et IA » trade — validated sentences, prudent (« souvent »), a
+// transfer said as a condition, targets without regulated activities, recognised by words only (62.01Z unchanged).
+test('v4 agence-ia: validated sentences, no regulated targets, words only',()=>{
+ const ia=tradeByKey('agence-ia')!;
+ assert.deepEqual(Object.fromEntries(ia.events.map(e=>[e.key,e.why])),{
+  CREATION:'Elle vient d’être créée : une jeune entreprise met souvent en place ses outils, son site et sa présence en ligne dans les premiers mois.',
+  REPRISE:'Elle a changé de dirigeant : un nouveau dirigeant revoit souvent ses outils, son site et ses process dans les premiers mois.',
+  TRANSFERT:'Elle a transféré son siège : si elle a changé de locaux, elle en profite souvent pour remettre à plat ses outils et ses supports.',
+  ETABLISSEMENT:'Elle a ouvert un nouvel établissement : un nouveau lieu demande souvent d’organiser ses outils et sa présence en ligne.',
+  FUSION:'Elle a absorbé une autre société : les outils et les process des deux structures sont souvent à rapprocher.'});
+ for(const e of ia.events){assert.match(e.why,/souvent/);assert.doesNotMatch(e.why,/\bdoit\b|il faut|a déménagé/);}
+ assert.deepEqual(ia.targets.map(x=>x.key),['commerces','services','artisans','restauration']);
+ const codes=ia.targets.flatMap(x=>x.naf);
+ for(const regulated of ['64','65','66','69','71.11','86','87','85'])assert.ok(!codes.some(c=>c===regulated||c.startsWith(regulated+'.')||regulated.startsWith(c+'.')),regulated);
+ assert.deepEqual(ia.recognise.naf,[]);
+ assert.equal(TABLE.filter(t=>t.recognise.naf.includes('62.01Z')).map(t=>t.key).join(),'agence-web-seo');
 });

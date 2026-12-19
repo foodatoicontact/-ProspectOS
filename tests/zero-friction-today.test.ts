@@ -261,7 +261,11 @@ test('11 — commercial copy is NOT changed by ZF1 (the trial stays as on main u
    .replace("h1:'Lead scoring explicable : un outil pour ordonner les entreprises à appeler, pas une probabilité de vente',","h1:'Lead scoring explicable : un score de priorité, pas une probabilité de vente',")
    .replace("intro:'Dans ProspectOS, la raison d’appeler vient d’un événement officiel (création, transfert de siège, reprise) ; le score sert seulement à ordonner ces entreprises. Un score","intro:'Un score")
    .replace(`intro:'${P} Commencez`,"intro:'ProspectOS vous aide à décider quelles entreprises contacter, pourquoi maintenant, et sur la base de quelles preuves. Commencez");
-  const outside=(t:string)=>logiciel(tarifsSeo(watch(agencies(positioning(t)).split(ABOUT)[0]!))).replace(/cta:\{title:'Voir la méthode appliquée',text:'[^']*'\}/,'CTA');
+  // Owner decision (19 Dec. 2026): the two « Appels d’offres ouverts » lines are removed from the public pages (that block is
+  // switched off in production); removed from main's text too before comparing.
+  const tenders=(t:string)=>t.replace("          'Dans l’écran Recherche, le bloc « Appels d’offres ouverts » liste les marchés publics du BOAMP auxquels vous pouvez encore répondre, avec le mot-clé qui a fait ressortir chaque avis.',\n",'')
+   .replace("          'Appel d’offres public (BOAMP) : un besoin décrit, avec une date limite. Bloc « Appels d’offres ouverts », par mots-clés et départements.',\n",'');
+  const outside=(t:string)=>logiciel(tarifsSeo(watch(agencies(positioning(tenders(t))).split(ABOUT)[0]!))).replace(/cta:\{title:'Voir la méthode appliquée',text:'[^']*'\}/,'CTA');
   assert.equal(outside(now),outside(main),'seo-content.ts outside /a-propos and the /prospection-b2b call to action');
   const commercial=(t:string)=>t.split(ABOUT)[1]!.split('\n').filter(l=>/essai|€|_EUR|Solo|Pro |Équipe|tarifs|offre/.test(l)&&!/démonstration publique/.test(l));
   assert.deepEqual(commercial(now),commercial(main),'commercial lines of /a-propos');

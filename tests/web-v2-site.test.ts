@@ -103,7 +103,9 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner decision (14 Dec. 2026, positioning): the titles, H1 and first sentence of /logiciel-prospection-b2b, /prospection-b2b,
   // /prospection-ia and /lead-scoring, and the first sentence of /tarifs, carry « ProspectOS vous dit quelles entreprises appeler
   // cette semaine dans votre zone, et pourquoi maintenant. » (validated texts); nothing else changed.
-  'src/domain/seo-content.ts':'e7b499acebb501cbc619e710f644d12fee6cc6167c0e51001de1321fa9eefe58',
+  // Owner decision (19 Dec. 2026): the two « Appels d’offres ouverts » lines removed from the public pages (that block is
+  // switched off in production).
+  'src/domain/seo-content.ts':'e0e0ae4fa4d6cccf3360d663a908fa4aefc439916e362ce7e427a2d9f6917ad3',
   // Owner decision (11 nov. 2026, SEO): prospectos.fr as the default site address, robots closing the connected and
   // technical routes, the LinkedIn pages of ProspectOS and of its founder as sameAs.
   // Owner request (13 nov. 2026, demo links, migration 042): robots also closes /d/ (private demo pages) — that one entry only.

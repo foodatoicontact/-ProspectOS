@@ -426,7 +426,6 @@ export const seoPages:SeoPage[]=[
         {type:'ol',items:[
           'Vous décrivez votre offre ; l’analyse d’offre propose un profil client idéal (ICP) en critères pondérés, que vous corrigez et validez.',
           'Vous lancez une recherche par secteur, zone et tranche d’effectif dans le registre, ou une recherche de reprises récentes dans le BODACC.',
-          'Dans l’écran Recherche, le bloc « Appels d’offres ouverts » liste les marchés publics du BOAMP auxquels vous pouvez encore répondre, avec le mot-clé qui a fait ressortir chaque avis.',
           'Pour chaque entreprise retenue, les observations sont rattachées à leur source : l’URL, l’extrait exact et la date. Seules celles que vous confirmez deviennent des preuves.',
           'Le score de 0 à 100 s’explique critère par critère ; il ordonne votre liste, il ne prédit pas une vente.',
           'ProspectOS prépare une approche à partir du fait vérifié le plus important ; vous la relisez et l’envoyez depuis votre propre messagerie.',
@@ -539,7 +538,6 @@ export const seoPages:SeoPage[]=[
           'Transfert du siège social : de nouveaux locaux et une organisation à revoir. Veille dédiée et suivi.',
           'Augmentation de capital : l’entreprise se donne des moyens et doit les employer vite. Repérée sur les entreprises que vous suivez.',
           'Changement de dirigeant : un nouveau responsable remet à plat les priorités et les prestataires. Repéré sur les entreprises que vous suivez.',
-          'Appel d’offres public (BOAMP) : un besoin décrit, avec une date limite. Bloc « Appels d’offres ouverts », par mots-clés et départements.',
         ]},
         {type:'p',text:'Une procédure collective n’est jamais présentée comme un moment d’achat : ProspectOS l’écarte et le signale.'},
       ]},

@@ -18,7 +18,9 @@ test('SEO landing pages cover the approved search intents and the factual pages 
     // Owner request (15 nov. 2026): the veille dédiée offered in search results — « veille entreprises ».
     'veille-entreprises',
     // Owner request (18 nov. 2026): agencies, independent consultants and tech freelancers who sell to SMEs — « trouver des clients agence ».
-    'prospection-agences-consultants'
+    'prospection-agences-consultants',
+    // Owner decision (19 Dec. 2026, SEO PR 1): « alerte bodacc », the weekly list of creations, takeovers and transfers.
+    'alerte-bodacc'
   ].sort());
   for(const page of seoPages){
     assert.ok(page.title.length>20);

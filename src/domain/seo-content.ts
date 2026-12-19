@@ -516,6 +516,55 @@ export const seoPages:SeoPage[]=[
     cta:{title:'Recevoir un échantillon sur votre zone',text:'Indiquez votre métier et vos départements dans le formulaire de devis : vous recevez un échantillon de la liste avant toute décision.',href:'/demande-veille',label:'Demander un devis'},
     related:['logiciel-prospection-b2b','tarifs','prospection-b2b'],
   },
+  // Owner decision (19 Dec. 2026, SEO PR 1): the « Alerte BODACC » page says exactly what exists - a weekly list, not a
+  // real-time alert, limited to creations, takeovers and head-office transfers; the price only where the watch is read.
+  {
+    slug:'alerte-bodacc',
+    navLabel:'Alerte BODACC chaque lundi',
+    updated:'2026-12-19',
+    keywords:{primary:'alerte bodacc',secondary:['surveillance bodacc','abonnement bodacc entreprises','nouvelles entreprises bodacc']},
+    title:'Alerte BODACC : nouvelles entreprises chaque lundi | ProspectOS',
+    description:'Chaque lundi, les créations, reprises et transferts de siège publiés au BODACC dans votre zone, vérifiés au registre, avec la raison d’appeler. Sans engagement.',
+    eyebrow:'VEILLE BODACC · CHAQUE LUNDI',
+    h1:'Alerte BODACC : recevez chaque lundi les créations, reprises et transferts de votre zone',
+    intro:'Le BODACC publie chaque jour les annonces légales des entreprises. ProspectOS les lit pour vous, garde celles qui comptent pour prospecter (créations de sociétés, reprises de fonds de commerce, transferts de siège) et vous les remet chaque lundi, triées pour votre métier et votre zone, avec le lien vers l’annonce officielle.',
+    sections:[
+      {h2:'Ce que contient l’alerte du lundi',blocks:[
+        {type:'ul',items:[
+          'Les sociétés qui viennent d’être créées dans vos départements, avec leur activité déclarée.',
+          'Les reprises de fonds de commerce, côté repreneur : le nouveau propriétaire revoit souvent ses contrats.',
+          'Les transferts de siège, avec l’ancienne et la nouvelle commune quand l’annonce les donne.',
+          'Pour chaque entreprise : la date de l’annonce, la raison d’appeler maintenant, et le lien vers la publication officielle.',
+        ]},
+        {type:'p',text:'Le nombre d’entreprises dépend de ce qui est publié pendant la semaine : aucun volume minimum n’est promis. La liste arrive en PDF et en CSV, et elle est visible dans ProspectOS.'},
+      ]},
+      {h2:'Une alerte hebdomadaire, pas en temps réel',blocks:[
+        {type:'p',text:'L’alerte n’envoie pas une notification à chaque annonce. Elle rassemble chaque lundi les annonces de la semaine écoulée, déjà vérifiées au registre des entreprises. C’est un rythme pensé pour prospecter : une liste courte à traiter en début de semaine plutôt qu’un flux continu à surveiller.'},
+        {type:'p',text:'Les autres annonces du BODACC (comptes, procédures collectives, radiations) ne font pas partie de l’alerte : elles ne signalent pas un besoin nouveau.'},
+      ]},
+      {h2:'Ce qui est retiré avant de vous être proposé',blocks:[
+        {type:'p',text:'ProspectOS ne vous propose jamais une entreprise inscrite avec une opposition à la prospection, ni les entrepreneurs individuels. Les entreprises cessées et celles domiciliées à une adresse qui en héberge de nombreuses autres sont aussi écartées ou signalées.'},
+        {type:'p',text:'Chaque entreprise retenue est vérifiée au registre officiel (API Recherche d’entreprises) : activité, adresse du siège, état. La date de cette vérification figure sur la fiche.'},
+      ]},
+      {h2:'Un exemple de fiche de l’alerte',blocks:[
+        {type:'callout',title:'Une SAS de nettoyage créée en décembre 2026 en Seine-et-Marne',text:'Annonce de création publiée au BODACC, activité déclarée : nettoyage courant des bâtiments. Raison d’appeler : une société qui démarre choisit ses premiers fournisseurs. Vérifiée au registre, lien vers l’annonce officielle.'},
+        {type:'p',text:'Les exemples publics ne donnent ni le nom, ni la commune, ni la date exacte, pour qu’on ne puisse pas retrouver l’entreprise.'},
+      ]},
+      {h2:'Prix et régions couvertes',blocks:[
+        {type:'p',text:'L’alerte coûte 179 € par mois pour une région, sans engagement, dans les régions déjà couvertes. Ailleurs, vous pouvez demander à être prévenu dès l’ouverture de votre région. Le détail des offres est sur la page [tarifs](/tarifs).'},
+        {type:'p',text:'Pour voir à quoi ressemble la liste, la page [veille entreprises](/veille-entreprises) montre un écran réel, noms et communes floutés. Pour lancer vous-même vos recherches, le [logiciel de prospection B2B](/logiciel-prospection-b2b) est en libre-service.'},
+      ]},
+    ],
+    faq:[
+      {q:'Est-ce une alerte en temps réel ?',a:'Non. ProspectOS lit le BODACC chaque jour et vous remet chaque lundi la liste des annonces de la semaine écoulée, vérifiées au registre.'},
+      {q:'Quelles annonces BODACC sont suivies ?',a:'Les créations de sociétés, les reprises de fonds de commerce (côté repreneur) et les transferts de siège. Les autres annonces ne font pas partie de l’alerte.'},
+      {q:'Les entreprises opposées à la prospection apparaissent-elles ?',a:'Non. ProspectOS ne vous propose jamais une entreprise inscrite avec une opposition à la prospection, ni les entrepreneurs individuels.'},
+      {q:'Combien coûte l’alerte BODACC ?',a:'179 € par mois pour une région, sans engagement, dans les régions déjà couvertes. Si votre région ne l’est pas encore, demandez à être prévenu.'},
+      {q:'D’où viennent les données ?',a:'Du BODACC, publié par la DILA, et du registre des entreprises consulté par l’API Recherche d’entreprises. Chaque fiche renvoie à l’annonce officielle.'},
+    ],
+    cta:{title:'Recevoir une démo de ma zone',text:'Dites-nous votre métier et votre département : nous vous montrons les entreprises que l’alerte vous aurait remises cette semaine.',href:'/demande-veille',label:'Recevoir une démo de ma zone'},
+    related:['veille-entreprises','tarifs','logiciel-prospection-b2b'],
+  },
   {
     slug:'prospection-agences-consultants',
     navLabel:'Agences, consultants, freelances : trouver des clients',

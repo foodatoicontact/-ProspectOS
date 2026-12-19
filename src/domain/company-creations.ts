@@ -411,3 +411,15 @@ export function prospectingTitle(place:string,department?:string):string{
 // Owner decision (19 Dec. 2026, 2nd pass): the place leads the sentence, capitalised (« Dans l’Hérault », « À Paris », « En Gironde »).
 export const watchCtaText=(dep:{in:string})=>`${dep.in.charAt(0).toUpperCase()}${dep.in.slice(1)}, recevez chaque lundi les entreprises qui viennent d’être créées, de transférer leur siège ou d’être reprises.`;
 export const watchCtaHref=(dep:{code:string})=>`/demande-veille?departement=${encodeURIComponent(dep.code)}`;
+
+// Owner decision (19 Dec. 2026, SEO PR 1): the price shows only where the watch is read. A region is covered when every
+// one of its departments is in the departments read each night (PUBLIC_EVENTS_ENRICH_DEPARTMENTS, parsed by
+// src/collect/config.ts) - never a copied list. Elsewhere: « Région pas encore couverte » and « Être prévenu ».
+export const WATCH_EXAMPLE_HREF='/veille-entreprises#exemple';
+export function regionCovered(region:Pick<CreationsRegion,'departments'>,read:readonly string[]):boolean{
+ const set=new Set(read);return region.departments.length>0&&region.departments.every(d=>set.has(d.code));
+}
+export function departmentCovered(dep:Pick<CreationsDepartment,'region'>,read:readonly string[]):boolean{
+ const region=CREATIONS_REGIONS.find(r=>r.name===dep.region);return !!region&&regionCovered(region,read);
+}
+export const watchPriceText=(regionName:string)=>`179 € par mois pour la région ${regionName}, sans engagement.`;

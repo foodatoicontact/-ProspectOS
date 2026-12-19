@@ -108,7 +108,9 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Same day: the /prospection-ia title « Prospection IA : qui appeler cette semaine et pourquoi | ProspectOS ».
   // Owner decision (19 Dec. 2026, GEO): the watch intro no longer promises establishment openings (no source wired);
   // it says « vient d’être créée, de transférer son siège ou d’être reprise ». Guarded by geo-no-establishment-claims.
-  'src/domain/seo-content.ts':'0cb7acf659adacb9906f3ce0cab0a3d2d1cf2664b0c027370d26e0dd4298ea3c',
+  // Owner decision (19 Dec. 2026, SEO PR 1): the « Alerte BODACC » page (weekly, creations/takeovers/transfers only;
+  // price only for covered regions, guarded by company-creations).
+  'src/domain/seo-content.ts':'d8a7f0528ec774ff436efdee67cd98ccbc3bc8238ddac069ad93077521e493e9',
   // Owner decision (11 nov. 2026, SEO): prospectos.fr as the default site address, robots closing the connected and
   // technical routes, the LinkedIn pages of ProspectOS and of its founder as sameAs.
   // Owner request (13 nov. 2026, demo links, migration 042): robots also closes /d/ (private demo pages) — that one entry only.

@@ -494,10 +494,34 @@ test('department pages: weekly watch button to /demande-veille with the departme
   assert.match(text,/^[A-ZÀÂÉÈ]/,'capital first letter');
  }
  const block=readFileSync(new URL('../src/components/CompanyCreations.tsx',import.meta.url),'utf8');
- assert.ok(block.includes('<WatchCta department={d.department}/>'));
+ // Owner decision (19 Dec. 2026, SEO PR 1): the block now also receives the region's coverage.
+ assert.ok(block.includes('<WatchCta department={d.department} covered={departmentCovered(d.department,enrichDepartments(process.env))}/>'));
  assert.equal(watchCtaText({in:'dans l’Hérault'}),'Dans l’Hérault, recevez chaque lundi les entreprises qui viennent d’être créées, de transférer leur siège ou d’être reprises.');
  assert.equal(watchCtaText({in:'à Paris'}).slice(0,8),'À Paris,');
  const form=readFileSync(new URL('../src/components/WatchRequestForm.tsx',import.meta.url),'utf8');
  assert.ok(form.includes(".get('departement')")&&form.includes('CREATIONS_DEPARTMENTS.some(d=>d.code===c)'));
  assert.ok(!/localStorage|sessionStorage|document\.cookie/.test(form),'nothing stored in the browser');
+});
+
+// Owner decision (19 Dec. 2026, SEO PR 1): the price shows only on departments of covered regions (every department of
+// the region read each night, PUBLIC_EVENTS_ENRICH_DEPARTMENTS); elsewhere « Région pas encore couverte » + « Être prévenu ».
+test('department offer: price only where the whole region is read, « Être prévenu » elsewhere',async()=>{
+ const m=await import('../src/domain/company-creations.ts');
+ const idf=m.CREATIONS_REGIONS.find(r=>r.departments.some(d=>d.code==='75'))!;
+ const read=idf.departments.map(d=>d.code);
+ for(const d of m.CREATIONS_DEPARTMENTS)assert.equal(m.departmentCovered(d,read),d.region===idf.name,d.code);
+ assert.equal(m.departmentCovered(idf.departments[0],read.slice(1)),false,'a region missing one department is not covered');
+ assert.equal(m.departmentCovered(idf.departments[0],[]),false);
+ assert.equal(m.watchPriceText('Occitanie'),'179 € par mois pour la région Occitanie, sans engagement.');
+ const src=readFileSync(new URL('../src/components/CompanyCreations.tsx',import.meta.url),'utf8');
+ const block=src.slice(src.indexOf('function WatchCta('),src.indexOf('export function DepartmentCreationsBlock('));
+ const [yes,no]=block.split('</>:<>');
+ assert.ok(yes.includes('watchPriceText(')&&yes.includes('Recevoir une démo de ma zone')&&yes.includes('Voir un exemple'));
+ assert.ok(no.includes('Région pas encore couverte.')&&no.includes('Être prévenu'));
+ assert.ok(!/179|watchPriceText|€/.test(no),'no price on a department that is not covered');
+ assert.ok(src.includes('covered={departmentCovered(d.department,enrichDepartments(process.env))}'),'coverage read from the nightly departments');
+ const alert=readFileSync(new URL('../app/alerte-bodacc/page.tsx',import.meta.url),'utf8');
+ assert.ok(alert.includes('enrichDepartments(process.env)')&&alert.includes('regionCovered(r,read)'));
+ const soon=alert.slice(alert.indexOf('{soon.length>0'));
+ assert.ok(!/179|watchPriceText|€/.test(soon),'no price next to a region that is not covered');
 });

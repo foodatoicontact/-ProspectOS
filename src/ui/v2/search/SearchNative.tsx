@@ -8,7 +8,7 @@ import {useId} from 'react';
 import type {DiscoveryView} from '../../../components/DiscoveryPanel.tsx';
 import type {DiscoveryResult} from '../../../discovery/types.ts';
 import type {NoveltyStatus} from '../../../discovery/novelty.ts';
-import {runState,type RunSummary} from '../../../discovery/run-history.ts';
+import {runState,maxResultsFor,type RunSummary} from '../../../discovery/run-history.ts';
 import {FIXTURE_LABEL} from '../../../discovery/providers/fixture.ts';
 import {opposedHiddenLine} from '../../../domain/prospecting-consent.ts';
 import {nafGroupLabel} from '../../../discovery/registry/naf.ts';
@@ -94,7 +94,7 @@ function Form({m}:{m:DiscoveryView}){
     <label className="pos-sfield"><span>{tr('discovery.categoriesLabel')}</span>
      <input name="categories" placeholder={tr('discovery.categoriesPlaceholder')} value={f.fields.categories} onChange={e=>f.setFields(x=>({...x,categories:e.target.value}))}/></label>
     <label className="pos-sfield"><span>{tr('discovery.maxResultsLabel')}</span>
-     <input name="max" type="number" min={1} max={20} value={f.fields.max} onChange={e=>f.setFields(x=>({...x,max:Number(e.target.value)}))}/></label>
+     <input name="max" type="number" min={1} max={maxResultsFor(f.provider)} value={f.fields.max} onChange={e=>f.setFields(x=>({...x,max:Number(e.target.value)}))}/></label>
     <label className="pos-sfield"><span>{tr('deep.modeLabel')}</span>
      <select name="search_mode" value={f.fields.searchMode} onChange={e=>f.setFields(x=>({...x,searchMode:e.target.value as SearchMode}))}>
       <option value="all">{tr('deep.mode.all')}</option><option value="new_first">{tr('deep.mode.new_first')}</option>

@@ -11,7 +11,7 @@ import {TRIAL_SIGNUP_HREF} from './PricingPage';
 import {neighborsOf} from '../domain/department-neighbors';
 import {enrichDepartments} from '../collect/config';
 import {ACTIVITY_RULES,BODACC_LICENSE,prospectingTitle,BODACC_PUBLIC_PAGE,CREATIONS_DEPARTMENTS,CREATIONS_HUB,CREATIONS_REGIONS,MIN_COMMUNE_NOTICES,creationsPath,creationsTitle,last12Months,monthLabel,percentChange,regionOf,shortMonthLabel,
- type CreationsDepartment,type CreationsRegion,watchCtaHref,watchCtaText,watchPriceText,departmentCovered,WATCH_EXAMPLE_HREF,type DepartmentCreations,type MonthCount,type Purchases,type Recent,type ZoneCreations} from '../domain/company-creations';
+ type CreationsDepartment,type CreationsRegion,watchCtaHref,watchCtaText,watchPriceText,departmentSaleState,WATCH_EXAMPLE_HREF,type RegionSaleState,type DepartmentCreations,type MonthCount,type Purchases,type Recent,type ZoneCreations} from '../domain/company-creations';
 
 const nf=new Intl.NumberFormat('fr-FR');
 const n=(v:number)=>nf.format(v);
@@ -323,12 +323,19 @@ const Source=({month,sales}:{month?:string;sales?:boolean})=><p className="pos-c
 // Owner decision (19 Dec. 2026): each department page offers the weekly watch, with the validated wording, towards the
 // quote form with the department preselected (every department, covered or not). It moves to /veille once the
 // self-service watch is live.
-function WatchCta({department,covered}:{department:CreationsDepartment;covered:boolean}){
+function WatchCta({department,state}:{department:CreationsDepartment;state:RegionSaleState}){
  return <section className="pos-creations__card pos-creations__watch" aria-labelledby="creations-watch">
   <h2 id="creations-watch">Veille chaque lundi</h2>
-  {covered?<>
+  {state==='OPEN'?<>
    <p>{watchCtaText(department)}</p>
    <p className="pos-creations__price">{watchPriceText(department.region)}</p>
+   <div className="pos-creations__actions">
+    <a className="primary" href={watchCtaHref(department)}>Recevoir une démo de ma zone</a>
+    <a className="secondary" href={WATCH_EXAMPLE_HREF}>Voir un exemple</a>
+   </div>
+  </>:state==='OPENING'?<>
+   <p>{watchCtaText(department)}</p>
+   <p>Ouverture en cours.</p>
    <div className="pos-creations__actions">
     <a className="primary" href={watchCtaHref(department)}>Recevoir une démo de ma zone</a>
     <a className="secondary" href={WATCH_EXAMPLE_HREF}>Voir un exemple</a>
@@ -346,7 +353,7 @@ export function DepartmentCreationsBlock({d,page}:{d:DepartmentCreations;page:Se
   <Styles/>
   <script type="application/ld+json" dangerouslySetInnerHTML={{__html:datasetJsonLd(page.h1,page.description,`${SITE_URL}/${page.slug}`,page.updated,`${d.department.name}, France`)}}/>
   <QuickFacts recent={d.recent} month={d.month} activities={d.activities} communes={d.communes} updated={page.updated}/>
-  <WatchCta department={d.department} covered={departmentCovered(d.department,enrichDepartments(process.env))}/>
+  <WatchCta department={d.department} state={departmentSaleState(d.department,enrichDepartments(process.env))}/>
   <dl className="pos-creations__kpis">
    <div className="pos-creations__kpi"><dt>Annonces de création, {month}</dt><dd>{n(d.total)}</dd></div>
    <div className="pos-creations__kpi"><dt>Par rapport au mois précédent</dt><dd>{signed(percentChange(d.total,d.previous?.count))}<small>{d.previous?`${n(d.previous.count)} en ${monthLabel(d.previous.month)}`:'—'}</small></dd></div>

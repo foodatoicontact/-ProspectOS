@@ -53,9 +53,9 @@ const PROSPECTING_BLOCKS=(where:string):SeoPage['sections'][number]['blocks']=>[
   'Choisissez une activité plutôt que tout le volume : une agence web ne vise pas les mêmes créations qu’un expert-comptable ou un installateur de cuisines professionnelles.',
   'Vérifiez chaque entreprise sur sa fiche officielle (SIREN, adresse, activité) avant de la contacter : une annonce donne le point de départ, pas la preuve que l’entreprise correspond à votre cible.',
   'Pour un entrepreneur individuel, l’entreprise et la personne se confondent : contactez-le sur son adresse professionnelle, présentez-vous clairement et proposez toujours de ne plus le recontacter.',
-  'Préparez un message qui cite un fait précis et vérifiable (l’activité déclarée, l’ouverture d’un local) plutôt qu’un argumentaire générique.',
+  'Préparez un message qui cite un fait précis et vérifiable (l’activité déclarée, la date de création) plutôt qu’un argumentaire générique.',
  ]},
- {type:'p',text:'ProspectOS cherche les entreprises du registre public par secteur (codes NAF), zone et effectif, rattache chaque observation à sa source et vous laisse confirmer chaque fait avant de [prioriser votre liste de prospects](/prioriser-liste-prospects). Pour les entreprises que vous suivez, il signale les annonces BODACC (nouvel établissement, changement de dirigeant, transfert de siège).'},
+ {type:'p',text:'ProspectOS cherche les entreprises du registre public par secteur (codes NAF), zone et effectif, rattache chaque observation à sa source et vous laisse confirmer chaque fait avant de [prioriser votre liste de prospects](/prioriser-liste-prospects). Pour les entreprises que vous suivez, il signale les annonces BODACC (création, reprise, transfert de siège).'},
 ];
 
 // "How many businesses a year?" is what people search; the annual reports (INSEE, Bpifrance) count more than the register.

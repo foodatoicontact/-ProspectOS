@@ -68,7 +68,11 @@ export async function handleCockpit(request:Request,path:string[],db:SupabaseCli
     if(error.code==='P0002')return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);
     return refusal(error,json);
    }
-   return json({link:demoLink(new URL(request.url).origin,token),share:data},201);
+   // Owner decision (19 Dec. 2026): a demo project never feeds the morning recap. The project is left out of it as soon as
+   // a demo link is created (the members' own switch, set_project_digest, migration 076 — audited). Never silent: the
+   // answer says whether it was done.
+   const {error:de}=await db.rpc('set_project_digest',{p_project:p.data.project_id,p_included:false});
+   return json({link:demoLink(new URL(request.url).origin,token),share:data,recap_excluded:!de},201);
   }
   if(request.method==='POST'&&path.length===4&&path[3]==='revoke'){
    if(!uuid.safeParse(path[2]).success)return json({error:'Lien introuvable.',code:'NOT_FOUND'},404);

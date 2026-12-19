@@ -22,7 +22,8 @@ test('the owner’s words, without jargon',()=>{
  const fr=['noContactTitle:\'Collez l’adresse de votre site, on vous montre vos premières entreprises\'',
   'noContactBody:\'En quelques secondes : les entreprises qui viennent de déménager, d’être reprises ou de fusionner autour de vous, et que vous pouvez contacter.\'',
   'noContactAction:\'Voir mes entreprises\'',
-  "preview:n=>n===1?'1 entreprise contactable dans votre département ce mois-ci':`${n.toLocaleString('fr-FR')} entreprises contactables dans votre département ce mois-ci`"];
+  // Owner decision (19 Dec. 2026): « dans votre département » for one department, « dans votre zone » otherwise.
+  "preview:(n,scope)=>{const w=scope==='zone'?'votre zone':'votre département';return n===1?`1 entreprise contactable dans ${w} ce mois-ci`:`${n.toLocaleString('fr-FR')} entreprises contactables dans ${w} ce mois-ci`}"];
  for(const t of fr)assert.ok(ui.includes(t),t);
  // Every empty-day sentence, FR and EN, without jargon.
  const said=[...ui.matchAll(/(?:noContactTitle|noContactBody|noContactAction|preview):([^\n]*?)(?=,\n|,noContact|,preview|,\s*identifyHint|$)/gm)].map(m=>m[1]!);
@@ -32,8 +33,9 @@ test('the owner’s words, without jargon',()=>{
 
 test('the button opens « Votre cible » on the website field; the count shows only when known',()=>{
  const block=emptyBlock();
- assert.match(block,/\{preview!==null&&preview>0&&<p className="pos-empty__preview" data-testid="today-home-preview">\{t\.preview\(preview\)\}<\/p>\}/);
- assert.match(read('src/ui/v2/today/TodayV2.tsx'),/if\(live&&typeof r\?\.contactable==='number'&&r\?\.department\)setPreview\(r\.contactable\)/);
+ // Owner decision (19 Dec. 2026): the sentence follows the zone (scope) the server reports.
+ assert.match(block,/\{preview!==null&&preview>0&&<p className="pos-empty__preview" data-testid="today-home-preview">\{t\.preview\(preview,previewScope\)\}<\/p>\}/);
+ assert.match(read('src/ui/v2/today/TodayV2.tsx'),/if\(live&&typeof r\?\.contactable==='number'&&\(r\?\.department\|\|r\?\.scope==='zone'\)\)\{setPreviewScope\(r\.scope==='zone'\?'zone':'department'\);setPreview\(r\.contactable\)\}/);
  assert.match(read('app/page.tsx'),/onTarget=\{\(\)=>\{v2\.requestSiteFocus\(\);v2Navigate\('settings'\)\}\}/);
  const w=read('src/ui/v2/onboarding/WatchSetup.tsx');
  assert.match(w,/useEffect\(\(\)=>\{if\(!focusSiteNext\)return;focusSiteNext=false;/,'one-shot: only the next mount focuses');
@@ -49,9 +51,11 @@ test('the morning recap waits for a confirmed target on « Aujourd’hui », and
 });
 
 // A fake database: just what the home preview reads.
-function fakeDb(o:{orgOf?:string|null;siren?:string|null;events?:Record<string,{contactable:number}>;calls?:unknown[]}){
+function fakeDb(o:{orgOf?:string|null;siren?:string|null;zone?:Record<string,unknown>;events?:Record<string,{contactable:number}>;calls?:unknown[]}){
  const q=(table:string)=>{const b:any={select:()=>b,eq:()=>b,not:()=>b,order:()=>b,limit:()=>b,
-  maybeSingle:async()=>table==='projects'?{data:o.orgOf===null?null:{organization_id:o.orgOf??'org'},error:null}:{data:o.siren?{client_siren:o.siren}:null,error:null}};return b};
+  maybeSingle:async()=>table==='projects'?{data:o.orgOf===null?null:{organization_id:o.orgOf??'org'},error:null}
+   :b.sel==='zone'?{data:o.zone?{zone:o.zone}:null,error:null}:{data:o.siren?{client_siren:o.siren}:null,error:null}};
+  b.select=(c:string)=>{b.sel=c;return b};return b};
  return {from:q,rpc:async(name:string,args:unknown)=>{o.calls?.push({name,args});return {data:{days:30,events:o.events??{}},error:null}}} as any;
 }
 const json=(b:unknown,s=200)=>new Response(JSON.stringify(b),{status:s});
@@ -64,7 +68,7 @@ test('home preview: the organization’s department from its confirmed SIREN, th
  const calls:unknown[]=[];
  const r=await handleOnboarding(new Request('http://x'),['projects',P,'home-preview'],fakeDb({siren:'123456789',events:{TRANSFERT:{contactable:5},REPRISE:{contactable:2},CREATION:{contactable:99}},calls}),json,deps('77'));
  const body=await r!.json();
- assert.equal(body.department,'77');assert.equal(body.contactable,7,'creations are not counted');
+ assert.equal(body.department,'77');assert.equal(body.scope,'department');assert.equal(body.contactable,7,'creations are not counted');
  assert.deepEqual((calls[0] as any).args,{p_project:P,p_naf:[],p_departments:['77'],p_communes:[],p_postal_codes:[],p_events:['TRANSFERT','REPRISE','FUSION'],p_days:30});
  const none=await (await handleOnboarding(new Request('http://x'),['projects',P,'home-preview'],fakeDb({siren:null}),json,deps('77')))!.json();
  assert.deepEqual(none,{department:null,contactable:null},'no confirmed SIREN: nothing, never a guess');
@@ -72,4 +76,23 @@ test('home preview: the organization’s department from its confirmed SIREN, th
  assert.deepEqual(nodep,{department:null,contactable:null});
  const gone=await handleOnboarding(new Request('http://x'),['projects',P,'home-preview'],fakeDb({orgOf:null}),json,deps('77'));
  assert.equal(gone!.status,404);
+});
+
+// Owner decision (19 Dec. 2026): the count follows the project's own zone (« Votre cible ») — « votre département » for a zone
+// of exactly one department, « votre zone » for several departments or communes around them; the organization's
+// department only when the project has no zone.
+test('home preview: the project zone first — one department, several departments, communes',async()=>{
+ const run=async(zone:Record<string,unknown>)=>{const calls:any[]=[];
+  const r=await handleOnboarding(new Request('http://x'),['projects',P,'home-preview'],fakeDb({siren:'123456789',zone,events:{TRANSFERT:{contactable:3}},calls}),json,deps('13'));
+  return {body:await r!.json(),args:calls[0].args}};
+ const four=await run({departments:['75','92','93','94'],communes:[],postal_codes:[]});
+ assert.equal(four.body.scope,'zone');assert.equal(four.body.department,null);assert.equal(four.body.contactable,3);
+ assert.deepEqual(four.args.p_departments,['75','92','93','94'],'the project zone, not the organization’s department (13)');
+ const one=await run({departments:['77'],communes:[],postal_codes:[]});
+ assert.equal(one.body.scope,'department');assert.equal(one.body.department,'77');
+ const around=await run({departments:['77'],communes:['60|plailly'],postal_codes:['75001']});
+ assert.equal(around.body.scope,'zone');assert.deepEqual(around.args.p_communes,['60|plailly']);assert.deepEqual(around.args.p_postal_codes,['75001']);
+ const ui=read('src/ui/v2/today/TodayV2.tsx');
+ const fr=ui.slice(ui.indexOf("preview:(n,scope)=>{const w=scope==='zone'?'votre zone'"));
+ assert.ok(fr.length>0);
 });

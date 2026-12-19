@@ -110,6 +110,9 @@ test('api: create returns the link once and stores only the hash; list never sel
  const token=body.link.split('/d/')[1];assert.ok(isDemoToken(token));assert.ok(body.link.startsWith('https://prospectos.fr/d/'));
  assert.equal(calls[0][1].p_token_hash,demoTokenHash(token));assert.equal(calls[0][1].p_target,'Garages');assert.equal(calls[0][1].p_days,14);
  assert.ok(!JSON.stringify(calls).includes(token),'the raw token never goes to the database');
+ // Owner decision (19 Dec. 2026): a demo project never feeds the morning recap — left out as soon as its link is created.
+ assert.deepEqual(calls[1],['set_project_digest',{p_project:'11111111-1111-4111-8111-111111111111',p_included:false}]);
+ assert.equal(body.recap_excluded,true);
  const denied=await handleDemoShares(req('POST'),['demo-shares'],{project_id:'22222222-2222-4222-8222-222222222222'},db,json);
  assert.equal(denied!.status,403);assert.equal((await denied!.json()).code,'DEMO_SHARE_OWNER_REQUIRED');
  assert.equal((await handleDemoShares(req('POST'),['demo-shares'],{project_id:'x'},db,json))!.status,400);
@@ -141,4 +144,17 @@ test('wiring: the API module is called by the catch-all route, the panel and the
  assert.match(v2,/<v2\.DemoSharePanel key=\{`demo-\$\{project\.id\}`\}/);assert.match(v2,/const demoClaim=mode===.live.&&token&&<v2\.DemoClaim api=\{api\}/);assert.match(v2,/return <>\{demoClaim\}<Shell /);
  assert.doesNotMatch(page.slice(0,page.indexOf(' if(v2){')),/DemoShare|DemoClaim/);
  const panel=read('../src/components/DemoSharePanel.tsx');assert.match(panel,/DEMO_CLAIM_KEY='prospectos-demo-claim-v1'/);assert.match(read('../src/demo-share/page.ts'),/prospectos-demo-claim-v1/);
+});
+
+// Owner decision (19 Dec. 2026): a demo project never feeds the morning recap — the cockpit's « Aujourd'hui » demo link
+// leaves its project out of the recap as soon as the link is created, and says so (never silent).
+test('cockpit demo link: the project is left out of the morning recap',async()=>{
+ const {handleCockpit}=await import('../src/cockpit/api.ts');
+ const calls:any[]=[];const db:any={rpc:async(name:string,args:any)=>{calls.push([name,args]);return name==='admin_demo_today_create'?{data:{id:'s1'},error:null}:{data:{included:false},error:null}}};
+ const P='33333333-3333-4333-8333-333333333333';
+ const r=await handleCockpit(new Request('https://prospectos.fr/api/v1/cockpit/demo-links',{method:'POST',body:JSON.stringify({project_id:P})}),['cockpit','demo-links'],db,json);
+ assert.equal(r!.status,201);const body=await r!.json();
+ assert.equal(calls[0][0],'admin_demo_today_create');
+ assert.deepEqual(calls[1],['set_project_digest',{p_project:P,p_included:false}]);
+ assert.equal(body.recap_excluded,true);
 });

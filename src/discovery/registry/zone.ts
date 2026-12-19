@@ -1,7 +1,7 @@
 // The zone of a Discovery brief, as the register codes it: an INSEE region code (COG) or a department code. Only a
 // region or a department written explicitly is read (geo-fr.ts) — an unknown place is null, never guessed.
 import {DEPARTMENTS,REGIONS,foldPlace} from '../geo-fr.ts';
-export type RegistryZone={kind:'region';code:string;label:string}|{kind:'department';code:string;label:string}|{kind:'departments';codes:string[];label:string};
+export type RegistryZone={kind:'country';label:string}|{kind:'region';code:string;label:string}|{kind:'department';code:string;label:string}|{kind:'departments';codes:string[];label:string};
 
 // INSEE region codes (Code officiel géographique).
 const REGION_CODES:Record<string,string>={'Auvergne-Rhône-Alpes':'84','Bourgogne-Franche-Comté':'27','Bretagne':'53','Centre-Val de Loire':'24','Corse':'94','Grand Est':'44',
@@ -27,7 +27,7 @@ function resolveOne(raw:string):RegistryZone|null{
  const dept=code?DEPARTMENTS.find(d=>d.code===code):DEPARTMENTS.find(d=>foldPlace(d.name)===name)??DEPARTMENTS.find(d=>d.prefecture&&foldPlace(d.prefecture)===name);
  return dept?{kind:'department',code:dept.code,label:dept.name}:null;
 }
-const departmentsOf=(z:RegistryZone):string[]=>z.kind==='department'?[z.code]:z.kind==='departments'?z.codes:DEPARTMENTS.filter(d=>REGION_CODES[d.region]===z.code).map(d=>d.code);
+const departmentsOf=(z:RegistryZone):string[]=>z.kind==='country'?DEPARTMENTS.map(d=>d.code):z.kind==='department'?[z.code]:z.kind==='departments'?z.codes:DEPARTMENTS.filter(d=>REGION_CODES[d.region]===z.code).map(d=>d.code);
 // The zone of a brief: one place, or several separated by commas, « ; », « / », « + » or « et » — then the union of their
 // departments (a region counts as all of its departments). One unknown place makes the whole zone unknown.
 export function resolveRegistryZone(location:string):RegistryZone|null{
@@ -40,12 +40,18 @@ export function resolveRegistryZone(location:string):RegistryZone|null{
  if(codes.length===1)return zones.find(z=>z!.kind==='department')!;
  return {kind:'departments',codes,label:zones.map(z=>z!.label).join(', ')};
 }
+// Owner decision (14 Dec. 2026): « France », « toute la France », « partout en France » mean the whole country — for the
+// register search only (registryZoneFor); resolveRegistryZone keeps answering null for it, so the BODACC sales and the
+// public-records sources, which need departments, are unchanged.
+export function isWholeFrance(location:string):boolean{return /^(?:(?:toute la|partout en|en|la)\s+)?france(?:\s+entiere)?$/.test(foldPlace(location.trim()))}
+export function registryZoneFor(location:string):RegistryZone|null{return isWholeFrance(location)?{kind:'country',label:'France entière'}:resolveRegistryZone(location)}
 // The departments of a zone written by a person (« Île-de-France », « Rhône, Isère », « 69 ») — for the sources that
 // take department numbers only (BOAMP tenders). Null when the zone is unknown.
 export function zoneDepartments(location:string):string[]|null{const z=resolveRegistryZone(location);return z?departmentsOf(z):null}
 
 // Is a register place (region code, commune code) inside the zone?
 export function inZone(zone:RegistryZone,place:{region?:string|null;commune?:string|null}):boolean{
+ if(zone.kind==='country')return true;
  if(zone.kind==='region')return place.region===zone.code;
  const commune=(place.commune??'').toUpperCase();if(!commune)return false;
  return zone.kind==='department'?commune.startsWith(zone.code):zone.codes.some(c=>commune.startsWith(c));

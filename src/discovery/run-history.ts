@@ -18,6 +18,9 @@ export type RunSummary = {
  partial: RunPartial | null;
  // Results reused from a teammate's identical search (metrics, migration 022): who ran it and when.
  reused: RunReused | null;
+ // Owner decision (14 Dec. 2026): a register search that could not even start (zone or activity it does not read) says
+ // so, instead of an unexplained 0. Read from the run's failure codes; null otherwise.
+ not_covered?: 'zone' | 'sector' | null;
  // Register runs (audit B3): how many companies the register counted for this search — the results shown are the first ones.
  source_total?: number | null;
  // Companies of the zone left out because they refused prospecting (metrics search_opposed_hidden): a count, never a name.
@@ -50,6 +53,10 @@ function runPartial(r: RunRow): RunPartial | null {
  if (r.status !== 'completed' || !m || typeof m.search_requests_failed !== 'number' || m.search_requests_failed < 1) return null;
  return {requests_failed: m.search_requests_failed, requests_sent: typeof m.search_requests === 'number' ? m.search_requests : m.search_requests_failed,
   failure_codes: codes(m.search_failure_codes), failed_groups: codes(m.search_failed_groups)};
+}
+function runNotCovered(r: RunRow): 'zone' | 'sector' | null {
+ const c = codes((r.metrics as Record<string, unknown> | null | undefined)?.search_failure_codes);
+ return c.includes('REGISTRY_ZONE_UNMAPPED') ? 'zone' : c.includes('REGISTRY_SECTOR_UNMAPPED') ? 'sector' : null;
 }
 function runReused(r: RunRow): RunReused | null {
  if (r.reused !== undefined) return r.reused;
@@ -100,6 +107,7 @@ export function summarizeRuns(runs: RunRow[], decided?: DecidedRow[]): RunSummar
    search: runSearch(r),
    partial: runPartial(r),
    reused: runReused(r),
+   not_covered: runNotCovered(r),
    source_total: r.source_total !== undefined ? r.source_total : typeof (r.metrics as Record<string, unknown> | null | undefined)?.search_source_total === 'number' ? (r.metrics as Record<string, number>).search_source_total : null,
    opposed_hidden: r.opposed_hidden !== undefined ? r.opposed_hidden : typeof (r.metrics as Record<string, unknown> | null | undefined)?.search_opposed_hidden === 'number' ? (r.metrics as Record<string, number>).search_opposed_hidden : null,
   };
@@ -109,11 +117,14 @@ export function summarizeRuns(runs: RunRow[], decided?: DecidedRow[]): RunSummar
 // "Rejouer la recherche": the form's values only. Nothing is launched — the user still clicks the button.
 export type ReplayFields = {query: string; location: string; categories: string; max: number; provider: 'fixture' | 'brave' | 'registry' | 'bodacc_sales'; searchMode: SearchMode; desiredNew: number | null; employeeRange?: {min: number; max: number} | null};
 // registryAvailable: live mode only (the register needs no key) — a demo replay never preselects a real source.
+// 092 (Owner decision (19 Dec. 2026)): official free sources up to 100 results per search; paid web search stays at 20.
+export function maxResultsFor(provider: string): number { return provider === 'registry' || provider === 'bodacc_sales' ? 100 : 20; }
 export function replayFields(run: RunSummary, braveAvailable: boolean, registryAvailable = false): ReplayFields {
+ const provider: ReplayFields['provider'] = run.provider === 'brave' && braveAvailable ? 'brave' : run.provider === 'registry' && registryAvailable ? 'registry' : run.provider === 'bodacc_sales' && registryAvailable ? 'bodacc_sales' : 'fixture';
  return {
   query: run.query, location: run.location, categories: run.categories.join(', '),
-  max: Math.min(20, Math.max(1, run.max_results ?? 20)),
-  provider: run.provider === 'brave' && braveAvailable ? 'brave' : run.provider === 'registry' && registryAvailable ? 'registry' : run.provider === 'bodacc_sales' && registryAvailable ? 'bodacc_sales' : 'fixture',
+  max: Math.min(maxResultsFor(provider), Math.max(1, run.max_results ?? 20)),
+  provider,
   // The search mode and new-actors target are prefilled too — nothing is launched.
   searchMode: run.search_mode, desiredNew: run.search_mode === 'search_new' ? run.desired_new_results : null,
   ...(run.employee_range ? {employeeRange: run.employee_range} : {}),

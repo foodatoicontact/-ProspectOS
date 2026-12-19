@@ -7,8 +7,8 @@ import {EDITOR} from './legal.ts';
 export const SITE_URL=(process.env.NEXT_PUBLIC_SITE_URL??'https://prospectos.fr').replace(/\/$/,'');
 
 export const siteMetadata={
-  title:'ProspectOS — Logiciel de prospection B2B fondé sur des preuves',
-  description:'ProspectOS est un logiciel de prospection B2B assisté par IA qui qualifie et score des prospects à partir de preuves vérifiables, puis prépare une approche personnalisée avec validation humaine.',
+  title:'ProspectOS — Qui appeler cette semaine dans votre zone, et pourquoi',
+  description:'Créations, transferts de siège, reprises : ProspectOS vous dit quelles entreprises appeler cette semaine dans votre zone, et pourquoi maintenant. Essai gratuit de 7 jours.',
   canonical:SITE_URL,
 };
 

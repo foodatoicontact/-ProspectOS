@@ -40,7 +40,8 @@ test('llms-full.txt: every public page in full text, links resolved, nothing inv
 test('routes: /llms.txt and /llms-full.txt served as UTF-8 plain text, cacheable',async()=>{
  for(const [path,fn] of [['../app/llms.txt/route.ts','llmsTxt'],['../app/llms-full.txt/route.ts','llmsFullTxt']]){
   const src=await read(path);
-  assert.match(src,new RegExp(`new Response\\(${fn}\\(\\),\\{headers:\\{'content-type':'text/plain; charset=utf-8'`));
+  // Owner decision (14 Dec. 2026, positioning): the BOAMP is named only when its switch is on, read at build time.
+  assert.match(src,new RegExp(`new Response\\(${fn}\\(\\{tenders:boampWatchEnabled\\(process\\.env\\)\\}\\),\\{headers:\\{'content-type':'text/plain; charset=utf-8'`));
   assert.match(src,/export const dynamic='force-static'/);
  }
 });
@@ -93,4 +94,16 @@ test('factual pages for the questions people ask assistants: tarifs, logiciel de
  const about=JSON.stringify(getSeoPage('a-propos'));
  assert.ok(about.includes('Kevin Cardia')&&about.includes('Toulouse'),'the real publisher, as in the legal notice');
  assert.ok(about.includes('registre public des entreprises'),'the real sources');
+});
+
+// Owner decision (14 Dec. 2026, positioning): the file opens with the positioning sentence and the four pillars,
+// names the exclusion of companies opposed to prospecting, and the BOAMP only when its switch is on.
+test('positioning — llms.txt opens with the sentence and the pillars; BOAMP only with the switch',()=>{
+ const off=llmsTxt(),on=llmsTxt({tenders:true});
+ const lead=(t:string)=>t.split('\n').find(l=>l.startsWith('> '))!;
+ assert.match(lead(off),/^> ProspectOS vous dit quelles entreprises appeler cette semaine dans votre zone, et pourquoi maintenant\./);
+ assert.match(lead(off),/opposition à la prospection et les entrepreneurs individuels sont retirés/);
+ assert.match(lead(off),/en collant l’adresse de son site/);assert.match(lead(off),/raison d’appeler maintenant et un premier message/);
+ assert.doesNotMatch(lead(off),/BOAMP|marchés publics/);assert.match(lead(on),/marchés publics du BOAMP/);
+ assert.ok(llmsFullTxt({tenders:true}).startsWith(on));
 });

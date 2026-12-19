@@ -100,12 +100,20 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // the quote form /demande-veille instead of « écrivez à contact@… »; nothing else changed.
   // Owner request (5 Dec. 2026, objection « j'ai déjà Sales Navigator »): one FAQ question on /tarifs and on
   // /logiciel-prospection-b2b (same answer, 3 sentences, no figure, complementarity only), and both pages' dates; nothing else.
-  'src/domain/seo-content.ts':'9aede89bb66910bf21ed398348a6acd4ed2686f9822a8579ad4b10c122fcc869',
+  // Owner decision (14 Dec. 2026, positioning): the titles, H1 and first sentence of /logiciel-prospection-b2b, /prospection-b2b,
+  // /prospection-ia and /lead-scoring, and the first sentence of /tarifs, carry « ProspectOS vous dit quelles entreprises appeler
+  // cette semaine dans votre zone, et pourquoi maintenant. » (validated texts); nothing else changed.
+  // Owner decision (19 Dec. 2026): the two « Appels d’offres ouverts » lines removed from the public pages (that block is
+  // switched off in production).
+  // Same day: the /prospection-ia title « Prospection IA : qui appeler cette semaine et pourquoi | ProspectOS ».
+  'src/domain/seo-content.ts':'6efee05f7414baa89c7f64829b918f41910b6c3414bbd2c03df2a49fbc186ed8',
   // Owner decision (11 nov. 2026, SEO): prospectos.fr as the default site address, robots closing the connected and
   // technical routes, the LinkedIn pages of ProspectOS and of its founder as sameAs.
   // Owner request (13 nov. 2026, demo links, migration 042): robots also closes /d/ (private demo pages) — that one entry only.
   // Owner request (18 nov. 2026, SEO): the « table » block type (métier → signal correspondences).
-  'src/domain/seo.ts':'cbcc121af8e9d32328bfe84e6dc0ed1fed0967b447e2b4f76fc0ba5e8214a880',
+  // Owner decision (14 Dec. 2026, positioning): the site title and description (homepage and structured data) become the
+  // validated positioning texts; nothing else changed.
+  'src/domain/seo.ts':'1fc13bade60ba971cafbe5a4fd5504a49d7271911396f7b4ebd04cdd839a4016',
   // Owner decision (14 nov. 2026, /tarifs): the « Veille dédiée, sur devis » service is stated next to the self-service plans.
   // Owner decision (26 nov. 2026, admin cockpit): « Demander un devis » links to the quote form /demande-veille, not a mailto.
   'src/components/PricingPage.tsx':'d97e34a033d4afd1c001cc3757b80060bf17fb25b0dcb62dcbc5819f6ccd0477',

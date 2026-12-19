@@ -158,7 +158,7 @@
  .pos-ui.pos-home{--pos-home-gutter:32px}
  .pos-ui .pos-home__hero{padding-top:var(--pos-space-9);padding-bottom:var(--pos-space-10)}
  .pos-ui .pos-home__section{padding-top:var(--pos-space-10);padding-bottom:var(--pos-space-10)}
- .pos-ui .pos-home__pillars{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .pos-ui .pos-home__pillars{grid-template-columns:repeat(2,minmax(0,1fr))}
  .pos-ui .pos-home__stage{padding:var(--pos-space-4)}
  .pos-ui .pos-home__auth .login{padding:var(--pos-space-7)}
  .pos-ui .pos-home__frame .pos-tcard__why,.pos-ui .pos-home__frame .pos-tcard__actions,.pos-ui .pos-home__frame .pos-signal,.pos-ui .pos-home__frame .pos-tcard__status{margin-left:44px}
@@ -199,3 +199,13 @@
 }
 /* The public proof under the hero CTAs: a plain link to the company-creation barometer, never a second call to action. */
 .pos-ui .pos-home__barometer{display:flex;margin-top:var(--pos-space-4);font-size:var(--pos-text-sm)}
+
+/* Owner decision (14 Dec. 2026): the masked example record, under the four pillars. */
+.pos-ui .pos-home__example{margin:var(--pos-space-7) 0 0;max-width:40rem}
+.pos-ui .pos-home__example-label{margin:0 0 var(--pos-space-2);font-size:var(--pos-text-sm);color:var(--pos-text-2);font-weight:var(--pos-weight-semibold)}
+.pos-ui .pos-home__example-card{border:1px solid var(--pos-border);border-radius:var(--pos-radius-lg);background:var(--pos-surface-card);padding:var(--pos-space-4);display:grid;gap:var(--pos-space-2)}
+.pos-ui .pos-home__example-card p{margin:0}
+.pos-ui .pos-home__example-company{font-weight:var(--pos-weight-semibold)}
+.pos-ui .pos-home__example-event,.pos-ui .pos-home__example-source{display:flex;align-items:center;gap:var(--pos-space-2)}
+.pos-ui .pos-home__example-source{font-size:var(--pos-text-sm);color:var(--pos-text-2)}
+.pos-ui .pos-home__example-caption{margin:var(--pos-space-2) 0 0;font-size:var(--pos-text-sm);color:var(--pos-text-2)}

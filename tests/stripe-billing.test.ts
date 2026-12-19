@@ -147,7 +147,8 @@ test('AA — BETA grandfathering: closing the 49 € offer stops NEW checkouts o
  assert.equal(r.status,409);assert.equal(r.body.code,'BETA_OFFER_CLOSED');
  assert.equal((await checkout({plan:'PRO'},{cfg:closed})).r.status,200);
  assert.equal(planForPrice(closed,'price_beta49'),'PAID','existing subscribers keep their plan');
- assert.deepEqual(checkoutAvailability(closed),{BETA:false,PRO:true,TEAM:false,portal:true});
+ // Owner decision (13-14 Dec. 2026): the availability also says, as booleans, whether annual prices and the watch can be bought.
+ assert.deepEqual(checkoutAvailability(closed),{BETA:false,PRO:true,TEAM:false,portal:true,year:{BETA:false,PRO:false,TEAM:false},watch:{month:false,year:false}});
  const src=await read('../src/server/billing/webhook.ts');assert.doesNotMatch(src,/betaCheckoutOpen/,'the webhook never looks at the offer being open');
 });
 
@@ -239,8 +240,8 @@ test('Configuration — TEST key never on Production, LIVE key only on Productio
  assert.equal(billingConfig({...ENV,STRIPE_SECRET_KEY:LIVE_KEY,VERCEL_ENV:'production'}),null,'no LIVE without BILLING_ALLOW_LIVE');
  assert.equal(billingConfig({...ENV,STRIPE_SECRET_KEY:LIVE_KEY,VERCEL_ENV:'production',BILLING_ALLOW_LIVE:'true'})?.mode,'live');
  assert.equal(billingConfig({...ENV,STRIPE_PRICE_BETA:'49'})!.prices.BETA,null);
- assert.deepEqual(checkoutAvailability(null),{BETA:false,PRO:false,TEAM:false,portal:false});
- assert.deepEqual(checkoutAvailability(billingConfig({...ENV,BILLING_ENABLED:undefined})),{BETA:false,PRO:false,TEAM:false,portal:true});
+ assert.deepEqual(checkoutAvailability(null),{BETA:false,PRO:false,TEAM:false,portal:false,year:{BETA:false,PRO:false,TEAM:false},watch:{month:false,year:false}});
+ assert.deepEqual(checkoutAvailability(billingConfig({...ENV,BILLING_ENABLED:undefined})),{BETA:false,PRO:false,TEAM:false,portal:true,year:{BETA:false,PRO:false,TEAM:false},watch:{month:false,year:false}});
 });
 test('Stripe client — form encoding, pinned API version, secret only in the Authorization header, Stripe messages not echoed',async()=>{
  assert.equal(formEncode({line_items:[{price:'price_1',quantity:1}],metadata:{a:'b c'},expand:['latest_invoice']}),'line_items%5B0%5D%5Bprice%5D=price_1&line_items%5B0%5D%5Bquantity%5D=1&metadata%5Ba%5D=b%20c&expand%5B0%5D=latest_invoice');

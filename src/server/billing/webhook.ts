@@ -1,11 +1,12 @@
-import {CHECKOUT_PRICES} from '../../domain/plans.ts';
-import {planForPrice,type BillingConfig} from './config.ts';
+import {planUnitAmount} from '../../domain/billing-catalog.ts';
+import {planAndIntervalForPrice,type BillingConfig} from './config.ts';
 import {teamTiersMatch} from './checkout.ts';
 import {verifyStripeSignature} from './signature.ts';
 import type {StripeApi,StripePrice,StripeSubscription} from './stripe-client.ts';
 import type {BillingStore,SubscriptionState} from './store.ts';
 import type {BillingResult} from './checkout.ts';
 import {handlePartnerEvent,type PartnerDeps} from './partners.ts';
+import {isWatchSubscription,handleWatchSubscription,type WatchWebhookDeps} from './watch.ts';
 // Stripe webhook. The only path by which a paid plan is granted, extended or ended.
 //  1. The signature is verified on the raw body (a forged or altered request is refused with 400).
 //  2. The event only says WHICH subscription changed: its state is re-read from the Stripe API, so events
@@ -15,7 +16,8 @@ import {handlePartnerEvent,type PartnerDeps} from './partners.ts';
 // A browser landing on success_url proves nothing and is never consulted.
 export const HANDLED_EVENTS=new Set(['checkout.session.completed','customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','invoice.paid','invoice.payment_failed']);
 // partners: the partner programme (052), only when NEXT_PUBLIC_PARTNERS_ENABLED is on — absent, nothing changes below.
-export type WebhookDeps={config:BillingConfig|null;stripe:StripeApi;store:BillingStore;log?:(message:string)=>void;partners?:PartnerDeps|null};
+// watch: the self-service watch (090) — a subscription marked prospectos_kind=watch never reaches applyState (it grants no plan).
+export type WebhookDeps={config:BillingConfig|null;stripe:StripeApi;store:BillingStore;log?:(message:string)=>void;partners?:PartnerDeps|null;watch?:WatchWebhookDeps|null};
 const ok=(body:Record<string,unknown>):BillingResult=>({status:200,body:{received:true,...body}});
 const str=(v:unknown)=>typeof v==='string'?v:null;
 const iso=(seconds:unknown)=>typeof seconds==='number'&&Number.isFinite(seconds)?new Date(seconds*1000).toISOString():null;
@@ -31,17 +33,19 @@ export function subscriptionIdOf(event:{type:string;data:{object:any}}):string|n
 // price whose amount/currency/interval (TEAM: tiers) is not the offer's grants no plan (the event is still
 // recorded). For TEAM the item quantity is the number of paid accounts; its range is enforced by the database.
 // teamPrice: the Équipe price re-read WITH its tiers (handleStripeWebhook does it only for that price).
-export function subscriptionState(sub:StripeSubscription,config:Pick<BillingConfig,'prices'>,event:{id:string;type:string},teamPrice?:StripePrice|null):SubscriptionState{
+export function subscriptionState(sub:StripeSubscription,config:Pick<BillingConfig,'prices'>&Partial<Pick<BillingConfig,'yearPrices'>>,event:{id:string;type:string},teamPrice?:StripePrice|null):SubscriptionState{
  const items=sub.items?.data??[];const item=items[0];
  const priceId=str(item?.price?.id);
- let plan=items.length===1?planForPrice(config,priceId):null;
+ // A monthly or an annual price id (owner decision, 13 Dec. 2026): the amount is checked against the matching interval.
+ const known=items.length===1?planAndIntervalForPrice(config,priceId):null;
+ let plan=known?.plan??null;
  const price=item?.price;
  if(plan==='TEAM'){
   const p=teamPrice&&teamPrice.id===priceId?teamPrice:null;
-  if(!p||p.currency!=='eur'||p.recurring?.interval!=='month'||!teamTiersMatch(p))plan=null;
- }else if(plan){
-  const expected=CHECKOUT_PRICES[plan==='PAID'?'BETA':'PRO'];
-  if(price?.unit_amount!==undefined&&(price.unit_amount!==expected.unitAmount||price.currency!==expected.currency||price.recurring?.interval!==expected.interval))plan=null;
+  if(!p||p.currency!=='eur'||p.recurring?.interval!==known!.interval||!teamTiersMatch(p,known!.interval))plan=null;
+ }else if(plan&&known){
+  const expected=planUnitAmount(known.checkout as 'BETA'|'PRO',known.interval);
+  if(price?.unit_amount!==undefined&&(price.unit_amount!==expected||price.currency!=='eur'||price.recurring?.interval!==known.interval))plan=null;
  }
  const seats=plan==='TEAM'&&typeof item?.quantity==='number'&&Number.isInteger(item.quantity)?item.quantity:null;
  const invoice=sub.latest_invoice&&typeof sub.latest_invoice==='object'?sub.latest_invoice:null;
@@ -69,9 +73,18 @@ export async function handleStripeWebhook(rawBody:string,signature:string|null,d
  // A Stripe failure here returns 5xx on purpose: Stripe retries, and nothing was recorded yet.
  const sub=await deps.stripe.retrieveSubscription(subscriptionId);
  if(sub.livemode!==(config.mode==='live'))return {status:400,body:{error:'Livemode mismatch'}};
+ // The self-service watch (090): its own path, idempotent in the database; it never grants or ends a Solo/Pro/Équipe plan.
+ if(isWatchSubscription(sub)){
+  const watch=deps.watch?await handleWatchSubscription(sub,event,config,deps.watch):{outcome:'watch_unconfigured'};
+  if(watch.outcome!=='applied'&&watch.outcome!=='duplicate')deps.log?.(`billing webhook ${event.id} (${event.type}): watch ${watch.outcome}`);
+  if(event.type==='invoice.paid'&&deps.partners)return ok({watch:watch.outcome,partner:(await handlePartnerEvent(event,config.mode==='live',deps.partners)).outcome});
+  return ok({watch:watch.outcome});
+ }
  // Only the Équipe price is re-read, with its tiers: Solo and Pro keep exactly the calls they always had.
  const items=sub.items?.data??[];
- const teamPrice=items.length===1&&config.prices.TEAM&&items[0]?.price?.id===config.prices.TEAM?await deps.stripe.retrievePrice(config.prices.TEAM,true):null;
+ const itemPrice=items[0]?.price?.id;
+ const teamId=items.length===1&&itemPrice&&(itemPrice===config.prices.TEAM||itemPrice===config.yearPrices?.TEAM)?itemPrice:null;
+ const teamPrice=teamId?await deps.stripe.retrievePrice(teamId,true):null;
  const state=subscriptionState(sub,config,event,teamPrice);
  const result=await deps.store.applyState(state);
  if(['unknown_customer','unknown_price','stale_subscription'].includes(result.outcome))deps.log?.(`billing webhook ${event.id} (${event.type}): ${result.outcome}`);

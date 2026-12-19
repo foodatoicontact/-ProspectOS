@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import {CHECKOUT_PRICES,PLAN_QUOTAS,TEAM_PRICING,type Quotas} from '../domain/plans';
+import {PLAN_QUOTAS} from '../domain/plans';
+import {PricingOffers} from './PricingOffers';
 import {CONTACT_MAILTO} from '../domain/contact';
 import {VAT_PRICE_NOTE} from '../domain/legal';
 
@@ -9,15 +10,7 @@ import {VAT_PRICE_NOTE} from '../domain/legal';
 // from here. A plan is chosen later, from the account, once the trial has shown what ProspectOS does.
 export const TRIAL_SIGNUP_HREF='/#inscription';
 const fmt=(n:number)=>new Intl.NumberFormat('fr-FR').format(n);
-const eur=(cents:number)=>`${cents/100} €`;
 
-function QuotaList({q,period}:{q:Quotas;period:string}){
- return <ul className="plan-quotas">
-  <li>{fmt(q.discovery)} recherches de prospects {period}</li>
-  <li>{fmt(q.analysis)} analyses de prospects {period}</li>
-  <li>{fmt(q.aiOffer)} analyses d’offre par IA {period}</li>
- </ul>;
-}
 
 export function PricingPage(){
  const t=PLAN_QUOTAS.TRIAL;
@@ -30,28 +23,11 @@ export function PricingPage(){
    </div>
    <Link href={TRIAL_SIGNUP_HREF} className="primary large">Démarrer mon essai gratuit</Link>
   </div>
-  <div className="pricing-cards pricing-cards-2">
-   <article className="plan-card" aria-labelledby="tarif-solo">
-    <header className="plan-head"><h3 id="tarif-solo">ProspectOS Solo</h3></header>
-    <p className="plan-price"><b>{eur(CHECKOUT_PRICES.BETA.unitAmount)}</b> <span>/ mois</span></p>
-    <p className="plan-for">Pour une personne qui prospecte régulièrement : dirigeant, indépendant ou premier commercial.</p>
-    <QuotaList q={PLAN_QUOTAS.BETA} period="par mois"/>
-    <ul className="plan-points"><li>1 compte</li><li>Sans engagement, résiliable à tout moment</li></ul>
-    <div className="plan-cta"><Link href={TRIAL_SIGNUP_HREF} className="button">Essayer gratuitement</Link></div>
-   </article>
-   <article className="plan-card plan-emphasis" aria-labelledby="tarif-pro">
-    <header className="plan-head"><h3 id="tarif-pro">ProspectOS Pro</h3></header>
-    <p className="plan-price"><b>{eur(CHECKOUT_PRICES.PRO.unitAmount)}</b> <span>/ mois</span></p>
-    <p className="plan-for">Pour une personne dont la prospection est une activité centrale : trois fois les volumes de Solo.</p>
-    <QuotaList q={PLAN_QUOTAS.PRO} period="par mois"/>
-    <ul className="plan-points"><li>1 compte</li><li>Sans engagement, résiliable à tout moment</li></ul>
-    <div className="plan-cta"><Link href={TRIAL_SIGNUP_HREF} className="button primary">Essayer gratuitement</Link></div>
-   </article>
-  </div>
-  <p className="pricing-team"><b>Vous prospectez à plusieurs ?</b> ProspectOS Équipe : {eur(TEAM_PRICING.baseAmount)} par mois pour {TEAM_PRICING.includedSeats} comptes, puis {eur(TEAM_PRICING.extraSeatAmount)} par compte supplémentaire, jusqu’à {TEAM_PRICING.maxSeats} comptes — les volumes de Pro par compte, en commun.</p>
-  {/* Owner decision (14 nov. 2026): the dedicated watch is a service prepared for one customer, quoted case by case — said
-      here so that the self-service plans above and a quoted service never look like two prices for the same thing. */}
-  <p className="pricing-team pricing-service"><b>Vous préférez qu’on prépare la liste pour vous ?</b> Veille dédiée, sur devis : ProspectOS constitue pour votre cible et vos zones une liste d’entreprises à partir du registre, du BODACC et du BOAMP, la met à jour à la fréquence convenue et vous la livre en PDF et en CSV. Les offres ci-dessus sont en libre-service : vous lancez vos recherches vous-même. La veille dédiée est un service préparé pour vous. <a href="/demande-veille">Demander un devis</a></p>
-  <p className="pricing-note muted">Prix par mois — {VAT_PRICE_NOTE}. Vous choisissez votre offre depuis votre compte, quand vous le souhaitez ; l’accès payant n’est ouvert qu’après confirmation du paiement. Une question ? <a href={CONTACT_MAILTO}>Écrivez-nous</a>.</p>
+  {/* Owner decision (13-14 Dec. 2026): Monthly / Annual toggle ("2 mois offerts", monthly by default) and the
+      self-service watch with its prices; « Demander un devis » stays for the results-based formula and exclusivity. */}
+  <PricingOffers trialHref={TRIAL_SIGNUP_HREF}/>
+  {/* Owner decision (14 nov. 2026): the dedicated watch is a service prepared for one customer, quoted case by case. */}
+  <p className="pricing-team muted">Vous préférez qu’on prépare la liste pour vous, avec exclusivité ou une rémunération au résultat ? Veille dédiée, sur devis. <a href="/demande-veille">Demander un devis</a></p>
+  <p className="pricing-note muted">Prix par mois, ou par an payables d’avance — {VAT_PRICE_NOTE}. Les volumes sont remis à zéro chaque mois, même en annuel. Vous choisissez votre offre depuis votre compte, quand vous le souhaitez ; l’accès payant n’est ouvert qu’après confirmation du paiement. Une question ? <a href={CONTACT_MAILTO}>Écrivez-nous</a>.</p>
  </section>;
 }

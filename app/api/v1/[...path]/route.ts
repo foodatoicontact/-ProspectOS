@@ -63,7 +63,12 @@ import {createPolicyFetcher} from '../../../../src/discovery/website-analysis';
 import {dynamicAnalysisEnabled} from '../../../../src/discovery/analysis-authorization';
 import {safeFetch} from '../../../../src/discovery/safe-fetch';
 import {startCheckout,openPortal} from '../../../../src/server/billing/checkout';
-import {billingDeps,appOrigin} from '../../../../src/server/billing';
+import {billingDeps,appOrigin,supabaseWatchStore} from '../../../../src/server/billing';
+import {startWatchCheckout,switchWatchToAnnual} from '../../../../src/server/billing/watch';
+import {enrichDepartments} from '../../../../src/collect/config';
+import {handleWatch} from '../../../../src/watch/api';
+import {notifyWatchCustomer} from '../../../../src/watch/send';
+import {loadWatchCoverage} from '../../../../src/watch/coverage';
 import {billingConfig,checkoutAvailability} from '../../../../src/server/billing/config';
 import {saveProviderCredential,listProviderCredentials,deleteProviderCredential,resolveProviderCredential,parseProviderCredentialSave} from '../../../../src/server/byok';
 import {DEFAULT_CRITERIA,OUTREACH_STATUSES,validateCriteria,generateOutreach,scoreProspect,csv,safeLink} from '../../../../src/domain/core';
@@ -162,6 +167,16 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // (the database checks it); read-only, each notice with the DILA's mention and its official link.
  const boampResponse=await handleBoampWatch(request,path,db,json,{enabled:boampWatchEnabled(process.env)});
  if(boampResponse)return boampResponse;
+ // Veille en libre-service (migration 090, src/watch/api.ts): the customer's watch (members only, RLS), its Stripe
+ // checkout (the server builds the lines; WATCH_CHECKOUT_ENABLED required) and the administrator's « Valider l'envoi ».
+ const watchCoverage=()=>loadWatchCoverage(createAdminClient,enrichDepartments(process.env));
+ const watchResponse=await handleWatch(request,path,db,json,{user:{id:user.id,email:user.email??null},
+  checkout:b=>{const d=billingDeps();return startWatchCheckout({userId:user.id,email:user.email??null,body:b,origin:appOrigin(request)},{...d,watch:supabaseWatchStore(db),coverage:watchCoverage})},
+  annual:b=>{const d=billingDeps();return switchWatchToAnnual({userId:user.id,body:b},{...d,watch:supabaseWatchStore(db)})},
+  availability:()=>checkoutAvailability(billingConfig()).watch,
+  coverage:watchCoverage,
+  notifyCustomer:async v=>{await notifyWatchCustomer(v)}});
+ if(watchResponse)return watchResponse;
  // Programme partenaires (migration 052, src/partners/api.ts): the partner space and the administrator's dashboard, behind
  // NEXT_PUBLIC_PARTNERS_ENABLED; the database checks the partner and the administrator.
  const partnersResponse=await handlePartners(request,path,db,json,{enabled:partnersEnabledIn(process.env),origin:appOrigin(request)});

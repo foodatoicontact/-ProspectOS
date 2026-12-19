@@ -11,19 +11,21 @@ client or a result breaks the brand. When a fact is unknown, leave a visible `[�
 
 ## Positioning (confirm with Kevin before reusing the details)
 
-- **What:** ProspectOS finds the companies worth contacting **now**, each with its public source and the reason to
-  contact it (signal: recruiting, recent creation, dated site, public contracts won…). Every proposal is checked by a
-  human before it counts.
-- **For whom:** freelancers, web/marketing agencies, consultants and B2B SMEs who prospect themselves — first local
-  (Occitanie: Toulouse, Gers), then France.
+- **What (positioning validated 14 Dec. 2026):** « ProspectOS vous dit quelles entreprises appeler cette semaine dans
+  votre zone, et pourquoi maintenant. » Events read in the official registers: creations, takeovers, head-office
+  transfers (public tenders only while their switch is on). Never claim an event without a wired source.
+- **For whom:** freelancers, web/marketing agencies, consultants and B2B SMEs who prospect themselves, in the regions covered
+  today: Île-de-France, Occitanie, Nouvelle-Aquitaine, Normandie, Auvergne-Rhône-Alpes, Bourgogne-Franche-Comté. The rest
+  of France comes in batches; check the coverage in the code (the departments read and the coverage measure) before
+  quoting it, never from a list copied here.
 - **Against:** bought contact lists, generic "500 leads" files, LinkedIn automation that spams.
-- **Proof points available:** official public data (Sirene register, public procurement DECP, company websites),
+- **Proof points available:** official public data (Sirene register, BODACC notices, public contracts already awarded
+  from DECP, read on the company sheet through « Registres publics »), the company's own website (site analysis and the
+  switchboard number, read on click),
   human validation, "we deliver 1 verified prospect rather than 5 approximate ones" (real case, oct. 2026).
-- **Offer on the site (checked in the code, 6 Nov. 2026):** free 7-day trial, no credit card — 20 prospect searches,
-  50 prospect analyses, 5 AI offer analyses for the whole trial; nothing is billed at the end. Sign-up:
-  `https://prospectos.fr/#inscription`; a public demo runs without an account. Re-check `src/domain/pricing.ts` and
-  `src/domain/seo-content.ts` before quoting. The October cold-email offer (5 free prospects, 50 for 99 € HT) is not
-  on the site: do not quote it unless Kevin confirms it is still valid.
+- **Offer:** read it from the code and `/tarifs` before quoting (`src/domain/offers.ts`, `src/domain/plans.ts`,
+  `src/domain/seo-content.ts`); prices and quotas have changed several times. No VAT is charged (franchise en base):
+  never write « HT ». An offer not on the site is quoted only if Kevin confirms it.
 - Kevin also runs **Foodatoi** (ordering platform for restaurants). Never mix both in one piece of content unless the
   bridge is explicit; a reader must always know which product is talked about.
 

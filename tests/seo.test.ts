@@ -54,5 +54,6 @@ test('structured data identifies ProspectOS as a SoftwareApplication',()=>{
 test('structured data advertises only the prices the server validates',()=>{
   const offers=(softwareApplicationJsonLd as unknown as {offers:{price:string;priceCurrency:string}[]}).offers;
   // Équipe (023): its validated base price (the graduated tiers are checked by the server the same way).
-  assert.deepEqual(offers.map(o=>[o.price,o.priceCurrency]),[...Object.values(CHECKOUT_PRICES).map(p=>p.unitAmount),TEAM_PRICING.baseAmount].map(a=>[String(a/100),'EUR']));
+  // Owner decision (19 Dec. 2026): plus the watch offer for one region, 179 € per month, the price shown on /tarifs.
+  assert.deepEqual(offers.map(o=>[o.price,o.priceCurrency]),[...Object.values(CHECKOUT_PRICES).map(p=>p.unitAmount),TEAM_PRICING.baseAmount,17900].map(a=>[String(a/100),'EUR']));
 });

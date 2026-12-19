@@ -276,7 +276,9 @@ test('logo — the official green everywhere: v2 mark (both themes), legacy page
  assert.match(src('app/globals.css'),/\.logo\{[^}]*background:var\(--green\);color:var\(--lime\)/);
  assert.match(src('src/demo-share/page.ts'),/\.logo span\{[^}]*background:#236c53;color:#d8eb91/);
  assert.match(src('src/dedicated/livraison-style.ts'),/\.logo span\{[^}]*background:#236c53;color:#d8eb91/);
- assert.match(src('app/opengraph-image.tsx'),/background:'#236c53',color:'#d8eb91'/);
+ // Owner decision (19 Dec. 2026): the social image is the product capture; the official green « P » is published as
+ // public/prospectos-logo.png (same bytes as the app icon) for the structured data and the fallback share image.
+ assert.ok(readFileSync(new URL('../public/prospectos-logo.png',import.meta.url)).equals(readFileSync(new URL('../public/icons/icon-512.png',import.meta.url))));
  for(const p of ['src/ui/v2/tokens.ts','src/demo-share/page.ts','src/dedicated/livraison-style.ts','app/opengraph-image.tsx'])
   assert.doesNotMatch(src(p).split('\n').filter(l=>/mark|\.logo/.test(l)).join('\n'),/indigo|violet|#6d5efc|#7c6cff|#5b5bd6|gradient/i,p);
 });

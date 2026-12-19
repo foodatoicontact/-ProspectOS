@@ -19,11 +19,16 @@
 // maintenant » says the fact of the notice, then the need as FREQUENT (« souvent »), never as certain (no « doit », « il
 // faut »). A head-office transfer does not prove a change of premises: its sentence says it as a condition (« quand une
 // entreprise change de locaux… »), never « elle a déménagé ». Trades, targets, events and their order are unchanged.
-export const TABLE_VERSION='v3-2026-12-12';
+// v4 (owner decision, 19 Dec. 2026 — demo for the partner network of AI agencies): one new trade « Agence digitale et
+// IA », recognised by the words of the site only (no register code: 62.01Z stays with « Agence web et SEO »), proposing
+// small service and retail companies without specific regulated activities (no finance, insurance, law, accounting,
+// health, schools). Every other trade, target, event and sentence is unchanged.
+export const TABLE_VERSION='v4-2026-12-19';
 export const TABLE_HISTORY=Object.freeze([
  {version:'v1-2026-12-06',change:'Table frozen by the owner (PR C, step C1).'},
  {version:'v2-2026-12-07',change:'Boulangeries-pâtisseries (10.71C, 10.71D) classées « commerces » (établissement recevant du public), plus « industrie » ; vente à distance (47.91A, 47.91B) jamais en cible prioritaire : cible secondaire « bureaux / entrepôt ».'},
  {version:'v3-2026-12-12',change:'Phrases « pourquoi maintenant » : le besoin présenté comme fréquent (« souvent »), jamais comme certain ; un transfert de siège ne prouve pas un changement de locaux (phrase au conditionnel « quand… »).'},
+ {version:'v4-2026-12-19',change:'Nouveau métier « Agence digitale et IA » (démo partenaire) : services aux entreprises et commerces de proximité, sans activité réglementée ; phrases prudentes (« souvent »).'},
 ] as const);
 // Table v2 — the two reclassifications, by exact activity code (never a prefix).
 //  - shop: a bakery-pastry shop is a shop open to the public — the target « boulangeries » when the trade has it, else
@@ -89,6 +94,8 @@ const T={
  boulangeries:{key:'boulangeries',label:'boulangeries et pâtisseries',naf:['10.71C','10.71D'],words:['boulangerie','boulangeries','patisserie','patisseries']},
  promoteurs:{key:'promoteurs',label:'promoteurs immobiliers',naf:['41.10A'],words:['promoteur','promoteurs']},
  marchands:{key:'marchands',label:'marchands de biens',naf:['68.10'],words:['marchand de biens','marchands de biens']},
+ // v4: business services and offices WITHOUT regulated activities (no 64-66 finance/insurance, 69 law/accounting, 71.11 architects).
+ services:{key:'services',label:'services aux entreprises et bureaux',naf:['58','59','60','61','62','63','70','71.12','73','74','78','82'],words:['services aux entreprises','agence','agences','conseil','bureaux']},
  toutes:{key:'toutes',label:'toutes les sociétés',naf:[] as string[],words:['entreprise','entreprises','societe','societes','pme','tpe']},
 };
 const t=(base:Omit<Target,'priority'|'byDefault'>,priority:1|2=1,byDefault=true):Target=>({...base,priority,byDefault});
@@ -114,6 +121,16 @@ export const TABLE:readonly Trade[]=Object.freeze([
    {key:'TRANSFERT',why:'Elle a transféré son siège : son adresse est souvent à mettre à jour sur son site et sa fiche Google.'},
    {key:'ETABLISSEMENT',why:'Elle a ouvert un nouvel établissement : il a souvent besoin d’une page et d’une fiche Google.'},
    {key:'FUSION',why:'Elle a absorbé une autre société : sa marque et son site sont souvent à refaire.'},
+  ]},
+ {key:'agence-ia',label:'Agence digitale et IA',who:'une agence digitale et IA',status:'VALIDE',
+  recognise:{naf:[],keywords:['intelligence artificielle','agence ia','ia generative','automatisation','agents ia','chatbot','transformation digitale']},
+  targets:[t(T.commerces),t(T.services),t(T.artisans),t(T.restauration,2)],
+  events:[
+   {key:'CREATION',why:'Elle vient d’être créée : une jeune entreprise met souvent en place ses outils, son site et sa présence en ligne dans les premiers mois.'},
+   {key:'REPRISE',why:'Elle a changé de dirigeant : un nouveau dirigeant revoit souvent ses outils, son site et ses process dans les premiers mois.'},
+   {key:'TRANSFERT',why:'Elle a transféré son siège : si elle a changé de locaux, elle en profite souvent pour remettre à plat ses outils et ses supports.'},
+   {key:'ETABLISSEMENT',why:'Elle a ouvert un nouvel établissement : un nouveau lieu demande souvent d’organiser ses outils et sa présence en ligne.'},
+   {key:'FUSION',why:'Elle a absorbé une autre société : les outils et les process des deux structures sont souvent à rapprocher.'},
   ]},
  {key:'nettoyage',label:'Nettoyage et propreté',who:'dans le nettoyage et la propreté',status:'VALIDE',
   recognise:{naf:['81.21Z','81.22Z'],keywords:['nettoyage','proprete','entretien de locaux']},

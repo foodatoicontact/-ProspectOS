@@ -74,7 +74,8 @@ test('profile: the events the trade does not use are dropped, the table version 
  assert.equal(r.status,200);assert.deepEqual(row.events,['TRANSFERT']);assert.deepEqual(row.targets,[{key:'restaurants',naf:['56.10','56.30']}]);
  // Owner decision (12 Dec. 2026): table v3 (sentences « pourquoi maintenant »). The organisation check, swallowed by a
  // comment since v2, is restored.
- assert.equal(row.table_version,'v3-2026-12-12');assert.equal(row.organization_id,'org');
+ assert.equal(row.table_version,'v4-2026-12-19'); // Owner decision (19 Dec. 2026): table v4.
+assert.equal(row.organization_id,'org');
  assert.equal(r.body.criteria,'set');assert.deepEqual(written.criteria.map((c:any)=>[c.key,c.weight]),[['zone',40],['event',30],['activity',30]]);
  // Criteria a person wrote are never replaced.
  icp={project_id:id,criteria:[{key:'mine',label:'Mon critère',weight:100}]};written=null;

@@ -1,7 +1,7 @@
 'use client';
 // « Demander un devis » de veille dédiée (src/domain/watch-request.ts, app/api/public/demande-veille). Same fields and
 // protections as the "3 prospects" form, plus the company; the consent box states exactly what is stored and for how long.
-import {useState,type FormEvent} from 'react';
+import {useEffect,useState,type FormEvent} from 'react';
 import {CREATIONS_DEPARTMENTS} from '../domain/company-creations';
 import {PROSPECT_REQUEST_TO} from '../domain/prospect-request';
 import {WATCH_LIMITS} from '../domain/watch-request';
@@ -32,6 +32,11 @@ type State={kind:'idle'}|{kind:'sending'}|{kind:'sent'}|{kind:'error';message:st
 
 export function WatchRequestForm(){
  const [state,setState]=useState<State>({kind:'idle'});
+ // Owner decision (19 Dec. 2026): a department page's button opens this form with ?departement=NN; a known code is
+ // preselected, anything else is ignored. Read once from the address, nothing is stored in the browser.
+ const [department,setDepartment]=useState('');
+ useEffect(()=>{const c=new URLSearchParams(window.location.search).get('departement')??'';
+  if(CREATIONS_DEPARTMENTS.some(d=>d.code===c))setDepartment(c)},[]);
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();
   const f=new FormData(e.currentTarget);
@@ -57,7 +62,7 @@ export function WatchRequestForm(){
    <input name="target" maxLength={WATCH_LIMITS.target} autoComplete="off"/></label>
   <div className="pos-request__row">
    <label>Votre département principal
-    <select name="department" required defaultValue=""><option value="" disabled>Choisir…</option>
+    <select name="department" required value={department} onChange={e=>setDepartment(e.target.value)}><option value="" disabled>Choisir…</option>
      {CREATIONS_DEPARTMENTS.map(d=><option key={d.code} value={d.code}>{d.name} ({d.code})</option>)}</select></label>
    <label>Votre entreprise <small>(facultatif)</small>
     <input name="company" maxLength={WATCH_LIMITS.company} autoComplete="organization"/></label>

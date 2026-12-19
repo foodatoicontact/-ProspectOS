@@ -152,7 +152,7 @@ distribution signé (décembre 2026). Aucun indicateur de ROI ou de conversion n
 
 ## Documentation
 
-- [Executive Overview (investisseurs)](docs/EXECUTIVE-OVERVIEW.md)
+- [Executive Overview](docs/EXECUTIVE-OVERVIEW.md)
 - [Architecture, sécurité et gouvernance (DSI / CTO / RSSI)](docs/DSI-SECURITY-ARCHITECTURE.md)
 - [Novelty Engine](docs/DISCOVERY_NOVELTY.md)
 - [Search-Until-New](docs/DISCOVERY_SEARCH_UNTIL_NEW.md)

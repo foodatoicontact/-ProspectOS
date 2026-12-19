@@ -40,8 +40,20 @@ export type SeoPage={
 
 export {seoPages};
 
-// Social image shared by every public page: the root app/opengraph-image.tsx route (1200×630).
-export const socialImage={url:`${SITE_URL}/opengraph-image`,width:1200,height:630,alt:'ProspectOS — prospection B2B fondée sur des preuves'};
+// Product images (owner decision, 19 Dec. 2026): AI answers illustrated ProspectOS with another product's picture. The site
+// now gives a real, blurred capture of the Today screen (demo 77: company names, communes and dates blurred, no executive
+// name) and the official green « P » logo, in public/.
+export const PRODUCT_CAPTURE_ALT='Capture de ProspectOS : liste hebdomadaire des entreprises à contacter, avec la raison et la source officielle';
+export const productCapture={url:`${SITE_URL}/prospectos-veille-entreprises-capture.png`,width:1200,height:630,alt:PRODUCT_CAPTURE_ALT};
+export const productCapturePortrait={url:`${SITE_URL}/prospectos-veille-entreprises-capture-portrait.png`,width:1200,height:1500,alt:PRODUCT_CAPTURE_ALT};
+export const logoImage={url:`${SITE_URL}/prospectos-logo.png`,width:512,height:512,alt:'Logo ProspectOS'};
+// The self-service watch price for one region, as shown on /tarifs (monthly, no VAT charged: franchise en base).
+export const WATCH_REGION_PRICE_EUR=179;
+
+// Social image shared by every public page: the root app/opengraph-image.tsx route (1200×630), which serves the product
+// capture since 19 Dec. 2026. The home page and /veille-entreprises also give the green logo as a fallback image.
+export const socialImage={url:`${SITE_URL}/opengraph-image`,width:1200,height:630,alt:PRODUCT_CAPTURE_ALT};
+const PRODUCT_PAGES=new Set(['veille-entreprises']);
 
 export function seoPageMetadata(page:SeoPage):Metadata{
   const url=`${SITE_URL}/${page.slug}`;
@@ -49,7 +61,7 @@ export function seoPageMetadata(page:SeoPage):Metadata{
     title:{absolute:page.title},
     description:page.description,
     alternates:{canonical:url},
-    openGraph:{title:page.title,description:page.description,url,type:'article',locale:'fr_FR',siteName:'ProspectOS',images:[socialImage],modifiedTime:page.updated},
+    openGraph:{title:page.title,description:page.description,url,type:'article',locale:'fr_FR',siteName:'ProspectOS',images:PRODUCT_PAGES.has(page.slug)?[socialImage,logoImage]:[socialImage],modifiedTime:page.updated},
     twitter:{card:'summary_large_image',title:page.title,description:page.description,images:[socialImage]},
   };
 }
@@ -68,8 +80,9 @@ export const robotsPolicy={
 };
 
 export const sitemapEntries=[
-  {url:SITE_URL,lastModified:HOME_LAST_MODIFIED,changeFrequency:'weekly' as const,priority:1},
-  ...seoPages.map(page=>({url:`${SITE_URL}/${page.slug}`,lastModified:page.updated,changeFrequency:'monthly' as const,priority:.8})),
+  {url:SITE_URL,lastModified:HOME_LAST_MODIFIED,changeFrequency:'weekly' as const,priority:1,images:[productCapture.url,productCapturePortrait.url,logoImage.url]},
+  ...seoPages.map(page=>({url:`${SITE_URL}/${page.slug}`,lastModified:page.updated,changeFrequency:'monthly' as const,priority:.8,
+   ...(PRODUCT_PAGES.has(page.slug)?{images:[productCapture.url,productCapturePortrait.url,logoImage.url]}:{})})),
 ];
 
 export const softwareApplicationJsonLd={
@@ -81,6 +94,8 @@ export const softwareApplicationJsonLd={
   operatingSystem:'Web',
   inLanguage:['fr-FR','en'],
   description:siteMetadata.description,
+  image:productCapture.url,
+  screenshot:[productCapture,productCapturePortrait].map(i=>({'@type':'ImageObject',url:i.url,width:i.width,height:i.height,caption:i.alt})),
   // What the product does, as it works today (src/domain/geo.ts tells the same in plain text).
   featureList:[
     'Découverte d’entreprises dans le registre public des entreprises françaises et sur le web',
@@ -101,8 +116,16 @@ export const softwareApplicationJsonLd={
     url:`${SITE_URL}/tarifs`,
     priceSpecification:{'@type':'UnitPriceSpecification',price:String(o.priceEurExclVatPerMonth),priceCurrency:'EUR',unitCode:'MON'},
     ...(o.team?{description:`${o.priceEurExclVatPerMonth} € par mois pour ${o.team.includedSeats} comptes, + ${o.team.extraSeatEur} € par compte supplémentaire, jusqu’à ${o.team.maxSeats} comptes`}:{}),
-  })),
-  publisher:{'@type':'Organization',name:'ProspectOS',url:SITE_URL},
+  })).concat([{
+    '@type':'Offer',
+    name:'Veille entreprises — 1 région',
+    price:String(WATCH_REGION_PRICE_EUR),
+    priceCurrency:'EUR',
+    url:`${SITE_URL}/veille-entreprises`,
+    priceSpecification:{'@type':'UnitPriceSpecification',price:String(WATCH_REGION_PRICE_EUR),priceCurrency:'EUR',unitCode:'MON'},
+    description:`${WATCH_REGION_PRICE_EUR} € par mois pour une région : chaque lundi, les entreprises créées, reprises ou ayant transféré leur siège dans la zone.`,
+  } as any]),
+  publisher:{'@type':'Organization',name:'ProspectOS',url:SITE_URL,logo:logoImage.url},
 };
 
 // Official profiles (schema.org sameAs), given by the owner on 11 nov. 2026, without tracking parameters: the LinkedIn page
@@ -116,7 +139,8 @@ export const organizationJsonLd={
   '@type':'Organization',
   name:'ProspectOS',
   url:SITE_URL,
-  logo:`${SITE_URL}/opengraph-image`,
+  logo:{'@type':'ImageObject',url:logoImage.url,width:logoImage.width,height:logoImage.height},
+  image:productCapture.url,
   email:EDITOR.legalEmail,
   founder:{'@type':'Person',name:EDITOR.name,...(FOUNDER_SAME_AS.length?{sameAs:[...FOUNDER_SAME_AS]}:{})},
   address:{'@type':'PostalAddress',addressLocality:'Toulouse',addressCountry:'FR'},

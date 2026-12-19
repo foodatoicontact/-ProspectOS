@@ -1,7 +1,7 @@
 import {OFFERS} from './offers.ts';
 import {PLAN_QUOTAS,TEAM_PRICING} from './plans.ts';
 import {EDITOR} from './legal.ts';
-import {SITE_URL,seoPages,type SeoPage,type SeoBlock} from './seo.ts';
+import {SITE_URL,seoPages,productCapture,productCapturePortrait,logoImage,type SeoPage,type SeoBlock} from './seo.ts';
 // Being proposed by AI assistants is earned with facts they can read and cite. /llms.txt follows llmstxt.org (a
 // title, a one-paragraph summary, sections of absolute links); /llms-full.txt adds every public page in full text.
 // Every number is read from the product's own sources (OFFERS, PLAN_QUOTAS, EDITOR): an assistant repeating this
@@ -33,6 +33,8 @@ export function llmsTxt(o:{tenders?:boolean}={}):string{
 > ${geoSummary(o)}
 
 Édité par ${EDITOR.name} (entrepreneur individuel, Toulouse, France). Application web, interface en français et en anglais. Site : ${SITE_URL}
+
+Capture du produit (écran « Aujourd’hui », noms, communes et dates floutés) : ${productCapture.url} — portrait : ${productCapturePortrait.url}. Logo officiel : ${logoImage.url}
 
 ## Ce que fait ProspectOS
 - Découverte d’entreprises : registre public des entreprises françaises (API Recherche d’entreprises, données publiques sous Licence Ouverte), filtrable par secteur (codes NAF), zone et tranche d’effectif ; recherche web pour les autres cas.

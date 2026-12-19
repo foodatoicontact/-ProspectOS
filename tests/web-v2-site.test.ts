@@ -115,7 +115,9 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner request (18 nov. 2026, SEO): the « table » block type (métier → signal correspondences).
   // Owner decision (14 Dec. 2026, positioning): the site title and description (homepage and structured data) become the
   // validated positioning texts; nothing else changed.
-  'src/domain/seo.ts':'1fc13bade60ba971cafbe5a4fd5504a49d7271911396f7b4ebd04cdd839a4016',
+  // Owner decision (19 Dec. 2026, product images): the capture, portrait and logo images, the share image's alt text, the
+  // logo in Organization, image/screenshot and the 179 € watch offer in SoftwareApplication, and the image sitemap.
+  'src/domain/seo.ts':'aaaea171b2c7a6a52cf23a5b3fd1c790ccb86160caa9b3ecdd839e973bbf83fc',
   // Owner decision (14 nov. 2026, /tarifs): the « Veille dédiée, sur devis » service is stated next to the self-service plans.
   // Owner decision (26 nov. 2026, admin cockpit): « Demander un devis » links to the quote form /demande-veille, not a mailto.
   'src/components/PricingPage.tsx':'d97e34a033d4afd1c001cc3757b80060bf17fb25b0dcb62dcbc5819f6ccd0477',

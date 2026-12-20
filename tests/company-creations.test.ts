@@ -540,7 +540,8 @@ test('department offer: price only for the regions on sale, « Ouverture en cour
  // Owner decision (20 Dec. 2026): three cards by state; one button for the opening regions, one for the others.
  assert.ok(list.includes('<RegionSaleOffer state="OPENING" href="/demande-veille" example={false}/>')&&list.includes('<RegionSaleOffer state="SOON" href="/demande-veille" example={false}/>'));
  assert.equal((list.match(/<RegionSaleOffer /g)??[]).length,3,'one offer per open region, one per grouped card');
- assert.ok(src.includes('.pos-creations__regions{--pos-accent:${palette.brand.green};'),'same button colour as the department pages');
+ // Owner decision (20 Dec. 2026): one primary colour on the public site, the V2 indigo; no local green override here.
+ assert.ok(!src.includes('.pos-creations__regions{--pos-accent:'),'the region cards keep the site primary colour (indigo V2)');
  const alert=readFileSync(new URL('../app/alerte-bodacc/page.tsx',import.meta.url),'utf8');
  assert.ok(alert.includes('<RegionSaleList read={enrichDepartments(process.env)}/>'));
  assert.ok(!/179|watchPriceText|€|pas encore couverte|Ouverture en cours/.test(alert),'no second version of the texts on /alerte-bodacc');

@@ -18,6 +18,7 @@ import {RecapOffer} from './RecapOffer.tsx';
 import {takeTargetConfirmed} from './recap-offer.ts';
 import {NoticesBlock} from './NoticesBlock.tsx';
 import {TendersBlock} from './TendersBlock.tsx';
+import {TrialBanner} from './TrialBanner.tsx';
 
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
 type Filter='contact'|'verify'|'watch';
@@ -27,7 +28,9 @@ export type TodayV2Props={projectId:string;api:Api;locale:Locale;dirty:boolean;o
  track:(k:ZfKind)=>void;onSearch:()=>void;notice:string;onDismissNotice:()=>void;
  paywall:{text:string;action:string;onAction:()=>void;onDismiss:()=>void}|null;
  // « Votre cible » (owner decision, 6 Dec. 2026): where the empty day sends the person.
- onTarget?:()=>void};
+ onTarget?:()=>void;
+ // Migration 093 (owner decision, 20 Dec. 2026): opens the offers dialog from the trial banner (Solo or Pro).
+ onOffers?:()=>void};
 
 export const TODAY_TEXT:Record<Locale,{
  filters:string;contact:string;verify:string;watch:string;why:string;whyTitle:string;completeTitle:string;verifyTitle:string;
@@ -223,7 +226,7 @@ function IdentifyBlock({cards,locale,busy,onIdentify}:{cards:V2Card[];locale:Loc
  </section>;
 }
 
-export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,criteria,track,onSearch,notice,onDismissNotice,paywall,onTarget}:TodayV2Props){
+export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,criteria,track,onSearch,notice,onDismissNotice,paywall,onTarget,onOffers}:TodayV2Props){
  const t=TODAY_TEXT[locale];const tr=(k:TKey)=>translate(locale,k);
  const [rows,setRows]=useState<TodayRow[]|null>(null);const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading');
  const [filter,setFilter]=useState<Filter|null>(null);
@@ -309,6 +312,8 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
    {model&&<p className="pos-visually-hidden" role="status">{todaySummary(locale,{contact:model.counts.contact,verify:model.counts.verify,watched:model.counts.watched}).join(' ')}</p>}
    {paywall&&<div className="pos-banner pos-banner--verify" role="status"><p>{paywall.text}</p><Button size="sm" variant="primary" onClick={paywall.onAction}>{paywall.action}</Button>
     <button type="button" className="pos-iconbtn" aria-label={t.dismiss} onClick={paywall.onDismiss}><Icon name="close" size={18}/></button></div>}
+   {/* Migration 093: the trial of the watch (title, the watch first, then Solo or Pro). Nothing outside a trial. */}
+   <TrialBanner projectId={projectId} api={api} onOffers={onOffers}/>
    {offer&&<RecapOffer api={api} locale={locale} onClose={()=>setOffer(false)}/>}
    {(note||(!offer&&notice))&&<div className="pos-banner" role="status"><p>{note||notice}</p><button type="button" className="pos-iconbtn" aria-label={t.dismiss} onClick={()=>{setNote('');onDismissNotice()}}><Icon name="close" size={18}/></button></div>}
    {status==='loading'&&!model&&<div className="pos-today__skeleton" role="status" aria-label={tr('today.loading')}><span/><span/></div>}

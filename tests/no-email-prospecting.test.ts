@@ -24,7 +24,9 @@ test('no prospecting e-mail: no engine, no daily job, no screen, no API route',(
 test('the SMTP transport lives in src/mail only, and every sender writes to ProspectOS users or its own mailbox',()=>{
  const smtpUsers=code.filter(f=>/smtpTransportFrom|from 'nodemailer'|import\('nodemailer'\)/.test(read(f))).sort();
  assert.deepEqual(smtpUsers,['app/api/cron/bodacc-quality/route.ts','app/api/cron/dedicated-statements/route.ts','app/api/cron/morning-digest/route.ts',
-  'app/api/cron/partner-statements/route.ts','app/api/public/demande-prospects/route.ts','app/api/public/demande-veille/route.ts','app/api/public/partenaires/route.ts',
+  'app/api/cron/partner-statements/route.ts',
+  // Owner decision (20 Dec. 2026, migration 093): one e-mail on day 6 of the trial, to the trial's own user, never a follow-up.
+  'app/api/cron/trial-reminders/route.ts','app/api/public/demande-prospects/route.ts','app/api/public/demande-veille/route.ts','app/api/public/partenaires/route.ts',
   'app/d/[token]/route.ts','src/dedicated/send.ts','src/mail/transport.ts'],'the transactional senders only (no new one without a decision)');
  const t=read('src/mail/transport.ts');
  assert.doesNotMatch(t,/createSmtpTransport|SELF_OUTREACH|selfOutreach/);

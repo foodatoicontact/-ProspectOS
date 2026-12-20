@@ -1,6 +1,6 @@
 'use client';
 // Fin d'essai (owner decision, 5 Dec. 2026; migration 062): when the account's access has ended, a full screen replaces the
-// dismissible banner — the offers, the data export and « Consulter mes données ». Nothing is deleted: consulting opens the
+// dismissible banner: the offers, the data export and « Consulter mes données ». Nothing is deleted: consulting opens the
 // app in read-only mode, with a permanent bar (no close button) that leads back to the offers. The server and the database
 // refuse any change meanwhile (src/server/read-only.ts); this screen only says so. Choosing an offer opens the existing
 // offers dialog (above this screen); it never starts a payment by itself.
@@ -8,14 +8,22 @@ import {useState} from 'react';
 import {ThemeProvider} from '../ThemeProvider.tsx';
 import type {Locale} from '../../../i18n/locale.ts';
 
+// Owner decision (20 Dec. 2026): the 7-day trial is the watch's trial. The watch comes first (179 € per month per region,
+// « Recevoir une démo et un devis » until the online watch is live), then the software (Solo, Pro) for those who prefer to
+// search themselves. No long dash anywhere.
 const TEXT={
- fr:{title:'Votre essai est terminé',lead:'Vos projets, vos prospects et leurs sources sont conservés. Choisissez une offre pour reprendre vos recherches, vos analyses et votre veille.',
-  offers:'Voir les offres',consult:'Consulter mes données',export:'Exporter mes données',note:'Sans offre, ProspectOS reste en lecture seule : rien n’est supprimé.',
-  bar:'Lecture seule — votre essai est terminé.',barAction:'Choisir une offre'},
- en:{title:'Your trial has ended',lead:'Your projects, prospects and their sources are kept. Choose a plan to resume your searches, analyses and monitoring.',
-  offers:'See plans',consult:'View my data',export:'Export my data',note:'Without a plan, ProspectOS stays read-only: nothing is deleted.',
-  bar:'Read-only — your trial has ended.',barAction:'Choose a plan'},
+ fr:{title:'Votre essai est terminé',lead:'Vos entreprises, leurs sources et vos statuts sont conservés.',
+  watch:'Continuer avec la veille : chaque lundi, les entreprises à appeler dans votre zone, avec la raison et la source officielle. 179 € par mois par région, sans engagement.',
+  demo:'Recevoir une démo et un devis',self:'Ou chercher vous-même : le logiciel en libre-service : Solo 49 €/mois, Pro 99 €/mois.',offers:'Voir Solo et Pro',
+  consult:'Consulter mes données',export:'Exporter mes données',note:'Sans offre, ProspectOS reste en lecture seule : rien n’est supprimé.',
+  bar:'Lecture seule. Votre essai est terminé.',barAction:'Continuer avec la veille'},
+ en:{title:'Your trial has ended',lead:'Your companies, their sources and your statuses are kept.',
+  watch:'Continue with the watch: every Monday, the companies to call in your area, with the reason and the official source. €179 per month per region, no commitment.',
+  demo:'Get a demo and a quote',self:'Or search yourself: the self-service software: Solo €49/month, Pro €99/month.',offers:'See Solo and Pro',
+  consult:'View my data',export:'Export my data',note:'Without a plan, ProspectOS stays read-only: nothing is deleted.',
+  bar:'Read-only. Your trial has ended.',barAction:'Continue with the watch'},
 } as const;
+const DEMO_HREF='/demande-veille';
 
 const CSS=`
 .pos-ui.pos-trialroot{display:contents}
@@ -26,6 +34,7 @@ const CSS=`
 .pos-ui .pos-trialend__actions{display:grid;gap:10px;margin-top:6px}
 .pos-ui .pos-trialend__actions button{font:inherit;font-weight:700;min-height:44px;border-radius:999px;padding:10px 18px;cursor:pointer;border:1px solid var(--pos-border-strong);background:transparent;color:inherit}
 .pos-ui .pos-trialend__actions .is-primary{background:var(--pos-accent);border-color:transparent;color:var(--pos-on-accent)}
+.pos-ui .pos-trialend__actions a{font:inherit;font-weight:700;min-height:44px;border-radius:999px;padding:10px 18px;display:flex;align-items:center;justify-content:center;text-decoration:none;background:var(--pos-accent);color:var(--pos-on-accent)}
 .pos-ui .pos-trialend__note{font-size:.88rem;color:var(--pos-text-2)}
 .pos-ui .pos-readonly{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:8;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;
  padding:10px 14px;border-radius:14px;background:var(--pos-toast-bg);color:var(--pos-toast-fg);font-weight:600;box-shadow:var(--pos-shadow-float)}
@@ -44,8 +53,11 @@ export function TrialEnded({locale,onOffers,onExport}:{locale:Locale;onOffers:()
     <section className="pos-trialend__card">
      <h1 id="pos-trialend-title">{t.title}</h1>
      <p>{t.lead}</p>
+     <p>{t.watch}</p>
+     <div className="pos-trialend__actions"><a href={DEMO_HREF} autoFocus>{t.demo}</a></div>
+     <p>{t.self}</p>
      <div className="pos-trialend__actions">
-      <button type="button" className="is-primary" autoFocus onClick={onOffers}>{t.offers}</button>
+      <button type="button" onClick={onOffers}>{t.offers}</button>
       <button type="button" onClick={()=>setConsulting(true)}>{t.consult}</button>
       <button type="button" onClick={onExport}>{t.export}</button>
      </div>

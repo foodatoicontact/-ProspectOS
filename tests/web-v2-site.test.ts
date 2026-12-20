@@ -125,7 +125,9 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner decision (20 Dec. 2026): the trial block's main button becomes « Recevoir une démo de ma zone »; the trial is a
   // secondary link. Prices, quotas and plans unchanged.
   'src/components/PricingPage.tsx':'ffeda8eba0b4fe2cf48aeee95d2feec7273e3b6cc8272a02009d0a7dc8a05dc6',
-  'src/components/PricingPlans.tsx':'fc49929e18df6b472f2b70bb36c80bd53dcfb4c85b9f86192b1e142ddb691773',
+  // Owner decision (20 Dec. 2026, trial of the watch): inside the app only, the watch card (179 € per month per region,
+  // « Recevoir une démo et un devis ») comes before the software plans. Public pages, prices and quotas unchanged.
+  'src/components/PricingPlans.tsx':'51424507195826c8381a9cc0e832f8986e464bb4ccbcc13cf38bad723c87b98c',
   'src/domain/plans.ts':'cf5e701c415bb9cfbadf4caf1d60e3e9b6d80822de5d30ed3648b7d1c2e60a02',
   // Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon in the interface (« votre cible », « vos critères »), the
   // « Information de contexte… » sentence withdrawn, and the phone card titled « Numéro de téléphone publié sur le site ».

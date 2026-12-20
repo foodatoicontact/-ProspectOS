@@ -2,15 +2,18 @@
 # recorded on STAGING (-ProspectOS-staging, ggilyurgopsjrpnvxovl), so a migration applied with another text, or a file
 # edited after it was applied, is detected at once. Read-only: one SELECT in a read-only transaction, nothing written.
 #
-# Runs on every push to main, every pull request that touches a migration (same repository only), once a day and on demand.
-# Pull requests use pull_request_target: the workflow and the comparison script come from the BASE branch (trusted); the
-# PR's files are only read as data (their md5), never executed — a branch cannot bring its own script next to the secret.
-# The job runs in the GitHub Environment "prospectos-staging", the only place SUPABASE_STAGING_DB_URL lives.
+# The staging comparison runs on every push to main, once a day and on demand, in the GitHub Environment
+# "prospectos-staging", the only place SUPABASE_STAGING_DB_URL lives. It never runs on a pull request.
+#
+# Owner decision (20 Dec. 2026): GitHub refuses pull_request_target on a public repository (every pull request run since
+# 12 Dec. failed at startup). Pull requests now run a files-only check (scripts/check-migration-files.mjs) under
+# pull_request, with no environment, no secret and read-only permissions: an applied migration modified or deleted,
+# a duplicate number, a number not above main, or a missing final newline fails the pull request.
 name: Migration history
 on:
   push:
     branches: [main]
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
     paths: ['db/migrations/**', 'db/schema.sql', 'scripts/migration-history-legacy.json']
   schedule:
@@ -22,13 +25,40 @@ concurrency:
   group: migration-history-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
+  pull-request-files:
+    # No environment, no secret: only the files of main and of the pull request are read.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout main (the migrations already merged)
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Checkout the pull request
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: target
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Check the migration files
+        run: |
+          script=base/scripts/check-migration-files.mjs
+          [ -f "$script" ] || script=target/scripts/check-migration-files.mjs
+          node "$script" base target
   compare-with-staging:
-    if: github.repository == 'foodatoicontact/-ProspectOS' && (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.repository == 'foodatoicontact/-ProspectOS' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: prospectos-staging
     steps:
-      - name: Checkout the comparison script (base branch, trusted)
+      - name: Checkout the comparison script
         uses: actions/checkout@v5
         with:
           path: tool
@@ -36,7 +66,7 @@ jobs:
       - name: Checkout the migrations to compare (read as data only)
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
           path: target
           fetch-depth: 1
           persist-credentials: false
@@ -54,6 +84,4 @@ jobs:
             > "$RUNNER_TEMP/history.tsv"
           echo "$(wc -l < "$RUNNER_TEMP/history.tsv") records read."
       - name: Compare every migration file with its staging record
-        env:
-          MODE: ${{ github.event_name == 'pull_request_target' && 'pr' || 'main' }}
-        run: node tool/scripts/check-migration-history.mjs target "$RUNNER_TEMP/history.tsv" "--mode=$MODE"
+        run: node tool/scripts/check-migration-history.mjs target "$RUNNER_TEMP/history.tsv" --mode=main

@@ -4,14 +4,14 @@
 // is in the HTML, the chart is plain markup with a text equivalent (table) for screen readers and search engines.
 import Link from 'next/link';
 import {CreationsMap} from './CreationsMap';
-import {creationsBrandCss} from '../ui/v2/tokens';
+import {creationsBrandCss,palette} from '../ui/v2/tokens';
 import type {Metadata} from 'next';
 import {SITE_URL,socialImage,type SeoPage} from '../domain/seo';
 import {TRIAL_SIGNUP_HREF} from './PricingPage';
 import {neighborsOf} from '../domain/department-neighbors';
 import {enrichDepartments} from '../collect/config';
 import {ACTIVITY_RULES,BODACC_LICENSE,prospectingTitle,BODACC_PUBLIC_PAGE,CREATIONS_DEPARTMENTS,CREATIONS_HUB,CREATIONS_REGIONS,MIN_COMMUNE_NOTICES,creationsPath,creationsTitle,last12Months,monthLabel,percentChange,regionOf,shortMonthLabel,
- type CreationsDepartment,type CreationsRegion,watchCtaHref,watchCtaText,watchPriceText,regionOpeningText,regionSoonText,departmentSaleState,regionSaleState,WATCH_EXAMPLE_HREF,type RegionSaleState,type DepartmentCreations,type MonthCount,type Purchases,type Recent,type ZoneCreations} from '../domain/company-creations';
+ type CreationsDepartment,type CreationsRegion,watchCtaHref,watchCtaText,watchPriceText,regionOpeningText,regionSoonText,regionsOpeningText,regionsSoonText,departmentSaleState,regionSaleState,WATCH_EXAMPLE_HREF,type RegionSaleState,type DepartmentCreations,type MonthCount,type Purchases,type Recent,type ZoneCreations} from '../domain/company-creations';
 
 const nf=new Intl.NumberFormat('fr-FR');
 const n=(v:number)=>nf.format(v);
@@ -156,7 +156,7 @@ const CSS=`
 .pos-creations__kpi dt{font-size:var(--pos-text-sm,14px);color:var(--pos-text-3)}
 .pos-creations__kpi dd{margin:4px 0 0;font-family:var(--pos-font-display);font-size:clamp(24px,5vw,32px);font-weight:var(--pos-weight-heavy,800);letter-spacing:-.03em;color:var(--pos-text-1)}
 .pos-creations__kpi dd small{display:block;font-family:inherit;font-size:var(--pos-text-sm,14px);font-weight:400;letter-spacing:0;color:var(--pos-text-3)}
-.pos-creations__watch{display:grid;gap:12px;margin:var(--pos-space-5,20px) 0}.pos-creations__watch h2{margin:0}.pos-creations__watch p{margin:0}.pos-creations__watch a.secondary{min-height:44px;display:inline-flex;align-items:center}.pos-creations__actions{display:flex;flex-wrap:wrap;gap:12px}.pos-creations__price{font-weight:600}.pos-creations__regions{display:grid;gap:12px}.pos-creations__regions .pos-creations__watch{margin:0}.pos-creations__watch h3{margin:0}
+.pos-creations__watch{display:grid;gap:12px;margin:var(--pos-space-5,20px) 0}.pos-creations__watch h2{margin:0}.pos-creations__watch p{margin:0}.pos-creations__watch a.secondary{min-height:44px;display:inline-flex;align-items:center}.pos-creations__actions{display:flex;flex-wrap:wrap;gap:12px}.pos-creations__price{font-weight:600}.pos-creations__regions{display:grid;gap:12px}.pos-creations__watch h3{margin:0}.pos-creations__pills{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}.pos-creations__pills a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--pos-accent-ring);background:var(--pos-accent-soft);color:var(--pos-accent);text-decoration:none;font-weight:500}.pos-creations__regions{--pos-accent:${palette.brand.green};--pos-accent-hover:${palette.brand.greenDark};--pos-on-accent:${palette.white};--pos-accent-soft:color-mix(in srgb,var(--pos-accent) 12%,transparent);--pos-accent-ring:color-mix(in srgb,var(--pos-accent) 35%,transparent);--pos-shadow-accent:0 4px 12px -4px color-mix(in srgb,var(--pos-accent) 45%,transparent)}.pos-creations__regions .pos-creations__watch{margin:0}
 .pos-creations__card{padding:var(--pos-space-5,20px);background:var(--pos-surface-card);border:1px solid var(--pos-border);border-radius:var(--pos-radius-xl,16px);box-shadow:var(--pos-shadow-card)}
 .pos-creations__card h2{margin:0 0 var(--pos-space-1,4px);font-size:var(--pos-text-xl,20px);font-weight:var(--pos-weight-heavy,800);letter-spacing:-.02em;color:var(--pos-text-1)}
 .pos-creations__card p.pos-creations__sub{margin:0 0 var(--pos-space-4,16px);font-size:var(--pos-text-sm,14px);color:var(--pos-text-3)}
@@ -324,35 +324,53 @@ const Source=({month,sales}:{month?:string;sales?:boolean})=><p className="pos-c
 // quote form with the department preselected (every department, covered or not). It moves to /veille once the
 // self-service watch is live.
 // Owner decision (20 Dec. 2026): one component for the sale state, used by the department pages and /alerte-bodacc,
-// so the two never drift apart. The price shows only in the OPEN branch.
-export function RegionSaleOffer({region,state,href,example=true}:{region:string;state:RegionSaleState;href:string;example?:boolean}){
+// so the two never drift apart. The price shows only in the OPEN branch. Without a region (the grouped cards of
+// /alerte-bodacc), the sentence speaks of « ces régions ».
+export function RegionSaleOffer({region,state,href,example=true}:{region?:string;state:RegionSaleState;href:string;example?:boolean}){
  return state==='OPEN'?<>
-   <p className="pos-creations__price">{watchPriceText(region)}</p>
+   {region&&<p className="pos-creations__price">{watchPriceText(region)}</p>}
    <div className="pos-creations__actions">
     <a className="pos-pbtn pos-pbtn--primary" href={href}>Recevoir une démo de ma zone</a>
     {example&&<a className="secondary" href={WATCH_EXAMPLE_HREF}>Voir un exemple</a>}
    </div>
   </>:state==='OPENING'?<>
-   <p>{regionOpeningText(region)}</p>
+   <p>{region?regionOpeningText(region):regionsOpeningText}</p>
    <div className="pos-creations__actions">
     <a className="pos-pbtn pos-pbtn--primary" href={href}>Recevoir une démo de ma zone</a>
     {example&&<a className="secondary" href={WATCH_EXAMPLE_HREF}>Voir un exemple</a>}
    </div>
   </>:<>
-   <p>{regionSoonText(region)}</p>
+   <p>{region?regionSoonText(region):regionsSoonText}</p>
    <div className="pos-creations__actions"><a className="pos-pbtn pos-pbtn--primary" href={href}>Être prévenu</a></div>
   </>;
 }
-// /alerte-bodacc: one card per region, same component and same texts as the department pages.
+// /alerte-bodacc (owner decision, 20 Dec. 2026): three cards by state instead of one card per region — « Disponible
+// maintenant » (each region on sale: price + demo), « Ouverture en cours » and « Bientôt » (the regions as pills linking
+// to their departments, one button; the request form asks for the department). Same component as the department pages.
+const SALE_CARD_TITLE:Record<RegionSaleState,string>={OPEN:'Disponible maintenant',OPENING:'Ouverture en cours',SOON:'Bientôt'};
 export function RegionSaleList({read}:{read:readonly string[]}){
- const order:RegionSaleState[]=['OPEN','OPENING','SOON'];
- const regions=CREATIONS_REGIONS.map(r=>({r,state:regionSaleState(r,read)})).sort((a,b)=>order.indexOf(a.state)-order.indexOf(b.state));
+ const of=(state:RegionSaleState)=>CREATIONS_REGIONS.filter(r=>regionSaleState(r,read)===state);
+ const pills=(rs:readonly CreationsRegion[])=><ul className="pos-creations__pills">{rs.map(r=><li key={r.slug}><a href={`/${creationsPath(r)}`}>{r.name}</a></li>)}</ul>;
+ const open=of('OPEN'),opening=of('OPENING'),soon=of('SOON');
  return <><Styles/>
   <div className="pos-creations__regions">
-   {regions.map(({r,state})=><section key={r.slug} data-state={state} className="pos-creations__card pos-creations__watch" aria-labelledby={`region-${r.slug}`}>
-    <h3 id={`region-${r.slug}`}><a href={`/${creationsPath(r)}`}>{r.name}</a></h3>
-    <RegionSaleOffer region={r.name} state={state} href={`/demande-veille?departement=${encodeURIComponent(r.departments[0].code)}`} example={false}/>
-   </section>)}
+   {open.length>0&&<section data-state="OPEN" className="pos-creations__card pos-creations__watch" aria-labelledby="sale-open">
+    <h3 id="sale-open">{SALE_CARD_TITLE.OPEN}</h3>
+    {open.map(r=><div key={r.slug} className="pos-creations__watch">
+     <p><a href={`/${creationsPath(r)}`}>{r.name}</a></p>
+     <RegionSaleOffer region={r.name} state="OPEN" href={`/demande-veille?departement=${encodeURIComponent(r.departments[0].code)}`} example={false}/>
+    </div>)}
+   </section>}
+   {opening.length>0&&<section data-state="OPENING" className="pos-creations__card pos-creations__watch" aria-labelledby="sale-opening">
+    <h3 id="sale-opening">{SALE_CARD_TITLE.OPENING}</h3>
+    {pills(opening)}
+    <RegionSaleOffer state="OPENING" href="/demande-veille" example={false}/>
+   </section>}
+   {soon.length>0&&<section data-state="SOON" className="pos-creations__card pos-creations__watch" aria-labelledby="sale-soon">
+    <h3 id="sale-soon">{SALE_CARD_TITLE.SOON}</h3>
+    {pills(soon)}
+    <RegionSaleOffer state="SOON" href="/demande-veille" example={false}/>
+   </section>}
   </div>
   <p><a href={WATCH_EXAMPLE_HREF}>Voir un exemple</a></p>
  </>;

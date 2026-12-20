@@ -535,8 +535,12 @@ test('department offer: price only for the regions on sale, « Ouverture en cour
  assert.ok(!/179|watchPriceText|€/.test(cta),'the department card holds no price of its own');
  assert.ok(src.includes('state={departmentSaleState(d.department,enrichDepartments(process.env))}'),'reading state from the nightly departments');
  const list=src.slice(src.indexOf('export function RegionSaleList('),src.indexOf('function WatchCta('));
- assert.ok(list.includes('regionSaleState(r,read)')&&list.includes('<RegionSaleOffer region={r.name} state={state}'),'/alerte-bodacc uses the shared component');
+ assert.ok(list.includes('regionSaleState(r,read)')&&list.includes('<RegionSaleOffer region={r.name} state="OPEN"'),'/alerte-bodacc uses the shared component');
  assert.ok(!/179|watchPriceText|€/.test(list),'the region list holds no price of its own');
+ // Owner decision (20 Dec. 2026): three cards by state; one button for the opening regions, one for the others.
+ assert.ok(list.includes('<RegionSaleOffer state="OPENING" href="/demande-veille" example={false}/>')&&list.includes('<RegionSaleOffer state="SOON" href="/demande-veille" example={false}/>'));
+ assert.equal((list.match(/<RegionSaleOffer /g)??[]).length,3,'one offer per open region, one per grouped card');
+ assert.ok(src.includes('.pos-creations__regions{--pos-accent:${palette.brand.green};'),'same button colour as the department pages');
  const alert=readFileSync(new URL('../app/alerte-bodacc/page.tsx',import.meta.url),'utf8');
  assert.ok(alert.includes('<RegionSaleList read={enrichDepartments(process.env)}/>'));
  assert.ok(!/179|watchPriceText|€|pas encore couverte|Ouverture en cours/.test(alert),'no second version of the texts on /alerte-bodacc');

@@ -1,4 +1,4 @@
-import {HEAD,esc,frenchDate} from './page.ts';
+import {HEAD,esc,frenchDate,exampleBanner} from './page.ts';
 import type {DemoTodayView,DemoTodayCard} from './today.ts';
 import type {PresentedTender} from '../tenders/watch-api.ts';
 // The public demo link « Aujourd'hui » (migration 087, owner decisions of 13 Dec. 2026) as one self-contained HTML page:
@@ -46,10 +46,8 @@ const section=(title:string,cards:DemoTodayCard[])=>cards.length?`<h2 class="sec
 // the trade — a personal demo of the same trade (e.g. « Démo, Outils internes et applis web, Normandie ») keeps
 // « Démo préparée pour vous par Kevin, ProspectOS ». A project is generic when its trade is listed AND its name starts
 // with the listed prefix.
-export const EXAMPLE_BANNERS:Readonly<Record<string,{prefix:string;text:string}>>=Object.freeze({
- 'agence-ia':{prefix:'Démo, Agence IA,',text:'Exemple de démo ProspectOS pour une agence IA'}});
-export const exampleBanner=(tradeKey:string|null|undefined,projectName:string|null|undefined):string|null=>{
- const b=tradeKey?EXAMPLE_BANNERS[tradeKey]:undefined;return b&&(projectName??'').startsWith(b.prefix)?b.text:null};
+// Moved to page.ts (owner decision, 20 Dec. 2026): the list page shows the same neutral banner.
+export {EXAMPLE_BANNERS,exampleBanner} from './page.ts';
 export function renderDemoTodayPage(v:DemoTodayView,o:{author?:string;ctaPath?:string;now?:number}={}):string{
  const author=(o.author??'').trim().slice(0,60)||'Kevin';const now=o.now??Date.now();
  const cta=o.ctaPath??DEMO_TODAY_CTA_DEFAULT;const until=frenchDate(v.expiresAt);

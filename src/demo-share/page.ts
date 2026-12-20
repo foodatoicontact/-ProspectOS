@@ -78,6 +78,12 @@ export function renderDemoTarget(t:DemoTargetView):string{
 <ul>${t.rows.map(r=>`<li><span>${esc(r.label)}</span><b>${r.count}</b></li>`).join('')}<li class="sum"><span>${t.shown?'Total :':'Au total, chaque entreprise comptée une fois'}</span><b>${t.shown?t.total:n(t.total)}</b></li></ul>
 <small>${t.shown?`Les entreprises de cette démo, par événement, publiées ces ${t.days} derniers jours dans les annonces légales officielles (BODACC). Entreprises inscrites contre la prospection et entrepreneurs individuels exclus.`:`Sur les ${t.days} derniers jours, d’après les annonces légales officielles (BODACC). Entreprises inscrites contre la prospection et entrepreneurs individuels non comptés.`}</small></section>`;
 }
+// Owner decision (19 Dec. 2026): a GENERIC demo (an example a partner shows to its network) never says « préparée pour
+// vous ». Owner decision (20 Dec. 2026): the same neutral banner on the list page (14-day link) as on « Aujourd'hui ».
+export const EXAMPLE_BANNERS:Readonly<Record<string,{prefix:string;text:string}>>=Object.freeze({
+ 'agence-ia':{prefix:'Démo, Agence IA,',text:'Exemple de démo ProspectOS pour une agence IA'}});
+export const exampleBanner=(tradeKey:string|null|undefined,projectName:string|null|undefined):string|null=>{
+ const b=tradeKey?EXAMPLE_BANNERS[tradeKey]:undefined;return b&&(projectName??'').startsWith(b.prefix)?b.text:null};
 export function renderDemoPage(view:DemoView,o:{token:string;nonce:string;author?:string;target?:DemoTargetView|null}):string{
  const author=(o.author??'').trim().slice(0,60)||'Kevin';
  const rows=demoCompanies(view);const priority=rows.filter(r=>r.priority).length;const fresh=rows.filter(r=>r.isNew).length;
@@ -90,7 +96,7 @@ export function renderDemoPage(view:DemoView,o:{token:string;nonce:string;author
   ?`<h2>À voir en premier (${first.length})</h2>${first.map(c=>card(c,trade)).join('')}<h2>Les autres (${rest.length})</h2>${rest.map(c=>card(c,trade)).join('')}`
   :rows.map(c=>card(c,trade)).join('');
  return `${HEAD(title)}<body>
-<div class="by">Démo préparée pour vous par <b>${esc(author)}</b>, ProspectOS</div>
+<div class="by">${exampleBanner(trade,view.project.name)??`Démo préparée pour vous par <b>${esc(author)}</b>, ProspectOS`}</div>
 <div class="wrap"><header><a class="logo" href="/"><span>P.</span>ProspectOS</a>
 <div class="eyebrow">Démo en lecture seule</div><h1>${esc(view.project.name)}</h1>
 ${view.target?`<p class="target"><span class="k">Cible</span>${esc(view.target)}</p>`:''}

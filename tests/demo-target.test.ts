@@ -161,3 +161,29 @@ test('demo pages: « Pourquoi maintenant » is a label above the sentence, never
  }
  assert.match(readFileSync('src/demo-share/page.ts','utf8'),/\.k\{display:block;/);
 });
+
+// Owner decision (20 Dec. 2026): the La Deux Cinq demo carries its own target sentence, on the beverage trade (table v6).
+test('La Deux Cinq demo: its own target sentence, the beverage trade, takeovers then creations',()=>{
+ const raw={trade_key:'fournisseurs-boissons',targets:['restaurants-bars','cavistes','epiceries-fines'],events:['REPRISE','CREATION'],
+  zone:{departments:['69','01','38','42','03','07','15','26','43','63','73','74'],radius_km:0,centre_label:null},days:30,total:16,counts:{REPRISE:15,CREATION:1}};
+ const v=dtv(raw,{projectName:'Démo, Bières légères, Auvergne-Rhône-Alpes',shown:[{event:'REPRISE'},{event:'REPRISE'},{event:'CREATION'}]})!;
+ assert.ok(v.sentence.startsWith('Vous vendez vos bières aux bars, restaurants et cavistes.'),v.sentence);
+ // Owner decision (20 Dec. 2026, all demos): the trade's order (takeovers first), zero rows hidden, « ou », the region named.
+ assert.deepEqual(v.rows.map(r=>[r.key,r.count]),[['REPRISE',2],['CREATION',1]]);
+ assert.match(v.sentence,/ en Auvergne-Rhône-Alpes, 12 départements, qui viennent de reprendre un fonds de commerce ou d’être créées\.$/);
+ assert.equal(v.total,3);
+});
+
+// Owner decision (20 Dec. 2026): the list page (14-day link) shows the same neutral banner as « Aujourd'hui » for the
+// generic partner demo; a personal demo of the same trade keeps « Démo préparée pour vous ».
+test('list demo page: neutral banner for the generic agency demo only',()=>{
+ const view=DVS.parse({project:{name:'Démo, Agence IA, Paris et petite couronne'},prospects:[
+  {name:'A',city:'Paris',signals:[{signal_type:'acquisition',title:'Reprise de fonds de commerce publiée au BODACC',excerpt:'café',source_url:'https://www.bodacc.fr/x',event_date:'2026-12-10',demo:{department:'75',activity:'café'}}]}]});
+ const target={sentence:'s',days:30,total:1,shown:true,tradeKey:'agence-ia',rows:[]};
+ const generic=rdp(view,{token:'x'.repeat(43),nonce:'n',author:'Kevin',target});
+ assert.match(generic,/<div class="by">Exemple de démo ProspectOS pour une agence IA<\/div>/);
+ assert.doesNotMatch(generic,/préparée pour vous/);
+ const personal=rdp({...view,project:{...view.project,name:'Démo, Outils internes et applis web, Normandie'}},{token:'x'.repeat(43),nonce:'n',author:'Kevin',target});
+ assert.match(personal,/Démo préparée pour vous par <b>Kevin<\/b>, ProspectOS/);
+ assert.match(rdp(view,{token:'x'.repeat(43),nonce:'n',author:'Kevin',target:null}),/Démo préparée pour vous par <b>Kevin<\/b>/,'no trade known: the personal banner');
+});

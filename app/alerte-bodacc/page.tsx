@@ -19,7 +19,7 @@ export default function Page(){
    <h2 id="alerte-regions">Régions</h2>
    {open.length>0&&<ul style={list}>
     {open.map(r=><li key={r.slug}><a href={`/${CREATIONS_HUB}/${r.slug}`}>{r.name}</a> · <strong>{watchPriceText(r.name)}</strong>{' '}
-     <a className="primary" href={first(r)}>Recevoir une démo de ma zone</a></li>)}
+     <a className="pos-pbtn pos-pbtn--primary" href={first(r)}>Recevoir une démo de ma zone</a></li>)}
    </ul>}
    {opening.length>0&&<div data-state="opening"><p>Ouverture en cours :</p>
     <ul style={list}>{opening.map(r=><li key={r.slug}><a href={`/${CREATIONS_HUB}/${r.slug}`}>{r.name}</a> · Ouverture en cours{' '}

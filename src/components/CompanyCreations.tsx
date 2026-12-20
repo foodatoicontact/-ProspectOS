@@ -11,7 +11,7 @@ import {TRIAL_SIGNUP_HREF} from './PricingPage';
 import {neighborsOf} from '../domain/department-neighbors';
 import {enrichDepartments} from '../collect/config';
 import {ACTIVITY_RULES,BODACC_LICENSE,prospectingTitle,BODACC_PUBLIC_PAGE,CREATIONS_DEPARTMENTS,CREATIONS_HUB,CREATIONS_REGIONS,MIN_COMMUNE_NOTICES,creationsPath,creationsTitle,last12Months,monthLabel,percentChange,regionOf,shortMonthLabel,
- type CreationsDepartment,type CreationsRegion,watchCtaHref,watchCtaText,watchPriceText,departmentSaleState,WATCH_EXAMPLE_HREF,type RegionSaleState,type DepartmentCreations,type MonthCount,type Purchases,type Recent,type ZoneCreations} from '../domain/company-creations';
+ type CreationsDepartment,type CreationsRegion,watchCtaHref,watchCtaText,watchPriceText,regionOpeningText,regionSoonText,departmentSaleState,WATCH_EXAMPLE_HREF,type RegionSaleState,type DepartmentCreations,type MonthCount,type Purchases,type Recent,type ZoneCreations} from '../domain/company-creations';
 
 const nf=new Intl.NumberFormat('fr-FR');
 const n=(v:number)=>nf.format(v);
@@ -156,7 +156,7 @@ const CSS=`
 .pos-creations__kpi dt{font-size:var(--pos-text-sm,14px);color:var(--pos-text-3)}
 .pos-creations__kpi dd{margin:4px 0 0;font-family:var(--pos-font-display);font-size:clamp(24px,5vw,32px);font-weight:var(--pos-weight-heavy,800);letter-spacing:-.03em;color:var(--pos-text-1)}
 .pos-creations__kpi dd small{display:block;font-family:inherit;font-size:var(--pos-text-sm,14px);font-weight:400;letter-spacing:0;color:var(--pos-text-3)}
-.pos-creations__watch{display:grid;gap:12px;margin:var(--pos-space-5,20px) 0}.pos-creations__watch h2{margin:0}.pos-creations__watch p{margin:0}.pos-creations__watch a{min-height:44px;display:inline-flex;align-items:center}.pos-creations__actions{display:flex;flex-wrap:wrap;gap:12px}.pos-creations__price{font-weight:600}
+.pos-creations__watch{display:grid;gap:12px;margin:var(--pos-space-5,20px) 0}.pos-creations__watch h2{margin:0}.pos-creations__watch p{margin:0}.pos-creations__watch a.secondary{min-height:44px;display:inline-flex;align-items:center}.pos-creations__actions{display:flex;flex-wrap:wrap;gap:12px}.pos-creations__price{font-weight:600}
 .pos-creations__card{padding:var(--pos-space-5,20px);background:var(--pos-surface-card);border:1px solid var(--pos-border);border-radius:var(--pos-radius-xl,16px);box-shadow:var(--pos-shadow-card)}
 .pos-creations__card h2{margin:0 0 var(--pos-space-1,4px);font-size:var(--pos-text-xl,20px);font-weight:var(--pos-weight-heavy,800);letter-spacing:-.02em;color:var(--pos-text-1)}
 .pos-creations__card p.pos-creations__sub{margin:0 0 var(--pos-space-4,16px);font-size:var(--pos-text-sm,14px);color:var(--pos-text-3)}
@@ -330,19 +330,19 @@ function WatchCta({department,state}:{department:CreationsDepartment;state:Regio
    <p>{watchCtaText(department)}</p>
    <p className="pos-creations__price">{watchPriceText(department.region)}</p>
    <div className="pos-creations__actions">
-    <a className="primary" href={watchCtaHref(department)}>Recevoir une démo de ma zone</a>
+    <a className="pos-pbtn pos-pbtn--primary" href={watchCtaHref(department)}>Recevoir une démo de ma zone</a>
     <a className="secondary" href={WATCH_EXAMPLE_HREF}>Voir un exemple</a>
    </div>
   </>:state==='OPENING'?<>
    <p>{watchCtaText(department)}</p>
-   <p>Ouverture en cours.</p>
+   <p>{regionOpeningText(department.region)}</p>
    <div className="pos-creations__actions">
-    <a className="primary" href={watchCtaHref(department)}>Recevoir une démo de ma zone</a>
+    <a className="pos-pbtn pos-pbtn--primary" href={watchCtaHref(department)}>Recevoir une démo de ma zone</a>
     <a className="secondary" href={WATCH_EXAMPLE_HREF}>Voir un exemple</a>
    </div>
   </>:<>
-   <p>Région pas encore couverte.</p>
-   <div className="pos-creations__actions"><a className="primary" href={watchCtaHref(department)}>Être prévenu</a></div>
+   <p>{regionSoonText(department.region)}</p>
+   <div className="pos-creations__actions"><a className="pos-pbtn pos-pbtn--primary" href={watchCtaHref(department)}>Être prévenu</a></div>
   </>}
  </section>;
 }

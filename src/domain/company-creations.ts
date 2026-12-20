@@ -440,5 +440,7 @@ const REGION_SUBJECT:Record<string,string>={
 const PLURAL_SUBJECT=new Set(['Hauts-de-France','Pays de la Loire']);
 const MASCULINE_SUBJECT=new Set(['Centre-Val de Loire','Grand Est']);
 export const regionOpeningText=(region:string)=>`La veille ouvre bientôt ${REGION_IN[region]??`en ${region}`}. Demandez une démo sur votre zone en attendant.`;
+export const regionsOpeningText='La veille ouvre bientôt dans ces régions. Demandez une démo sur votre zone en attendant.';
+export const regionsSoonText='Ces régions ne sont pas encore couvertes. Laissez votre demande, vous serez prévenu à l’ouverture.';
 export const regionSoonText=(region:string)=>`${REGION_SUBJECT[region]??region} ${PLURAL_SUBJECT.has(region)?'ne sont pas encore couverts':MASCULINE_SUBJECT.has(region)?'n’est pas encore couvert':'n’est pas encore couverte'}. Laissez votre demande, vous serez prévenu à l’ouverture.`;
 export const watchPriceText=(regionName:string)=>`179 € par mois pour la région ${regionName}, sans engagement.`;

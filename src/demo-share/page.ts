@@ -70,8 +70,8 @@ ${c.sourceUrl?`<a class="src" href="${esc(c.sourceUrl)}" target="_blank" rel="no
 export function renderDemoTarget(t:DemoTargetView):string{
  const n=(k:number)=>`${k} ${k>1?'entreprises':'entreprise'}`;
  return `<section class="cible" data-testid="demo-target" aria-label="Votre cible"><h2>Votre cible</h2><p>${esc(t.sentence)}</p>
-<ul>${t.rows.map(r=>`<li><span>${esc(r.label)}</span><b>${r.count}</b></li>`).join('')}<li class="sum"><span>Au total, chaque entreprise comptée une fois</span><b>${n(t.total)}</b></li></ul>
-<small>Sur les ${t.days} derniers jours, d’après les annonces légales officielles (BODACC). Entreprises inscrites contre la prospection et entrepreneurs individuels non comptés.</small></section>`;
+<ul>${t.rows.map(r=>`<li><span>${esc(r.label)}</span><b>${r.count}</b></li>`).join('')}<li class="sum"><span>${t.shown?'Entreprises dans cette démo':'Au total, chaque entreprise comptée une fois'}</span><b>${n(t.total)}</b></li></ul>
+<small>${t.shown?`Les entreprises de cette démo, par événement, publiées ces ${t.days} derniers jours dans les annonces légales officielles (BODACC). Entreprises inscrites contre la prospection et entrepreneurs individuels exclus.`:`Sur les ${t.days} derniers jours, d’après les annonces légales officielles (BODACC). Entreprises inscrites contre la prospection et entrepreneurs individuels non comptés.`}</small></section>`;
 }
 export function renderDemoPage(view:DemoView,o:{token:string;nonce:string;author?:string;target?:DemoTargetView|null}):string{
  const author=(o.author??'').trim().slice(0,60)||'Kevin';

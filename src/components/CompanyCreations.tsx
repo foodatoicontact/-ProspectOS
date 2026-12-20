@@ -11,7 +11,7 @@ import {TRIAL_SIGNUP_HREF} from './PricingPage';
 import {neighborsOf} from '../domain/department-neighbors';
 import {enrichDepartments} from '../collect/config';
 import {ACTIVITY_RULES,BODACC_LICENSE,prospectingTitle,BODACC_PUBLIC_PAGE,CREATIONS_DEPARTMENTS,CREATIONS_HUB,CREATIONS_REGIONS,MIN_COMMUNE_NOTICES,creationsPath,creationsTitle,last12Months,monthLabel,percentChange,regionOf,shortMonthLabel,
- type CreationsDepartment,type CreationsRegion,watchCtaHref,watchCtaText,watchPriceText,regionOpeningText,regionSoonText,departmentSaleState,WATCH_EXAMPLE_HREF,type RegionSaleState,type DepartmentCreations,type MonthCount,type Purchases,type Recent,type ZoneCreations} from '../domain/company-creations';
+ type CreationsDepartment,type CreationsRegion,watchCtaHref,watchCtaText,watchPriceText,regionOpeningText,regionSoonText,departmentSaleState,regionSaleState,WATCH_EXAMPLE_HREF,type RegionSaleState,type DepartmentCreations,type MonthCount,type Purchases,type Recent,type ZoneCreations} from '../domain/company-creations';
 
 const nf=new Intl.NumberFormat('fr-FR');
 const n=(v:number)=>nf.format(v);
@@ -156,7 +156,7 @@ const CSS=`
 .pos-creations__kpi dt{font-size:var(--pos-text-sm,14px);color:var(--pos-text-3)}
 .pos-creations__kpi dd{margin:4px 0 0;font-family:var(--pos-font-display);font-size:clamp(24px,5vw,32px);font-weight:var(--pos-weight-heavy,800);letter-spacing:-.03em;color:var(--pos-text-1)}
 .pos-creations__kpi dd small{display:block;font-family:inherit;font-size:var(--pos-text-sm,14px);font-weight:400;letter-spacing:0;color:var(--pos-text-3)}
-.pos-creations__watch{display:grid;gap:12px;margin:var(--pos-space-5,20px) 0}.pos-creations__watch h2{margin:0}.pos-creations__watch p{margin:0}.pos-creations__watch a.secondary{min-height:44px;display:inline-flex;align-items:center}.pos-creations__actions{display:flex;flex-wrap:wrap;gap:12px}.pos-creations__price{font-weight:600}
+.pos-creations__watch{display:grid;gap:12px;margin:var(--pos-space-5,20px) 0}.pos-creations__watch h2{margin:0}.pos-creations__watch p{margin:0}.pos-creations__watch a.secondary{min-height:44px;display:inline-flex;align-items:center}.pos-creations__actions{display:flex;flex-wrap:wrap;gap:12px}.pos-creations__price{font-weight:600}.pos-creations__regions{display:grid;gap:12px}.pos-creations__regions .pos-creations__watch{margin:0}.pos-creations__watch h3{margin:0}
 .pos-creations__card{padding:var(--pos-space-5,20px);background:var(--pos-surface-card);border:1px solid var(--pos-border);border-radius:var(--pos-radius-xl,16px);box-shadow:var(--pos-shadow-card)}
 .pos-creations__card h2{margin:0 0 var(--pos-space-1,4px);font-size:var(--pos-text-xl,20px);font-weight:var(--pos-weight-heavy,800);letter-spacing:-.02em;color:var(--pos-text-1)}
 .pos-creations__card p.pos-creations__sub{margin:0 0 var(--pos-space-4,16px);font-size:var(--pos-text-sm,14px);color:var(--pos-text-3)}
@@ -323,27 +323,45 @@ const Source=({month,sales}:{month?:string;sales?:boolean})=><p className="pos-c
 // Owner decision (19 Dec. 2026): each department page offers the weekly watch, with the validated wording, towards the
 // quote form with the department preselected (every department, covered or not). It moves to /veille once the
 // self-service watch is live.
+// Owner decision (20 Dec. 2026): one component for the sale state, used by the department pages and /alerte-bodacc,
+// so the two never drift apart. The price shows only in the OPEN branch.
+export function RegionSaleOffer({region,state,href,example=true}:{region:string;state:RegionSaleState;href:string;example?:boolean}){
+ return state==='OPEN'?<>
+   <p className="pos-creations__price">{watchPriceText(region)}</p>
+   <div className="pos-creations__actions">
+    <a className="pos-pbtn pos-pbtn--primary" href={href}>Recevoir une démo de ma zone</a>
+    {example&&<a className="secondary" href={WATCH_EXAMPLE_HREF}>Voir un exemple</a>}
+   </div>
+  </>:state==='OPENING'?<>
+   <p>{regionOpeningText(region)}</p>
+   <div className="pos-creations__actions">
+    <a className="pos-pbtn pos-pbtn--primary" href={href}>Recevoir une démo de ma zone</a>
+    {example&&<a className="secondary" href={WATCH_EXAMPLE_HREF}>Voir un exemple</a>}
+   </div>
+  </>:<>
+   <p>{regionSoonText(region)}</p>
+   <div className="pos-creations__actions"><a className="pos-pbtn pos-pbtn--primary" href={href}>Être prévenu</a></div>
+  </>;
+}
+// /alerte-bodacc: one card per region, same component and same texts as the department pages.
+export function RegionSaleList({read}:{read:readonly string[]}){
+ const order:RegionSaleState[]=['OPEN','OPENING','SOON'];
+ const regions=CREATIONS_REGIONS.map(r=>({r,state:regionSaleState(r,read)})).sort((a,b)=>order.indexOf(a.state)-order.indexOf(b.state));
+ return <><Styles/>
+  <div className="pos-creations__regions">
+   {regions.map(({r,state})=><section key={r.slug} data-state={state} className="pos-creations__card pos-creations__watch" aria-labelledby={`region-${r.slug}`}>
+    <h3 id={`region-${r.slug}`}><a href={`/${creationsPath(r)}`}>{r.name}</a></h3>
+    <RegionSaleOffer region={r.name} state={state} href={`/demande-veille?departement=${encodeURIComponent(r.departments[0].code)}`} example={false}/>
+   </section>)}
+  </div>
+  <p><a href={WATCH_EXAMPLE_HREF}>Voir un exemple</a></p>
+ </>;
+}
 function WatchCta({department,state}:{department:CreationsDepartment;state:RegionSaleState}){
  return <section className="pos-creations__card pos-creations__watch" aria-labelledby="creations-watch">
   <h2 id="creations-watch">Veille chaque lundi</h2>
-  {state==='OPEN'?<>
-   <p>{watchCtaText(department)}</p>
-   <p className="pos-creations__price">{watchPriceText(department.region)}</p>
-   <div className="pos-creations__actions">
-    <a className="pos-pbtn pos-pbtn--primary" href={watchCtaHref(department)}>Recevoir une démo de ma zone</a>
-    <a className="secondary" href={WATCH_EXAMPLE_HREF}>Voir un exemple</a>
-   </div>
-  </>:state==='OPENING'?<>
-   <p>{watchCtaText(department)}</p>
-   <p>{regionOpeningText(department.region)}</p>
-   <div className="pos-creations__actions">
-    <a className="pos-pbtn pos-pbtn--primary" href={watchCtaHref(department)}>Recevoir une démo de ma zone</a>
-    <a className="secondary" href={WATCH_EXAMPLE_HREF}>Voir un exemple</a>
-   </div>
-  </>:<>
-   <p>{regionSoonText(department.region)}</p>
-   <div className="pos-creations__actions"><a className="pos-pbtn pos-pbtn--primary" href={watchCtaHref(department)}>Être prévenu</a></div>
-  </>}
+  {state!=='SOON'&&<p>{watchCtaText(department)}</p>}
+  <RegionSaleOffer region={department.region} state={state} href={watchCtaHref(department)}/>
  </section>;
 }
 export function DepartmentCreationsBlock({d,page}:{d:DepartmentCreations;page:SeoPage}){

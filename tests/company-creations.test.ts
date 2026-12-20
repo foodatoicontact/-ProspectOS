@@ -518,21 +518,28 @@ test('department offer: price only for the regions on sale, « Ouverture en cour
  for(const d of m.CREATIONS_DEPARTMENTS)if(d.region!=='Île-de-France')assert.notEqual(m.departmentSaleState(d,m.CREATIONS_DEPARTMENTS.map(x=>x.code)),'OPEN',d.code);
  assert.equal(m.watchPriceText('Île-de-France'),'179 € par mois pour la région Île-de-France, sans engagement.');
  const src=readFileSync(new URL('../src/components/CompanyCreations.tsx',import.meta.url),'utf8');
- const block=src.slice(src.indexOf('function WatchCta('),src.indexOf('export function DepartmentCreationsBlock('));
+ // Owner decision (20 Dec. 2026): the sale state lives in ONE component, RegionSaleOffer, used by the department pages
+ // and /alerte-bodacc, so the two can never show different texts.
+ const block=src.slice(src.indexOf('export function RegionSaleOffer('),src.indexOf('// /alerte-bodacc: one card per region'));
  const [open,rest]=block.split(":state==='OPENING'?<>");
  const [opening,soon]=rest.split('</>:<>');
- assert.ok(open.includes("state==='OPEN'")&&open.includes('watchPriceText(')&&open.includes('Recevoir une démo de ma zone')&&open.includes('Voir un exemple'));
+ assert.ok(open.includes("state==='OPEN'")&&open.includes('watchPriceText(region)')&&open.includes('Recevoir une démo de ma zone')&&open.includes('Voir un exemple'));
  // Owner decision (20 Dec. 2026): the state texts name the region; the two main actions use the site's primary button.
- assert.ok(opening.includes('regionOpeningText(department.region)')&&opening.includes('Recevoir une démo de ma zone'));
- assert.ok(soon.includes('regionSoonText(department.region)')&&soon.includes('Être prévenu'));
- for(const part of [open,opening,soon])assert.ok(part.includes('<a className="pos-pbtn pos-pbtn--primary" href={watchCtaHref(department)}>'),'primary button style');
- assert.ok(!block.includes('<a className="primary"'),'no bare primary link left');
+ assert.ok(opening.includes('regionOpeningText(region)')&&opening.includes('Recevoir une démo de ma zone'));
+ assert.ok(soon.includes('regionSoonText(region)')&&soon.includes('Être prévenu'));
+ for(const part of [open,opening,soon])assert.ok(part.includes('<a className="pos-pbtn pos-pbtn--primary" href={href}>'),'primary button style');
+ assert.ok(!src.includes('<a className="primary"'),'no bare primary link left');
  for(const part of [opening,soon])assert.ok(!/179|watchPriceText|€/.test(part),'no price outside the sale list');
+ const cta=src.slice(src.indexOf('function WatchCta('),src.indexOf('export function DepartmentCreationsBlock('));
+ assert.ok(cta.includes('<RegionSaleOffer region={department.region} state={state} href={watchCtaHref(department)}/>'),'department pages use the shared component');
+ assert.ok(!/179|watchPriceText|€/.test(cta),'the department card holds no price of its own');
  assert.ok(src.includes('state={departmentSaleState(d.department,enrichDepartments(process.env))}'),'reading state from the nightly departments');
+ const list=src.slice(src.indexOf('export function RegionSaleList('),src.indexOf('function WatchCta('));
+ assert.ok(list.includes('regionSaleState(r,read)')&&list.includes('<RegionSaleOffer region={r.name} state={state}'),'/alerte-bodacc uses the shared component');
+ assert.ok(!/179|watchPriceText|€/.test(list),'the region list holds no price of its own');
  const alert=readFileSync(new URL('../app/alerte-bodacc/page.tsx',import.meta.url),'utf8');
- assert.ok(alert.includes('regionSaleState(r,read)'));
- const after=alert.slice(alert.indexOf('{opening.length>0'));
- assert.ok(!/179|watchPriceText|€/.test(after),'no price next to a region that is not on sale');
+ assert.ok(alert.includes('<RegionSaleList read={enrichDepartments(process.env)}/>'));
+ assert.ok(!/179|watchPriceText|€|pas encore couverte|Ouverture en cours/.test(alert),'no second version of the texts on /alerte-bodacc');
 });
 
 // Owner decision (20 Dec. 2026): region names with their correct French form, on the 13 metropolitan regions.

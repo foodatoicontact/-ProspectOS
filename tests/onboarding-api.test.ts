@@ -82,6 +82,25 @@ assert.equal(row.organization_id,'org');
  const kept=await run(`projects/${id}/watch-profile`,body,deps([],[]),db,'PUT');
  assert.equal(kept.body.criteria,'kept');assert.equal(written,null);
 });
+// Owner decision (20 Dec. 2026, migration 093): « C'est bon » fills the trial only with TRIAL_AUTOFILL_ENABLED.
+test('trial fill at « C\'est bon »: only with TRIAL_AUTOFILL_ENABLED; without it, no call and the save still succeeds',async()=>{
+ const id='00000000-0000-4000-8000-000000000001';const calls:string[]=[];
+ const db={rpc:async(n:string)=>{calls.push(n);return {data:{state:'done',added:3},error:null}},
+  from:(t:string)=>t==='projects'?{select:()=>({eq:()=>({maybeSingle:async()=>({data:{id,organization_id:'org'},error:null})})})}
+  :t==='icps'?{select:()=>({eq:()=>({maybeSingle:async()=>({data:null,error:null})})}),insert:async()=>({error:null})}
+  :{upsert:async()=>({error:null})}};
+ const body={source:'SITE',client_siren:'989875547',trade_key:'securite-incendie',targets:['restaurants'],departments:['77'],
+  communes:['77|meaux'],events:['TRANSFERT'],radius_km:30,centre_label:'Annet-sur-Marne'};
+ const before=process.env.TRIAL_AUTOFILL_ENABLED;
+ try{
+  delete process.env.TRIAL_AUTOFILL_ENABLED;
+  const off=await run(`projects/${id}/watch-profile`,body,deps([],[]),db,'PUT');
+  assert.equal(off.status,200);assert.equal(off.body.trial_fill,null);assert.deepEqual(calls,[],'no fill without the switch');
+  process.env.TRIAL_AUTOFILL_ENABLED='true';
+  const on=await run(`projects/${id}/watch-profile`,body,deps([],[]),db,'PUT');
+  assert.equal(on.status,200);assert.deepEqual(calls,['fill_trial_today']);assert.deepEqual(on.body.trial_fill,{state:'done',added:3});
+ }finally{if(before===undefined)delete process.env.TRIAL_AUTOFILL_ENABLED;else process.env.TRIAL_AUTOFILL_ENABLED=before}
+});
 test('C1-bis: priority targets before the secondary ones — the counts say how many of each',async()=>{
  const calls:any[]=[];const id='00000000-0000-4000-8000-000000000001';
  const db={rpc:async(_fn:string,a:any)=>{calls.push(a);const first=a.p_naf.length===2;

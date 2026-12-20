@@ -92,4 +92,10 @@ test('Today — the trial banner is read from the server and the offers open fro
  assert.match(read('../vercel.json'),/"\/api\/cron\/trial-reminders"/);
  const cron=read('../app/api/cron/auto-verify/route.ts');
  assert.ok(cron.indexOf("rpc('trial_topup_projects')")<cron.indexOf('autoVerifyPending(admin'),'the top-up runs before tonight\'s verification');
+ assert.match(cron,/if\(trialAutofillEnabled\(process\.env\)\)try\{const\{data\}=await admin\.rpc\('trial_topup_projects'\)/,'the nightly top-up only with the switch');
+});
+test('switch — TRIAL_AUTOFILL_ENABLED: absent or anything but true/1 means no automatic fill',async()=>{
+ const {trialAutofillEnabled}=await import('../src/trial/model.ts');
+ assert.equal(trialAutofillEnabled({}),false);assert.equal(trialAutofillEnabled({TRIAL_AUTOFILL_ENABLED:'false'}),false);assert.equal(trialAutofillEnabled({TRIAL_AUTOFILL_ENABLED:'yes'}),false);
+ assert.equal(trialAutofillEnabled({TRIAL_AUTOFILL_ENABLED:'true'}),true);assert.equal(trialAutofillEnabled({TRIAL_AUTOFILL_ENABLED:' 1 '}),true);
 });

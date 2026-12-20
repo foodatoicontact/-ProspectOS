@@ -6,6 +6,9 @@
 // « Recevoir une démo et un devis » → /demande-veille with the zone's department prefilled.
 import {CREATIONS_DEPARTMENTS,departmentSaleState} from '../domain/company-creations.ts';
 
+// Owner decision (20 Dec. 2026): the automatic fill (at « C'est bon » and the nightly top-up) runs only with
+// TRIAL_AUTOFILL_ENABLED. Absent: no fill at all; the raw register columns and the trial texts stay active.
+export const trialAutofillEnabled=(env:Record<string,string|undefined>)=>['1','true'].includes((env.TRIAL_AUTOFILL_ENABLED??'').trim().toLowerCase());
 export type TrialStatus={trial:boolean;trial_ends_at:string|null;filled:number;departments:string[];zone_notices:number;zone_read:number};
 export type FillState='filled'|'few'|'none'|'reading'|'zone_not_read';
 export type TrialBanner={days_left:number;ending:boolean;fill:FillState;price:boolean;cta_href:string;title:string;body:string;fill_text:string|null;

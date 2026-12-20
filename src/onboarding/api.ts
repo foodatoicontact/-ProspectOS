@@ -7,6 +7,7 @@
 //   POST projects/<id>/watch-preview {…}            counts of contactable companies per event (30 days), counts only
 //   GET  projects/<id>/watch-profile                the saved profile
 //   PUT  projects/<id>/watch-profile {…}            the confirmed profile (« C'est bon »)
+import {trialAutofillEnabled} from '../trial/model.ts';
 import {z} from 'zod';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {TABLE,TABLE_VERSION,EVENT_KEYS,EVENT_LABEL,tradeByKey,type Trade} from './target-table.ts';
@@ -228,7 +229,8 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   // Migration 093 (owner, 20 Dec. 2026): on trial, « C'est bon » fills « Aujourd'hui » with up to 20 real companies of the
   // zone, once, as the member (the database checks the trial and membership). A failure never breaks the save.
   let trial_fill:unknown=null;
-  try{const {data,error:fe}=await db.rpc('fill_trial_today',{p_project:b});if(!fe)trial_fill=data}catch{/* the banner says what is missing */}
+  // Only with TRIAL_AUTOFILL_ENABLED (owner decision, 20 Dec. 2026).
+  if(trialAutofillEnabled(process.env))try{const {data,error:fe}=await db.rpc('fill_trial_today',{p_project:b});if(!fe)trial_fill=data}catch{/* the banner says what is missing */}
   return json({saved:true,table_version:TABLE_VERSION,criteria,trial_fill});
  }
  return null;

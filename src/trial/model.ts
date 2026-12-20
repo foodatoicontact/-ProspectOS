@@ -50,7 +50,10 @@ export function trialBanner(s:TrialStatus,read:readonly string[],now:number):Tri
  const body=ending
   ?(price?'Pour continuer à recevoir chaque lundi les entreprises à appeler dans votre zone : la veille, 179 € par mois par région.'
     :'Pour continuer à recevoir chaque lundi les entreprises à appeler dans votre zone : la veille ouvre bientôt dans votre région.')
-  :`Voici les entreprises de votre zone à appeler en ce moment. Avec la veille, vous en recevez de nouvelles chaque lundi, avec la raison d’appeler.${price?` ${PRICE}`:''}`;
+  // With no company on the screen (zone not read, or none yet), the first sentence would contradict the message below.
+  :fill==='zone_not_read'||fill==='none'
+   ?`Avec la veille, vous recevez chaque lundi les entreprises de votre zone à appeler, avec la raison d’appeler.${price?` ${PRICE}`:''}`
+   :`Voici les entreprises de votre zone à appeler en ce moment. Avec la veille, vous en recevez de nouvelles chaque lundi, avec la raison d’appeler.${price?` ${PRICE}`:''}`;
  return {days_left:left,ending,fill,price,cta_href:dep?`/demande-veille?departement=${encodeURIComponent(dep)}`:'/demande-veille',
   title,body,fill_text:fill==='filled'?null:FILL_TEXT[fill],cta:CTA_DEMO,secondary:CTA_SELF};
 }

@@ -99,3 +99,9 @@ test('switch — TRIAL_AUTOFILL_ENABLED: absent or anything but true/1 means no 
  assert.equal(trialAutofillEnabled({}),false);assert.equal(trialAutofillEnabled({TRIAL_AUTOFILL_ENABLED:'false'}),false);assert.equal(trialAutofillEnabled({TRIAL_AUTOFILL_ENABLED:'yes'}),false);
  assert.equal(trialAutofillEnabled({TRIAL_AUTOFILL_ENABLED:'true'}),true);assert.equal(trialAutofillEnabled({TRIAL_AUTOFILL_ENABLED:' 1 '}),true);
 });
+test('banner — with no company on the screen, it never says « Voici les entreprises… »',()=>{
+ for(const s of [st({departments:['31'],filled:0}),st({filled:0,zone_notices:0,zone_read:0})]){
+  const b=trialBanner(s,IDF,NOW)!;assert.doesNotMatch(b.body,/Voici les entreprises/);assert.match(b.body,/^Avec la veille, vous recevez chaque lundi/);assert.ok(b.fill_text)}
+ assert.match(trialBanner(st({filled:15}),IDF,NOW)!.body,/^Voici les entreprises de votre zone/);
+ assert.match(read('../src/ui/v2/today/TrialBanner.tsx'),/pos-banner--trial/);assert.match(read('../src/ui/v2/today/today.css'),/\.pos-banner--trial\{flex-direction:column/);
+});

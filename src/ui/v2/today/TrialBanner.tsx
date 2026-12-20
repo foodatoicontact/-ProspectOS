@@ -14,9 +14,9 @@ export function TrialBanner({projectId,api,onOffers}:{projectId:string;api:Api;o
   api(`projects/${projectId}/trial-banner`).then(r=>{if(live)setB((r?.banner??null) as Banner|null)}).catch(()=>{});
   return()=>{live=false}},[projectId]);// eslint-disable-line react-hooks/exhaustive-deps
  if(!b)return null;
- return <section className="pos-banner pos-banner--verify" role="status" data-testid="today-trial-banner">
-  <div><p><b>{b.title}</b></p><p>{b.body}</p>{b.fill_text&&<p data-testid="today-trial-fill">{b.fill_text}</p>}</div>
-  <a className="pos-btn pos-btn--primary pos-btn--sm" href={b.cta_href}>{b.cta}</a>
-  {onOffers&&<Button size="sm" variant="secondary" onClick={onOffers}>{b.secondary}</Button>}
+ return <section className="pos-banner pos-banner--verify pos-banner--trial" role="status" data-testid="today-trial-banner">
+  <div className="pos-banner__text"><p><b>{b.title}</b></p><p>{b.body}</p>{b.fill_text&&<p data-testid="today-trial-fill">{b.fill_text}</p>}</div>
+  <div className="pos-banner__actions"><a className="pos-btn pos-btn--primary pos-btn--sm" href={b.cta_href}>{b.cta}</a>
+  {onOffers&&<Button size="sm" variant="secondary" onClick={onOffers}>{b.secondary}</Button>}</div>
  </section>;
 }

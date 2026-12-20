@@ -14,6 +14,7 @@
 #     that ends is released by the server
 #  F  the history insert fails → that migration rolled back with it, the run stops, the next one is not attempted
 #  X  a migration failing halfway → stopped, not recorded, none of its objects left; the previous one kept
+#  R  a staging repair (db/staging-repairs/): run alone in one transaction under the lock; a failing one leaves nothing
 #  L  legacy gaps (owner decision 13 Dec. 2026): the 11 frozen files (041, 043–052) unrecorded → skipped, the new ones
 #     applied; any other unrecorded older file is still refused (out of order)
 # Needs local PostgreSQL server binaries; touches nothing else (local mode is refused on GitHub runners).
@@ -180,4 +181,20 @@ for other in 040_morning_digest 053_partner_applications_retention; do
  refused "o${other:0:3}" "$R12" "$other is older than the newest recorded migration (out of order)"; must [ "$(fixtures "o${other:0:3}")" = "" ]; done
 must [ "$(grep -c '^LEGACY_APPLIED_UNRECORDED=\|^LEGACY_NEVER_APPLIED=' "$ROOT/scripts/staging-migrate.sh")" = 2 ]
 pass "L — the 11 frozen legacy files unrecorded: skipped (041 as never applied), the new ones applied; 040 or 053 unrecorded → still refused"
-echo "STAGING-MIGRATE REAL POSTGRES: 9/9 PASS"
+# ——— R: a staging repair (owner decision 20 Dec. 2026): run alone, one transaction, under the lock ———
+setup rep
+RREP=$(target rrep "add_alpha; mkdir -p db/staging-repairs; printf -- '-- STAGING ONLY fixture\nbegin;\ndelete from supabase_migrations.schema_migrations where name=\$\$052_partner_program\$\$;\ncreate table public.fixture_repaired(id int);\ncommit;\n' > db/staging-repairs/001_fixture_fix.sql; printf -- '-- STAGING ONLY fixture\nbegin;\ncreate table public.fixture_half(id int);\ndelete from supabase_migrations.schema_migrations where name=\$\$049_lead_base\$\$;\ndo \$f\$ begin raise exception \$\$repair refused (test)\$\$; end \$f\$;\ncommit;\n' > db/staging-repairs/002_fixture_bad.sql")
+repair(){ STAGING_REPAIR="$3" migrate "$1" "$2"; }
+repair rep "$RREP" 001_fixture_fix > "$WORK/r.out"
+must grep -q "Repair 001_fixture_fix: applied" "$WORK/r.out"; must [ -n "$(q rep "select to_regclass('public.fixture_repaired')")" ]
+must [ "$(q rep "select count(*) from supabase_migrations.schema_migrations where name='052_partner_program'")" = 0 ]
+must [ "$(fixtures rep)" = "" ]
+set +e; repair rep "$RREP" 002_fixture_bad > "$WORK/r2.out" 2>&1; s=$?; set -e
+must [ "$s" != 0 ]; must grep -q "repair refused (test)" "$WORK/r2.out"
+must [ -z "$(q rep "select to_regclass('public.fixture_half')")" ]
+must [ "$(q rep "select count(*) from supabase_migrations.schema_migrations where name='049_lead_base'")" = 1 ]
+( "${ADMIN[@]}" -d rep -c "select pg_advisory_lock(hashtextextended('prospectos:staging-migrations',0))" -c "select pg_sleep(3)" >/dev/null ) &
+sleep 1; set +e; repair rep "$RREP" 001_fixture_fix > "$WORK/r3.out" 2>&1; s=$?; set -e; wait
+must [ "$s" != 0 ]; must grep -q "STAGING-MIGRATE LOCKED" "$WORK/r3.out"; must test -z "$(grep secret-pw "$WORK/r.out" "$WORK/r2.out" "$WORK/r3.out")"
+pass "R — a repair runs alone (no migration applied, no history row written by the runner); a failing repair leaves nothing; refused while the lock is held"
+echo "STAGING-MIGRATE REAL POSTGRES: 10/10 PASS"

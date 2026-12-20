@@ -4,7 +4,8 @@
 # Environment "prospectos-staging" (required reviewers there = an approval step), the only place the
 # SUPABASE_STAGING_DB_URL secret lives. The migrations come from `ref`, pinned to `expected_sha` (the commit reviewed),
 # while the runner (scripts/staging-migrate.sh, all database guards) comes from this workflow's own commit, so a
-# branch cannot bring its own runner.
+# branch cannot bring its own runner. Optional `repair`: runs one staging repair script db/staging-repairs/NNN_name.sql of
+# that ref instead of the migrations (same guards, lock, one transaction) — owner decision, 20 Dec. 2026.
 name: Staging migrations
 on:
   workflow_dispatch:
@@ -21,6 +22,11 @@ on:
         description: 'Type the STAGING project ref to confirm (ggilyurgopsjrpnvxovl)'
         required: true
         type: string
+      repair:
+        description: 'Optional: a staging repair db/staging-repairs/NNN_name.sql of that ref, run alone instead of the migrations (empty = migrations)'
+        required: false
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -37,9 +43,11 @@ jobs:
         env:
           INPUT_REF: ${{ inputs.ref }}
           INPUT_SHA: ${{ inputs.expected_sha }}
+          INPUT_REPAIR: ${{ inputs.repair }}
         run: |
           [[ "$INPUT_REF" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$ && "$INPUT_REF" != *..* && "$INPUT_REF" != *//* ]] || { echo "invalid ref"; exit 1; }
           [[ "$INPUT_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "expected_sha must be a full 40-character lowercase commit SHA"; exit 1; }
+          [[ -z "$INPUT_REPAIR" || "$INPUT_REPAIR" =~ ^[0-9]{3}_[a-z0-9_]+$ ]] || { echo "repair must be empty or NNN_name"; exit 1; }
       - name: Checkout the runner (this workflow's own commit)
         uses: actions/checkout@v5
         with:
@@ -60,6 +68,7 @@ jobs:
           CONFIRM_PROJECT_REF: ${{ inputs.confirm_project_ref }}
           EXPECTED_SHA: ${{ inputs.expected_sha }}
           STAGING_MIGRATE_TARGET: target
+          STAGING_REPAIR: ${{ inputs.repair }}
         run: |
           echo "::add-mask::$SUPABASE_STAGING_DB_URL"
           bash tool/scripts/staging-migrate.sh

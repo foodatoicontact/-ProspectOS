@@ -20,7 +20,8 @@ export const DemoViewSchema=z.object({
  excluded_opposed:z.number().int().min(0).default(0),
 });
 export type DemoView=z.infer<typeof DemoViewSchema>;
-export type DemoCompany={name:string;city:string|null;department:string|null;activity:string|null;signalType:string|null;signalLabel:string|null;
+export type DemoEvent='CREATION'|'REPRISE'|'TRANSFERT';
+export type DemoCompany={name:string;city:string|null;department:string|null;activity:string|null;event:DemoEvent|null;signalType:string|null;signalLabel:string|null;
  signalDate:string|null;excerpt:string|null;sourceUrl:string|null;isNew:boolean;priority:boolean;hook:string|null};
 
 const SIGNAL_LABELS:Record<string,string>={
@@ -29,6 +30,16 @@ const SIGNAL_LABELS:Record<string,string>={
  public_contract_won:'Marché public remporté',headcount_growth:'Croissance des effectifs',incident_cyber:'Incident',event:'Événement',
 };
 export const signalLabel=(type:string):string=>SIGNAL_LABELS[type]??'Signal public';
+// Owner decision (20 Dec. 2026): a demo card says which official event it shows — creation, takeover or head-office
+// transfer — read from the notice saved for it (its title, or a takeover's type). Anything else is not one of the three.
+export const DEMO_EVENT_LABEL:Record<DemoEvent,string>={CREATION:'Création',REPRISE:'Reprise de fonds de commerce',TRANSFERT:'Transfert de siège'};
+export function demoEventOf(s:{signal_type:string;title:string}|null|undefined):DemoEvent|null{
+ if(!s)return null;const t=s.title.trim().toLowerCase();
+ if(t.startsWith('création'))return 'CREATION';
+ if(t.startsWith('transfert de siège'))return 'TRANSFERT';
+ if(s.signal_type==='acquisition'||t.startsWith('reprise'))return 'REPRISE';
+ return null;
+}
 // Only an http(s) address without credentials becomes a link; anything else is shown as no link at all.
 export function officialLink(v:string|null|undefined):string|null{
  try{const u=new URL(String(v??''));return (u.protocol==='https:'||u.protocol==='http:')&&!u.username&&!u.password?u.toString():null}catch{return null}
@@ -41,8 +52,9 @@ export function demoCompanies(view:DemoView):DemoCompany[]{
  const rows=view.prospects.map(p=>{
   const s=[...p.signals].sort((a,b)=>(day(b)??'').localeCompare(day(a)??''))[0]??null;
   const d=s?.demo??{};
-  return {name:p.name,city:p.city?.trim()||null,department:d.department??null,activity:d.activity?.trim()||null,signalType:s?.signal_type??null,
-   signalLabel:s?signalLabel(s.signal_type):null,signalDate:s?day(s):null,excerpt:s?.excerpt?.trim()||null,sourceUrl:officialLink(s?.source_url),
+  const event=demoEventOf(s);
+  return {name:p.name,city:p.city?.trim()||null,department:d.department??null,activity:d.activity?.trim()||null,event,signalType:s?.signal_type??null,
+   signalLabel:s?(event?DEMO_EVENT_LABEL[event]:signalLabel(s.signal_type)):null,signalDate:s?day(s):null,excerpt:s?.excerpt?.trim()||null,sourceUrl:officialLink(s?.source_url),
    isNew:d.is_new===true,priority:d.sells_vehicles===true,hook:d.hook?.trim()||null};
  });
  return rows.sort((a,b)=>Number(b.priority)-Number(a.priority)||(b.signalDate??'').localeCompare(a.signalDate??'')||a.name.localeCompare(b.name,'fr'));

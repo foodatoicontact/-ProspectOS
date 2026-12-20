@@ -50,7 +50,8 @@ test('route: read with the same token, only after the share was found; a failure
  const src=read('../app/d/[token]/route.ts');
  assert.equal((src.match(/rpc\('read_demo_target',\{p_token_hash:hash\}\)/g)??[]).length,1);
  assert.ok(src.indexOf('if(!data||!view.success)return unavailable()')<src.indexOf("rpc('read_demo_target'"),'an unknown, expired or revoked link never reaches it');
- assert.match(src,/try\{const \{data:t,error:te\}=await admin\.rpc\('read_demo_target',\{p_token_hash:hash\}\);if\(!te\)target=demoTargetView\(t\)\}catch\{/);
+ // Owner decision (20 Dec. 2026): the counts are those of the companies the page shows, and the project may carry its own sentence.
+ assert.match(src,/try\{const \{data:t,error:te\}=await admin\.rpc\('read_demo_target',\{p_token_hash:hash\}\);if\(!te\)target=demoTargetView\(t,\{projectName:view!\.data!\.project\.name,shown:demoCompanies\(view!\.data!\)\}\)\}catch\{/);
  // The browser never calls the database: the page is server-rendered, and the function is granted to the server only (077).
  assert.doesNotMatch(read('../src/demo-share/page.ts'),/read_demo_target|watch_counts|fetch\(/);
 });
@@ -64,4 +65,34 @@ test('cockpit: « Cibles proposées / confirmées », and how many saw the scree
  assert.equal(line({target_measure_from:'2026-12-07T18:00:00Z',targets_proposed:1,targets_confirmed:0,targets_proposed_not_confirmed:1})!.detail,'1 compte a vu l’écran sans confirmer');
  assert.equal(line({target_measure_from:'2026-12-07T18:00:00Z',targets_proposed:2,targets_confirmed:2,targets_proposed_not_confirmed:0})!.detail,'tous les comptes qui ont vu l’écran ont confirmé');
  assert.match(line({target_measure_from:null,targets_proposed:0,targets_confirmed:0,targets_proposed_not_confirmed:0})!.detail,/^pas encore mesuré/);
+});
+
+// Owner decision (20 Dec. 2026, Normandie demo): the project's own sentence, the counts of the companies shown (creation,
+// takeover, transfer only, never a merger), and « de » elided before a vowel.
+import {demoTargetView as dtv,PROJECT_WHO} from '../src/demo-share/target.ts';
+import {demoEventOf} from '../src/demo-share/view.ts';
+import {proposalSentence as ps,de as elide} from '../src/onboarding/proposal.ts';
+import {tradeByKey as tbk} from '../src/onboarding/target-table.ts';
+test('demo target: counts = the companies shown, three events only, the project sentence, elision',()=>{
+ const raw={trade_key:'agence-ia',targets:tbk('agence-ia')!.targets.map(t=>t.key).slice(0,3),events:['REPRISE','TRANSFERT','CREATION','FUSION'],
+  zone:{departments:['14','27','50','61','76'],radius_km:0,centre_label:null},days:30,total:120,counts:{CREATION:5,REPRISE:16,TRANSFERT:40,FUSION:3}};
+ const shown=[...Array(12)].map(()=>({event:'REPRISE' as const})).concat([...Array(8)].map(()=>({event:'TRANSFERT' as const})),[{event:'CREATION' as const}]);
+ const v=dtv(raw,{projectName:'Démo, Outils internes et applis web, Normandie',shown})!;
+ assert.deepEqual(v.rows.map(r=>[r.key,r.count]),[['CREATION',1],['REPRISE',12],['TRANSFERT',8]]);
+ assert.equal(v.total,21);
+ assert.ok(v.sentence.startsWith(PROJECT_WHO['Démo, Outils internes et applis web, Normandie']!));
+ assert.doesNotMatch(v.sentence,/agence digitale|fusion|absorber/i);
+ assert.doesNotMatch(v.sentence,/\bde [aeiouyàâéèêîôûh]/i,'no « de » before a vowel');
+ assert.match(v.sentence,/qui viennent (d’|de )/);
+ // Without the project's own sentence, the trade's sentence stays.
+ assert.match(dtv(raw,{projectName:'Autre',shown})!.sentence,/^Vous êtes /);
+ // Elision, wherever the sentence is built.
+ assert.equal(elide('être créées'),'d’être créées');assert.equal(elide('déménager leur siège'),'de déménager leur siège');
+ const t=tbk('agence-ia')!;
+ assert.match(ps({trade:t,city:null,targets:t.targets.slice(0,1),zone:{departments:['14'],radius_km:0,centre_label:null,communes:[],postal_codes:[]},events:['CREATION']}),/qui viennent d’être créées\.$/);
+ assert.doesNotMatch(ps({trade:t,city:null,targets:t.targets.slice(0,1),zone:{departments:['14'],radius_km:0,centre_label:null,communes:[],postal_codes:[]},events:['CREATION']}),/de être/);
+ // The card's event comes from its notice: never « Nouvel établissement » for a creation or a transfer.
+ assert.equal(demoEventOf({signal_type:'new_site',title:'Création d’entreprise publiée au BODACC'}),'CREATION');
+ assert.equal(demoEventOf({signal_type:'new_site',title:'Transfert de siège publié au BODACC'}),'TRANSFERT');
+ assert.equal(demoEventOf({signal_type:'acquisition',title:'Reprise de fonds de commerce publiée au BODACC'}),'REPRISE');
 });

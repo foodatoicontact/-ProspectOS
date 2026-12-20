@@ -1,4 +1,4 @@
-# Veille en libre-service et facturation annuelle (migration 093)
+# Veille en libre-service et facturation annuelle (migration 096)
 
 Décisions du propriétaire (12-14 décembre 2026). La veille peut être souscrite seule, sans devis. Le devis reste pour la
 formule au résultat et l'exclusivité.
@@ -34,7 +34,7 @@ formule au résultat et l'exclusivité.
 7. Résiliation : depuis le compte (portail Stripe). L'accès et les livraisons continuent jusqu'à la fin de la période
    payée, sans remboursement au prorata (CGV, section 5).
 
-## Zones proposées en ligne (couverture mesurée, migration 094)
+## Zones proposées en ligne (couverture mesurée, migration 097)
 
 « On ne vend jamais une zone qu'on ne lit pas » (décision du 14 déc. 2026). Une région n'est proposée en libre-service que si :
 
@@ -78,6 +78,6 @@ de la 088 (30 % du HT encaissé, 12 mois à partir du premier paiement). Testé 
 ## Retour arrière
 
 Supprimer les tables `watch_deliveries`, `watch_subscriptions`, `prospectos_private.watch_stripe_events` et les fonctions
-de la 093 ; retirer les crons `watch/*` de `vercel.json`. Aucune autre table n'est modifiée.
-Pour la 094 seule : supprimer `watch_record_open_regions`, `watch_department_rates` et `prospectos_private.watch_coverage` ;
+de la 096 ; retirer les crons `watch/*` de `vercel.json`. Aucune autre table n'est modifiée.
+Pour la 097 seule : supprimer `watch_record_open_regions`, `watch_department_rates` et `prospectos_private.watch_coverage` ;
 sans elles, aucune région n'est proposée en ligne (la mesure échoue, donc rien n'est ouvert).

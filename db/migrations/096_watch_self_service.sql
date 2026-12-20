@@ -1,4 +1,4 @@
--- 093 — Veille en libre-service (owner decisions, 12-14 Dec. 2026; docs/WATCH_SELF_SERVICE.md).
+-- 096 — Veille en libre-service (owner decisions, 12-14 Dec. 2026; docs/WATCH_SELF_SERVICE.md).
 --
 -- A customer can subscribe to the weekly company watch by themselves (Stripe Checkout), without a quote: one region,
 -- additional regions, or the whole of France, monthly or annual. Without exclusivity (exclusivity stays quote-only, 043),

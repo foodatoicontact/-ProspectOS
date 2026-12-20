@@ -1,4 +1,4 @@
--- 094 — Couverture mesurée de la veille en libre-service (owner decision, 14 Dec. 2026; docs/WATCH_SELF_SERVICE.md).
+-- 097 — Couverture mesurée de la veille en libre-service (owner decision, 14 Dec. 2026; docs/WATCH_SELF_SERVICE.md).
 --
 -- « On ne vend jamais une zone qu'on ne lit pas. » A region is offered in self-service only if all its departments are
 -- read (PUBLIC_EVENTS_ENRICH_DEPARTMENTS, checked by the server) AND if, over the last 14 days (today excluded), at least

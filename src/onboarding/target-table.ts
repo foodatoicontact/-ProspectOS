@@ -23,13 +23,14 @@
 // IA », recognised by the words of the site only (no register code: 62.01Z stays with « Agence web et SEO »), proposing
 // small service and retail companies without specific regulated activities (no finance, insurance, law, accounting,
 // health, schools). Every other trade, target, event and sentence is unchanged.
-export const TABLE_VERSION='v5-2026-12-20';
+export const TABLE_VERSION='v6-2026-12-20';
 export const TABLE_HISTORY=Object.freeze([
  {version:'v1-2026-12-06',change:'Table frozen by the owner (PR C, step C1).'},
  {version:'v2-2026-12-07',change:'Boulangeries-pâtisseries (10.71C, 10.71D) classées « commerces » (établissement recevant du public), plus « industrie » ; vente à distance (47.91A, 47.91B) jamais en cible prioritaire : cible secondaire « bureaux / entrepôt ».'},
  {version:'v3-2026-12-12',change:'Phrases « pourquoi maintenant » : le besoin présenté comme fréquent (« souvent »), jamais comme certain ; un transfert de siège ne prouve pas un changement de locaux (phrase au conditionnel « quand… »).'},
  {version:'v4-2026-12-19',change:'Nouveau métier « Agence digitale et IA » (démo partenaire) : services aux entreprises et commerces de proximité, sans activité réglementée ; phrases prudentes (« souvent »).'},
  {version:'v5-2026-12-20',change:'Phrases fidèles à l’annonce : une reprise dit « Elle vient de reprendre un fonds de commerce » (jamais « a changé de dirigeant / de propriétaire ») ; une création ne dit jamais que l’établissement a ouvert.'},
+ {version:'v6-2026-12-20',change:'Nouveau métier « Brasseurs et fournisseurs de boissons » (démo La Deux Cinq) : cibles par code exact (restauration traditionnelle 56.10A, débits de boissons 56.30Z, cavistes 47.25Z, épiceries fines 47.29Z ; jamais la restauration rapide 56.10C) ; reprises puis créations ; les autres métiers inchangés.'},
 ] as const);
 // Table v2 — the two reclassifications, by exact activity code (never a prefix).
 //  - shop: a bakery-pastry shop is a shop open to the public — the target « boulangeries » when the trade has it, else
@@ -97,6 +98,10 @@ const T={
  marchands:{key:'marchands',label:'marchands de biens',naf:['68.10'],words:['marchand de biens','marchands de biens']},
  // v4: business services and offices WITHOUT regulated activities (no 64-66 finance/insurance, 69 law/accounting, 71.11 architects).
  services:{key:'services',label:'services aux entreprises et bureaux',naf:['58','59','60','61','62','63','70','71.12','73','74','78','82'],words:['services aux entreprises','agence','agences','conseil','bureaux']},
+ // v6: the beverage suppliers' customers, by exact activity code (never 56.10C fast food).
+ restaurantsBars:{key:'restaurants-bars',label:'restaurants, brasseries et bars',naf:['56.10A','56.30Z'],words:['restaurant','restaurants','brasserie','brasseries','bar','bars','cafe','cafes']},
+ cavistes:{key:'cavistes',label:'cavistes',naf:['47.25Z'],words:['caviste','cavistes','cave a vins','vins et spiritueux']},
+ epiceriesFines:{key:'epiceries-fines',label:'épiceries fines',naf:['47.29Z'],words:['epicerie fine','epiceries fines']},
  toutes:{key:'toutes',label:'toutes les sociétés',naf:[] as string[],words:['entreprise','entreprises','societe','societes','pme','tpe']},
 };
 const t=(base:Omit<Target,'priority'|'byDefault'>,priority:1|2=1,byDefault=true):Target=>({...base,priority,byDefault});
@@ -201,6 +206,15 @@ export const TABLE:readonly Trade[]=Object.freeze([
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : la caisse, le terminal de paiement et l’équipement se choisissent souvent dans les premières semaines.'},
    {key:'CREATION',why:'Elle vient d’être créée : la caisse, le terminal de paiement et l’équipement se choisissent souvent avant l’ouverture.'},
    {key:'ETABLISSEMENT',why:'Un nouvel établissement ouvre : il a souvent besoin d’être équipé (caisse, terminal de paiement, cuisine).'},
+  ]},
+ // Added by the owner on 20 Dec. 2026 (table v6): breweries and beverage suppliers selling to bars, restaurants and
+ // wine shops. Takeovers first, then creations; recognised by its own activity codes or the words of its site.
+ {key:'fournisseurs-boissons',label:'Brasseurs et fournisseurs de boissons',who:'brasseur ou fournisseur de boissons',status:'VALIDE',
+  recognise:{naf:['11.05Z','46.34Z'],keywords:['brasserie artisanale','micro-brasserie','microbrasserie','brasseur','brasseurs','bieres artisanales','biere artisanale','distributeur de boissons','grossiste en boissons']},
+  targets:[t(T.restaurantsBars),t(T.cavistes),t(T.epiceriesFines)],
+  events:[
+   {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent ses fournisseurs et sa carte des boissons.'},
+   {key:'CREATION',why:'Elle vient d’être créée : ses fournisseurs et sa carte des boissons se choisissent souvent avant l’ouverture.'},
   ]},
  // Added by the owner on 6 Dec. 2026, to be read again (A_VALIDER).
  {key:'gestion-patrimoine',label:'Gestion de patrimoine et banque privée',who:'en gestion de patrimoine ou banque privée',status:'A_VALIDER',

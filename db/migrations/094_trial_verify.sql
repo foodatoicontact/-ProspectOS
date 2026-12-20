@@ -8,9 +8,13 @@
 --     of each project. public.claim_trial_verify(project) takes it, or refuses while another run of the same project is
 --     under way (a run older than 3 minutes is considered dead: the function's limit is 60 s). public.finish_trial_verify
 --     records the counts. Service role only.
---  2. ONE limit of register reads (API Recherche d'entreprises) shared by every trial verification AND the nightly pass,
---     whichever server runs them: public.take_register_read(max) grants a read when fewer than `max` (at most 10) were
---     granted during the current second, else returns how many milliseconds to wait. Service role only.
+--  2. ONE limit of register reads (API Recherche d'entreprises) shared by EVERY background reader — the trial verification,
+--     the nightly verification and enrichment passes, and any future runner — whichever server runs them:
+--     public.take_register_read(max) grants a read when fewer than `max` were granted during the current second, else
+--     returns how many milliseconds to wait. `max` is capped at 6 in the database: the total never exceeds 6 a second
+--     (owner decision, 20 Dec. 2026; the API allows about 7). Service role only.
+--     The table keeps one row per second; at each new second the rows older than one minute are deleted, so it holds
+--     about 60 rows at most (never 86 400 a day).
 --  3. public.trial_fill_status(project) also says whether the project has a target (watch profile), how many of the trial's
 --     companies are verified / still to verify, and the state of the last run (running, left for the night), for the
 --     banner's true message.
@@ -63,7 +67,7 @@ revoke all on table prospectos_private.register_pace from public,anon,authentica
 
 create or replace function public.take_register_read(p_max int default 5) returns int
 language plpgsql security definer set search_path='' as $$
-declare t timestamptz:=clock_timestamp(); w timestamptz:=date_trunc('second',t); cap int:=greatest(1,least(coalesce(p_max,5),10)); n int;
+declare t timestamptz:=clock_timestamp(); w timestamptz:=date_trunc('second',t); cap int:=greatest(1,least(coalesce(p_max,6),6)); n int;
 begin
  insert into prospectos_private.register_pace as r(window_start,reads) values(w,1)
  on conflict(window_start) do update set reads=r.reads+1 where r.reads<cap

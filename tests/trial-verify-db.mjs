@@ -70,7 +70,7 @@ try {
     assert.equal((await asService(`select public.claim_trial_verify($1) ok`, [pX])).rows[0].ok, true, 'a dead run (3 minutes) is taken over');
   });
 
-  await check('one register limit for everybody — 5 a second, then a wait; never more than 10', async () => {
+  await check('one register limit for everybody — 5 a second, then a wait; never more than 6', async () => {
     await sql(`delete from prospectos_private.register_pace`);
     await sql(`begin`);
     try {
@@ -82,8 +82,17 @@ try {
       assert.ok(got.some(w => w > 0 && w <= 1000), 'a wait in milliseconds');
       const big = [];
       for (let i = 0; i < 20; i++) big.push((await sql(`select public.take_register_read(500) w`)).rows[0].w);
-      assert.ok(big.filter(w => w === 0).length <= 10, 'capped at 10 whatever the caller asks');
+      assert.ok(big.filter(w => w === 0).length <= 6, 'capped at 6 a second whatever the caller asks (owner decision, 20 Dec. 2026)');
     } finally { await sql('rollback'); }
+  });
+
+  await check('register_pace stays small — the rows older than one minute are deleted at each new second', async () => {
+    await sql(`delete from prospectos_private.register_pace`);
+    await sql(`insert into prospectos_private.register_pace(window_start,reads) select date_trunc('second',now())-make_interval(secs=>g),1 from generate_series(61,3600) g`);
+    assert.equal((await sql(`select count(*)::int n from prospectos_private.register_pace`)).rows[0].n, 3540);
+    await asService(`select public.take_register_read(6)`);
+    const left = (await sql(`select count(*)::int n, min(window_start) m from prospectos_private.register_pace`)).rows[0];
+    assert.ok(left.n <= 61, `${left.n} rows left`);
   });
 
   await check('service role only — a member or a visitor can neither claim, finish nor take a read', async () => {

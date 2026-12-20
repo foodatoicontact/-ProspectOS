@@ -174,3 +174,36 @@ test('trial-clock.sql — refuses any organisation without the « Compte de test
  assert.match(s,/NEVER run by hand: only through the\s+-- production « script de données » runner/);
  assert.doesNotMatch(s,/delete from|truncate|drop /i);
 });
+
+// Owner decision (20 Dec. 2026): EVERY background read of the register — trial verification, nightly enrichment, any
+// future runner — takes the common limit; together never more than 6 a second.
+import {enrichCompanies,REGISTER_MAX_PER_SECOND} from '../src/collect/run.ts';
+test('night enrichment + trial verification at the same time: never more than 6 register reads a second together',async()=>{
+ assert.equal(REGISTER_MAX_PER_SECOND,6);
+ const clock={t:0};const used=new Map<number,number>();const reads:number[]=[];
+ // The database's rule: grant while fewer than min(max,6) were granted in the current second.
+ const take=(max:number)=>{const w=Math.floor(clock.t/1000);const n=used.get(w)??0;if(n<Math.min(max,6)){used.set(w,n+1);return 0}return 1000-(clock.t%1000)||1};
+ const sleep=async(ms:number)=>{clock.t+=ms};
+ const sirens=Array.from({length:40},(_,i)=>String(100000000+i));
+ const rpc=async(name:string,args:any)=>name==='take_register_read'?take(args.p_max):name==='sirens_to_enrich'?(args.p_kinds[0]==='CREATION'?sirens:[]):null;
+ const fetchJson=async()=>{reads.push(clock.t);clock.t+=20;return {results:[]}};
+ const night=enrichCompanies(rpc as any,fetchJson as any,{enrich:{departments:['75'],kinds:['CREATION'] as any,since:'2026-11-20',limit:40},deadline:600000,now:()=>clock.t,sleep},{enriched:0,enrichFailed:0});
+ const trial=createPace({wait:sleep,now:()=>clock.t,gate:async()=>take(5)});
+ const trialReads=(async()=>{for(let i=0;i<15;i++)await readRegisterPaced('123456789',(async()=>{reads.push(clock.t);return new Response(JSON.stringify({results:[]}))}) as any,trial).catch(()=>null)})();
+ await Promise.all([night,trialReads]);
+ assert.ok(reads.length>=40,'both ran');
+ // The database grants at most 6 a second (the common window), and EVERY read was granted first: no reader bypasses it.
+ for(const [s,n] of used)assert.ok(n<=6,`${n} reads granted in second ${s}`);
+ const granted=[...used.values()].reduce((a,n)=>a+n,0);
+ assert.ok(granted>=reads.length,`${reads.length} reads for ${granted} grants: a reader went around the common limit`);
+});
+
+test('the night pass stops cleanly when the common limit stays closed — rows already read are kept',async()=>{
+ let t=0;const saved:unknown[]=[];let calls=0;
+ const rpc=async(name:string,args:any)=>{if(name==='take_register_read')return calls++<3?0:1000;if(name==='sirens_to_enrich')return ['111111111','222222222','333333333','444444444','555555555'];if(name==='upsert_company_cache')saved.push(...args.p_rows);return null};
+ const fetchJson=async()=>({results:[{siren:'111111111',nom_complet:'X',activite_principale:'56.10A',etat_administratif:'A',nature_juridique:'5710',siege:{departement:'75',libelle_commune:'PARIS',code_postal:'75001'}}]});
+ const report={enriched:0,enrichFailed:0};
+ await enrichCompanies(rpc as any,fetchJson as any,{enrich:{departments:['75'],kinds:['CREATION'] as any,since:'2026-11-20',limit:5},deadline:8000,now:()=>t,sleep:async ms=>{t+=ms}},report);
+ assert.ok(report.enriched+report.enrichFailed<=3,'no read once the limit is closed');
+ assert.equal(saved.length,report.enriched,'what was read is saved');
+});

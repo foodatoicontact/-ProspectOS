@@ -219,7 +219,11 @@ test('11 — commercial copy is NOT changed by ZF1 (the trial stays as on main u
   .replace('export function llmsFullTxt(o:{tenders?:boolean}={}):string{','export function llmsFullTxt():string{').replace('return `${llmsTxt(o)}\\n---','return `${llmsTxt()}\\n---')
   // Owner decision (19 Dec. 2026, product images): llms.txt names the product capture and the logo; set aside.
   .replace('\nCapture du produit (écran « Aujourd’hui », noms, communes et dates floutés) : ${productCapture.url} — portrait : ${productCapturePortrait.url}. Logo officiel : ${logoImage.url}\n','')
-  .replace('import {SITE_URL,seoPages,productCapture,productCapturePortrait,logoImage,type SeoPage,type SeoBlock} from','import {SITE_URL,seoPages,type SeoPage,type SeoBlock} from');
+  .replace('import {SITE_URL,seoPages,productCapture,productCapturePortrait,logoImage,type SeoPage,type SeoBlock} from','import {SITE_URL,seoPages,type SeoPage,type SeoBlock} from')
+  // Owner decision (20 Dec. 2026): /tarifs' trial block — the demo is the main button, the trial a secondary link; set aside.
+  .replace(`   {/* Owner decision (20 Dec. 2026): the demo is the main button; the trial is a secondary link. */}
+   <div><Link href="/demande-veille" className="primary large">Recevoir une démo de ma zone</Link>
+   <p><Link href={TRIAL_SIGNUP_HREF}>Essai gratuit 7 jours</Link></p></div>`,'   <Link href={TRIAL_SIGNUP_HREF} className="primary large">Démarrer mon essai gratuit</Link>');
  const GEO_SUMMARY_MAIN=execSync('git show cca808c:src/domain/geo.ts',{cwd:new URL('..',import.meta.url),encoding:'utf8'}).split('\n').find(l=>l.startsWith('export const GEO_SUMMARY='))!;
  for(const f of ['src/components/PricingPage.tsx','src/domain/geo.ts','src/components/DemoModeBanner.tsx']){
   const main=execSync(`git show cca808c:${f}`,{cwd:new URL('..',import.meta.url),encoding:'utf8'});

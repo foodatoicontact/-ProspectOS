@@ -122,7 +122,9 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   'src/domain/seo.ts':'aaaea171b2c7a6a52cf23a5b3fd1c790ccb86160caa9b3ecdd839e973bbf83fc',
   // Owner decision (14 nov. 2026, /tarifs): the « Veille dédiée, sur devis » service is stated next to the self-service plans.
   // Owner decision (26 nov. 2026, admin cockpit): « Demander un devis » links to the quote form /demande-veille, not a mailto.
-  'src/components/PricingPage.tsx':'d97e34a033d4afd1c001cc3757b80060bf17fb25b0dcb62dcbc5819f6ccd0477',
+  // Owner decision (20 Dec. 2026): the trial block's main button becomes « Recevoir une démo de ma zone »; the trial is a
+  // secondary link. Prices, quotas and plans unchanged.
+  'src/components/PricingPage.tsx':'ffeda8eba0b4fe2cf48aeee95d2feec7273e3b6cc8272a02009d0a7dc8a05dc6',
   'src/components/PricingPlans.tsx':'fc49929e18df6b472f2b70bb36c80bd53dcfb4c85b9f86192b1e142ddb691773',
   'src/domain/plans.ts':'cf5e701c415bb9cfbadf4caf1d60e3e9b6d80822de5d30ed3648b7d1c2e60a02',
   // Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon in the interface (« votre cible », « vos critères »), the

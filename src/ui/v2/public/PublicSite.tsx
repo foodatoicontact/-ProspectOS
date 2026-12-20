@@ -102,9 +102,18 @@ export function PublicCard({as:Tag='div',className,children}:{as?:'div'|'article
  return <Tag className={cx('pos-public__card',className)}>{children}</Tag>;
 }
 
+// Owner decision (20 Dec. 2026): one main button on the whole public site, « Recevoir une démo de ma zone »; the 7-day
+// trial becomes a secondary link (the trial does not fill the Today screen yet, so the demo shows the zone's companies).
+// A page's own link, when it is neither the demo nor the trial, stays as a secondary link.
+export const DEMO_CTA=Object.freeze({href:'/demande-veille',label:'Recevoir une démo de ma zone'});
+export const TRIAL_LINK=Object.freeze({href:'/#inscription',label:'Essai gratuit 7 jours'});
+const isTrialHref=(h:string)=>h==='/#inscription'||h==='#inscription';
 export function PublicCTA({title,text,href,label,className}:{title:string;text:string;href:string;label:string;className?:string}){
+ const own=!isTrialHref(href)&&!href.startsWith(DEMO_CTA.href);
+ const primary=href.startsWith(DEMO_CTA.href)?href:DEMO_CTA.href;
  return <section className={cx('pos-public__cta',className)}><div className="pos-public__wrap"><div className="pos-public__cta-panel">
   <h2>{title}</h2><p>{text}</p>
-  <Link href={href} className="pos-pbtn pos-pbtn--primary pos-pbtn--lg">{label} <span aria-hidden="true">↗</span></Link>
+  <Link href={primary} className="pos-pbtn pos-pbtn--primary pos-pbtn--lg">{DEMO_CTA.label} <span aria-hidden="true">↗</span></Link>
+  <p className="pos-public__cta-links">{own&&<><Link href={href}>{label}</Link>{' · '}</>}<Link href={TRIAL_LINK.href}>{TRIAL_LINK.label}</Link></p>
  </div></div></section>;
 }

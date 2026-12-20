@@ -40,7 +40,10 @@ test('commercial behaviour — CTA, sign-up card, demo link and footer come unch
  assert.match(page,/demoLabel=\{tr\('landing\.exploreDemo'\)\} onDemo=\{demo\}/);
  assert.match(page,/onLogin=\{\(\)=>switchAuthView\('login'\)\} contactLabel=\{tr\('landing\.footerContact'\)\}>\{pricingModal\}<\/HomeV2>/);
  assert.match(page,/const authCard=<section className="login card" id="inscription">/,'the CTA destination still exists');
- assert.match(home,/<a className="pos-btn pos-btn--primary pos-btn--lg" href="#inscription" data-testid="home-cta">\{cta\.label\}<\/a>/,'restyled, same destination, same label');
+ // Owner decision (20 Dec. 2026): the main button becomes « Recevoir une démo de ma zone » (/demande-veille); the trial
+ // stays, as a secondary link to the very same sign-up card.
+ assert.match(home,/<a className="pos-btn pos-btn--primary pos-btn--lg" href="\/demande-veille" data-testid="home-demo-cta">Recevoir une démo de ma zone<\/a>/,'the demo is the main button');
+ assert.match(home,/<a className="pos-home__textlink" href="#inscription" data-testid="home-cta">Essai gratuit 7 jours/,'the trial stays, secondary, same destination');
  assert.match(home,/\{cta\.sub&&<p className="pos-home__cta-sub">\{cta\.sub\}<\/p>\}/);
  assert.doesNotMatch(home+copySrc,/fetch\(|\/api\/|stripe|checkout|supabase|localStorage/i,'presentation only: no call, no payment, no storage');
 });
@@ -163,8 +166,9 @@ test('example — masked: activity, month, department; generic communes; no date
  assert.match(home,/<figure className="pos-home__example"/);
  assert.ok(home.indexOf('pos-home__pillars')<home.indexOf('pos-home__example'),'under the four pillars');
 });
-test('signup — the bottom title speaks of pasting the site; the button keeps the trial label from src/i18n',()=>{
+// Owner decision (20 Dec. 2026): the hero's main button is the demo; the trial is the secondary link « Essai gratuit 7 jours ».
+test('signup — the bottom title speaks of pasting the site; the trial stays reachable as a secondary link',()=>{
  assert.equal(HOME_COPY.fr.signup.title,'Collez votre site, ProspectOS règle votre zone et votre métier.');
  assert.doesNotMatch(home,/Collez votre site<\/(a|button)>/,'no button promising an action that first needs a sign-up');
- assert.match(home,/data-testid="home-cta">\{cta\.label\}<\/a>/,'the CTA label is unchanged and comes from src/i18n');
+ assert.match(home,/data-testid="home-cta">Essai gratuit 7 jours/,'the trial link keeps its test id and its destination');
 });

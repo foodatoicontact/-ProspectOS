@@ -44,8 +44,10 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
      <p className="pos-home__lines">{copy.hero.lines.map((l,i)=><span key={l} className={`pos-home__line pos-home__line--${i}`}>{l}</span>)}</p>
      <p className="pos-home__lead">{copy.hero.audience}</p>
      <div className="pos-home__ctas">
-      <a className="pos-btn pos-btn--primary pos-btn--lg" href="#inscription" data-testid="home-cta">{cta.label}</a>
+      {/* Owner decision (20 Dec. 2026): the demo is the main button; the trial is a secondary link. */}
+      <a className="pos-btn pos-btn--primary pos-btn--lg" href="/demande-veille" data-testid="home-demo-cta">Recevoir une démo de ma zone</a>
      </div>
+     <a className="pos-home__textlink" href="#inscription" data-testid="home-cta">Essai gratuit 7 jours <span aria-hidden="true">→</span></a>
      {cta.sub&&<p className="pos-home__cta-sub">{cta.sub}</p>}
      <a className="pos-home__textlink pos-home__barometer" href="/creations-entreprises">{copy.hero.barometer} <span aria-hidden="true">→</span></a>
      <button type="button" className="pos-home__textlink" onClick={onDemo}>{demoLabel} <span aria-hidden="true">↗</span></button>

@@ -108,7 +108,7 @@ test('demo page: « pourquoi maintenant » on each card, the footer wording',()=
  const target={sentence:'s',days:30,total:2,shown:true,tradeKey:'agence-ia',rows:[]};
  const html=rdp(view,{token:'x'.repeat(43),nonce:'n',target});
  assert.equal((html.match(/data-testid="demo-why"/g)??[]).length,2);
- assert.match(html,/Pourquoi maintenant<\/span>Elle a changé de dirigeant : un nouveau dirigeant revoit souvent/);
+ assert.match(html,/Pourquoi maintenant<\/span>Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent/);
  assert.match(html,/Pourquoi maintenant<\/span>Elle a transféré son siège : si elle a changé de locaux/);
  assert.ok(html.indexOf('demo-why')<html.indexOf('Extrait de l’annonce'),'above the excerpt');
  assert.match(html,/Chaque fiche vient d’une annonce officielle, avec son lien\. ProspectOS ne fournit ni téléphone ni e-mail personnel : vous contactez l’entreprise par ses canaux publics \(standard, site, LinkedIn\)\. La raison d’appeler est une proposition à vérifier avant tout contact\./);

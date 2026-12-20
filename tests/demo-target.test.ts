@@ -125,3 +125,17 @@ test('La Deux Cinq demo: its own target sentence, the beverage trade, takeovers 
  assert.deepEqual(v.rows.map(r=>[r.key,r.count]),[['CREATION',1],['REPRISE',2],['TRANSFERT',0]]);
  assert.equal(v.total,3);
 });
+
+// Owner decision (20 Dec. 2026): the list page (14-day link) shows the same neutral banner as « Aujourd'hui » for the
+// generic partner demo; a personal demo of the same trade keeps « Démo préparée pour vous ».
+test('list demo page: neutral banner for the generic agency demo only',()=>{
+ const view=DVS.parse({project:{name:'Démo, Agence IA, Paris et petite couronne'},prospects:[
+  {name:'A',city:'Paris',signals:[{signal_type:'acquisition',title:'Reprise de fonds de commerce publiée au BODACC',excerpt:'café',source_url:'https://www.bodacc.fr/x',event_date:'2026-12-10',demo:{department:'75',activity:'café'}}]}]});
+ const target={sentence:'s',days:30,total:1,shown:true,tradeKey:'agence-ia',rows:[]};
+ const generic=rdp(view,{token:'x'.repeat(43),nonce:'n',author:'Kevin',target});
+ assert.match(generic,/<div class="by">Exemple de démo ProspectOS pour une agence IA<\/div>/);
+ assert.doesNotMatch(generic,/préparée pour vous/);
+ const personal=rdp({...view,project:{...view.project,name:'Démo, Outils internes et applis web, Normandie'}},{token:'x'.repeat(43),nonce:'n',author:'Kevin',target});
+ assert.match(personal,/Démo préparée pour vous par <b>Kevin<\/b>, ProspectOS/);
+ assert.match(rdp(view,{token:'x'.repeat(43),nonce:'n',author:'Kevin',target:null}),/Démo préparée pour vous par <b>Kevin<\/b>/,'no trade known: the personal banner');
+});

@@ -494,10 +494,69 @@ test('department pages: weekly watch button to /demande-veille with the departme
   assert.match(text,/^[A-ZÀÂÉÈ]/,'capital first letter');
  }
  const block=readFileSync(new URL('../src/components/CompanyCreations.tsx',import.meta.url),'utf8');
- assert.ok(block.includes('<WatchCta department={d.department}/>'));
+ // Owner decision (19 Dec. 2026, SEO PR 1): the block now also receives the region's sale state.
+ assert.ok(block.includes('<WatchCta department={d.department} state={departmentSaleState(d.department,enrichDepartments(process.env))}/>'));
  assert.equal(watchCtaText({in:'dans l’Hérault'}),'Dans l’Hérault, recevez chaque lundi les entreprises qui viennent d’être créées, de transférer leur siège ou d’être reprises.');
  assert.equal(watchCtaText({in:'à Paris'}).slice(0,8),'À Paris,');
  const form=readFileSync(new URL('../src/components/WatchRequestForm.tsx',import.meta.url),'utf8');
  assert.ok(form.includes(".get('departement')")&&form.includes('CREATIONS_DEPARTMENTS.some(d=>d.code===c)'));
  assert.ok(!/localStorage|sessionStorage|document\.cookie/.test(form),'nothing stored in the browser');
+});
+
+// Owner decision (19 Dec. 2026, SEO PR 1, 2nd pass): three states. The price shows ONLY for the regions of the explicit
+// sale list (Île-de-France today, changed by PR after 80 % measured over 14 days); a region read each night but not on
+// sale is « Ouverture en cours » (demo, no price); the rest is « Région pas encore couverte » + « Être prévenu ».
+test('department offer: price only for the regions on sale, « Ouverture en cours », « Être prévenu »',async()=>{
+ const m=await import('../src/domain/company-creations.ts');
+ assert.deepEqual([...m.SALE_OPEN_REGIONS],['Île-de-France']);
+ const occ=m.CREATIONS_REGIONS.find(r=>r.departments.some(d=>d.code==='34'))!;
+ const idf=m.CREATIONS_REGIONS.find(r=>r.name==='Île-de-France')!;
+ const read=[...occ.departments,...idf.departments].map(d=>d.code);
+ assert.equal(m.regionSaleState(idf,[]),'OPEN','on sale whatever is read');
+ assert.equal(m.regionSaleState(occ,read),'OPENING');
+ assert.equal(m.regionSaleState(occ,read.slice(1)),'SOON','a region missing one department is not read');
+ for(const d of m.CREATIONS_DEPARTMENTS)if(d.region!=='Île-de-France')assert.notEqual(m.departmentSaleState(d,m.CREATIONS_DEPARTMENTS.map(x=>x.code)),'OPEN',d.code);
+ assert.equal(m.watchPriceText('Île-de-France'),'179 € par mois pour la région Île-de-France, sans engagement.');
+ const src=readFileSync(new URL('../src/components/CompanyCreations.tsx',import.meta.url),'utf8');
+ const block=src.slice(src.indexOf('function WatchCta('),src.indexOf('export function DepartmentCreationsBlock('));
+ const [open,rest]=block.split(":state==='OPENING'?<>");
+ const [opening,soon]=rest.split('</>:<>');
+ assert.ok(open.includes("state==='OPEN'")&&open.includes('watchPriceText(')&&open.includes('Recevoir une démo de ma zone')&&open.includes('Voir un exemple'));
+ // Owner decision (20 Dec. 2026): the state texts name the region; the two main actions use the site's primary button.
+ assert.ok(opening.includes('regionOpeningText(department.region)')&&opening.includes('Recevoir une démo de ma zone'));
+ assert.ok(soon.includes('regionSoonText(department.region)')&&soon.includes('Être prévenu'));
+ for(const part of [open,opening,soon])assert.ok(part.includes('<a className="pos-pbtn pos-pbtn--primary" href={watchCtaHref(department)}>'),'primary button style');
+ assert.ok(!block.includes('<a className="primary"'),'no bare primary link left');
+ for(const part of [opening,soon])assert.ok(!/179|watchPriceText|€/.test(part),'no price outside the sale list');
+ assert.ok(src.includes('state={departmentSaleState(d.department,enrichDepartments(process.env))}'),'reading state from the nightly departments');
+ const alert=readFileSync(new URL('../app/alerte-bodacc/page.tsx',import.meta.url),'utf8');
+ assert.ok(alert.includes('regionSaleState(r,read)'));
+ const after=alert.slice(alert.indexOf('{opening.length>0'));
+ assert.ok(!/179|watchPriceText|€/.test(after),'no price next to a region that is not on sale');
+});
+
+// Owner decision (20 Dec. 2026): region names with their correct French form, on the 13 metropolitan regions.
+test('department offer: state texts name the region correctly',async()=>{
+ const m=await import('../src/domain/company-creations.ts');
+ const want:Record<string,[string,string]>={
+  'Auvergne-Rhône-Alpes':['en Auvergne-Rhône-Alpes','L’Auvergne-Rhône-Alpes n’est pas encore couverte'],
+  'Bourgogne-Franche-Comté':['en Bourgogne-Franche-Comté','La Bourgogne-Franche-Comté n’est pas encore couverte'],
+  'Bretagne':['en Bretagne','La Bretagne n’est pas encore couverte'],
+  'Centre-Val de Loire':['en Centre-Val de Loire','Le Centre-Val de Loire n’est pas encore couvert'],
+  'Corse':['en Corse','La Corse n’est pas encore couverte'],
+  'Grand Est':['dans le Grand Est','Le Grand Est n’est pas encore couvert'],
+  'Hauts-de-France':['dans les Hauts-de-France','Les Hauts-de-France ne sont pas encore couverts'],
+  'Île-de-France':['en Île-de-France','L’Île-de-France n’est pas encore couverte'],
+  'Normandie':['en Normandie','La Normandie n’est pas encore couverte'],
+  'Nouvelle-Aquitaine':['en Nouvelle-Aquitaine','La Nouvelle-Aquitaine n’est pas encore couverte'],
+  'Occitanie':['en Occitanie','L’Occitanie n’est pas encore couverte'],
+  'Pays de la Loire':['dans les Pays de la Loire','Les Pays de la Loire ne sont pas encore couverts'],
+  'Provence-Alpes-Côte d’Azur':['en Provence-Alpes-Côte d’Azur','La Provence-Alpes-Côte d’Azur n’est pas encore couverte'],
+ };
+ const metro=m.CREATIONS_REGIONS.map(r=>r.name).filter(n=>n in want);
+ assert.equal(metro.length,13);
+ for(const [name,[inForm,subject]] of Object.entries(want)){
+  assert.equal(m.regionOpeningText(name),`La veille ouvre bientôt ${inForm}. Demandez une démo sur votre zone en attendant.`,name);
+  assert.equal(m.regionSoonText(name),`${subject}. Laissez votre demande, vous serez prévenu à l’ouverture.`,name);
+ }
 });

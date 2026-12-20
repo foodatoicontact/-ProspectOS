@@ -411,3 +411,34 @@ export function prospectingTitle(place:string,department?:string):string{
 // Owner decision (19 Dec. 2026, 2nd pass): the place leads the sentence, capitalised (« Dans l’Hérault », « À Paris », « En Gironde »).
 export const watchCtaText=(dep:{in:string})=>`${dep.in.charAt(0).toUpperCase()}${dep.in.slice(1)}, recevez chaque lundi les entreprises qui viennent d’être créées, de transférer leur siège ou d’être reprises.`;
 export const watchCtaHref=(dep:{code:string})=>`/demande-veille?departement=${encodeURIComponent(dep.code)}`;
+
+// Owner decision (19 Dec. 2026, SEO PR 1, 2nd pass): three states per region.
+//  - OPEN: on sale (price + demo). Explicit list below, changed only by a PR, after 80 % measured over 14 days.
+//  - OPENING: every department is read each night (PUBLIC_EVENTS_ENRICH_DEPARTMENTS, parsed by src/collect/config.ts,
+//    never a copied list) but the region is not on sale yet: demo, no price.
+//  - SOON: not read yet: « Être prévenu ».
+export const SALE_OPEN_REGIONS:readonly string[]=['Île-de-France'];
+export type RegionSaleState='OPEN'|'OPENING'|'SOON';
+export const WATCH_EXAMPLE_HREF='/veille-entreprises#exemple';
+export function regionCovered(region:Pick<CreationsRegion,'departments'>,read:readonly string[]):boolean{
+ const set=new Set(read);return region.departments.length>0&&region.departments.every(d=>set.has(d.code));
+}
+export function regionSaleState(region:Pick<CreationsRegion,'name'|'departments'>,read:readonly string[]):RegionSaleState{
+ if(SALE_OPEN_REGIONS.includes(region.name))return 'OPEN';
+ return regionCovered(region,read)?'OPENING':'SOON';
+}
+export function departmentSaleState(dep:Pick<CreationsDepartment,'region'>,read:readonly string[]):RegionSaleState{
+ const region=CREATIONS_REGIONS.find(r=>r.name===dep.region);return region?regionSaleState(region,read):'SOON';
+}
+// Owner decision (20 Dec. 2026): state texts name the region, with its correct French form.
+const REGION_SUBJECT:Record<string,string>={
+ 'Auvergne-Rhône-Alpes':'L’Auvergne-Rhône-Alpes','Bourgogne-Franche-Comté':'La Bourgogne-Franche-Comté','Bretagne':'La Bretagne',
+ 'Centre-Val de Loire':'Le Centre-Val de Loire','Corse':'La Corse','Grand Est':'Le Grand Est','Hauts-de-France':'Les Hauts-de-France',
+ 'Île-de-France':'L’Île-de-France','Normandie':'La Normandie','Nouvelle-Aquitaine':'La Nouvelle-Aquitaine','Occitanie':'L’Occitanie',
+ 'Pays de la Loire':'Les Pays de la Loire','Provence-Alpes-Côte d’Azur':'La Provence-Alpes-Côte d’Azur',
+};
+const PLURAL_SUBJECT=new Set(['Hauts-de-France','Pays de la Loire']);
+const MASCULINE_SUBJECT=new Set(['Centre-Val de Loire','Grand Est']);
+export const regionOpeningText=(region:string)=>`La veille ouvre bientôt ${REGION_IN[region]??`en ${region}`}. Demandez une démo sur votre zone en attendant.`;
+export const regionSoonText=(region:string)=>`${REGION_SUBJECT[region]??region} ${PLURAL_SUBJECT.has(region)?'ne sont pas encore couverts':MASCULINE_SUBJECT.has(region)?'n’est pas encore couvert':'n’est pas encore couverte'}. Laissez votre demande, vous serez prévenu à l’ouverture.`;
+export const watchPriceText=(regionName:string)=>`179 € par mois pour la région ${regionName}, sans engagement.`;

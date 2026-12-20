@@ -6,7 +6,7 @@ const page=getSeoPage('veille-entreprises');
 export const metadata:Metadata=seoPageMetadata(page);
 // Owner decision (19 Dec. 2026): a real, blurred capture of the Today screen, right after the hero.
 export default function Page(){return <PublicSeoPage page={page}>
- <figure style={{margin:'0 auto',maxWidth:600}}>
+ <figure id="exemple" style={{margin:'0 auto',maxWidth:600,scrollMarginTop:80}}>
   <picture>
    <source media="(max-width: 640px)" srcSet="/prospectos-veille-entreprises-capture-portrait.png"/>
    <img src="/prospectos-veille-entreprises-capture.png" alt={productCapture.alt} width={productCapture.width} height={productCapture.height}

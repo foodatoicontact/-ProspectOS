@@ -54,7 +54,9 @@ test('company record: activity, size, legal form, active, objection; a sole trad
   tranche_effectif_salarie:'12',etat_administratif:'A',opposition_diffusion_commerciale:false,complements:{est_entrepreneur_individuel:false},
   siege:{departement:'77',libelle_commune:'MEAUX'},dirigeants:[{nom:'DUPONT'}],...o}]});
  assert.deepEqual(parseCompany('900000001',body({})),{siren:'900000001',name:'EXEMPLE SAS',naf:'52.10B',legal_form:'5710',employee_band:'12',active:true,individual:false,
-  opposition:false,department:'77',commune:'MEAUX'});
+  opposition:false,department:'77',commune:'MEAUX',
+  // Owner decision (20 Dec. 2026, migration 093): the two raw register fields are kept as read (null when absent).
+  statut_diffusion:null,opposition_diffusion_commerciale:false});
  const ei=parseCompany('900000001',body({nature_juridique:'1000',nom_complet:'Jean DUPONT',complements:{est_entrepreneur_individuel:true}}))!;
  assert.deepEqual([ei.individual,ei.name],[true,null]);
  assert.equal(parseCompany('900000001',body({opposition_diffusion_commerciale:true}))!.opposition,true);

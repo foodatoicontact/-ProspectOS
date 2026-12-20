@@ -78,5 +78,6 @@ test('3 — the screen: no list while nothing is to contact, the empty state lea
  assert.match(ui,/const \[open,setOpen\]=useState\(false\)/,'the block starts folded');
  assert.match(ui,/<PublicRecordsControl prospectId=\{current\.prospectId\}/,'« Identifier » opens the register\'s candidates');
  // Owner decision (6 Dec. 2026, after #144): the button also asks « Votre cible » to focus the website field.
- assert.match(read('app/page.tsx'),/paywall=\{v2Paywall\} onTarget=\{\(\)=>\{v2\.requestSiteFocus\(\);v2Navigate\('settings'\)\}\}\/>/,'« Votre cible » is the settings screen (view icp)');
+ // Owner decision (20 Dec. 2026, migration 093): Today also receives onOffers, for the trial banner (Solo or Pro).
+ assert.match(read('app/page.tsx'),/paywall=\{v2Paywall\} onTarget=\{\(\)=>\{v2\.requestSiteFocus\(\);v2Navigate\('settings'\)\}\} onOffers=\{\(\)=>setModal\('pricing'\)\}\/>/,'« Votre cible » is the settings screen (view icp)');
 });

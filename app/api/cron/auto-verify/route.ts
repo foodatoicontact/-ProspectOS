@@ -13,7 +13,14 @@ export async function GET(request:Request){
  if(auth!=='ok')return json({error:'Non autorisé.'},401);
  let admin;try{admin=createAdminClient()}catch{return json({error:'Configuration serveur incomplète.',code:'CONFIGURATION_REQUIRED'},503)}
  const started=Date.now();
+ // Migration 093: nightly top-up of trial projects (at most 10 per ISO week each), before verification so the new rows
+ // are verified tonight. Counts only. A failure never blocks the verification.
+ const topup={projects:0,added:0,failed:0};
+ try{const{data}=await admin.rpc('trial_topup_projects');for(const id of (Array.isArray(data)?data:[]) as unknown[]){
+  if(typeof id!=='string')continue;topup.projects++;
+  const r=await admin.rpc('trial_topup',{p_project:id});if(r.error){topup.failed++;continue}
+  const added=Number((r.data as {added?:number}|null)?.added??0);if(Number.isFinite(added))topup.added+=added}}catch{topup.failed++}
  const report=await autoVerifyPending(admin,{limit:150});
- console.info(JSON.stringify({event:'auto_verify',...report,ms:Date.now()-started}));
- return json(report);
+ console.info(JSON.stringify({event:'auto_verify',...report,trial_topup:topup,ms:Date.now()-started}));
+ return json({...report,trial_topup:topup});
 }

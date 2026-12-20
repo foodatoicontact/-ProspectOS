@@ -55,16 +55,18 @@ export const PUSH_COPY:Record<Locale,{
 };
 
 // The notifications themselves (shown by the service worker in the device's language).
-export const NOTIFY:Record<Locale,Record<'DELIVERY'|'SIGNALS'|'TRIAL_ENDED',{title:string;body:string}>>={
+export const NOTIFY:Record<Locale,Record<'DELIVERY'|'SIGNALS'|'TRIAL_ENDED'|'TRIAL_DAY6',{title:string;body:string}>>={
  fr:{
   DELIVERY:{title:'Nouvelle livraison de veille',body:'Votre nouvelle liste d’entreprises est prête dans ProspectOS.'},
   SIGNALS:{title:'Nouveaux signaux',body:'De nouveaux signaux sont à vérifier sur vos prospects surveillés.'},
-  TRIAL_ENDED:{title:'Votre essai est terminé',body:'Choisissez une offre pour continuer à utiliser ProspectOS.'},
+  TRIAL_ENDED:{title:'Votre essai est terminé',body:'Continuez avec la veille : chaque lundi, les entreprises à appeler dans votre zone.'},
+  TRIAL_DAY6:{title:'Votre essai se termine dans 2 jours',body:'Pour continuer à recevoir chaque lundi les entreprises à appeler dans votre zone : la veille.'},
  },
  en:{
   DELIVERY:{title:'New watch delivery',body:'Your new list of companies is ready in ProspectOS.'},
   SIGNALS:{title:'New signals',body:'New signals are waiting for review on the prospects you monitor.'},
-  TRIAL_ENDED:{title:'Your trial has ended',body:'Choose a plan to keep using ProspectOS.'},
+  TRIAL_ENDED:{title:'Your trial has ended',body:'Continue with the watch: every Monday, the companies to call in your area.'},
+  TRIAL_DAY6:{title:'Your trial ends in 2 days',body:'To keep receiving every Monday the companies to call in your area: the watch.'},
  },
 };
 

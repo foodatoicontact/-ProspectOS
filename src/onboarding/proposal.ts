@@ -19,9 +19,10 @@ export function proposalSentence(p:{trade:Trade;city:string|null;targets:Target[
  const who=p.who??`Vous êtes ${p.trade.who}${p.city?` à ${p.city}`:''}.`;
  const targets=list(p.targets.map(x=>x.label));
  // Owner decision (7 Dec. 2026): an event whose source is not connected yet is not named (src/onboarding/event-sources.ts).
- const events=list(p.events.filter(eventHasSource).map(e=>EVENT_PHRASE[e]));
+ // Owner decision (20 Dec. 2026): each event gets its own « de », elided before a vowel (« d’être créées, de reprendre… »).
+ const events=list(p.events.filter(eventHasSource).map(e=>de(EVENT_PHRASE[e])));
  // Owner decision (20 Dec. 2026): « de » is elided before a vowel (« qui viennent d’être créées »).
- return `${who} On vous propose les entreprises (${targets}) ${zoneLabel(p.zone)}, qui viennent ${de(events)}.`;
+ return `${who} On vous propose les entreprises (${targets}) ${zoneLabel(p.zone)}, qui viennent ${events}.`;
 }
 // The default proposal of a trade: its default targets, its events in its own order.
 export const defaultProposal=(trade:Trade)=>({targets:defaultTargets(trade),events:trade.events.map(e=>e.key)});

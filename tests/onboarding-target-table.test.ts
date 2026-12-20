@@ -74,7 +74,7 @@ test('the confirmation screen speaks plainly: never ICP, NAF nor poids',()=>{
  }
  const t=tradeByKey('securite-incendie')!;const p=defaultProposal(t);
  assert.equal(proposalSentence({trade:t,city:'Annet-sur-Marne',targets:p.targets.slice(0,2),zone,events:['TRANSFERT','REPRISE']}),
-  'Vous êtes dans la sécurité incendie à Annet-sur-Marne. On vous propose les entreprises (restaurants et bars et hôtels) à 30 km autour d’Annet-sur-Marne et dans le département 77, qui viennent de déménager leur siège et reprendre un fonds de commerce.');
+  'Vous êtes dans la sécurité incendie à Annet-sur-Marne. On vous propose les entreprises (restaurants et bars et hôtels) à 30 km autour d’Annet-sur-Marne et dans le département 77, qui viennent de déménager leur siège et de reprendre un fonds de commerce.'); // Owner decision (20 Dec. 2026): one « de » per event, elided before a vowel.
  assert.equal(zoneLabel({departments:['77','93'],radius_km:0,centre_label:null}),'dans les départements 77 et 93');
 });
 test('score: the trade order first, a probable domiciliation lowers it and never excludes',()=>{

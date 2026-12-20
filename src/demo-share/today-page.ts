@@ -42,9 +42,14 @@ ${t.rectified?'<p class="s">Avis rectifié : vérifiez l’avis officiel</p>':''
 const section=(title:string,cards:DemoTodayCard[])=>cards.length?`<h2 class="sec">${esc(title)} <small>· ${cards.length}</small></h2>${cards.map(card).join('')}`:'';
 
 // Owner decision (19 Dec. 2026): a GENERIC demo (an example shown by a partner to its network) never says « préparée pour
-// vous ». The banner is chosen by the trade of the demo project's profile; any other trade keeps the personal banner.
-export const EXAMPLE_BANNERS:Readonly<Record<string,string>>=Object.freeze({'agence-ia':'Exemple de démo ProspectOS pour une agence IA'});
-export const exampleBanner=(tradeKey:string|null|undefined):string|null=>tradeKey?EXAMPLE_BANNERS[tradeKey]??null:null;
+// vous ». Owner decision (20 Dec. 2026): the generic banner belongs to the generic demo PROJECT, not to every project of
+// the trade — a personal demo of the same trade (e.g. « Démo, Outils internes et applis web, Normandie ») keeps
+// « Démo préparée pour vous par Kevin, ProspectOS ». A project is generic when its trade is listed AND its name starts
+// with the listed prefix.
+export const EXAMPLE_BANNERS:Readonly<Record<string,{prefix:string;text:string}>>=Object.freeze({
+ 'agence-ia':{prefix:'Démo, Agence IA,',text:'Exemple de démo ProspectOS pour une agence IA'}});
+export const exampleBanner=(tradeKey:string|null|undefined,projectName:string|null|undefined):string|null=>{
+ const b=tradeKey?EXAMPLE_BANNERS[tradeKey]:undefined;return b&&(projectName??'').startsWith(b.prefix)?b.text:null};
 export function renderDemoTodayPage(v:DemoTodayView,o:{author?:string;ctaPath?:string;now?:number}={}):string{
  const author=(o.author??'').trim().slice(0,60)||'Kevin';const now=o.now??Date.now();
  const cta=o.ctaPath??DEMO_TODAY_CTA_DEFAULT;const until=frenchDate(v.expiresAt);
@@ -54,7 +59,7 @@ export function renderDemoTodayPage(v:DemoTodayView,o:{author?:string;ctaPath?:s
 ${v.tenders.neighbours.length?`<details><summary>Départements voisins · ${v.tenders.neighbours.length}</summary>${v.tenders.neighbours.map(t=>tender(t,now)).join('')}</details>`:''}`:'';
  const total=v.contact.length+v.confirm.length+v.watch.length;
  return `${HEAD(title).replace('</head>',`<style>${EXTRA}</style></head>`)}<body>
-<div class="by">${exampleBanner(v.tradeKey)??`Démo préparée pour vous par <b>${esc(author)}</b>, ProspectOS`}</div>
+<div class="by">${exampleBanner(v.tradeKey,v.projectName)??`Démo préparée pour vous par <b>${esc(author)}</b>, ProspectOS`}</div>
 <div class="wrap"><header><a class="logo" href="/"><span>P.</span>ProspectOS</a>
 <div class="eyebrow">Démo en lecture seule · Aujourd’hui</div><h1>${esc(v.projectName)}</h1>${chips}</header>
 <main>${total?`${section('À contacter',v.contact)}${section('À confirmer',v.confirm)}${section('En veille',v.watch)}`:'<p class="empty">Rien à signaler aujourd’hui dans cette démo.</p>'}

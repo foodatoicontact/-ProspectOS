@@ -1,3 +1,4 @@
+import {whyNowOf} from '../transfer-origin/lead.ts';
 import {demoCompanies,type DemoView,type DemoCompany} from './view.ts';
 import type {DemoTargetView} from './target.ts';
 // The public demo page (app/d/[token]) as one self-contained HTML document: no framework, no external request, phone
@@ -33,7 +34,7 @@ h2{font-size:15px;margin:28px 0 10px;color:#c9cdf0;font-weight:600}
 .act{margin:10px 0 0;font-size:14.5px}
 .k{display:block;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#7b80a3;font-weight:700;margin-bottom:2px}
 .quote{margin:10px 0 0;font-size:13.5px;color:#3a3f5c;border-left:3px solid #d9dcf0;padding-left:10px;overflow-wrap:anywhere}
-.hook{margin:10px 0 0;background:#f4f2ff;border-radius:10px;padding:10px;font-size:14px;font-style:italic;color:#221d5c}
+.why{margin:10px 0 0;font-size:15px;line-height:1.45}.hook{margin:10px 0 0;background:#f4f2ff;border-radius:10px;padding:10px;font-size:14px;font-style:italic;color:#221d5c}
 .hook .k{font-style:normal;color:#6d5efc}
 .src{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;padding:0 14px;border-radius:999px;background:#5b55d6;color:#fff;font-weight:600;font-size:14px;text-decoration:none}
 .note{font-size:12.5px;color:#a8adde;margin:18px 0 0}
@@ -53,11 +54,15 @@ export const HEAD=(title:string)=>`<!doctype html><html lang="fr"><head><meta ch
 <title>${esc(title)}</title><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="Une sélection d’entreprises issue de sources publiques officielles, préparée avec ProspectOS."><meta property="og:type" content="website">
 <style>${CSS}</style></head>`;
 
-function card(c:DemoCompany):string{
+// Owner decision (20 Dec. 2026): each card says why now — the trade table's sentence for its official event (creation,
+// takeover, head-office transfer), worded as a likelihood, never a certainty. Shown above the notice's excerpt.
+function card(c:DemoCompany,tradeKey:string|null=null):string{
+ const why=c.event?whyNowOf(tradeKey,c.event):null;
  const place=[c.department,c.city].filter(Boolean).join(' · ');
  const date=frenchDate(c.signalDate);
  return `<article class="card"><div class="top"><div class="name">${esc(c.name)}</div>${c.isNew?'<span class="new">Nouveau</span>':''}</div>
 <div class="chips">${place?`<span class="chip">${esc(place)}</span>`:''}${c.signalLabel?`<span class="chip sig">${esc(c.signalLabel)}</span>`:''}${date?`<span class="chip date">${esc(date)}</span>`:''}</div>
+${why?`<p class="why" data-testid="demo-why"><span class="k">Pourquoi maintenant</span>${esc(why)}</p>`:''}
 ${c.activity?`<p class="act"><span class="k">Activité</span>${esc(c.activity)}</p>`:''}
 ${c.excerpt?`<p class="quote"><span class="k">Extrait de l’annonce</span>« ${esc(c.excerpt)} »</p>`:''}
 ${c.hook?`<p class="hook"><span class="k">Accroche possible</span>« ${esc(c.hook)} »</p>`:''}
@@ -76,14 +81,14 @@ export function renderDemoTarget(t:DemoTargetView):string{
 export function renderDemoPage(view:DemoView,o:{token:string;nonce:string;author?:string;target?:DemoTargetView|null}):string{
  const author=(o.author??'').trim().slice(0,60)||'Kevin';
  const rows=demoCompanies(view);const priority=rows.filter(r=>r.priority).length;const fresh=rows.filter(r=>r.isNew).length;
- const n=rows.length;const title=`${view.project.name} · démo ProspectOS`;
+ const n=rows.length;const title=`${view.project.name} · démo ProspectOS`;const trade=o.target?.tradeKey??null;
  const kpis=[`<div class="kpi"><b>${n}</b><span>${n>1?'entreprises':'entreprise'}</span></div>`,
   priority?`<div class="kpi"><b>${priority}</b><span>en priorité</span></div>`:'',
   fresh?`<div class="kpi"><b>${fresh}</b><span>${fresh>1?'nouvelles':'nouvelle'}</span></div>`:''].join('');
  const first=rows.filter(r=>r.priority),rest=rows.filter(r=>!r.priority);
  const list=first.length&&rest.length
-  ?`<h2>À voir en premier (${first.length})</h2>${first.map(card).join('')}<h2>Les autres (${rest.length})</h2>${rest.map(card).join('')}`
-  :rows.map(card).join('');
+  ?`<h2>À voir en premier (${first.length})</h2>${first.map(c=>card(c,trade)).join('')}<h2>Les autres (${rest.length})</h2>${rest.map(c=>card(c,trade)).join('')}`
+  :rows.map(c=>card(c,trade)).join('');
  return `${HEAD(title)}<body>
 <div class="by">Démo préparée pour vous par <b>${esc(author)}</b>, ProspectOS</div>
 <div class="wrap"><header><a class="logo" href="/"><span>P.</span>ProspectOS</a>
@@ -92,7 +97,7 @@ ${view.target?`<p class="target"><span class="k">Cible</span>${esc(view.target)}
 <div class="kpis">${kpis}</div></header>
 ${o.target?renderDemoTarget(o.target):''}
 <main>${n?list:'<p class="empty">Cette démo ne contient pas encore d’entreprise.</p>'}${view.excluded_opposed?`<p class="empty" data-testid="demo-excluded">${view.excluded_opposed} ${view.excluded_opposed>1?'entreprises écartées':'entreprise écartée'} (inscrite${view.excluded_opposed>1?'s':''} contre la prospection)</p>`:''}
-<p class="note">Chaque ligne vient d’une source publique officielle, avec son lien. Aucun numéro de téléphone ni e-mail n’est fourni : ProspectOS n’en invente pas. Les accroches sont des propositions à vérifier avant tout contact.</p></main></div>
+<p class="note">Chaque fiche vient d’une annonce officielle, avec son lien. ProspectOS ne fournit ni téléphone ni e-mail personnel : vous contactez l’entreprise par ses canaux publics (standard, site, LinkedIn). La raison d’appeler est une proposition à vérifier avant tout contact.</p></main></div>
 <div class="cta"><a id="keep" href="/#inscription">Créer mon compte et garder ces résultats</a><small>Les entreprises ci-dessus seront copiées dans votre compte.</small></div>
 <script nonce="${esc(o.nonce)}">document.getElementById('keep').addEventListener('click',function(){try{localStorage.setItem('prospectos-demo-claim-v1',JSON.stringify({token:${JSON.stringify(o.token)},savedAt:Date.now()}))}catch(e){}});</script>
 </body></html>`;

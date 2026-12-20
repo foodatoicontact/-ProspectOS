@@ -96,3 +96,22 @@ test('demo target: counts = the companies shown, three events only, the project 
  assert.equal(demoEventOf({signal_type:'new_site',title:'Transfert de siège publié au BODACC'}),'TRANSFERT');
  assert.equal(demoEventOf({signal_type:'acquisition',title:'Reprise de fonds de commerce publiée au BODACC'}),'REPRISE');
 });
+
+// Owner decision (20 Dec. 2026): each /d/ card says why now (the trade table's sentence for its event), and the footer says
+// where the data comes from and how to contact the company — never a personal phone or e-mail.
+import {renderDemoPage as rdp} from '../src/demo-share/page.ts';
+import {DemoViewSchema as DVS} from '../src/demo-share/view.ts';
+test('demo page: « pourquoi maintenant » on each card, the footer wording',()=>{
+ const view=DVS.parse({project:{name:'Démo, Outils internes et applis web, Normandie'},prospects:[
+  {name:'A',city:'Caen',signals:[{signal_type:'acquisition',title:'Reprise de fonds de commerce publiée au BODACC',excerpt:'café',source_url:'https://www.bodacc.fr/x',event_date:'2026-12-10',demo:{department:'14',activity:'café'}}]},
+  {name:'B',city:'Rouen',signals:[{signal_type:'new_site',title:'Transfert de siège publié au BODACC',excerpt:'conseil',source_url:'https://www.bodacc.fr/y',event_date:'2026-12-11',demo:{department:'76',activity:'conseil'}}]}]});
+ const target={sentence:'s',days:30,total:2,shown:true,tradeKey:'agence-ia',rows:[]};
+ const html=rdp(view,{token:'x'.repeat(43),nonce:'n',target});
+ assert.equal((html.match(/data-testid="demo-why"/g)??[]).length,2);
+ assert.match(html,/Pourquoi maintenant<\/span>Elle a changé de dirigeant : un nouveau dirigeant revoit souvent/);
+ assert.match(html,/Pourquoi maintenant<\/span>Elle a transféré son siège : si elle a changé de locaux/);
+ assert.ok(html.indexOf('demo-why')<html.indexOf('Extrait de l’annonce'),'above the excerpt');
+ assert.match(html,/Chaque fiche vient d’une annonce officielle, avec son lien\. ProspectOS ne fournit ni téléphone ni e-mail personnel : vous contactez l’entreprise par ses canaux publics \(standard, site, LinkedIn\)\. La raison d’appeler est une proposition à vérifier avant tout contact\./);
+ // Without a trade (an older link), no sentence is invented.
+ assert.doesNotMatch(rdp(view,{token:'x'.repeat(43),nonce:'n',target:null}),/demo-why/);
+});

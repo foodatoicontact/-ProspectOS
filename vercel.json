@@ -92,6 +92,10 @@
     {
       "path": "/api/cron/watch/noon",
       "schedule": "3 11 * * 1"
+    },
+    {
+      "path": "/api/cron/trial-reminders",
+      "schedule": "29 9 * * *"
     }
   ]
 }

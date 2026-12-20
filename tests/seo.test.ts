@@ -5,7 +5,9 @@ import {SITE_URL,siteMetadata,seoPages,robotsPolicy,sitemapEntries,softwareAppli
 
 test('site metadata targets generic B2B prospecting rather than only Foodatoi',()=>{
   assert.match(siteMetadata.title,/ProspectOS/i);
-  assert.match(siteMetadata.description,/prospection B2B/i);
+  // Owner decision (14 Dec. 2026, positioning): the description is the positioning sentence (validated word for word); the
+  // generic B2B intent stays carried by the content pages (« logiciel de prospection B2B », « prospection B2B »).
+  assert.match(siteMetadata.description,/ProspectOS vous dit quelles entreprises appeler cette semaine dans votre zone, et pourquoi maintenant\./);
   assert.doesNotMatch(siteMetadata.description,/Verticale Foodatoi/i);
   assert.equal(siteMetadata.canonical,SITE_URL);
 });
@@ -16,7 +18,9 @@ test('SEO landing pages cover the approved search intents and the factual pages 
     // Owner request (15 nov. 2026): the veille dédiée offered in search results — « veille entreprises ».
     'veille-entreprises',
     // Owner request (18 nov. 2026): agencies, independent consultants and tech freelancers who sell to SMEs — « trouver des clients agence ».
-    'prospection-agences-consultants'
+    'prospection-agences-consultants',
+    // Owner decision (19 Dec. 2026, SEO PR 1): « alerte bodacc », the weekly list of creations, takeovers and transfers.
+    'alerte-bodacc'
   ].sort());
   for(const page of seoPages){
     assert.ok(page.title.length>20);
@@ -42,7 +46,8 @@ test('structured data identifies ProspectOS as a SoftwareApplication',()=>{
   assert.equal(softwareApplicationJsonLd['@type'],'SoftwareApplication');
   assert.equal(softwareApplicationJsonLd.name,'ProspectOS');
   assert.equal(softwareApplicationJsonLd.url,SITE_URL);
-  assert.match(String(softwareApplicationJsonLd.description),/prospection B2B/i);
+  // Owner decision (14 Dec. 2026, positioning): the same sentence as the site description.
+  assert.equal(String(softwareApplicationJsonLd.description),siteMetadata.description);
 });
 
 
@@ -51,5 +56,6 @@ test('structured data identifies ProspectOS as a SoftwareApplication',()=>{
 test('structured data advertises only the prices the server validates',()=>{
   const offers=(softwareApplicationJsonLd as unknown as {offers:{price:string;priceCurrency:string}[]}).offers;
   // Équipe (023): its validated base price (the graduated tiers are checked by the server the same way).
-  assert.deepEqual(offers.map(o=>[o.price,o.priceCurrency]),[...Object.values(CHECKOUT_PRICES).map(p=>p.unitAmount),TEAM_PRICING.baseAmount].map(a=>[String(a/100),'EUR']));
+  // Owner decision (19 Dec. 2026): plus the watch offer for one region, 179 € per month, the price shown on /tarifs.
+  assert.deepEqual(offers.map(o=>[o.price,o.priceCurrency]),[...Object.values(CHECKOUT_PRICES).map(p=>p.unitAmount),TEAM_PRICING.baseAmount,17900].map(a=>[String(a/100),'EUR']));
 });

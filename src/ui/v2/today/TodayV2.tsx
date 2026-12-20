@@ -18,6 +18,7 @@ import {RecapOffer} from './RecapOffer.tsx';
 import {takeTargetConfirmed} from './recap-offer.ts';
 import {NoticesBlock} from './NoticesBlock.tsx';
 import {TendersBlock} from './TendersBlock.tsx';
+import {TrialBanner} from './TrialBanner.tsx';
 
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
 type Filter='contact'|'verify'|'watch';
@@ -27,7 +28,9 @@ export type TodayV2Props={projectId:string;api:Api;locale:Locale;dirty:boolean;o
  track:(k:ZfKind)=>void;onSearch:()=>void;notice:string;onDismissNotice:()=>void;
  paywall:{text:string;action:string;onAction:()=>void;onDismiss:()=>void}|null;
  // « Votre cible » (owner decision, 6 Dec. 2026): where the empty day sends the person.
- onTarget?:()=>void};
+ onTarget?:()=>void;
+ // Migration 093 (owner decision, 20 Dec. 2026): opens the offers dialog from the trial banner (Solo or Pro).
+ onOffers?:()=>void};
 
 export const TODAY_TEXT:Record<Locale,{
  filters:string;contact:string;verify:string;watch:string;why:string;whyTitle:string;completeTitle:string;verifyTitle:string;
@@ -37,7 +40,7 @@ export const TODAY_TEXT:Record<Locale,{
  declareTitle:string;declareCriterion:string;declareValue:string;declareMet:string;declareNotMet:string;declareNote:string;declareNoteHint:string;
  declareWarning:string;declareSave:string;declareSaved:string;declareError:string;declaredByYou:string;declaredNotMet:string;estimatedToCheck:string;
  filteredEmpty:Record<Filter,string>;showAll:string;signalPrefix:string;close:string;dismiss:string;toDocument:string;recompute:string;recomputing:string;recomputeFailed:string;
- noContactTitle:string;noContactBody:string;noContactAction:string;preview:(n:number)=>string;identifyHint:string;identifySearch:string}>={
+ noContactTitle:string;noContactBody:string;noContactAction:string;preview:(n:number,scope?:'department'|'zone')=>string;identifyHint:string;identifySearch:string}>={
  fr:{filters:'Filtrer les recommandations',contact:'à contacter',verify:'à confirmer',watch:'en veille',why:'Voir pourquoi',
   whyTitle:'Pourquoi cette recommandation ?',completeTitle:'Que manque-t-il pour décider ?',verifyTitle:'Vérifier le signal',
   source:'Source',freshness:'Fraîcheur',place:'Localisation',sourceSays:'Ce que dit la source',favourable:'Ce qui correspond déjà',
@@ -56,7 +59,7 @@ export const TODAY_TEXT:Record<Locale,{
   showAll:'Tout afficher',signalPrefix:'Signal : ',close:'Fermer',dismiss:'Fermer le message',toDocument:'À documenter',recompute:'Recalculer',recomputing:'Recalcul…',recomputeFailed:'Le recalcul n’a pas abouti : les recommandations affichées sont les dernières calculées.',
   noContactTitle:'Collez l’adresse de votre site, on vous montre vos premières entreprises',
   noContactBody:'En quelques secondes : les entreprises qui viennent de déménager, d’être reprises ou de fusionner autour de vous, et que vous pouvez contacter.',
-  noContactAction:'Voir mes entreprises',preview:n=>n===1?'1 entreprise contactable dans votre département ce mois-ci':`${n.toLocaleString('fr-FR')} entreprises contactables dans votre département ce mois-ci`,
+  noContactAction:'Voir mes entreprises',preview:(n,scope)=>{const w=scope==='zone'?'votre zone':'votre département';return n===1?`1 entreprise contactable dans ${w} ce mois-ci`:`${n.toLocaleString('fr-FR')} entreprises contactables dans ${w} ce mois-ci`},
   identifyHint:'Choisissez la bonne entreprise parmi celles du registre. Rien n’est enregistré tant que vous n’avez pas choisi.',identifySearch:'Voir les entreprises du registre'},
  en:{filters:'Filter recommendations',contact:'to contact',verify:'to confirm',watch:'watching',why:'See why',
   whyTitle:'Why this recommendation?',completeTitle:'What is missing to decide?',verifyTitle:'Check the signal',
@@ -76,7 +79,7 @@ export const TODAY_TEXT:Record<Locale,{
   showAll:'Show all',signalPrefix:'Signal: ',close:'Close',dismiss:'Dismiss message',toDocument:'To document',recompute:'Recompute',recomputing:'Recomputing…',recomputeFailed:'The recomputation did not finish: the recommendations shown are the last ones computed.',
   noContactTitle:'Paste your website address, we show you your first companies',
   noContactBody:'In a few seconds: the companies around you that have just moved, been taken over or merged, and that you can contact.',
-  noContactAction:'See my companies',preview:n=>n===1?'1 company you can contact in your department this month':`${n.toLocaleString('en-GB')} companies you can contact in your department this month`,
+  noContactAction:'See my companies',preview:(n,scope)=>{const w=scope==='zone'?'your area':'your department';return n===1?`1 company you can contact in ${w} this month`:`${n.toLocaleString('en-GB')} companies you can contact in ${w} this month`},
   identifyHint:'Pick the right company among those of the register. Nothing is saved until you choose.',identifySearch:'See the companies of the register'},
 };
 
@@ -223,7 +226,7 @@ function IdentifyBlock({cards,locale,busy,onIdentify}:{cards:V2Card[];locale:Loc
  </section>;
 }
 
-export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,criteria,track,onSearch,notice,onDismissNotice,paywall,onTarget}:TodayV2Props){
+export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,criteria,track,onSearch,notice,onDismissNotice,paywall,onTarget,onOffers}:TodayV2Props){
  const t=TODAY_TEXT[locale];const tr=(k:TKey)=>translate(locale,k);
  const [rows,setRows]=useState<TodayRow[]|null>(null);const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading');
  const [filter,setFilter]=useState<Filter|null>(null);
@@ -234,10 +237,10 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
  // enregistrée » itself, so the plain notice is not repeated while the offer is shown).
  const [offer,setOffer]=useState(()=>takeTargetConfirmed(projectId));
  // The confirmed target (watch_profiles, migration 072) and the empty day's count: read once per project, never blocking.
- const [hasTarget,setHasTarget]=useState(false);const [preview,setPreview]=useState<number|null>(null);
+ const [hasTarget,setHasTarget]=useState(false);const [preview,setPreview]=useState<number|null>(null);const [previewScope,setPreviewScope]=useState<'department'|'zone'>('department');
  useEffect(()=>{let live=true;setHasTarget(false);setPreview(null);
   api(`projects/${projectId}/watch-profile`).then(r=>{if(live)setHasTarget(!!r?.profile)}).catch(()=>{});
-  api(`projects/${projectId}/home-preview`).then(r=>{if(live&&typeof r?.contactable==='number'&&r?.department)setPreview(r.contactable)}).catch(()=>{});
+  api(`projects/${projectId}/home-preview`).then(r=>{if(live&&typeof r?.contactable==='number'&&(r?.department||r?.scope==='zone')){setPreviewScope(r.scope==='zone'?'zone':'department');setPreview(r.contactable)}}).catch(()=>{});
   return()=>{live=false}// Read once per project: the page's api wrapper is a new function at every render.
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[projectId]);
@@ -309,6 +312,8 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
    {model&&<p className="pos-visually-hidden" role="status">{todaySummary(locale,{contact:model.counts.contact,verify:model.counts.verify,watched:model.counts.watched}).join(' ')}</p>}
    {paywall&&<div className="pos-banner pos-banner--verify" role="status"><p>{paywall.text}</p><Button size="sm" variant="primary" onClick={paywall.onAction}>{paywall.action}</Button>
     <button type="button" className="pos-iconbtn" aria-label={t.dismiss} onClick={paywall.onDismiss}><Icon name="close" size={18}/></button></div>}
+   {/* Migration 093: the trial of the watch (title, the watch first, then Solo or Pro). Nothing outside a trial. */}
+   <TrialBanner projectId={projectId} api={api} onOffers={onOffers}/>
    {offer&&<RecapOffer api={api} locale={locale} onClose={()=>setOffer(false)}/>}
    {(note||(!offer&&notice))&&<div className="pos-banner" role="status"><p>{note||notice}</p><button type="button" className="pos-iconbtn" aria-label={t.dismiss} onClick={()=>{setNote('');onDismissNotice()}}><Icon name="close" size={18}/></button></div>}
    {status==='loading'&&!model&&<div className="pos-today__skeleton" role="status" aria-label={tr('today.loading')}><span/><span/></div>}
@@ -319,7 +324,7 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
        only when that department is known (nothing otherwise, never a guess). */}
    {model&&model.counts.contact===0&&<div className="pos-empty pos-card" data-testid="today-no-contact"><p className="pos-empty__title">{t.noContactTitle}</p>
     <p className="pos-empty__body">{t.noContactBody}</p>
-    {preview!==null&&preview>0&&<p className="pos-empty__preview" data-testid="today-home-preview">{t.preview(preview)}</p>}
+    {preview!==null&&preview>0&&<p className="pos-empty__preview" data-testid="today-home-preview">{t.preview(preview,previewScope)}</p>}
     {onTarget?<Button size="sm" variant="primary" onClick={onTarget}>{t.noContactAction}</Button>
      :<Button size="sm" variant="secondary" iconStart="search" onClick={onSearch}>{t.search}</Button>}</div>}
    {model&&model.counts.contact>0&&visible.length===0&&filter&&<div className="pos-empty pos-card"><p className="pos-empty__title">{t.filteredEmpty[filter]}</p>

@@ -115,6 +115,8 @@ export const PUBLIC_CSS=String.raw`
 .pos-ui .pos-public__cta-panel{padding:var(--pos-space-6);border-radius:var(--pos-radius-sheet);background:var(--pos-surface-card);border:1px solid var(--pos-border);box-shadow:var(--pos-shadow-float)}
 .pos-ui .pos-public__cta-panel h2{margin:0;font-size:clamp(22px,5vw,28px);font-weight:var(--pos-weight-heavy);letter-spacing:-.035em}
 .pos-ui .pos-public__cta-panel p{margin:var(--pos-space-2) 0 var(--pos-space-5);color:var(--pos-text-2);font-size:var(--pos-text-md)}
+.pos-ui .pos-public__cta-panel p.pos-public__cta-links{margin:var(--pos-space-4) 0 0;font-size:var(--pos-text-sm)}
+.pos-ui .pos-public__cta-links a{color:var(--pos-accent);text-decoration:underline;text-underline-offset:3px;display:inline-block;min-height:44px;line-height:44px}
 
 /* Related pages */
 .pos-ui .pos-public__related{padding:0 0 var(--pos-space-8)}

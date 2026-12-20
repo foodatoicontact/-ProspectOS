@@ -1,5 +1,5 @@
 import type {Metadata,Viewport} from 'next';
-import {SITE_URL,siteMetadata,softwareApplicationJsonLd,webSiteJsonLd,organizationJsonLd} from '../src/domain/seo';
+import {SITE_URL,siteMetadata,softwareApplicationJsonLd,webSiteJsonLd,organizationJsonLd,socialImage,logoImage} from '../src/domain/seo';
 import {PartnerRefCapture} from '../src/partners/RefCapture';
 import {PwaBoot} from '../src/pwa/PwaBoot';
 import {FONT_VARIABLES_CSS} from '../src/fonts';
@@ -22,8 +22,9 @@ export const metadata:Metadata={
     siteName:'ProspectOS',
     title:siteMetadata.title,
     description:siteMetadata.description,
+    images:[socialImage,logoImage],
   },
-  twitter:{card:'summary_large_image',title:siteMetadata.title,description:siteMetadata.description},
+  twitter:{card:'summary_large_image',title:siteMetadata.title,description:siteMetadata.description,images:[socialImage]},
   robots:{
     index:true,
     follow:true,

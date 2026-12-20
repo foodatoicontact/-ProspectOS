@@ -63,6 +63,38 @@ HEAD_SHA="$(git -C "$TARGET" rev-parse HEAD 2>/dev/null || echo unknown)"
 if [ "$ON_GITHUB" = 1 ] && [ -z "${EXPECTED_SHA:-}" ]; then fail "EXPECTED_SHA is required on GitHub runners"; fi
 if [ -n "${EXPECTED_SHA:-}" ] && [ "$EXPECTED_SHA" != "$HEAD_SHA" ]; then fail "checked-out commit $HEAD_SHA is not the expected commit $EXPECTED_SHA"; fi
 
+# ——— 1b. optional staging REPAIR (owner decision, 20 Dec. 2026) ———
+# When STAGING_REPAIR names a script, the run applies ONLY db/staging-repairs/<that name>.sql of the target commit (pinned
+# like the migrations), through the same guards, the same advisory lock and ONE transaction, and nothing else: no
+# migration is planned or applied, no history row is written by the runner. A repair is how staging is realigned when
+# history and files diverge (never a query typed by hand). Only this staging runner reads db/staging-repairs/; the
+# production runner never does. The repair script carries its own preconditions and final checks.
+REPAIR="${STAGING_REPAIR:-}"
+if [ -n "$REPAIR" ]; then
+  [[ "$REPAIR" =~ ^[0-9]{3}_[a-z0-9_]+$ ]] || fail "repair name must be NNN_name (lowercase letters, digits, underscores)"
+  RF="$TARGET/db/staging-repairs/$REPAIR.sql"
+  [ -f "$RF" ] || fail "db/staging-repairs/$REPAIR.sql does not exist in commit $HEAD_SHA"
+  if grep -qE '^\s*\\' "$RF"; then fail "repair $REPAIR contains psql meta-commands"; fi
+  rb=$(grep -cx 'begin;' "$RF" || true); rc=$(grep -cx 'commit;' "$RF" || true)
+  rfirst=$(awk '!/^[[:space:]]*(--.*)?$/{print; exit}' "$RF"); rlast=$(awk '!/^[[:space:]]*(--.*)?$/{l=$0} END{print l}' "$RF")
+  [ "$rb" = 1 ] && [ "$rc" = 1 ] && [ "$rfirst" = "begin;" ] && [ "$rlast" = "commit;" ] \
+    || fail "repair $REPAIR must be exactly one transaction: one leading begin; and one trailing commit;"
+  echo "Guards passed: staging project $STAGING_REF, commit $HEAD_SHA, repair $REPAIR md5 $(md5sum "$RF" | cut -d' ' -f1)."
+  if [ "${STAGING_MIGRATE_GUARD_ONLY:-}" = "1" ]; then echo "Guard-only mode: no connection made."; exit 0; fi
+  export PGCONNECT_TIMEOUT=15 PGAPPNAME="$RUNNER_ID" PGOPTIONS="-c client_min_messages=warning"
+  RW="$(mktemp -d)"; chmod 700 "$RW"; trap 'rm -rf "$RW"' EXIT
+  cp "$RF" "$RW/repair.sql"
+  {
+    echo "do \$lock\$ begin if not pg_try_advisory_lock(hashtextextended('$LOCK_KEY',0)) then raise exception 'STAGING-MIGRATE LOCKED: another staging migration run holds the lock'; end if; end \$lock\$;"
+    echo "\\ir repair.sql"
+    echo "\\echo 'Repair $REPAIR: applied (one transaction).'"
+    echo "select pg_advisory_unlock(hashtextextended('$LOCK_KEY',0)) as unlocked \\gset"
+  } > "$RW/driver.sql"
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -f "$RW/driver.sql"
+  echo "Done: repair $REPAIR applied on the staging project; no migration applied in this run."
+  exit 0
+fi
+
 # ——— 2. the migrations of this commit ———
 declare -a NAMES=(); declare -A FILE_OF=() NUM_SEEN=()
 for f in "$MIGRATIONS_DIR"/*.sql; do

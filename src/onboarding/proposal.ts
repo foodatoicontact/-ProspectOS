@@ -7,7 +7,7 @@ import {eventHasSource} from './event-sources.ts';
 export const FORBIDDEN_WORDS=/\b(ICP|NAF|APE|poids|pond[ée]ration|weight)\b/i;
 // « de » before a vowel is written « d’ » (« autour d’Annet-sur-Marne »).
 export const de=(w:string)=>/^[aeiouyàâéèêîôûh]/i.test(w)?`d’${w}`:`de ${w}`;
-const list=(xs:string[])=>xs.length<=1?(xs[0]??''):`${xs.slice(0,-1).join(', ')} et ${xs[xs.length-1]}`;
+const list=(xs:string[],and='et')=>xs.length<=1?(xs[0]??''):`${xs.slice(0,-1).join(', ')} ${and} ${xs[xs.length-1]}`;
 
 export type Zone={departments:string[];radius_km:number;centre_label:string|null;communes:string[];postal_codes:string[]};
 export function zoneLabel(z:Pick<Zone,'departments'|'radius_km'|'centre_label'>):string{
@@ -15,12 +15,16 @@ export function zoneLabel(z:Pick<Zone,'departments'|'radius_km'|'centre_label'>)
  const ring=z.centre_label&&z.radius_km>0?`à ${z.radius_km} km autour ${de(z.centre_label)}`:'';
  return [ring,deps].filter(Boolean).join(' et ')||'votre secteur';
 }
-export function proposalSentence(p:{trade:Trade;city:string|null;targets:Target[];zone:Zone;events:EventKey[]}):string{
- const who=`Vous êtes ${p.trade.who}${p.city?` à ${p.city}`:''}.`;
+// Owner decision (20 Dec. 2026), demo pages only: the events joined by « ou » (a company has one of them, not all) and a
+// zone text of its own (« en Auvergne-Rhône-Alpes, 12 départements »). The app's confirmation screen is unchanged.
+export function proposalSentence(p:{trade:Trade;city:string|null;targets:Target[];zone:Zone;events:EventKey[];who?:string;eventsJoin?:'et'|'ou';zoneText?:string}):string{
+ const who=p.who??`Vous êtes ${p.trade.who}${p.city?` à ${p.city}`:''}.`;
  const targets=list(p.targets.map(x=>x.label));
  // Owner decision (7 Dec. 2026): an event whose source is not connected yet is not named (src/onboarding/event-sources.ts).
- const events=list(p.events.filter(eventHasSource).map(e=>EVENT_PHRASE[e]));
- return `${who} On vous propose les entreprises (${targets}) ${zoneLabel(p.zone)}, qui viennent de ${events}.`;
+ // Owner decision (20 Dec. 2026): each event gets its own « de », elided before a vowel (« d’être créées, de reprendre… »).
+ const events=list(p.events.filter(eventHasSource).map(e=>de(EVENT_PHRASE[e])),p.eventsJoin??'et');
+ // Owner decision (20 Dec. 2026): « de » is elided before a vowel (« qui viennent d’être créées »).
+ return `${who} On vous propose les entreprises (${targets}) ${p.zoneText??zoneLabel(p.zone)}, qui viennent ${events}.`;
 }
 // The default proposal of a trade: its default targets, its events in its own order.
 export const defaultProposal=(trade:Trade)=>({targets:defaultTargets(trade),events:trade.events.map(e=>e.key)});

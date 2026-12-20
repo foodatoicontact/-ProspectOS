@@ -1,5 +1,7 @@
 # ProspectOS — Architecture, sécurité et gouvernance
 
+*Mis à jour le 19 décembre 2026.*
+
 Document destiné aux DSI, CTO et RSSI. Il décrit l'état du code de production (branche `main`). Chaque
 mécanisme cité est implémenté et couvert par des tests, sauf mention **Bêta** (disponible sous condition
 d'activation) ou **Roadmap** (non disponible). Aucune valeur de secret, identifiant de projet ou
@@ -67,9 +69,16 @@ flowchart LR
 - **Droit d'usage** : les actions coûteuses (recherche, analyse de site, analyse d'offre, préparation de
   message) exigent un accès actif (bêta ou interne), vérifié côté serveur (sinon HTTP 402). La lecture, l'export
   et la suppression de compte restent toujours possibles.
-- **Administration** : pas de console d'administration client. Les opérations d'exploitation (accès bêta,
-  réglage des quotas) sont réalisées par un opérateur en SQL. Une vue d'analyse agrégée de la bêta est
-  réservée au plan interne.
+- **Administration** : un cockpit réservé au plan interne (`INTERNAL`, contrôlé en base par
+  `is_internal_admin()`). Chaque fonction et chaque route d'administration refuse un compte ordinaire (403) et
+  un visiteur non connecté (401) ; un test le vérifie pour toutes, sans exception. Le cockpit est marqué
+  `X-Robots-Tag: noindex`.
+- **Partenaires** : un apporteur d'affaires a un accès en lecture seule à son espace : ses clients
+  attribués (nom de l'organisation, offre, statut, montants encaissés), jamais leurs coordonnées, leurs
+  données de prospection ni les autres clients. Son propre abonnement et sa structure ne génèrent aucune
+  commission ; chaque blocage est journalisé et visible dans le cockpit.
+- **Lien de démo** : jeton aléatoire de 32 octets (seule son empreinte est stockée), 7 jours, révocable,
+  lecture seule d'un seul projet, sans export ; seules la date et l'heure d'ouverture sont enregistrées.
 
 ## 5. Données manipulées
 
@@ -87,8 +96,14 @@ flowchart LR
 
 - nom d'entreprise, domaine, page source, titre et extrait de la page de résultat ;
 - pages publiques du site d'un prospect (URL, titre, extrait retenu, date, empreinte) ;
-- coordonnées professionnelles publiées sur ces pages (téléphone, e-mail), marquées « observées », jamais
-  « vérifiées » sans action humaine ;
+- annonces officielles : BODACC (créations, transferts de siège, reprises, fusions), registre national
+  des entreprises (activité, statut, siège), BOAMP (avis de marchés ouverts : organisme acheteur, objet,
+  dates, lieu d'exécution ; jamais le nom, le téléphone ni l'e-mail d'une personne) ;
+- aucune coordonnée personnelle n'est stockée : pas de nom de personne collecté, pas d'e-mail nominatif, pas
+  de téléphone personnel. Un standard ou un e-mail générique publié par l'entreprise n'est affiché qu'au clic,
+  avec sa page source, sans être stocké ;
+- exclusions appliquées avant toute proposition : entreprises opposées à la prospection, entrepreneurs
+  individuels, entreprises cessées ou de statut inconnu ;
 - observations et signaux d'activité rattachés aux critères de l'ICP.
 
 Aucune donnée de réseau social n'est collectée par le collecteur ; aucune métrique sociale n'est inventée.
@@ -189,6 +204,10 @@ source publique
 | Fournisseur de recherche web (API officielle) | Discovery | requête, zone, catégories saisies par l'utilisateur | nécessaire pour une recherche réelle ; indisponible → la recherche échoue proprement |
 | Web public | Sites analysés | pages publiques des prospects | par site ; un site inaccessible n'affecte que ce prospect |
 | Fournisseur IA (optionnel) | Analyse d'offre | texte de l'offre soumis par l'utilisateur | optionnelle ; désactivée sans configuration |
+| Stripe | Paiement des abonnements | identifiant client, abonnement, factures ; aucune carte ne transite par ProspectOS | nécessaire au paiement ; le webhook relit chaque objet chez Stripe |
+| BODACC (DILA, API publique) | Annonces légales | aucune donnée utilisateur envoyée | collecte quotidienne ; indisponible → collecte rejouée la nuit suivante |
+| API Recherche d'entreprises (data.gouv.fr) | Registre national, recherche registre | SIREN et critères de recherche | indisponible → fiche « non vérifiée », jamais complétée par supposition |
+| BOAMP (DILA) | Marchés publics | aucune donnée utilisateur envoyée | 2 collectes par jour au plus ; avis fermés exclus |
 
 Aucun engagement de disponibilité n'est pris au-delà de ceux de ces fournisseurs.
 
@@ -203,13 +222,15 @@ Mécanismes présents :
   organisation qui contient encore des données.
 - **Démo publique** : données uniquement dans le navigateur de l'utilisateur.
 
+- **Rétention** (`run_retention`, chaque nuit) : coordonnées rattachées à un prospect supprimées
+  après 3 ans sans activité ; annonces BODACC conservées 13 mois (3 ans si citées par une liste) ; purge des
+  signaux et listes expirés.
+- **Opposition** : les entreprises inscrites avec une opposition à la prospection ne sont jamais proposées.
+
 Non automatisé à ce jour :
 
-- aucune purge automatique des recherches, résultats, observations ou journaux ;
 - pas de suppression d'organisation en libre-service ;
-- pas de liste d'opposition durable gérée par le produit.
-
-Une politique de rétention doit être définie avant un usage commercial à grande échelle.
+- pas de rétention configurable par client.
 
 ## 12. Failure modes
 
@@ -231,6 +252,12 @@ Une politique de rétention doit être définie avant un usage commercial à gra
 - Application et API : Vercel (environnements Production et Preview).
 - Base et authentification : Supabase (PostgreSQL managé).
 - Schéma versionné par migrations SQL transactionnelles ; une migration appliquée n'est jamais modifiée.
+- **Application des migrations uniquement par les workflows du dépôt** : `staging-migrations.yml` puis
+  `production-migrations.yml`, chacun dans un environnement GitHub à approbation obligatoire (sans
+  contournement administrateur, limité à `main`). Le runner de production exige un commit figé, la même
+  migration déjà enregistrée en staging avec la même empreinte, un essai à blanc (appliqué puis annulé),
+  puis l'application ; il refuse toute autre cible que le projet de production. Aucune application manuelle.
+- Procédure de secours d'hébergement documentée ([HOSTING_FALLBACK.md](HOSTING_FALLBACK.md)).
 - Secrets : variables d'environnement serveur de la plateforme d'hébergement.
 - Validation avant mise en production : tests unitaires, tests PostgreSQL (RLS, RPC, quotas) sur la chaîne
   complète des migrations, typecheck, build.
@@ -246,7 +273,7 @@ Il n'existe pas d'autre topologie de déploiement.
 - Pas de déploiement on-premise ni de choix d'hébergement dédié.
 - Pas de SLA contractuel.
 - Pas d'en-têtes de sécurité HTTP personnalisés (CSP, etc.) configurés dans le dépôt de l'application.
-- Pas de purge automatique ni de politique de rétention configurable (voir §11).
+- Pas de politique de rétention configurable par client (voir §11).
 - Aucun test de pénétration externe n'est documenté à ce jour.
 
 ## 15. Roadmap enterprise

@@ -57,7 +57,9 @@ try {
     assert.match(api, /db\.rpc\('watch_preview',\{p_project:b,p_naf:naf,p_departments:p\.data\.departments,p_communes:p\.data\.communes,p_postal_codes:p\.data\.postal_codes,p_events:live,p_days:30\}\)/);
     // Owner decision (6 Dec. 2026, after the Today fix): a second call, the empty day's count — 7 arguments as well.
     assert.match(api, /db\.rpc\('watch_preview',\{p_project:b,p_naf:\[\],p_departments:\[department\],p_communes:\[\],p_postal_codes:\[\],p_events:HOME_EVENTS,p_days:30\}\)/);
-    assert.equal((api.match(/rpc\('watch_preview'/g) ?? []).length, 2);
+    // Owner decision (19 Dec. 2026): a third call, the same count on the project's own zone — 7 arguments as well.
+    assert.match(api, /db\.rpc\('watch_preview',\{p_project:b,p_naf:\[\],p_departments:zd,p_communes:zc,p_postal_codes:zp,p_events:HOME_EVENTS,p_days:30\}\)/);
+    assert.equal((api.match(/rpc\('watch_preview'/g) ?? []).length, 3);
     for (const m of api.matchAll(/rpc\('watch_preview',\{([^}]*)\}/g)) assert.equal(m[1].split(',').filter(x => /^p_[a-z_]+:/.test(x)).length, 7, m[1]);
   });
 } catch (e) {

@@ -26,12 +26,23 @@ const POINTS:Record<Offer['id'],TKey[]>={
  ENTERPRISE:['offers.enterprisePoint1','offers.enterprisePoint2'],
 };
 
+// Owner decision (20 Dec. 2026): inside the app (signed in), the watch comes first, before the software plans: the trial is
+// the watch's trial. Its button asks for a demo and a quote until the online watch is live; it never starts a payment.
+// The public pages are unchanged here (they move with the public-texts change).
+const WATCH={fr:{title:'La veille',price:'179 € par mois par région',points:['Chaque lundi, les entreprises à appeler dans votre zone','La raison d’appeler et la source officielle','Sans engagement'],cta:'Recevoir une démo et un devis'},
+ en:{title:'The watch',price:'€179 per month per region',points:['Every Monday, the companies to call in your area','The reason to call and the official source','No commitment'],cta:'Get a demo and a quote'}} as const;
 export function PricingPlans({locale,context,availability,busy,selected,onChoose,layout='grid'}:{locale:Locale;context:'public'|'account';availability:PlanAvailability;busy:boolean;selected?:CheckoutPlan|null;onChoose:(plan:CheckoutPlan)=>void;layout?:'grid'|'stack'}){
  const tr=(k:TKey)=>translate(locale,k);
  const n=(v:number)=>new Intl.NumberFormat(locale==='fr'?'fr-FR':'en-GB').format(v);
  const noneAvailable=context==='account'&&!(availability?.BETA||availability?.PRO||availability?.TEAM);
  return <div className={`pricing pricing-${layout}`}>
   <div className="pricing-cards">
+   {context==='account'&&(()=>{const w=WATCH[locale==='en'?'en':'fr'];return <article key="WATCH" className="plan-card plan-emphasis" aria-labelledby="plan-watch-title" data-testid="plan-watch">
+    <header className="plan-head"><h3 id="plan-watch-title">{w.title}</h3></header>
+    <p className="plan-price"><b>{w.price}</b></p>
+    <ul className="plan-points">{w.points.map(x=><li key={x}>{x}</li>)}</ul>
+    <div className="plan-cta"><a className="button primary" href="/demande-veille">{w.cta}</a></div>
+   </article>})()}
    {OFFERS.filter(offer=>offer.checkoutPlan!==null).map(offer=>{
     const titleId=`plan-${offer.id.toLowerCase()}-title`;
     const plan=offer.checkoutPlan;

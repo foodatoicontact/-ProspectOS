@@ -49,7 +49,7 @@ const ROUTES:Record<string,{handle:(r:Request,p:string[])=>Promise<Response|null
   ['POST',`partners/admin/statements/${ID}/invoice`,{received_on:'2026-12-01'}],
   ['POST',`partners/admin/organizations/${ID}/presented`,{partner_id:ID,presented_on:'2026-12-01',note:'Présenté par courriel'}],
   ['POST',`partners/admin/dedicated/${ID}/cashed`,{cashed_on:'2026-12-01'}],['POST',`partners/admin/dedicated/${ID}/refund`,{refunded_total_ht_cents:1000,refunded_on:'2026-12-01'}]]},
- // Owner decision (14 Dec. 2026, migration 093): the self-service watch's lists and « Valider l'envoi » are the administrator's only.
+ // Owner decision (14 Dec. 2026, migration 095): the self-service watch's lists and « Valider l'envoi » are the administrator's only.
  watch:{handle:(r,p)=>handleWatch(r,p,db,json,{user:{id:ID,email:null},checkout:async()=>{throw Error('never')},annual:async()=>{throw Error('never')},
   availability:()=>({month:false,year:false}),notifyCustomer:async()=>{throw Error('never told before the database said yes')}}),cases:[
   ['GET','watch/admin/deliveries'],['POST',`watch/admin/deliveries/${ID}/validate`,{}]]},

@@ -88,7 +88,7 @@ test('the seller file stays empty: a local file completes it without touching it
 
 test('git: client files, the local seller file, outputs and the counter are ignored; the example is versioned',()=>{
  const ignored=(p:string)=>spawnSync('git',['check-ignore','-q',p],{cwd:root}).status===0;
- for(const p of ['commercial/clients/alexandre.json','commercial/clients/sajil.json','commercial/vendeur.local.json','commercial/sortie/x.pdf','commercial/.compteur-devis.json'])assert.ok(ignored(p),p);
+ for(const p of ['commercial/clients/client-a.json','commercial/clients/client-b.json','commercial/vendeur.local.json','commercial/sortie/x.pdf','commercial/.compteur-devis.json'])assert.ok(ignored(p),p);
  for(const p of ['commercial/clients/exemple.json','commercial/vendeur.json','commercial/conditions-veille.md','commercial/devis.ts'])assert.ok(!ignored(p),p);
  assert.ok(execFileSync('git',['ls-files','commercial/clients'],{cwd:root,encoding:'utf8'}).trim().split('\n').every(f=>f===''||f==='commercial/clients/exemple.json'));
 });
@@ -220,4 +220,14 @@ test('mixed formula: the follow-up is the ProspectOS follow-up space, not a shar
  for(const piece of ['Suivi dans l’espace de suivi ProspectOS','validé dans l’espace au plus tard le 4','signalées dans l’espace de suivi dans les 15 jours',
   'espace de suivi ProspectOS fait foi','Journal : les actions des deux parties','cette validation valant attestation de son exactitude'])
   assert.ok(h.includes(piece),piece);
+});
+
+// Owner decision (19 Dec. 2026): franchise en base de TVA, the quote table shows no « HT » on its price labels; the
+// mention « TVA non applicable, art. 293 B du CGI » stays.
+test('quote table labels carry no « HT », the franchise mention stays',()=>{
+ const src=readFileSync(new URL('../commercial/devis.ts',import.meta.url),'utf8');
+ assert.ok(src.includes('<th class="n">Prix unitaire</th><th class="n">Montant</th>'));
+ assert.ok(src.includes('<tr><td>Total</td>'));
+ assert.ok(!/Prix unitaire HT|Montant HT|Total HT/.test(src));
+ assert.ok(src.includes('TVA non applicable, art. 293 B du CGI'));
 });

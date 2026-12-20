@@ -23,12 +23,14 @@ test('no prospecting e-mail: no engine, no daily job, no screen, no API route',(
 
 test('the SMTP transport lives in src/mail only, and every sender writes to ProspectOS users or its own mailbox',()=>{
  const smtpUsers=code.filter(f=>/smtpTransportFrom|from 'nodemailer'|import\('nodemailer'\)/.test(read(f))).sort();
- // Owner decision (12-14 Dec. 2026, migration 093): the self-service watch writes to the administrator (lists to validate,
+ // Owner decision (12-14 Dec. 2026, self-service watch): the watch writes to the administrator (lists to validate,
  // noon reminder) and to the subscriber once their list is validated — never to a prospected company.
- // Owner decision (14 Dec. 2026, migration 094): the daily cockpit job tells the administrator — and only them — when the
+ // Owner decision (14 Dec. 2026, self-service watch): the daily cockpit job tells the administrator — and only them — when the
  // watch's coverage check is missing or older than 26 hours.
  assert.deepEqual(smtpUsers,['app/api/cron/bodacc-quality/route.ts','app/api/cron/cockpit/route.ts','app/api/cron/dedicated-statements/route.ts','app/api/cron/morning-digest/route.ts',
-  'app/api/cron/partner-statements/route.ts','app/api/cron/watch/[step]/route.ts','app/api/public/demande-prospects/route.ts','app/api/public/demande-veille/route.ts','app/api/public/partenaires/route.ts',
+  'app/api/cron/partner-statements/route.ts',
+  // Owner decision (20 Dec. 2026, migration 093): one e-mail on day 6 of the trial, to the trial's own user, never a follow-up.
+  'app/api/cron/trial-reminders/route.ts','app/api/cron/watch/[step]/route.ts','app/api/public/demande-prospects/route.ts','app/api/public/demande-veille/route.ts','app/api/public/partenaires/route.ts',
   'app/d/[token]/route.ts','src/dedicated/send.ts','src/mail/transport.ts','src/watch/send.ts'],'the transactional senders only (no new one without a decision)');
  const t=read('src/mail/transport.ts');
  assert.doesNotMatch(t,/createSmtpTransport|SELF_OUTREACH|selfOutreach/);

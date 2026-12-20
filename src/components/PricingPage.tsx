@@ -21,7 +21,9 @@ export function PricingPage(){
     <p className="pricing-trial-title"><b>Essai gratuit de 7 jours, sans carte bancaire</b></p>
     <p className="muted">{fmt(t.discovery)} recherches de prospects, {fmt(t.analysis)} analyses de prospects et {fmt(t.aiOffer)} analyses d’offre par IA pour tester sur vos vrais marchés. Aucun abonnement n’est souscrit automatiquement à la fin de l’essai.</p>
    </div>
-   <Link href={TRIAL_SIGNUP_HREF} className="primary large">Démarrer mon essai gratuit</Link>
+   {/* Owner decision (20 Dec. 2026): the demo is the main button; the trial is a secondary link. */}
+   <div><Link href="/demande-veille" className="primary large">Recevoir une démo de ma zone</Link>
+   <p><Link href={TRIAL_SIGNUP_HREF}>Essai gratuit 7 jours</Link></p></div>
   </div>
   {/* Owner decision (13-14 Dec. 2026): Monthly / Annual toggle ("2 mois offerts", monthly by default) and the
       self-service watch with its prices; « Demander un devis » stays for the results-based formula and exclusivity. */}

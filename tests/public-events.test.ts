@@ -54,7 +54,9 @@ test('company record: activity, size, legal form, active, objection; a sole trad
   tranche_effectif_salarie:'12',etat_administratif:'A',opposition_diffusion_commerciale:false,complements:{est_entrepreneur_individuel:false},
   siege:{departement:'77',libelle_commune:'MEAUX'},dirigeants:[{nom:'DUPONT'}],...o}]});
  assert.deepEqual(parseCompany('900000001',body({})),{siren:'900000001',name:'EXEMPLE SAS',naf:'52.10B',legal_form:'5710',employee_band:'12',active:true,individual:false,
-  opposition:false,department:'77',commune:'MEAUX'});
+  opposition:false,department:'77',commune:'MEAUX',
+  // Owner decision (20 Dec. 2026, migration 093): the two raw register fields are kept as read (null when absent).
+  statut_diffusion:null,opposition_diffusion_commerciale:false});
  const ei=parseCompany('900000001',body({nature_juridique:'1000',nom_complet:'Jean DUPONT',complements:{est_entrepreneur_individuel:true}}))!;
  assert.deepEqual([ei.individual,ei.name],[true,null]);
  assert.equal(parseCompany('900000001',body({opposition_diffusion_commerciale:true}))!.opposition,true);
@@ -120,13 +122,16 @@ test('enrichment job: off unless the collection is on and departments are listed
  assert.equal(enrichConfigFrom({PUBLIC_EVENTS_ENRICH_DEPARTMENTS:'75'},new Date('2026-11-18T04:07:00Z'),rt),null);
  assert.equal(enrichConfigFrom({PUBLIC_EVENTS_COLLECT_ENABLED:'true'},new Date('2026-11-18T04:07:00Z'),rt),null);
  const c=enrichConfigFrom({PUBLIC_EVENTS_COLLECT_ENABLED:'true',PUBLIC_EVENTS_ENRICH_DEPARTMENTS:'75,93'},new Date('2026-11-18T04:07:00Z'),rt)!;
- assert.deepEqual([c.enrich.departments,c.enrich.since,c.enrich.limit],[['75','93'],'2026-10-19',400]);
+ // Owner decision (19 Dec. 2026): ~290 s runs, so up to 1 800 companies a run (was 400 in a minute).
+ assert.deepEqual([c.enrich.departments,c.enrich.since,c.enrich.limit],[['75','93'],'2026-10-19',1800]);
  const crons=JSON.parse(read('vercel.json')).crons.filter((x:{path:string})=>x.path.startsWith('/api/cron/enrich/'));
  assert.deepEqual(crons,[{path:'/api/cron/enrich/1',schedule:'7 4 * * *'},{path:'/api/cron/enrich/2',schedule:'7 5 * * *'},{path:'/api/cron/enrich/3',schedule:'7 6 * * *'}]);
  const route=read('app/api/cron/enrich/[slot]/route.ts');
  assert.match(route,/cronAuthorized\(request\.headers\.get\('authorization'\),process\.env\.CRON_SECRET\)/);
  assert.match(route,/new Set\(\['1','2','3'\]\)/);
- assert.match(route,/deadline:started\+55000/);
+ // Owner decision (19 Dec. 2026): 300 s functions on Hobby + Fluid compute, the run stops starting reads at ~290 s.
+ assert.match(route,/export const maxDuration=300;/);
+ assert.match(route,/deadline:started\+290000/);
  assert.doesNotMatch(route,/export async function (POST|PUT|PATCH|DELETE)|request\.(json|text)\(/);
 });
 
@@ -171,4 +176,19 @@ test('a cancellation of a head-office move is read even without the words of a m
   parutionavisprecedent:JSON.stringify({nomPublication:'BODACC B',numeroParution:'20260220',numeroAnnonce:'4111'}),url_complete:'https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:B20260226100'})],'modification');
  assert.deepEqual(r.events,[]);
  assert.deepEqual(r.supersessions.map(s=>[s.target_source_id,s.status]),[['B202602204111','ANNULEE']]);
+});
+
+// Owner decision (19 Dec. 2026): the enrichment job reads up to 1 800 companies a run (≈ 6 reads/s × 290 s) and counts
+// the API's refusals (HTTP 429) apart; the pace stays one start every 170 ms at least.
+test('enrichment job: 1 800 a run, 429 counted apart, same pace',async()=>{
+ const {enrichConfigFrom}=await import('../src/collect/config.ts');
+ const c=enrichConfigFrom({PUBLIC_EVENTS_COLLECT_ENABLED:'true',PUBLIC_EVENTS_ENRICH_DEPARTMENTS:'75'},new Date('2026-12-19T03:00:00Z'),{deadline:0,now:()=>0,sleep:async()=>{}})!;
+ assert.equal(c.enrich.limit,1800);
+ const {enrichCompanies}=await import('../src/collect/run.ts');
+ let t=0;const rpc=async(name:string)=>name==='sirens_to_enrich'?['111111111','222222222']:null;
+ const fetchJson=async()=>{throw Error('HTTP_429')};
+ const report={enriched:0,enrichFailed:0,rateLimited:0};
+ await enrichCompanies(rpc as never,fetchJson as never,{enrich:{departments:['75'],kinds:['CREATION'],since:'2026-12-01',limit:1800},deadline:1e9,now:()=>t,sleep:async(ms:number)=>{t+=ms}},report);
+ assert.deepEqual(report,{enriched:0,enrichFailed:2,rateLimited:2});
+ assert.match(read('src/collect/run.ts'),/const wait=last\+170-c\.now\(\)/,'pace unchanged');
 });

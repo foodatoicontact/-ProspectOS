@@ -31,11 +31,11 @@ export const seoPages:SeoPage[]=[
     navLabel:'Prospection B2B : la méthode',
     updated:'2026-10-06',
     keywords:{primary:'prospection B2B',secondary:['méthode de prospection B2B','qualification commerciale','ICP B2B']},
-    title:'Prospection B2B : qualifier avant de contacter | ProspectOS',
+    title:'Prospection B2B : appeler les bonnes entreprises au bon moment | ProspectOS',
     description:'Méthode de prospection B2B en sept étapes : ICP, découverte, signaux, preuves, qualification, priorisation et approche commerciale préparée à partir de faits.',
     eyebrow:'PROSPECTION B2B · MÉTHODE',
-    h1:'Prospection B2B : qualifier avant de contacter',
-    intro:'La plupart des difficultés de prospection B2B ne viennent pas du message, mais de la liste. Contacter une entreprise sans savoir pourquoi elle correspond à votre offre produit des relances sans réponse et une image de marque abîmée. Cette page décrit une méthode simple : décider qui mérite d’être contacté, pour quelle raison, et sur la base de quelles preuves, avant d’écrire la moindre ligne.',
+    h1:'Prospection B2B : appeler les bonnes entreprises au bon moment',
+    intro:'ProspectOS vous dit quelles entreprises appeler cette semaine dans votre zone, et pourquoi maintenant. La plupart des difficultés de prospection B2B ne viennent pas du message, mais de la liste. Contacter une entreprise sans savoir pourquoi elle correspond à votre offre produit des relances sans réponse et une image de marque abîmée. Cette page décrit une méthode simple : décider qui mérite d’être contacté, pour quelle raison, et sur la base de quelles preuves, avant d’écrire la moindre ligne.',
     sections:[
       {h2:'Pourquoi la prospection B2B commence avant le premier message',blocks:[
         {type:'p',text:'Une liste de prospects est souvent construite par filtres : secteur, taille, zone. Ces filtres décrivent une population, pas des opportunités. Deux entreprises du même secteur et de la même ville peuvent avoir des besoins opposés, et rien dans une ligne de tableur ne permet de les distinguer.'},
@@ -81,11 +81,11 @@ export const seoPages:SeoPage[]=[
     navLabel:'Prospection B2B assistée par IA',
     updated:'2026-10-06',
     keywords:{primary:'prospection IA',secondary:['IA prospection B2B','IA sans hallucination','validation humaine']},
-    title:'Prospection IA : l’IA sans supposition présentée comme fait | ProspectOS',
+    title:'Prospection IA : qui appeler cette semaine et pourquoi | ProspectOS',
     description:'Prospection B2B et IA : ce que l’IA peut préparer, ce qu’elle ne doit pas prétendre savoir, et pourquoi chaque information doit être observée, sourcée et validée.',
     eyebrow:'PROSPECTION & IA',
-    h1:'Prospection IA : utiliser l’IA sans transformer une supposition en fait',
-    intro:'L’IA rend facile la personnalisation de milliers de messages. Elle ne dit pas, en revanche, pourquoi ces prospects méritent d’être contactés. Le risque principal n’est pas un message mal écrit, mais un message bien écrit qui affirme quelque chose de faux. Cette page explique où l’IA aide réellement en prospection B2B, où elle doit s’arrêter, et comment garder une validation humaine sur ce qui compte.',
+    h1:'Prospection IA : savoir qui appeler cette semaine, sans supposition présentée comme fait',
+    intro:'ProspectOS vous dit quelles entreprises appeler cette semaine dans votre zone, et pourquoi maintenant ; l’IA n’intervient qu’ensuite, pour préparer un premier message. L’IA rend facile la personnalisation de milliers de messages. Elle ne dit pas, en revanche, pourquoi ces prospects méritent d’être contactés. Le risque principal n’est pas un message mal écrit, mais un message bien écrit qui affirme quelque chose de faux. Cette page explique où l’IA aide réellement en prospection B2B, où elle doit s’arrêter, et comment garder une validation humaine sur ce qui compte.',
     sections:[
       {h2:'Ce que l’IA peut préparer en prospection',blocks:[
         {type:'ul',items:[
@@ -139,11 +139,11 @@ export const seoPages:SeoPage[]=[
     navLabel:'Lead scoring explicable',
     updated:'2026-10-06',
     keywords:{primary:'lead scoring explicable',secondary:['lead scoring B2B','scoring prospects avec preuves','score de priorité']},
-    title:'Lead scoring explicable : un score de priorité sourcé | ProspectOS',
+    title:'Lead scoring explicable : un outil pour ordonner vos appels | ProspectOS',
     description:'Lead scoring explicable : critères pondérés, preuves vérifiées, couverture, informations inconnues et contradictions. Un score de priorité, pas une probabilité de vente.',
     eyebrow:'LEAD SCORING EXPLICABLE',
-    h1:'Lead scoring explicable : un score de priorité, pas une probabilité de vente',
-    intro:'Un score de prospect n’est utile que si l’on peut dire d’où vient chaque point. Un chiffre opaque, même précis en apparence, ne permet ni de décider ni de corriger. Cette page décrit un lead scoring explicable : des critères pondérés, des points accordés uniquement sur preuve vérifiée, et une distinction nette entre ce qui est faux et ce qui est simplement inconnu.',
+    h1:'Lead scoring explicable : un outil pour ordonner les entreprises à appeler, pas une probabilité de vente',
+    intro:'Dans ProspectOS, la raison d’appeler vient d’un événement officiel (création, transfert de siège, reprise) ; le score sert seulement à ordonner ces entreprises. Un score de prospect n’est utile que si l’on peut dire d’où vient chaque point. Un chiffre opaque, même précis en apparence, ne permet ni de décider ni de corriger. Cette page décrit un lead scoring explicable : des critères pondérés, des points accordés uniquement sur preuve vérifiée, et une distinction nette entre ce qui est faux et ce qui est simplement inconnu.',
     sections:[
       {h2:'Ce que mesure un lead scoring explicable',blocks:[
         {type:'p',text:'Le score mesure à quel point un prospect correspond à votre ICP. ProspectOS en affiche deux lectures : un score estimé, calculé automatiquement à partir des sources trouvées et pondéré par leur fiabilité, et un score vérifié, qui ne compte que ce qu’une personne a confirmé. Il ne mesure pas l’intention d’achat, ni une probabilité de signer. Deux usages en découlent : ordonner le travail commercial, et repérer ce qui manque pour décider.'},
@@ -352,7 +352,7 @@ export const seoPages:SeoPage[]=[
     description:`Dès ${SOLO_EUR} € par mois, sans engagement, après un essai gratuit de 7 jours : repérez les entreprises qui viennent de bouger, sources officielles à l’appui.`,
     eyebrow:'TARIFS · OFFRES',
     h1:'Tarifs ProspectOS : essayez 7 jours gratuitement, puis choisissez Solo ou Pro',
-    intro:'ProspectOS vous aide à décider quelles entreprises contacter, pourquoi maintenant, et sur la base de quelles preuves. Commencez par 7 jours d’essai gratuit, sans carte bancaire, puis choisissez un abonnement mensuel sans engagement. Les principes sont identiques dans chaque offre : sources visibles, vérification humaine des preuves, aucun envoi automatique de message. Seuls les volumes changent.',
+    intro:'ProspectOS vous dit quelles entreprises appeler cette semaine dans votre zone, et pourquoi maintenant. Commencez par 7 jours d’essai gratuit, sans carte bancaire, puis choisissez un abonnement mensuel sans engagement. Les principes sont identiques dans chaque offre : sources visibles, vérification humaine des preuves, aucun envoi automatique de message. Seuls les volumes changent.',
     sections:[
       {h2:'Les offres et leurs prix mensuels',blocks:[
         {type:'ul',items:[
@@ -407,11 +407,11 @@ export const seoPages:SeoPage[]=[
     navLabel:'Logiciel de prospection B2B',
     updated:'2026-12-05',
     keywords:{primary:'logiciel de prospection B2B',secondary:['outil de prospection commerciale','comparatif des outils de prospection','prospection BODACC','appels d’offres BOAMP']},
-    title:'Logiciel de prospection B2B : sources officielles et preuves | ProspectOS',
+    title:'Logiciel de prospection B2B : qui appeler cette semaine | ProspectOS',
     description:'Logiciel de prospection B2B : entreprises repérées dans le registre, le BODACC et le BOAMP, chaque fait sourcé et vérifié, aucun envoi automatique. Essai de 7 jours.',
     eyebrow:'LOGICIEL · PROSPECTION B2B',
-    h1:'Logiciel de prospection B2B : qui contacter, pourquoi maintenant, sur quelle source',
-    intro:'Un logiciel de prospection B2B doit répondre à trois questions avant tout envoi : quelle entreprise contacter, pourquoi maintenant, et sur quelle source repose cette réponse. ProspectOS y répond à partir de sources officielles françaises : le registre des entreprises, les annonces légales du BODACC et les appels d’offres du BOAMP. Chaque fait garde son lien vers la source, une personne le vérifie, et aucun message ne part automatiquement. Cette page compare les grandes approches de prospection, décrit ce que fait le logiciel et dit aussi ce qu’il ne fait pas.',
+    h1:'Logiciel de prospection B2B : les entreprises à appeler cette semaine dans votre zone, et pourquoi maintenant',
+    intro:'ProspectOS vous dit quelles entreprises appeler cette semaine dans votre zone, et pourquoi maintenant. Un logiciel de prospection B2B doit répondre à trois questions avant tout envoi : quelle entreprise contacter, pourquoi maintenant, et sur quelle source repose cette réponse. ProspectOS y répond à partir de sources officielles françaises : le registre des entreprises, les annonces légales du BODACC et les appels d’offres du BOAMP. Chaque fait garde son lien vers la source, une personne le vérifie, et aucun message ne part automatiquement. Cette page compare les grandes approches de prospection, décrit ce que fait le logiciel et dit aussi ce qu’il ne fait pas.',
     sections:[
       {h2:'Quatre façons de trouver des prospects B2B, et leurs limites',blocks:[
         {type:'p',text:'Aucune approche n’est parfaite. Le bon choix dépend de ce que vous vendez, du volume visé et du temps que vous pouvez consacrer à chaque contact.'},
@@ -426,7 +426,6 @@ export const seoPages:SeoPage[]=[
         {type:'ol',items:[
           'Vous décrivez votre offre ; l’analyse d’offre propose un profil client idéal (ICP) en critères pondérés, que vous corrigez et validez.',
           'Vous lancez une recherche par secteur, zone et tranche d’effectif dans le registre, ou une recherche de reprises récentes dans le BODACC.',
-          'Dans l’écran Recherche, le bloc « Appels d’offres ouverts » liste les marchés publics du BOAMP auxquels vous pouvez encore répondre, avec le mot-clé qui a fait ressortir chaque avis.',
           'Pour chaque entreprise retenue, les observations sont rattachées à leur source : l’URL, l’extrait exact et la date. Seules celles que vous confirmez deviennent des preuves.',
           'Le score de 0 à 100 s’explique critère par critère ; il ordonne votre liste, il ne prédit pas une vente.',
           'ProspectOS prépare une approche à partir du fait vérifié le plus important ; vous la relisez et l’envoyez depuis votre propre messagerie.',
@@ -476,7 +475,7 @@ export const seoPages:SeoPage[]=[
     description:'Veille entreprises dédiée : chaque lundi, les sociétés qui viennent de s’installer, de déménager ou d’être reprises dans vos zones, vérifiées et sourcées au BODACC.',
     eyebrow:'SERVICE · VEILLE DÉDIÉE',
     h1:'Veille entreprises : les sociétés à appeler cette semaine, livrées chaque lundi',
-    intro:'Une entreprise qui vient de s’installer, d’ouvrir un établissement, de déménager son siège ou d’être reprise revoit ses prestataires : locaux à équiper, contrats à renégocier, vérifications à programmer. Ces événements sont publics, datés et publiés chaque jour. La veille dédiée de ProspectOS les repère pour vous, les vérifie et vous livre chaque lundi la liste des entreprises à appeler dans vos zones, avec la raison de l’appel et le lien vers la source officielle.',
+    intro:'Une entreprise qui vient d’être créée, de transférer son siège ou d’être reprise revoit ses prestataires : locaux à équiper, contrats à renégocier, vérifications à programmer. Ces événements sont publics, datés et publiés chaque jour. La veille dédiée de ProspectOS les repère pour vous, les vérifie et vous livre chaque lundi la liste des entreprises à appeler dans vos zones, avec la raison de l’appel et le lien vers la source officielle.',
     sections:[
       {h2:'Ce que vous recevez chaque lundi',blocks:[
         {type:'ul',items:[
@@ -517,6 +516,55 @@ export const seoPages:SeoPage[]=[
     cta:{title:'Recevoir un échantillon sur votre zone',text:'Indiquez votre métier et vos départements dans le formulaire de devis : vous recevez un échantillon de la liste avant toute décision.',href:'/demande-veille',label:'Demander un devis'},
     related:['logiciel-prospection-b2b','tarifs','prospection-b2b'],
   },
+  // Owner decision (19 Dec. 2026, SEO PR 1): the « Alerte BODACC » page says exactly what exists - a weekly list, not a
+  // real-time alert, limited to creations, takeovers and head-office transfers; the price only where the watch is read.
+  {
+    slug:'alerte-bodacc',
+    navLabel:'Alerte BODACC chaque lundi',
+    updated:'2026-12-19',
+    keywords:{primary:'alerte bodacc',secondary:['surveillance bodacc','abonnement bodacc entreprises','nouvelles entreprises bodacc']},
+    title:'Alerte BODACC : nouvelles entreprises chaque lundi | ProspectOS',
+    description:'Chaque lundi, les créations, reprises et transferts de siège publiés au BODACC dans votre zone, vérifiés au registre, avec la raison d’appeler. Sans engagement.',
+    eyebrow:'VEILLE BODACC · CHAQUE LUNDI',
+    h1:'Alerte BODACC : recevez chaque lundi les créations, reprises et transferts de votre zone',
+    intro:'Le BODACC publie chaque jour les annonces légales des entreprises. ProspectOS les lit pour vous, garde celles qui comptent pour prospecter (créations de sociétés, reprises de fonds de commerce, transferts de siège) et vous les remet chaque lundi, triées pour votre métier et votre zone, avec le lien vers l’annonce officielle.',
+    sections:[
+      {h2:'Ce que contient l’alerte du lundi',blocks:[
+        {type:'ul',items:[
+          'Les sociétés qui viennent d’être créées dans vos départements, avec leur activité déclarée.',
+          'Les reprises de fonds de commerce, côté repreneur : le nouveau propriétaire revoit souvent ses contrats.',
+          'Les transferts de siège, avec l’ancienne et la nouvelle commune quand l’annonce les donne.',
+          'Pour chaque entreprise : la date de l’annonce, la raison d’appeler maintenant, et le lien vers la publication officielle.',
+        ]},
+        {type:'p',text:'Le nombre d’entreprises dépend de ce qui est publié pendant la semaine : aucun volume minimum n’est promis. La liste arrive en PDF et en CSV, et elle est visible dans ProspectOS.'},
+      ]},
+      {h2:'Une alerte hebdomadaire, pas en temps réel',blocks:[
+        {type:'p',text:'L’alerte n’envoie pas une notification à chaque annonce. Elle rassemble chaque lundi les annonces de la semaine écoulée, déjà vérifiées au registre des entreprises. C’est un rythme pensé pour prospecter : une liste courte à traiter en début de semaine plutôt qu’un flux continu à surveiller.'},
+        {type:'p',text:'Les autres annonces du BODACC (comptes, procédures collectives, radiations) ne font pas partie de l’alerte : elles ne signalent pas un besoin nouveau.'},
+      ]},
+      {h2:'Ce qui est retiré avant de vous être proposé',blocks:[
+        {type:'p',text:'ProspectOS ne vous propose jamais une entreprise inscrite avec une opposition à la prospection, ni les entrepreneurs individuels. Les entreprises cessées et celles domiciliées à une adresse qui en héberge de nombreuses autres sont aussi écartées ou signalées.'},
+        {type:'p',text:'Chaque entreprise retenue est vérifiée au registre officiel (API Recherche d’entreprises) : activité, adresse du siège, état. La date de cette vérification figure sur la fiche.'},
+      ]},
+      {h2:'Un exemple de fiche de l’alerte',blocks:[
+        {type:'callout',title:'Une SAS de nettoyage créée en décembre 2026 en Seine-et-Marne',text:'Annonce de création publiée au BODACC, activité déclarée : nettoyage courant des bâtiments. Raison d’appeler : une société qui démarre choisit ses premiers fournisseurs. Vérifiée au registre, lien vers l’annonce officielle.'},
+        {type:'p',text:'Les exemples publics ne donnent ni le nom, ni la commune, ni la date exacte, pour qu’on ne puisse pas retrouver l’entreprise.'},
+      ]},
+      {h2:'Prix et régions couvertes',blocks:[
+        {type:'p',text:'L’alerte coûte 179 € par mois pour une région, sans engagement, dans les régions déjà couvertes. Ailleurs, vous pouvez demander à être prévenu dès l’ouverture de votre région. Le détail des offres est sur la page [tarifs](/tarifs).'},
+        {type:'p',text:'Pour voir à quoi ressemble la liste, la page [veille entreprises](/veille-entreprises) montre un écran réel, noms et communes floutés. Pour lancer vous-même vos recherches, le [logiciel de prospection B2B](/logiciel-prospection-b2b) est en libre-service.'},
+      ]},
+    ],
+    faq:[
+      {q:'Est-ce une alerte en temps réel ?',a:'Non. ProspectOS lit le BODACC chaque jour et vous remet chaque lundi la liste des annonces de la semaine écoulée, vérifiées au registre.'},
+      {q:'Quelles annonces BODACC sont suivies ?',a:'Les créations de sociétés, les reprises de fonds de commerce (côté repreneur) et les transferts de siège. Les autres annonces ne font pas partie de l’alerte.'},
+      {q:'Les entreprises opposées à la prospection apparaissent-elles ?',a:'Non. ProspectOS ne vous propose jamais une entreprise inscrite avec une opposition à la prospection, ni les entrepreneurs individuels.'},
+      {q:'Combien coûte l’alerte BODACC ?',a:'179 € par mois pour une région, sans engagement, dans les régions déjà couvertes. Si votre région ne l’est pas encore, demandez à être prévenu.'},
+      {q:'D’où viennent les données ?',a:'Du BODACC, publié par la DILA, et du registre des entreprises consulté par l’API Recherche d’entreprises. Chaque fiche renvoie à l’annonce officielle.'},
+    ],
+    cta:{title:'Recevoir une démo de ma zone',text:'Dites-nous votre métier et votre département : nous vous montrons les entreprises que l’alerte vous aurait remises cette semaine.',href:'/demande-veille',label:'Recevoir une démo de ma zone'},
+    related:['veille-entreprises','tarifs','logiciel-prospection-b2b'],
+  },
   {
     slug:'prospection-agences-consultants',
     navLabel:'Agences, consultants, freelances : trouver des clients',
@@ -539,7 +587,6 @@ export const seoPages:SeoPage[]=[
           'Transfert du siège social : de nouveaux locaux et une organisation à revoir. Veille dédiée et suivi.',
           'Augmentation de capital : l’entreprise se donne des moyens et doit les employer vite. Repérée sur les entreprises que vous suivez.',
           'Changement de dirigeant : un nouveau responsable remet à plat les priorités et les prestataires. Repéré sur les entreprises que vous suivez.',
-          'Appel d’offres public (BOAMP) : un besoin décrit, avec une date limite. Bloc « Appels d’offres ouverts », par mots-clés et départements.',
         ]},
         {type:'p',text:'Une procédure collective n’est jamais présentée comme un moment d’achat : ProspectOS l’écarte et le signale.'},
       ]},

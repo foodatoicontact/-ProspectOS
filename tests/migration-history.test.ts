@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 // @ts-ignore — plain ES module, no types
 import { compareHistory, parseRecorded, readFiles, readLegacy, md5, BASELINE } from '../scripts/check-migration-history.mjs';
 
@@ -63,18 +63,30 @@ test('the frozen legacy list still matches the files of this commit, and only co
   assert.ok(!(n in legacy),`${n} is checked strictly`);
 });
 
-test('the workflow reads staging only, read-only, with the base branch script',()=>{
+// Owner decision (20 Dec. 2026, minimal version): GitHub refuses pull_request_target on a public repository. The
+// workflow now only checks the files of pull requests (no environment, no secret); the staging comparison no longer runs
+// from it (the runners compare fingerprints before applying). The comparison rules above stay tested for later.
+test('the workflow never reads a database and holds no secret',()=>{
  const wf=readFileSync('.github/workflows/migration-history.yml','utf8');
- assert.match(wf,/environment: prospectos-staging/);
- assert.equal([...wf.matchAll(/secrets\.[A-Z_]+/g)].map(m=>m[0]).join(','),'secrets.SUPABASE_STAGING_DB_URL');
- assert.match(wf,/default_transaction_read_only=on/);
- assert.match(wf,/\*ggilyurgopsjrpnvxovl\*/); assert.match(wf,/!= \*vptqxhlxwiljfbkybqej\*/);
- assert.match(wf,/echo "::add-mask::\$SUPABASE_STAGING_DB_URL"/);
- assert.match(wf,/node tool\/scripts\/check-migration-history\.mjs target/);
- assert.match(wf,/head\.repo\.full_name == github\.repository/);
- assert.doesNotMatch(wf,/\n  pull_request:/,'never pull_request (a branch would bring its own script next to the secret)');
+ assert.doesNotMatch(wf,/secrets\.|environment:|psql|SUPABASE|schedule:|\n  push:|workflow_dispatch/);
+ assert.match(wf,/\non:\n  pull_request:\n/);
  assert.match(wf,/permissions:\n  contents: read/);
- const sql=wf.match(/-c "([^"]+)"/)![1];
- assert.match(sql,/^select name, /); assert.doesNotMatch(sql,/insert|update|delete|alter|drop|create/i);
- assert.doesNotMatch(wf,/SUPABASE_PRODUCTION/);
+});
+
+test('the pull request job has no environment, no secret and read-only permissions',()=>{
+ const wf=readFileSync('.github/workflows/migration-history.yml','utf8');
+ assert.match(wf,/\n  pull_request:\n    types: \[opened, synchronize, reopened\]/);
+ const job=wf.slice(wf.indexOf('\n  pull-request-files:'));
+ assert.ok(job.length>100,'the pull request job exists');
+ assert.match(job,/if: github\.event_name == 'pull_request'\n/);
+ assert.match(job,/permissions:\n      contents: read\n/);
+ assert.doesNotMatch(job,/environment:|secrets\.|psql|SUPABASE|write/);
+ assert.match(job,/node "\$script" base target/);
+});
+
+test('no workflow of the repository uses pull_request_target',()=>{
+ for(const f of readdirSync('.github/workflows').filter(f=>/\.ya?ml$/.test(f))){
+  const code=readFileSync(`.github/workflows/${f}`,'utf8').split('\n').filter(l=>!l.trim().startsWith('#')).join('\n');
+  assert.doesNotMatch(code,/pull_request_target/,`${f} uses pull_request_target`);
+ }
 });

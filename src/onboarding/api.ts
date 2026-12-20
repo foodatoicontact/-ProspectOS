@@ -7,6 +7,7 @@
 //   POST projects/<id>/watch-preview {…}            counts of contactable companies per event (30 days), counts only
 //   GET  projects/<id>/watch-profile                the saved profile
 //   PUT  projects/<id>/watch-profile {…}            the confirmed profile (« C'est bon »)
+import {trialAutofillEnabled} from '../trial/model.ts';
 import {z} from 'zod';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {TABLE,TABLE_VERSION,EVENT_KEYS,EVENT_LABEL,tradeByKey,type Trade} from './target-table.ts';
@@ -164,10 +165,26 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
  // → nothing (department null), never a guess. The number: the companies that moved, were taken over or merged these 30 days
  // in that department and that can be contacted (rule 068), summed over the three events — a company counted under two of
  // them in the same month is counted twice (rare; watch_preview returns its counts per event). Counts only, never a name.
+ // Owner decision (19 Dec. 2026): when the project has its own target zone (« Votre cible », watch_profiles.zone), the count
+ // follows THAT zone and says so — « dans votre département » only for a zone of exactly one department, « dans votre zone »
+ // otherwise (several departments, or communes / postal codes around them). The organization's own department stays the
+ // fallback for a project without a zone. Counts only, never a name.
  if(c==='home-preview'&&request.method==='GET'){
   const none=()=>json({department:null,contactable:null});
   const {data:project,error:pe}=await db.from('projects').select('organization_id').eq('id',b).maybeSingle();
   if(pe)throw Error('DATABASE_REQUEST_FAILED');if(!project)return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);
+  const {data:wp,error:we}=await db.from('watch_profiles').select('zone').eq('project_id',b).maybeSingle();
+  if(we)throw Error('DATABASE_REQUEST_FAILED');
+  const zone=(wp as {zone?:{departments?:unknown;communes?:unknown;postal_codes?:unknown}}|null)?.zone;
+  const list=(v:unknown)=>Array.isArray(v)?v.filter((x):x is string=>typeof x==='string'&&x.length>0):[];
+  const zd=list(zone?.departments),zc=list(zone?.communes),zp=list(zone?.postal_codes);
+  if(zd.length||zc.length||zp.length){
+   const {data,error}=await db.rpc('watch_preview',{p_project:b,p_naf:[],p_departments:zd,p_communes:zc,p_postal_codes:zp,p_events:HOME_EVENTS,p_days:30});
+   if(error){if(/Project access required/.test(error.message))return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);throw Error('DATABASE_REQUEST_FAILED')}
+   const events=(data as Preview).events??{};const total=(data as Preview).total;
+   const scope=zd.length===1&&!zc.length&&!zp.length?'department':'zone';
+   return json({department:scope==='department'?zd[0]:null,scope,contactable:typeof total==='number'?total:HOME_EVENTS.reduce((n,k)=>n+(events[k]?.contactable??0),0)});
+  }
   const {data:own,error:oe}=await db.from('watch_profiles').select('client_siren').eq('organization_id',(project as {organization_id:string}).organization_id)
    .not('client_siren','is',null).order('updated_at',{ascending:false}).limit(1).maybeSingle();
   if(oe)throw Error('DATABASE_REQUEST_FAILED');
@@ -180,7 +197,7 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   const events=(data as Preview).events??{};
   // Owner decision (7 Dec. 2026): each company once when the database gives the total (077); before it, the former sum.
   const total=(data as Preview).total;
-  return json({department,contactable:typeof total==='number'?total:HOME_EVENTS.reduce((n,k)=>n+(events[k]?.contactable??0),0)});
+  return json({department,scope:'department',contactable:typeof total==='number'?total:HOME_EVENTS.reduce((n,k)=>n+(events[k]?.contactable??0),0)});
  }
  if(c==='watch-profile'&&request.method==='GET'){
   const {data,error}=await db.from('watch_profiles').select('source,client_siren,table_version,trade_key,targets,zone,events,boamp_corps,updated_at').eq('project_id',b).maybeSingle();
@@ -209,7 +226,12 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   if(!icp){const {error:ie}=await db.from('icps').insert({project_id:b,organization_id:row.organization_id,criteria:PROFILE_CRITERIA});if(!ie)criteria='set'}
   else if(starter((icp as {criteria:unknown}).criteria)){const {error:ie}=await db.from('icps').update({criteria:PROFILE_CRITERIA}).eq('project_id',b);if(!ie)criteria='set'}
   try{await deps.event?.('cible_confirmee',b!)}catch{/* a measurement never breaks the save */}
-  return json({saved:true,table_version:TABLE_VERSION,criteria});
+  // Migration 093 (owner, 20 Dec. 2026): on trial, « C'est bon » fills « Aujourd'hui » with up to 20 real companies of the
+  // zone, once, as the member (the database checks the trial and membership). A failure never breaks the save.
+  let trial_fill:unknown=null;
+  // Only with TRIAL_AUTOFILL_ENABLED (owner decision, 20 Dec. 2026).
+  if(trialAutofillEnabled(process.env))try{const {data,error:fe}=await db.rpc('fill_trial_today',{p_project:b});if(!fe)trial_fill=data}catch{/* the banner says what is missing */}
+  return json({saved:true,table_version:TABLE_VERSION,criteria,trial_fill});
  }
  return null;
 }

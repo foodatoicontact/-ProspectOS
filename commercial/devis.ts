@@ -175,8 +175,8 @@ ${mode==='proposition'&&vide(v.siren)?'<span class="imm">Société en cours d’
 <div class="box"><h3>Client</h3><p><b>${esc(c.denomination)}</b></p>${c.siren?`<p class="muted">SIREN ${esc(c.siren)}</p>`:''}<p>${esc(c.adresse)}</p>
 <p>À l’attention de ${esc(c.contact.nom)}${c.contact.fonction?`, ${esc(c.contact.fonction)}`:''}</p></div></div>
 <h2>Prestations</h2>
-<table><thead><tr><th>Désignation</th><th class="n">Quantité</th><th class="n">Prix unitaire HT</th><th class="n">Montant HT</th></tr></thead><tbody>${lignes}</tbody></table>
-<table class="tot"><tr><td>Total HT</td><td class="n">${eur(t.totalHT)}</td></tr>${tvaLigne}<tr class="grand"><td>Total TTC</td><td class="n">${eur(t.totalTTC)}</td></tr></table>
+<table><thead><tr><th>Désignation</th><th class="n">Quantité</th><th class="n">Prix unitaire</th><th class="n">Montant</th></tr></thead><tbody>${lignes}</tbody></table>
+<table class="tot"><tr><td>Total</td><td class="n">${eur(t.totalHT)}</td></tr>${tvaLigne}<tr class="grand"><td>Total TTC</td><td class="n">${eur(t.totalTTC)}</td></tr></table>
 <h2>Formule et engagement</h2>
 <table class="eng"><tr><td>Formule choisie</td><td><b>${esc(t.engagement.formule)}</b></td></tr>
 ${t.essai?`<tr><td>Période d’essai</td><td>Du ${dateFr(t.essai.debut)} au ${dateFr(t.essai.fin)} : offerte, hors engagement, sans facturation</td></tr>

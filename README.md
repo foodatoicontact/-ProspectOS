@@ -1,38 +1,23 @@
 # ProspectOS
 
-ProspectOS est un moteur de prospection B2B evidence-first qui aide les équipes à découvrir, qualifier et
-suivre des entreprises à partir de signaux publics vérifiables.
+**Les entreprises à appeler cette semaine dans votre zone, et pourquoi maintenant.**
 
-**Prospection autonome, action humaine.** ProspectOS cherche, trie et documente ; la décision, la
-validation des preuves et le contact restent humains.
+ProspectOS lit chaque jour les registres officiels (BODACC, registre national des entreprises, BOAMP) et
+propose à une entreprise B2B les sociétés qui viennent de se créer, de déménager, d'être reprises ou de
+publier un marché public dans sa zone, avec la raison d'appeler propre à son métier et la source de chaque
+fait. L'IA propose, l'utilisateur vérifie et contacte.
 
-## Le problème
+## Ce que ProspectOS fait
 
-La prospection B2B repose encore largement sur :
+1. **Le bon moment** : créations, transferts de siège, reprises et fusions (BODACC), marchés publics
+   ouverts (BOAMP), vérifiés dans le registre national.
+2. **Votre zone et votre métier** : réglés en collant l'adresse de son site (profil « Votre cible »).
+3. **Prospecter proprement** : entreprises opposées à la prospection, entrepreneurs individuels et
+   entreprises cessées retirés avant d'être proposés ; chaque fiche renvoie à sa source.
+4. **Prêt à appeler** : la raison d'appeler maintenant et un premier message prêt à adapter.
 
-- des listes recyclées, où les mêmes entreprises reviennent d'une recherche à l'autre ;
-- une qualification manuelle, longue et peu reproductible ;
-- des données peu contextualisées (un nom, un site, rarement la raison de s'y intéresser) ;
-- des faux positifs : annuaires, articles, pages sans rapport présentés comme des entreprises ;
-- des scores opaques, impossibles à expliquer à un commercial ou à un client ;
-- des recommandations sans preuve vérifiable derrière elles.
-
-## La réponse ProspectOS
-
-```
-Besoin commercial
-  → ICP (profil client idéal, critères pondérés)
-  → Discovery (recherche d'acteurs)
-  → résolution d'entité et déduplication
-  → collecte de signaux publics
-  → qualification
-  → validation humaine
-  → scoring explicable
-  → activation commerciale
-```
-
-Chaque étape laisse une trace : d'où vient l'entreprise, ce qui a été observé, ce qui a été confirmé, par
-qui, et pourquoi le score vaut ce qu'il vaut.
+Écran « Aujourd'hui » (à contacter / à confirmer / en veille), récapitulatif du lundi, recherche libre dans
+le registre (secteur, zone, effectif, jusqu'à 100 résultats), suivi des prospects.
 
 ## Principes produit
 
@@ -77,28 +62,28 @@ arrêtée. ProspectOS ne promet jamais un nombre de nouveaux prospects.
 
 ## Capacités actuelles
 
-Statuts : **Disponible** (dans le code en production, testé), **Bêta** (disponible sous condition
-d'activation ou de configuration), **Roadmap** (non disponible).
+Statuts : **Disponible** (en production, testé), **En test** (développé, en staging, pas en production),
+**Roadmap** (non disponible).
 
 | Capacité | Statut |
 |---|---|
-| Projets de prospection, offre, ICP pondéré (total 100) | Disponible |
-| Discovery via API de recherche web officielle, avec classement des sources (entreprise, annuaire, média, page non pertinente) | Disponible |
-| Résolution d'entité, déduplication, garde contre les doublons de prospects | Disponible |
-| Mémoire projet et Novelty Engine | Disponible |
-| Search-Until-New (exploration bornée) | Disponible |
-| Historique des recherches, relecture d'une recherche passée, « Rejouer » (préremplissage sans lancement) | Disponible |
-| Analyse de sites publics (pages limitées, sans exécution de JavaScript) | Bêta (activée par l'opérateur) |
-| Collecte d'observations et propositions rattachées aux critères de l'ICP | Disponible |
-| Revue des preuves : confirmer, contredire, laisser non vérifié | Disponible |
-| Scoring explicable, fondé uniquement sur les preuves vérifiées | Disponible |
-| Préparation de messages (modèle factuel FR/EN, à partir des preuves vérifiées ; aucun envoi) | Disponible |
-| Suivi des prospects (statuts du pipeline, historique) | Disponible |
-| Export CSV des prospects ; export des données du compte ; suppression de compte | Disponible |
-| Analyse d'offre assistée par IA (proposition à valider), clé API propre (Anthropic) | Bêta (configuration requise) |
-| Multi-tenant, isolation PostgreSQL RLS, quotas, journaux d'audit | Disponible |
-| Interface FR / EN, démo publique sans compte | Disponible |
-| SSO, invitations d'équipe, intégrations CRM | Roadmap |
+| Veille BODACC : créations, transferts de siège (ancienne → nouvelle commune), reprises, fusions | Disponible |
+| Vérification automatique dans le registre national (activité, statut, siège) | Disponible |
+| Exclusion : opposition à la prospection, entrepreneurs individuels, entreprises cessées, statut inconnu | Disponible |
+| Domiciliation et regroupements de groupe signalés, jamais présentés comme un déménagement | Disponible |
+| Profil « Votre cible » déduit du site du client (métier, zone), modifiable | Disponible |
+| Écran « Aujourd'hui » et récapitulatif du lundi, phrase « pourquoi maintenant » par métier | Disponible |
+| Marchés publics ouverts (BOAMP) : 4 métiers, lieu d'exécution lu sans deviner, mentions DILA | Disponible |
+| Recherche registre : secteur (dont BTP filtrable), zone ou France entière, tranche d'effectif, 100 résultats | Disponible |
+| Recherche web (API officielle), mémoire projet et nouveauté | Disponible |
+| Preuves sourcées, revue humaine, score explicable sur les seules preuves vérifiées | Disponible |
+| Préparation de messages (aucun envoi automatique) | Disponible |
+| Abonnements Solo / Pro / Équipe (Stripe), essai 7 jours, quotas mensuels | Disponible |
+| Lien de démo partageable (7 jours, lecture seule, révocable) | Disponible |
+| Programme partenaires : lien de suivi, espace partenaire, relevés de commission | Disponible |
+| Cockpit d'administration (accès interne uniquement) | Disponible |
+| Veille dédiée en libre-service, facturation annuelle | En test |
+| SSO, intégrations CRM | Roadmap |
 
 ## Workflow type
 
@@ -132,54 +117,50 @@ vérifiée exige un vérificateur, une source et un extrait).
 
 ## Sécurité et gouvernance
 
-- Multi-tenant : chaque donnée appartient à une organisation ; isolation par PostgreSQL Row Level Security.
-- Contrôles côté serveur : authentification vérifiée à chaque appel d'API, droits vérifiés en base.
-- Quotas persistants par organisation (et par utilisateur pour l'analyse de sites), réservés avant tout
-  appel externe.
-- Journaux d'audit : analyses de sites, événements métier en ajout seul, coût des appels fournisseurs.
-- Protection SSRF, délais d'expiration, taille de réponse bornée, respect de robots.txt.
-- Contrôle des sources : un site n'est analysé que si le serveur l'autorise ; le navigateur ne choisit
-  jamais la destination.
-- Aucune automatisation LinkedIn non autorisée : pas de connexion, d'invitation ni de message automatisé.
+- Multi-tenant : isolation par PostgreSQL Row Level Security ; un partenaire ne voit que ses clients
+  attribués, sans coordonnées ni données de prospection.
+- Aucune donnée personnelle collectée par ProspectOS : ni nom, ni e-mail nominatif, ni téléphone
+  personnel.
+- Contrôles côté serveur : authentification à chaque appel, droits vérifiés en base, fonctions
+  d'administration refusées à tout compte ordinaire (test à l'appui).
+- Quotas mensuels et limites de débit partagées, réservés avant tout appel externe.
+- Rétention appliquée chaque nuit (coordonnées supprimées après 3 ans sans activité, annonces BODACC 13
+  mois).
+- Migrations de base appliquées uniquement par les automatismes du dépôt (staging puis production), avec
+  approbation humaine et contrôle d'empreinte.
+- Aucune automatisation LinkedIn, aucun envoi automatique.
 
 Détail : [Architecture, sécurité et gouvernance](docs/DSI-SECURITY-ARCHITECTURE.md).
 
 ## Stack
 
-Next.js · TypeScript · PostgreSQL · Supabase (Auth, base de données) · Vercel.
+Next.js · TypeScript · PostgreSQL · Supabase (Auth, base de données) · Stripe · Vercel.
 
 ## État du produit
 
-ProspectOS est en **bêta**, avec un accès contrôlé.
-
-Indicateurs étudiés sur des cas réels :
-
-- couverture (les acteurs attendus sont-ils trouvés ?) ;
-- précision (part de résultats réellement exploitables) ;
-- nouveauté (part d'acteurs jamais vus par le projet) ;
-- qualification (critères avec signal, preuves confirmées) ;
-- complétude (coordonnées, localisation, activité) ;
-- exploitabilité commerciale.
-
-Aucun indicateur de ROI ou de conversion n'est publié à ce stade.
+En production : essai gratuit et abonnements payants ouverts, premier partenaire de
+distribution signé (décembre 2026). Aucun indicateur de ROI ou de conversion n'est publié à ce stade.
 
 ## Limites actuelles
 
-- La couverture dépend des sources publiques indexées et de la façon dont les entreprises se présentent en
-  ligne.
-- Certains sites bloquent ou ne permettent pas l'analyse automatisée ; l'information reste alors inconnue.
-- Une partie des résultats d'une recherche reste non exploitable (annuaires, articles) et est écartée.
-- Certaines informations restent inconnues même après analyse.
+- La relecture dans le registre dépend de la disponibilité de l'API publique ; une région n'est proposée
+  en veille en libre-service que si au moins 80 % de ses annonces sont relues sur 14 jours.
+- Un événement officiel ne prouve pas un besoin : le besoin réel et le bon interlocuteur restent à
+  vérifier par l'utilisateur.
+- Les marchés publics couvrent 4 métiers (BTP et second œuvre, nettoyage, sécurité incendie, courtage).
 - La validation humaine reste nécessaire pour tout score non nul.
-- La géographie commerciale avancée (zones de chalandise, rayons, communes limitrophes) est en évolution.
 
 ## Documentation
 
-- [Executive Overview](docs/EXECUTIVE-OVERVIEW.md)
 - [Architecture, sécurité et gouvernance (DSI / CTO / RSSI)](docs/DSI-SECURITY-ARCHITECTURE.md)
 - [Novelty Engine](docs/DISCOVERY_NOVELTY.md)
 - [Search-Until-New](docs/DISCOVERY_SEARCH_UNTIL_NEW.md)
 - [Architecture technique](docs/ARCHITECTURE.md)
+- [Marchés publics (BOAMP)](docs/BOAMP_WATCH.md)
+- [Programme partenaires](docs/PARTNERS.md)
+- [Facturation Stripe](docs/STRIPE_BILLING.md)
+- [Lien de démo](docs/DEMO_SHARE.md)
+- [Procédure de secours d'hébergement](docs/HOSTING_FALLBACK.md)
 
 ## Pour les développeurs
 
@@ -193,5 +174,6 @@ npm run build
 ```
 
 La démo fonctionne sans compte ni secret. L'espace connecté nécessite un projet Supabase dédié : appliquer
-`db/schema.sql` puis les migrations de `db/migrations/` dans l'ordre, et renseigner les variables décrites
+`db/schema.sql` puis les migrations de `db/migrations/` dans l'ordre (staging et production : uniquement
+par les workflows `staging-migrations.yml` et `production-migrations.yml`), et renseigner les variables décrites
 dans `.env.example`. Les clés restent côté serveur et ne sont jamais versionnées.

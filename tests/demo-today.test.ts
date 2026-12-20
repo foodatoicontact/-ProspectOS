@@ -139,3 +139,21 @@ test('the bottom bar never covers the last content: bottom space includes the iP
  assert.match(css,/\.cta\{position:fixed;[^}]*padding:10px 16px calc\(10px \+ env\(safe-area-inset-bottom\)\)\}/,'the bar itself sits above the home bar');
  assert.match(css,/viewport-fit=cover/,'the safe area is exposed to the page');
 });
+
+// Owner decision (19 Dec. 2026): a generic example demo (agence IA, shown by a partner to its network) never says
+// « préparée pour vous »; every other trade keeps the personal banner.
+test('banner: generic example for agence-ia, personal for the other trades',()=>{
+ const ia=renderDemoTodayPage(demoTodayView({...RAW,trade_key:'agence-ia',project:{name:'Démo, Agence IA, Paris et petite couronne'}})!,{author:'Kevin'});
+ assert.match(ia,/<div class="by">Exemple de démo ProspectOS pour une agence IA<\/div>/);
+ assert.doesNotMatch(ia,/préparée pour vous/);
+ const fire=renderDemoTodayPage(demoTodayView(RAW)!,{author:'Kevin'});
+ assert.match(fire,/Démo préparée pour vous par <b>Kevin<\/b>, ProspectOS/);
+});
+
+// Owner decision (20 Dec. 2026): the generic banner belongs to the generic demo project only; a personal demo of the
+// same trade keeps the personal banner.
+test('banner: a personal demo of the agence-ia trade keeps « préparée pour vous »',()=>{
+ const n=renderDemoTodayPage(demoTodayView({...RAW,trade_key:'agence-ia',project:{name:'Démo, Outils internes et applis web, Normandie'}})!,{author:'Kevin'});
+ assert.match(n,/<div class="by">Démo préparée pour vous par <b>Kevin<\/b>, ProspectOS<\/div>/);
+ assert.doesNotMatch(n,/Exemple de démo/);
+});

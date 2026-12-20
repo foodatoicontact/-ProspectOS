@@ -122,12 +122,14 @@ test('route and schedule: GET only, only the Authorization header is read; daily
  assert.deepEqual(vercel.crons.filter((c:any)=>c.path.startsWith('/api/cron/boamp')),[{path:'/api/cron/boamp/1',schedule:'19 9 * * *'},{path:'/api/cron/boamp/2',schedule:'19 17 * * *'}]);
  // Owner decision (2026-12-12, migration 079, B): the nightly read of the former head office of moves
  // (/api/cron/transfer-origins) — public data only, one BODACC request per SIREN, stored once; nothing is ever sent.
- // Owner decision (2026-12-14, migration 093): the self-service watch — Monday list prepared « à valider » (/api/cron/watch/prepare),
+ // Owner decision (2026-12-14, migration 095): the self-service watch — Monday list prepared « à valider » (/api/cron/watch/prepare),
  // the noon reminder from two UTC slots (/api/cron/watch/remind, /noon); nothing is ever sent to a customer without « Valider l'envoi ».
- // Owner decision (2026-12-14, migration 094): the daily coverage check (/api/cron/watch/coverage, after enrich/3) — the
+ // Owner decision (2026-12-14, migration 096): the daily coverage check (/api/cron/watch/coverage, after enrich/3) — the
  // administrator is told when a region closes or opens to self-service; no subscription is touched.
  assert.deepEqual(vercel.crons.filter((c:any)=>c.path.startsWith('/api/cron/watch')),[{path:'/api/cron/watch/prepare',schedule:'29 6 * * 1'},{path:'/api/cron/watch/coverage',schedule:'37 6 * * *'},{path:'/api/cron/watch/remind',schedule:'3 10 * * 1'},{path:'/api/cron/watch/noon',schedule:'3 11 * * 1'}]);
- assert.deepEqual(vercel.crons.map((c:any)=>c.path).sort(),['/api/cron/auto-verify','/api/cron/boamp/1','/api/cron/boamp/2','/api/cron/bodacc-quality','/api/cron/cockpit','/api/cron/collect','/api/cron/creations/1','/api/cron/creations/2','/api/cron/dedicated-statements','/api/cron/enrich/1','/api/cron/enrich/2','/api/cron/enrich/3','/api/cron/morning-digest','/api/cron/partner-statements','/api/cron/retention','/api/cron/sales-backfill/1','/api/cron/sales-backfill/2','/api/cron/signals','/api/cron/transfer-origins','/api/cron/watch/coverage','/api/cron/watch/noon','/api/cron/watch/prepare','/api/cron/watch/remind']);
+ assert.deepEqual(vercel.crons.map((c:any)=>c.path).sort(),['/api/cron/auto-verify','/api/cron/boamp/1','/api/cron/boamp/2','/api/cron/bodacc-quality','/api/cron/cockpit','/api/cron/collect','/api/cron/creations/1','/api/cron/creations/2','/api/cron/dedicated-statements','/api/cron/enrich/1','/api/cron/enrich/2','/api/cron/enrich/3','/api/cron/morning-digest','/api/cron/partner-statements','/api/cron/retention','/api/cron/sales-backfill/1','/api/cron/sales-backfill/2','/api/cron/signals','/api/cron/transfer-origins',
+  // Owner decision (20 Dec. 2026, migration 093): the day-6 reminder of the trial, daily.
+  '/api/cron/trial-reminders','/api/cron/watch/coverage','/api/cron/watch/noon','/api/cron/watch/prepare','/api/cron/watch/remind']);
  const src=await readFile(new URL('../src/signals/monitor.ts',import.meta.url),'utf8');
  assert.doesNotMatch(src,/linkedin|anthropic|openai/i);
 });

@@ -33,7 +33,9 @@ export async function handleDemoShares(request:Request,path:string[],body:Record
   const token=newDemoToken();
   const {data,error}=await db.rpc('create_demo_share',{p_project_id:b.data.project_id,p_token_hash:demoTokenHash(token),p_target:b.data.target||null,p_days:14});
   if(error){const r=refusal(error,json);if(r)return r;throw Error('DATABASE_REQUEST_FAILED')}
-  return json({share:data,link:demoLink(new URL(request.url).origin,token)},201);
+  // Owner decision (19 Dec. 2026): a demo project never feeds the morning recap (set_project_digest, migration 076).
+  const {error:de}=await db.rpc('set_project_digest',{p_project:b.data.project_id,p_included:false});
+  return json({share:data,link:demoLink(new URL(request.url).origin,token),recap_excluded:!de},201);
  }
  if(request.method==='POST'&&id==='claim'&&!op){
   if(!isDemoToken(body.token))return json({error:'Ce lien de démo n’est plus disponible.',code:'DEMO_SHARE_INVALID'},410);

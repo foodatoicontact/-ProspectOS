@@ -9,8 +9,9 @@ import type {Metadata} from 'next';
 import {SITE_URL,socialImage,type SeoPage} from '../domain/seo';
 import {TRIAL_SIGNUP_HREF} from './PricingPage';
 import {neighborsOf} from '../domain/department-neighbors';
+import {enrichDepartments} from '../collect/config';
 import {ACTIVITY_RULES,BODACC_LICENSE,prospectingTitle,BODACC_PUBLIC_PAGE,CREATIONS_DEPARTMENTS,CREATIONS_HUB,CREATIONS_REGIONS,MIN_COMMUNE_NOTICES,creationsPath,creationsTitle,last12Months,monthLabel,percentChange,regionOf,shortMonthLabel,
- type CreationsDepartment,type CreationsRegion,type DepartmentCreations,type MonthCount,type Purchases,type Recent,type ZoneCreations} from '../domain/company-creations';
+ type CreationsDepartment,type CreationsRegion,watchCtaHref,watchCtaText,watchPriceText,regionOpeningText,regionSoonText,regionsOpeningText,regionsSoonText,departmentSaleState,regionSaleState,WATCH_EXAMPLE_HREF,type RegionSaleState,type DepartmentCreations,type MonthCount,type Purchases,type Recent,type ZoneCreations} from '../domain/company-creations';
 
 const nf=new Intl.NumberFormat('fr-FR');
 const n=(v:number)=>nf.format(v);
@@ -53,9 +54,9 @@ const PROSPECTING_BLOCKS=(where:string):SeoPage['sections'][number]['blocks']=>[
   'Choisissez une activité plutôt que tout le volume : une agence web ne vise pas les mêmes créations qu’un expert-comptable ou un installateur de cuisines professionnelles.',
   'Vérifiez chaque entreprise sur sa fiche officielle (SIREN, adresse, activité) avant de la contacter : une annonce donne le point de départ, pas la preuve que l’entreprise correspond à votre cible.',
   'Pour un entrepreneur individuel, l’entreprise et la personne se confondent : contactez-le sur son adresse professionnelle, présentez-vous clairement et proposez toujours de ne plus le recontacter.',
-  'Préparez un message qui cite un fait précis et vérifiable (l’activité déclarée, l’ouverture d’un local) plutôt qu’un argumentaire générique.',
+  'Préparez un message qui cite un fait précis et vérifiable (l’activité déclarée, la date de création) plutôt qu’un argumentaire générique.',
  ]},
- {type:'p',text:'ProspectOS cherche les entreprises du registre public par secteur (codes NAF), zone et effectif, rattache chaque observation à sa source et vous laisse confirmer chaque fait avant de [prioriser votre liste de prospects](/prioriser-liste-prospects). Pour les entreprises que vous suivez, il signale les annonces BODACC (nouvel établissement, changement de dirigeant, transfert de siège).'},
+ {type:'p',text:'ProspectOS cherche les entreprises du registre public par secteur (codes NAF), zone et effectif, rattache chaque observation à sa source et vous laisse confirmer chaque fait avant de [prioriser votre liste de prospects](/prioriser-liste-prospects). Pour les entreprises que vous suivez, il signale les annonces BODACC (création, reprise, transfert de siège).'},
 ];
 
 // "How many businesses a year?" is what people search; the annual reports (INSEE, Bpifrance) count more than the register.
@@ -84,10 +85,10 @@ export function departmentSeoPage(d:DepartmentCreations):SeoPage{
  return {
   slug:creationsPath(dep),navLabel:`Créations ${dep.in}`,updated:d.source.retrievedAt.slice(0,10),
   keywords:{primary:`créations d'entreprises ${dep.name}`,secondary:[`nouvelles entreprises ${dep.prefecture}`,`entreprises créées récemment ${dep.name}`]},
-  title:prospectingTitle(dep.in),
-  description:`Entreprises créées ${dep.in}${d.recent?` : ${n(d.recent.count)} en 30 jours`:''}, par secteur et par commune. Mise à jour quotidienne depuis le BODACC. Repérez vos prospects au bon moment.`,
+  title:prospectingTitle(dep.in,dep.code),
+  description:`BODACC ${dep.code} : entreprises créées ${dep.in}${d.recent?`, ${n(d.recent.count)} en 30 jours`:''}, par secteur et par commune. Mise à jour quotidienne depuis le BODACC. Repérez vos prospects au bon moment.`,
   eyebrow:`Nouvelles entreprises · ${dep.name} (${dep.code})`,
-  h1:`Nouvelles entreprises ${dep.in}`,
+  h1:`Nouvelles entreprises ${dep.in} (BODACC ${dep.code})`,
   intro:recentSentence(d.recent,dep.in)+`Sur le dernier mois complet (${month}), ${n(d.total)} annonces de création d’entreprise ont été publiées au BODACC ${dep.in}`
    +(change!==null?`, soit ${signed(change)} par rapport au mois précédent`:'')
    +(yoy!==null?` et ${signed(yoy)} sur un an`:'')+'.'
@@ -155,6 +156,7 @@ const CSS=`
 .pos-creations__kpi dt{font-size:var(--pos-text-sm,14px);color:var(--pos-text-3)}
 .pos-creations__kpi dd{margin:4px 0 0;font-family:var(--pos-font-display);font-size:clamp(24px,5vw,32px);font-weight:var(--pos-weight-heavy,800);letter-spacing:-.03em;color:var(--pos-text-1)}
 .pos-creations__kpi dd small{display:block;font-family:inherit;font-size:var(--pos-text-sm,14px);font-weight:400;letter-spacing:0;color:var(--pos-text-3)}
+.pos-creations__watch{display:grid;gap:12px;margin:var(--pos-space-5,20px) 0}.pos-creations__watch h2{margin:0}.pos-creations__watch p{margin:0}.pos-creations__watch a.secondary{min-height:44px;display:inline-flex;align-items:center}.pos-creations__actions{display:flex;flex-wrap:wrap;gap:12px}.pos-creations__price{font-weight:600}.pos-creations__regions{display:grid;gap:12px}.pos-creations__watch h3{margin:0}.pos-creations__pills{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}.pos-creations__pills a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--pos-accent-ring);background:var(--pos-accent-soft);color:var(--pos-accent);text-decoration:none;font-weight:500}.pos-creations__regions .pos-creations__watch{margin:0}
 .pos-creations__card{padding:var(--pos-space-5,20px);background:var(--pos-surface-card);border:1px solid var(--pos-border);border-radius:var(--pos-radius-xl,16px);box-shadow:var(--pos-shadow-card)}
 .pos-creations__card h2{margin:0 0 var(--pos-space-1,4px);font-size:var(--pos-text-xl,20px);font-weight:var(--pos-weight-heavy,800);letter-spacing:-.02em;color:var(--pos-text-1)}
 .pos-creations__card p.pos-creations__sub{margin:0 0 var(--pos-space-4,16px);font-size:var(--pos-text-sm,14px);color:var(--pos-text-3)}
@@ -318,6 +320,68 @@ function PurchasesTile({p}:{p:Purchases|null}){
 
 const Source=({month,sales}:{month?:string;sales?:boolean})=><p className="pos-creations__source">Source : <a href={BODACC_PUBLIC_PAGE} rel="noopener">BODACC</a>, DILA, données ouvertes sous <a href={BODACC_LICENSE} rel="noopener">Licence Ouverte 2.0</a>.{month&&<> Annonces de{sales?<>s familles « Créations » et « Ventes et cessions »</>:<> la famille « Créations »</>} publiées en {monthLabel(month)}.</>} Totaux calculés par ProspectOS.</p>;
 
+// Owner decision (19 Dec. 2026): each department page offers the weekly watch, with the validated wording, towards the
+// quote form with the department preselected (every department, covered or not). It moves to /veille once the
+// self-service watch is live.
+// Owner decision (20 Dec. 2026): one component for the sale state, used by the department pages and /alerte-bodacc,
+// so the two never drift apart. The price shows only in the OPEN branch. Without a region (the grouped cards of
+// /alerte-bodacc), the sentence speaks of « ces régions ».
+export function RegionSaleOffer({region,state,href,example=true}:{region?:string;state:RegionSaleState;href:string;example?:boolean}){
+ return state==='OPEN'?<>
+   {region&&<p className="pos-creations__price">{watchPriceText(region)}</p>}
+   <div className="pos-creations__actions">
+    <a className="pos-pbtn pos-pbtn--primary" href={href}>Recevoir une démo de ma zone</a>
+    {example&&<a className="secondary" href={WATCH_EXAMPLE_HREF}>Voir un exemple</a>}
+   </div>
+  </>:state==='OPENING'?<>
+   <p>{region?regionOpeningText(region):regionsOpeningText}</p>
+   <div className="pos-creations__actions">
+    <a className="pos-pbtn pos-pbtn--primary" href={href}>Recevoir une démo de ma zone</a>
+    {example&&<a className="secondary" href={WATCH_EXAMPLE_HREF}>Voir un exemple</a>}
+   </div>
+  </>:<>
+   <p>{region?regionSoonText(region):regionsSoonText}</p>
+   <div className="pos-creations__actions"><a className="pos-pbtn pos-pbtn--primary" href={href}>Être prévenu</a></div>
+  </>;
+}
+// /alerte-bodacc (owner decision, 20 Dec. 2026): three cards by state instead of one card per region — « Disponible
+// maintenant » (each region on sale: price + demo), « Ouverture en cours » and « Bientôt » (the regions as pills linking
+// to their departments, one button; the request form asks for the department). Same component as the department pages.
+const SALE_CARD_TITLE:Record<RegionSaleState,string>={OPEN:'Disponible maintenant',OPENING:'Ouverture en cours',SOON:'Bientôt'};
+export function RegionSaleList({read}:{read:readonly string[]}){
+ const of=(state:RegionSaleState)=>CREATIONS_REGIONS.filter(r=>regionSaleState(r,read)===state);
+ const pills=(rs:readonly CreationsRegion[])=><ul className="pos-creations__pills">{rs.map(r=><li key={r.slug}><a href={`/${creationsPath(r)}`}>{r.name}</a></li>)}</ul>;
+ const open=of('OPEN'),opening=of('OPENING'),soon=of('SOON');
+ return <><Styles/>
+  <div className="pos-creations__regions">
+   {open.length>0&&<section data-state="OPEN" className="pos-creations__card pos-creations__watch" aria-labelledby="sale-open">
+    <h3 id="sale-open">{SALE_CARD_TITLE.OPEN}</h3>
+    {open.map(r=><div key={r.slug} className="pos-creations__watch">
+     <p><a href={`/${creationsPath(r)}`}>{r.name}</a></p>
+     <RegionSaleOffer region={r.name} state="OPEN" href={`/demande-veille?departement=${encodeURIComponent(r.departments[0].code)}`} example={false}/>
+    </div>)}
+   </section>}
+   {opening.length>0&&<section data-state="OPENING" className="pos-creations__card pos-creations__watch" aria-labelledby="sale-opening">
+    <h3 id="sale-opening">{SALE_CARD_TITLE.OPENING}</h3>
+    {pills(opening)}
+    <RegionSaleOffer state="OPENING" href="/demande-veille" example={false}/>
+   </section>}
+   {soon.length>0&&<section data-state="SOON" className="pos-creations__card pos-creations__watch" aria-labelledby="sale-soon">
+    <h3 id="sale-soon">{SALE_CARD_TITLE.SOON}</h3>
+    {pills(soon)}
+    <RegionSaleOffer state="SOON" href="/demande-veille" example={false}/>
+   </section>}
+  </div>
+  <p><a href={WATCH_EXAMPLE_HREF}>Voir un exemple</a></p>
+ </>;
+}
+function WatchCta({department,state}:{department:CreationsDepartment;state:RegionSaleState}){
+ return <section className="pos-creations__card pos-creations__watch" aria-labelledby="creations-watch">
+  <h2 id="creations-watch">Veille chaque lundi</h2>
+  {state!=='SOON'&&<p>{watchCtaText(department)}</p>}
+  <RegionSaleOffer region={department.region} state={state} href={watchCtaHref(department)}/>
+ </section>;
+}
 export function DepartmentCreationsBlock({d,page}:{d:DepartmentCreations;page:SeoPage}){
  const month=monthLabel(d.month);
  const companies=d.kinds.company+d.kinds.companyNoActivity;
@@ -325,6 +389,7 @@ export function DepartmentCreationsBlock({d,page}:{d:DepartmentCreations;page:Se
   <Styles/>
   <script type="application/ld+json" dangerouslySetInnerHTML={{__html:datasetJsonLd(page.h1,page.description,`${SITE_URL}/${page.slug}`,page.updated,`${d.department.name}, France`)}}/>
   <QuickFacts recent={d.recent} month={d.month} activities={d.activities} communes={d.communes} updated={page.updated}/>
+  <WatchCta department={d.department} state={departmentSaleState(d.department,enrichDepartments(process.env))}/>
   <dl className="pos-creations__kpis">
    <div className="pos-creations__kpi"><dt>Annonces de création, {month}</dt><dd>{n(d.total)}</dd></div>
    <div className="pos-creations__kpi"><dt>Par rapport au mois précédent</dt><dd>{signed(percentChange(d.total,d.previous?.count))}<small>{d.previous?`${n(d.previous.count)} en ${monthLabel(d.previous.month)}`:'—'}</small></dd></div>

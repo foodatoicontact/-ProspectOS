@@ -105,18 +105,36 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // the quote form /demande-veille instead of « écrivez à contact@… »; nothing else changed.
   // Owner request (5 Dec. 2026, objection « j'ai déjà Sales Navigator »): one FAQ question on /tarifs and on
   // /logiciel-prospection-b2b (same answer, 3 sentences, no figure, complementarity only), and both pages' dates; nothing else.
-  'src/domain/seo-content.ts':'9aede89bb66910bf21ed398348a6acd4ed2686f9822a8579ad4b10c122fcc869',
+  // Owner decision (14 Dec. 2026, positioning): the titles, H1 and first sentence of /logiciel-prospection-b2b, /prospection-b2b,
+  // /prospection-ia and /lead-scoring, and the first sentence of /tarifs, carry « ProspectOS vous dit quelles entreprises appeler
+  // cette semaine dans votre zone, et pourquoi maintenant. » (validated texts); nothing else changed.
+  // Owner decision (19 Dec. 2026): the two « Appels d’offres ouverts » lines removed from the public pages (that block is
+  // switched off in production).
+  // Same day: the /prospection-ia title « Prospection IA : qui appeler cette semaine et pourquoi | ProspectOS ».
+  // Owner decision (19 Dec. 2026, GEO): the watch intro no longer promises establishment openings (no source wired);
+  // it says « vient d’être créée, de transférer son siège ou d’être reprise ». Guarded by geo-no-establishment-claims.
+  // Owner decision (19 Dec. 2026, SEO PR 1): the « Alerte BODACC » page (weekly, creations/takeovers/transfers only;
+  // price only for covered regions, guarded by company-creations).
+  'src/domain/seo-content.ts':'d8a7f0528ec774ff436efdee67cd98ccbc3bc8238ddac069ad93077521e493e9',
   // Owner decision (11 nov. 2026, SEO): prospectos.fr as the default site address, robots closing the connected and
   // technical routes, the LinkedIn pages of ProspectOS and of its founder as sameAs.
   // Owner request (13 nov. 2026, demo links, migration 042): robots also closes /d/ (private demo pages) — that one entry only.
   // Owner request (18 nov. 2026, SEO): the « table » block type (métier → signal correspondences).
-  'src/domain/seo.ts':'cbcc121af8e9d32328bfe84e6dc0ed1fed0967b447e2b4f76fc0ba5e8214a880',
+  // Owner decision (14 Dec. 2026, positioning): the site title and description (homepage and structured data) become the
+  // validated positioning texts; nothing else changed.
+  // Owner decision (19 Dec. 2026, product images): the capture, portrait and logo images, the share image's alt text, the
+  // logo in Organization, image/screenshot and the 179 € watch offer in SoftwareApplication, and the image sitemap.
+  'src/domain/seo.ts':'aaaea171b2c7a6a52cf23a5b3fd1c790ccb86160caa9b3ecdd839e973bbf83fc',
   // Owner decision (14 nov. 2026, /tarifs): the « Veille dédiée, sur devis » service is stated next to the self-service plans.
   // Owner decision (26 nov. 2026, admin cockpit): « Demander un devis » links to the quote form /demande-veille, not a mailto.
   // Owner decision (13-14 Dec. 2026): the offers move to PricingOffers (Monthly / Annual toggle, « 2 mois offerts », the
-  // self-service watch with « Souscrire la veille » next to « Demander un devis »); the trial banner is unchanged.
-  'src/components/PricingPage.tsx':'e4941ede5d0ae02bb364332c82b86ab0c58da88b5188adebb8ae5ff4b9422382',
-  'src/components/PricingPlans.tsx':'fc49929e18df6b472f2b70bb36c80bd53dcfb4c85b9f86192b1e142ddb691773',
+  // self-service watch with « Souscrire la veille » next to « Demander un devis »).
+  // Owner decision (20 Dec. 2026): the trial block's main button becomes « Recevoir une démo de ma zone »; the trial is a
+  // secondary link. Prices, quotas and plans unchanged.
+  'src/components/PricingPage.tsx':'adc0f8b848ea6b848951594e6466f1604ccb071e53ae208fa9caa4267a3d2206',
+  // Owner decision (20 Dec. 2026, trial of the watch): inside the app only, the watch card (179 € per month per region,
+  // « Recevoir une démo et un devis ») comes before the software plans. Public pages, prices and quotas unchanged.
+  'src/components/PricingPlans.tsx':'51424507195826c8381a9cc0e832f8986e464bb4ccbcc13cf38bad723c87b98c',
   'src/domain/plans.ts':'cf5e701c415bb9cfbadf4caf1d60e3e9b6d80822de5d30ed3648b7d1c2e60a02',
   // Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon in the interface (« votre cible », « vos critères »), the
   // « Information de contexte… » sentence withdrawn, and the phone card titled « Numéro de téléphone publié sur le site ».

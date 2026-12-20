@@ -53,7 +53,10 @@ test('screen — an ended access (not a team member, not internal) gets the full
 });
 test('screen — offers, consult (read-only bar without a close button), export; nothing deleted; below the dialogs',()=>{
  const ui=read('../src/ui/v2/shell/TrialEnded.tsx');
- for(const s of ['Votre essai est terminé','Voir les offres','Consulter mes données','Exporter mes données','rien n’est supprimé','Lecture seule — votre essai est terminé.','Choisir une offre'])assert.ok(ui.includes(s),s);
+ // Owner decision (20 Dec. 2026): the trial is the watch's trial; the watch first, then Solo and Pro; no long dash.
+ for(const s of ['Votre essai est terminé','Continuer avec la veille : chaque lundi','179 € par mois par région, sans engagement','Recevoir une démo et un devis','Voir Solo et Pro','Consulter mes données','Exporter mes données','rien n’est supprimé','Lecture seule. Votre essai est terminé.','Continuer avec la veille'])assert.ok(ui.includes(s),s);
+ assert.ok(ui.indexOf('Continuer avec la veille : chaque lundi')<ui.indexOf('Solo 49 €/mois'),'the watch before the software');
+ assert.doesNotMatch(ui.slice(ui.indexOf('const TEXT='),ui.indexOf('} as const;')),/—/,'no long dash in the texts');
  assert.match(ui,/onClick=\{\(\)=>setConsulting\(true\)\}/);
  const bar=ui.slice(ui.indexOf('className="pos-readonly"'),ui.indexOf(':<div className="pos-trialend"'));
  assert.equal((bar.match(/<button/g)??[]).length,1,'one button on the bar: the offers — no close');

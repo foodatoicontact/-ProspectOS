@@ -1,4 +1,4 @@
-// Veille en libre-service (migration 096; owner decisions, 12-14 Dec. 2026) — server logic with a fake Stripe API:
+// Veille en libre-service (migration 095; owner decisions, 12-14 Dec. 2026) — server logic with a fake Stripe API:
 // the catalogue, what the browser may send, which lines the server charges, what the webhook does with a watch
 // subscription (never a Solo/Pro plan), the partner commission on a watch invoice, monthly → annual, the Monday list.
 // The database side (membership, activation, RLS, exclusions 068) is proven in tests/watch-self-service-db.mjs.
@@ -68,7 +68,7 @@ function fakeWatchStore(o:{exists?:boolean;forbidden?:boolean;live?:WatchRecord|
 const body=(over:Record<string,unknown>={})=>({organization_id:ORG,scope:'REGIONS',regions:['11'],trade_key:'securite-incendie',interval:'month',...over});
 // Every department read by default (the tests of the lines); the coverage tests narrow it.
 const ALL_READ=ALL_DEPARTMENTS();
-// Every listed department fully re-read, unless a test gives its own measure (migration 097).
+// Every listed department fully re-read, unless a test gives its own measure (migration 096).
 const fullRates=(deps:readonly string[]):Rates=>Object.fromEntries(deps.map(d=>[d,{events:10,read:10}]));
 async function checkout(b:unknown,o:{env?:Record<string,string>;stripe?:ReturnType<typeof fakeStripe>;watch?:ReturnType<typeof fakeWatchStore>;covered?:readonly string[];rates?:Rates;coverageFails?:boolean}={}){
  const stripe=o.stripe??fakeStripe();const watch=o.watch??fakeWatchStore();const billing=fakeBillingStore();
@@ -189,7 +189,7 @@ test('coverage — « Votre veille » greys the regions not read and hides Franc
  assert.match(route,/coverage:watchCoverage,/);
 });
 
-// ---------------------------------------------------------------- measured coverage (owner decision, 14 Dec. 2026, migration 097)
+// ---------------------------------------------------------------- measured coverage (owner decision, 14 Dec. 2026, migration 096)
 const NORMANDIE=['14','27','50','61','76'];
 const rate=(read:number,events=100)=>({events,read});
 test('measured coverage — a listed region opens only at ≥ 80 % re-read over 14 days and no department under 70 %',()=>{
@@ -227,7 +227,7 @@ test('measured coverage — computed by the database at most once an hour; any f
  assert.deepEqual(calls,[['watch_department_rates',{p_max_age_minutes:60}]]);assert.equal(COVERAGE_MAX_AGE_MINUTES,60);
  assert.deepEqual(await loadWatchCoverage(()=>{throw Error('no service key')},IDF),NO_COVERAGE);
  assert.deepEqual(await loadWatchCoverage(()=>({rpc:async()=>({data:null,error:{message:'x'}})}),IDF),NO_COVERAGE);
- const sql=await read('../db/migrations/097_watch_coverage.sql');
+ const sql=await read('../db/migrations/096_watch_coverage.sql');
  assert.match(sql,/v_row\.computed_at > now\(\) - make_interval\(mins => p_max_age_minutes\)/,'the cached measure is reused while fresh');
  assert.match(sql,/published_on between current_date - 14 and current_date - 1/,'14 days, today excluded');
  assert.match(sql,/grant execute on function public\.watch_department_rates\(integer\) to service_role;/);

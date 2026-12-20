@@ -1,4 +1,4 @@
-import {HEAD,esc,frenchDate} from './page.ts';
+import {HEAD,esc,frenchDate,exampleBanner} from './page.ts';
 import type {DemoTodayView,DemoTodayCard} from './today.ts';
 import type {PresentedTender} from '../tenders/watch-api.ts';
 // The public demo link « Aujourd'hui » (migration 087, owner decisions of 13 Dec. 2026) as one self-contained HTML page:
@@ -41,6 +41,13 @@ ${t.rectified?'<p class="s">Avis rectifié : vérifiez l’avis officiel</p>':''
 }
 const section=(title:string,cards:DemoTodayCard[])=>cards.length?`<h2 class="sec">${esc(title)} <small>· ${cards.length}</small></h2>${cards.map(card).join('')}`:'';
 
+// Owner decision (19 Dec. 2026): a GENERIC demo (an example shown by a partner to its network) never says « préparée pour
+// vous ». Owner decision (20 Dec. 2026): the generic banner belongs to the generic demo PROJECT, not to every project of
+// the trade — a personal demo of the same trade (e.g. « Démo, Outils internes et applis web, Normandie ») keeps
+// « Démo préparée pour vous par Kevin, ProspectOS ». A project is generic when its trade is listed AND its name starts
+// with the listed prefix.
+// Moved to page.ts (owner decision, 20 Dec. 2026): the list page shows the same neutral banner.
+export {EXAMPLE_BANNERS,exampleBanner} from './page.ts';
 export function renderDemoTodayPage(v:DemoTodayView,o:{author?:string;ctaPath?:string;now?:number}={}):string{
  const author=(o.author??'').trim().slice(0,60)||'Kevin';const now=o.now??Date.now();
  const cta=o.ctaPath??DEMO_TODAY_CTA_DEFAULT;const until=frenchDate(v.expiresAt);
@@ -50,7 +57,7 @@ export function renderDemoTodayPage(v:DemoTodayView,o:{author?:string;ctaPath?:s
 ${v.tenders.neighbours.length?`<details><summary>Départements voisins · ${v.tenders.neighbours.length}</summary>${v.tenders.neighbours.map(t=>tender(t,now)).join('')}</details>`:''}`:'';
  const total=v.contact.length+v.confirm.length+v.watch.length;
  return `${HEAD(title).replace('</head>',`<style>${EXTRA}</style></head>`)}<body>
-<div class="by">Démo préparée pour vous par <b>${esc(author)}</b>, ProspectOS</div>
+<div class="by">${exampleBanner(v.tradeKey,v.projectName)??`Démo préparée pour vous par <b>${esc(author)}</b>, ProspectOS`}</div>
 <div class="wrap"><header><a class="logo" href="/"><span>P.</span>ProspectOS</a>
 <div class="eyebrow">Démo en lecture seule · Aujourd’hui</div><h1>${esc(v.projectName)}</h1>${chips}</header>
 <main>${total?`${section('À contacter',v.contact)}${section('À confirmer',v.confirm)}${section('En veille',v.watch)}`:'<p class="empty">Rien à signaler aujourd’hui dans cette démo.</p>'}

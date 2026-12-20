@@ -18,6 +18,9 @@ export type HomeCopy={
  positioning:{line1:string;line2:string;pillars:{key:string;question:string;body:string}[];
   // The text link under the guarantee, to the « logiciel de prospection B2B » page (owner request, 14 nov. 2026).
   software:string};
+ // Owner decision (14 Dec. 2026): a masked example card — real activity, month and department of an official notice
+ // (no exact date, no real commune, never the company's name), the real « why now » sentence of the trade table.
+ example:{label:string;company:string;event:string;reasonTitle:string;reason:string;source:string;caption:string};
  // Owner request (5 Dec. 2026): the « j'ai déjà Sales Navigator » objection, right after the product presentation.
  navigator:{title:string;body:string};
  workflow:{title:string;steps:{name:string;body:string}[];motto:[string,string,string];guarantee:string};
@@ -30,9 +33,9 @@ export const HOME_COPY:Record<Locale,HomeCopy>={
  fr:{
   nav:{nav:'Navigation principale',pricing:'Tarifs',home:'ProspectOS — accueil',menu:'Menu'},
   footer:{discover:'Découvrir ProspectOS',legal:'Informations légales'},
-  hero:{eyebrow:'Logiciel de prospection B2B',title:'Chaque matin, les entreprises à contacter, et pourquoi maintenant.',
-   lines:['Qui contacter.','Pourquoi maintenant.','Avec quelles preuves.'],
-   subtitle:'Créations, ouvertures, recrutements : ProspectOS repère les bons moments dans des sources publiques, avec la source de chaque fait. Vous n’appelez plus au hasard.',
+  hero:{eyebrow:'Logiciel de prospection B2B',title:'Les entreprises à appeler cette semaine dans votre zone, et pourquoi maintenant.',
+   lines:['Qui appeler.','Pourquoi maintenant.','Sur quelle source.'],
+   subtitle:'Créations, transferts de siège, reprises : ProspectOS les lit chaque jour dans les registres officiels et vous dit lesquelles appeler, avec la raison et la source.',
    human:'Aucun envoi automatique : vous gardez la main.',
    audience:'Pour les indépendants, les agences et les PME qui prospectent eux‑mêmes.',
    barometer:'Combien d’entreprises se créent dans votre département ? Les chiffres du mois, sans compte'},
@@ -47,10 +50,16 @@ export const HOME_COPY:Record<Locale,HomeCopy>={
   positioning:{line1:'Une liste vous dit qui existe.',line2:'ProspectOS vous dit qui mérite votre attention maintenant.',
    software:'Le logiciel en détail : sources officielles, preuves et tarif',
    pillars:[
-    {key:'Fit',question:'Est-ce la bonne entreprise ?',body:'Chaque critère de votre cible est vérifié, ou signalé comme manquant.'},
-    {key:'Timing',question:'Pourquoi maintenant ?',body:'Un signal public récent rend le contact pertinent : ouverture, recrutement, levée de fonds, lancement.'},
-    {key:'Preuve',question:'Sur quoi repose la recommandation ?',body:'Chaque élément renvoie à sa source : lien, extrait, date.'},
+    {key:'Le bon moment',question:'Pourquoi appeler maintenant ?',body:'Créations, transferts de siège et reprises, lus chaque jour dans le BODACC et le registre des entreprises.'},
+    {key:'Votre zone, votre métier',question:'Comment le régler ?',body:'Collez l’adresse de votre site : votre zone et votre métier sont proposés, sans filtres à configurer.'},
+    {key:'Prospecter proprement',question:'Puis-je l’appeler ?',body:'Les entreprises opposées à la prospection et les entrepreneurs individuels sont retirés avant de vous être proposés. Chaque fiche renvoie à sa source officielle.'},
+    {key:'Prêt à appeler',question:'Que lui dire ?',body:'Pour chaque entreprise : la raison d’appeler maintenant et un premier message prêt à adapter.'},
    ]},
+  example:{label:'Exemple de fiche',company:'Une société de restauration traditionnelle · novembre 2026 · Paris',
+   event:'A transféré son siège de Commune A à Commune B',reasonTitle:'Raison d’appeler :',
+   reason:'Elle a transféré son siège : quand une entreprise change de locaux, elle a souvent besoin de les équiper et de les faire vérifier (extincteurs, alarme, registre de sécurité).',
+   source:'Source : annonce officielle du BODACC',
+   caption:'Exemple masqué : l’activité, le mois et le département sont réels ; les communes sont remplacées. Raison d’appeler donnée pour le métier sécurité incendie.'},
   navigator:{title:'Vous avez déjà Sales Navigator ? Parfait.',
    body:'Sales Navigator vous montre qui contacter. ProspectOS vous montre quand. Une entreprise qui vient d’être créée ou reprise apparaît au registre officiel dès la publication de son annonce, souvent bien avant d’avoir une page LinkedIn à jour. C’est précisément le moment où elle choisit ses prestataires. Les deux outils se complètent.'},
   workflow:{title:'De votre cible à une décision.',
@@ -70,15 +79,15 @@ export const HOME_COPY:Record<Locale,HomeCopy>={
    mockDarkAria:'Aperçu de l’écran Aujourd’hui en thème sombre, avec les mêmes entreprises fictives.',
    today:'Aujourd’hui',project:'Projet d’exemple · Ouvertures en Occitanie',filters:'Filtres',
    counts:{contact:'à contacter',verify:'à confirmer',watch:'en veille'},none:'Rien à faire pour l’instant.'},
-  signup:{title:'Essayez ProspectOS sur votre cible.',body:'Créez votre compte, décrivez votre cible : vos premières recommandations arrivent avec leurs sources.',
+  signup:{title:'Collez votre site, ProspectOS règle votre zone et votre métier.',body:'Vos premières entreprises à appeler arrivent avec leur raison et leur source.',
    points:['Recommandations expliquées','Sources visibles','Décision humaine']},
   },
  en:{
   nav:{nav:'Main navigation',pricing:'Pricing',home:'ProspectOS — home',menu:'Menu'},
   footer:{discover:'Discover ProspectOS',legal:'Legal information'},
-  hero:{eyebrow:'B2B prospecting software',title:'Every morning, the companies to contact, and why now.',
-   lines:['Who to contact.','Why now.','With what evidence.'],
-   subtitle:'New businesses, openings, hiring: ProspectOS spots the right moments in public sources, with the source of every fact. No more calling at random.',
+  hero:{eyebrow:'B2B prospecting software',title:'The companies to call this week in your area, and why now.',
+   lines:['Who to call.','Why now.','On what source.'],
+   subtitle:'New businesses, head-office moves, takeovers: ProspectOS reads them every day in the official French registers and tells you which ones to call, with the reason and the source.',
    human:'Nothing is sent automatically: you stay in control.',
    audience:'For self-employed professionals, agencies and small businesses who do their own prospecting.',
    barometer:'How many businesses open in each French department? This month’s figures, no account needed (in French)'},
@@ -93,10 +102,16 @@ export const HOME_COPY:Record<Locale,HomeCopy>={
   positioning:{line1:'A list tells you who exists.',line2:'ProspectOS tells you who deserves your attention now.',
    software:'The software in detail: official sources, evidence and pricing (in French)',
    pillars:[
-    {key:'Fit',question:'Is it the right company?',body:'Every criterion of your target is verified, or flagged as missing.'},
-    {key:'Timing',question:'Why now?',body:'A recent public signal makes the contact relevant: opening, hiring, funding, launch.'},
-    {key:'Evidence',question:'What is the recommendation based on?',body:'Every item links to its source: link, excerpt, date.'},
+    {key:'The right moment',question:'Why call now?',body:'New businesses, head-office moves and takeovers, read every day in the BODACC and the French company register.'},
+    {key:'Your area, your trade',question:'How do I set it up?',body:'Paste your website address: your area and your trade are suggested, with no filters to configure.'},
+    {key:'Prospect cleanly',question:'May I call them?',body:'Companies opposed to prospecting and sole traders are removed before they are shown to you. Every record links to its official source.'},
+    {key:'Ready to call',question:'What do I say?',body:'For each company: the reason to call now and a first message ready to adapt.'},
    ]},
+  example:{label:'Example record',company:'A traditional restaurant company · November 2026 · Paris',
+   event:'Moved its head office from Town A to Town B',reasonTitle:'Reason to call:',
+   reason:'It moved its head office: when a company changes premises, it often needs to equip them and have them inspected (extinguishers, alarm, safety register).',
+   source:'Source: official BODACC notice',
+   caption:'Masked example: the activity, the month and the department are real; the towns are replaced. Reason to call given for the fire-safety trade.'},
   navigator:{title:'Already using Sales Navigator? Perfect.',
    body:'Sales Navigator shows you who to contact. ProspectOS shows you when. A newly created or acquired French company appears in the official register as soon as its notice is published, often well before it has an up-to-date LinkedIn page. That is precisely when it chooses its suppliers. The two tools work together.'},
   workflow:{title:'From your target to a decision.',
@@ -116,7 +131,7 @@ export const HOME_COPY:Record<Locale,HomeCopy>={
    mockDarkAria:'Preview of the Today screen in dark theme, with the same fictitious companies.',
    today:'Today',project:'Example project · Openings in Occitanie',filters:'Filters',
    counts:{contact:'to contact',verify:'to confirm',watch:'watching'},none:'Nothing to do for now.'},
-  signup:{title:'Try ProspectOS on your own target.',body:'Create your account, describe your target: your first recommendations come with their sources.',
+  signup:{title:'Paste your website, ProspectOS sets your area and your trade.',body:'Your first companies to call come with their reason and their source.',
    points:['Explained recommendations','Visible sources','Human decision']},
   },
 };

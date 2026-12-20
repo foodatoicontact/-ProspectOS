@@ -17,10 +17,10 @@ export function collectConfigFrom(env:Env,at:Date,rt:Pick<CollectConfig,'deadlin
  const departments=enrichDepartments(env);
  return {days:[addDays(today,-1),addDays(today,-2)],enrich:departments.length?{departments,kinds:ENRICH_KINDS,since:addDays(today,-30),limit:400}:null,...rt};
 }
-// The enrichment job alone (app/api/cron/enrich/[slot]): the same departments, kinds and 30-day horizon, a full minute
-// per run. Null when the collection is off or no department is listed.
+// The enrichment job alone (app/api/cron/enrich/[slot]): the same departments, kinds and 30-day horizon, ~290 s per run
+// since 19 Dec. 2026 (owner decision), so up to 1 800 companies a run (6 reads/s × 290 s ≈ 1 740). Null when the collection is off or no department is listed.
 export function enrichConfigFrom(env:Env,at:Date,rt:Pick<CollectConfig,'deadline'|'now'|'sleep'>):EnrichConfig|null{
  const departments=enrichDepartments(env);
  if(!publicEventsEnabled(env)||!departments.length)return null;
- return {enrich:{departments,kinds:ENRICH_KINDS,since:addDays(parisDate(at),-30),limit:400},...rt};
+ return {enrich:{departments,kinds:ENRICH_KINDS,since:addDays(parisDate(at),-30),limit:1800},...rt};
 }

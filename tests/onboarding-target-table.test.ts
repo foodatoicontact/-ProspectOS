@@ -15,10 +15,13 @@ const order=(k:string)=>tradeByKey(k)!.events.map(e=>e.key);
 test('table v1: the version and the event order of every trade, as frozen',()=>{
  // Owner decision (7 Dec. 2026): table v2 — two reclassifications (TABLE_RECLASS), the trades unchanged.
  // Owner decision (12 Dec. 2026): table v3 — the sentences « pourquoi maintenant » only.
- assert.equal(TABLE_VERSION,'v3-2026-12-12');
+ // Owner decision (19 Dec. 2026): v4 adds the trade « Agence digitale et IA »; nothing else changes.
+ // Owner decision (20 Dec. 2026): v5 — sentences faithful to the notice; v6 adds « Brasseurs et fournisseurs de boissons ».
+ assert.equal(TABLE_VERSION,'v6-2026-12-20');
  assert.deepEqual(Object.fromEntries(TABLE.map(t=>[t.key,t.events.map(e=>e.key)])),{
   'securite-incendie':['TRANSFERT','ETABLISSEMENT','REPRISE','CREATION','FUSION'],
   'agence-web-seo':['REPRISE','CREATION','TRANSFERT','ETABLISSEMENT','FUSION'],
+  'agence-ia':['CREATION','REPRISE','TRANSFERT','ETABLISSEMENT','FUSION'],
   'nettoyage':['TRANSFERT','ETABLISSEMENT','REPRISE','CREATION','FUSION'],
   'expert-comptable':['REPRISE','CREATION','CEDANT','FUSION','TRANSFERT','ETABLISSEMENT'],
   'courtage-assurance':['CREATION','REPRISE','TRANSFERT','ETABLISSEMENT','FUSION'],
@@ -26,6 +29,7 @@ test('table v1: the version and the event order of every trade, as frozen',()=>{
   'recrutement-interim':['ETABLISSEMENT','REPRISE','TRANSFERT','FUSION','CREATION'],
   'immobilier-entreprise':['CREATION','TRANSFERT','ETABLISSEMENT','FUSION'],
   'fournisseurs-restauration':['REPRISE','CREATION','ETABLISSEMENT'],
+  'fournisseurs-boissons':['REPRISE','CREATION'],
   'gestion-patrimoine':['CEDANT','FUSION','REPRISE'],
   'avocat-affaires':['FUSION','CEDANT','REPRISE','CREATION'],
  });
@@ -72,7 +76,7 @@ test('the confirmation screen speaks plainly: never ICP, NAF nor poids',()=>{
  }
  const t=tradeByKey('securite-incendie')!;const p=defaultProposal(t);
  assert.equal(proposalSentence({trade:t,city:'Annet-sur-Marne',targets:p.targets.slice(0,2),zone,events:['TRANSFERT','REPRISE']}),
-  'Vous êtes dans la sécurité incendie à Annet-sur-Marne. On vous propose les entreprises (restaurants et bars et hôtels) à 30 km autour d’Annet-sur-Marne et dans le département 77, qui viennent de déménager leur siège et reprendre un fonds de commerce.');
+  'Vous êtes dans la sécurité incendie à Annet-sur-Marne. On vous propose les entreprises (restaurants et bars et hôtels) à 30 km autour d’Annet-sur-Marne et dans le département 77, qui viennent de déménager leur siège et de reprendre un fonds de commerce.'); // Owner decision (20 Dec. 2026): one « de » per event, elided before a vowel.
  assert.equal(zoneLabel({departments:['77','93'],radius_km:0,centre_label:null}),'dans les départements 77 et 93');
 });
 test('score: the trade order first, a probable domiciliation lowers it and never excludes',()=>{
@@ -112,7 +116,7 @@ test('C1-bis: a trade that is not recognised gives no proposal (Protec Minéral:
 import {TABLE_RECLASS,TABLE_HISTORY} from '../src/onboarding/target-table.ts';
 import {activityTarget,categoryOf,type ProfileTarget} from '../src/autoverify/rules.ts';
 test('table v2: the two reclassifications, exactly, and the history',()=>{
- assert.deepEqual(TABLE_HISTORY.map(h=>h.version),['v1-2026-12-06','v2-2026-12-07','v3-2026-12-12']);
+ assert.deepEqual(TABLE_HISTORY.map(h=>h.version),['v1-2026-12-06','v2-2026-12-07','v3-2026-12-12','v4-2026-12-19','v5-2026-12-20','v6-2026-12-20']);
  assert.deepEqual([...TABLE_RECLASS.shop.naf],['10.71C','10.71D']);assert.deepEqual([...TABLE_RECLASS.shop.targets],['boulangeries','commerces']);
  assert.deepEqual([...TABLE_RECLASS.secondary.naf],['47.91A','47.91B']);assert.deepEqual([...TABLE_RECLASS.secondary.targets],['tertiaire']);
  assert.equal(TABLE_RECLASS.secondary.label,'bureaux / entrepôt (vente à distance)');
@@ -213,11 +217,60 @@ test('table v3 — needs said as frequent, never certain; a transfer never asser
  for(const {trade,why} of transfers){
   assert.match(why,/^Elle a transféré son siège : /,trade);
   assert.doesNotMatch(why,/déménag|s’install|s'install|nouveaux locaux|quitte son/i,`${trade}: a transfer asserts a move`);
-  if(/\blocaux?\b/.test(why))assert.match(why,/quand une entreprise change de locaux/,`${trade}: premises named without the condition`);
+  // Owner decision (19 Dec. 2026): « si elle a changé de locaux » (agence-ia) is the same condition, worded by the owner.
+  if(/\blocaux?\b/.test(why))assert.match(why,/quand une entreprise change de locaux|si elle a changé de locaux/,`${trade}: premises named without the condition`);
  }
  // The five trades the owner named say the change of premises as a condition.
  for(const k of ['securite-incendie','nettoyage','courtage-assurance','btp-second-oeuvre','recrutement-interim'])
   assert.match(transfers.find(x=>x.trade===k)!.why,/quand une entreprise change de locaux/,k);
  assert.equal(tradeByKey('securite-incendie')!.events.find(e=>e.key==='TRANSFERT')!.why,
   'Elle a transféré son siège : quand une entreprise change de locaux, elle a souvent besoin de les équiper et de les faire vérifier (extincteurs, alarme, registre de sécurité).');
+});
+
+// Owner decision (19 Dec. 2026): the « Agence digitale et IA » trade — validated sentences, prudent (« souvent »), a
+// transfer said as a condition, targets without regulated activities, recognised by words only (62.01Z unchanged).
+test('v4 agence-ia: validated sentences, no regulated targets, words only',()=>{
+ const ia=tradeByKey('agence-ia')!;
+ assert.deepEqual(Object.fromEntries(ia.events.map(e=>[e.key,e.why])),{
+  CREATION:'Elle vient d’être créée : une jeune entreprise met souvent en place ses outils, son site et sa présence en ligne dans les premiers mois.',
+  REPRISE:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les outils, le site et les process dans les premiers mois.', // Owner decision (20 Dec. 2026): faithful to the notice.
+  TRANSFERT:'Elle a transféré son siège : si elle a changé de locaux, elle en profite souvent pour remettre à plat ses outils et ses supports.',
+  ETABLISSEMENT:'Elle a ouvert un nouvel établissement : un nouveau lieu demande souvent d’organiser ses outils et sa présence en ligne.',
+  FUSION:'Elle a absorbé une autre société : les outils et les process des deux structures sont souvent à rapprocher.'});
+ for(const e of ia.events){assert.match(e.why,/souvent/);assert.doesNotMatch(e.why,/\bdoit\b|il faut|a déménagé/);}
+ assert.deepEqual(ia.targets.map(x=>x.key),['commerces','services','artisans','restauration']);
+ const codes=ia.targets.flatMap(x=>x.naf);
+ for(const regulated of ['64','65','66','69','71.11','86','87','85'])assert.ok(!codes.some(c=>c===regulated||c.startsWith(regulated+'.')||regulated.startsWith(c+'.')),regulated);
+ assert.deepEqual(ia.recognise.naf,[]);
+ assert.equal(TABLE.filter(t=>t.recognise.naf.includes('62.01Z')).map(t=>t.key).join(),'agence-web-seo');
+});
+
+// Owner decision (20 Dec. 2026): each « pourquoi maintenant » says exactly what the official notice says. A takeover notice
+// says the company bought a business (« fonds de commerce »), never that it changed hands or leaders; a creation notice
+// says the company was registered, never that a shop opened; a transfer notice says the head office moved.
+test('table v5: the event part of each sentence is faithful to the notice',()=>{
+ for(const t of TABLE)for(const e of t.events){
+  if(e.key==='REPRISE'){assert.ok(e.why.startsWith('Elle vient de reprendre un fonds de commerce : '),`${t.key}: ${e.why}`);
+   assert.doesNotMatch(e.why,/changé de (dirigeant|propriétaire)|nouveau (dirigeant|propriétaire)/,`${t.key}: ${e.why}`)}
+  if(e.key==='CREATION'){assert.ok(e.why.startsWith('Elle vient d’être créée : '),`${t.key}: ${e.why}`);assert.doesNotMatch(e.why,/vient d’ouvrir|a ouvert/,`${t.key}: ${e.why}`)}
+  if(e.key==='TRANSFERT')assert.ok(e.why.startsWith('Elle a transféré son siège : '),`${t.key}: ${e.why}`);
+ }
+});
+
+// Owner decision (20 Dec. 2026): table v6 adds the trade « Brasseurs et fournisseurs de boissons » (La Deux Cinq demo).
+// Its sentences word for word; its targets by exact code (never 56.10C fast food); and every OTHER trade byte-identical
+// to table v5 (fingerprint of v5's TABLE taken before the change).
+test('table v6: the beverage trade as validated, and every other trade unchanged since v5',async()=>{
+ const b=tradeByKey('fournisseurs-boissons')!;
+ assert.equal(b.label,'Brasseurs et fournisseurs de boissons');assert.equal(b.status,'VALIDE');
+ assert.deepEqual(b.events.map(e=>[e.key,e.why]),[
+  ['REPRISE','Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent ses fournisseurs et sa carte des boissons.'],
+  ['CREATION','Elle vient d’être créée : ses fournisseurs et sa carte des boissons se choisissent souvent avant l’ouverture.']]);
+ assert.deepEqual(b.targets.map(x=>[x.key,x.naf]),[['restaurants-bars',['56.10A','56.30Z']],['cavistes',['47.25Z']],['epiceries-fines',['47.29Z']]]);
+ assert.ok(!b.targets.flatMap(x=>x.naf).some(c=>'56.10C'.startsWith(c)),'never fast food');
+ const {createHash}=await import('node:crypto');
+ const others=TABLE.filter(t=>t.key!=='fournisseurs-boissons');
+ assert.equal(createHash('sha256').update(JSON.stringify(others)).digest('hex'),'4f69089629adfbd7de43096b4022bd9447ea735048275e22a07502a778c9ef63');
+ // Its own activity codes are not claimed by another trade.
+ for(const c of ['11.05Z','46.34Z'])assert.equal(TABLE.filter(t=>t.recognise.naf.includes(c)).map(t=>t.key).join(),'fournisseurs-boissons',c);
 });

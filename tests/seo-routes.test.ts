@@ -37,6 +37,8 @@ test('the public SEO page component stays a server component (HTML readable with
 
 test('an Open Graph image route exists for rich sharing',async()=>{
   const source=await readFile(new URL('../app/opengraph-image.tsx',import.meta.url),'utf8');
-  assert.match(source,/ImageResponse/);
-  assert.match(source,/ProspectOS/);
+  // Owner decision (19 Dec. 2026): the route serves the real, blurred product capture (public/), no longer a text card.
+  assert.match(source,/prospectos-veille-entreprises-capture\.png/);
+  assert.match(source,/PRODUCT_CAPTURE_ALT/);
+  assert.match(source,/size=\{width:1200,height:630\}/);
 });

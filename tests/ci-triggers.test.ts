@@ -23,3 +23,12 @@ test('pushes to main are still tested, and the production guard still runs befor
  assert.match(on,/push:\n    branches: \[main\]/);
  assert.ok(ci.indexOf('node scripts/refuse-production.mjs CI')<ci.indexOf('npm ci'));
 });
+
+// Owner decision (20 Dec. 2026): the CI must run on every pull request whatever files it touches — a PR that only changes
+// .github/ (a workflow) must still run the guard tests of the workflows. No path or exclusion filter on any trigger.
+test('no path or exclusion filter on the CI triggers',()=>{
+ assert.ok(on.includes('pull_request:')&&on.includes('push:'),'triggers block found');
+ for(const filter of ['paths','paths-ignore','branches-ignore','tags-ignore'])
+  assert.doesNotMatch(on,new RegExp(`^\\s*${filter}\\s*:`,'m'),`the CI triggers must not use ${filter}`);
+ assert.doesNotMatch(ci,/dorny\/paths-filter|tj-actions\/changed-files/,'no changed-files action deciding whether tests run');
+});

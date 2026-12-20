@@ -1,28 +1,21 @@
-# Migration history check (owner decision, 7 Dec. 2026): compares the fingerprint of every migration file with the one
-# recorded on STAGING (-ProspectOS-staging, ggilyurgopsjrpnvxovl), so a migration applied with another text, or a file
-# edited after it was applied, is detected at once. Read-only: one SELECT in a read-only transaction, nothing written.
+# Migration files check (owner decision, 20 Dec. 2026, minimal version): GitHub refuses pull_request_target on a public
+# repository, so the previous pull request check never ran (every run since 12 Dec. failed at startup).
 #
-# The staging comparison runs on every push to main, once a day and on demand, in the GitHub Environment
-# "prospectos-staging", the only place SUPABASE_STAGING_DB_URL lives. It never runs on a pull request.
+# Pull requests that touch a migration run a files-only check (scripts/check-migration-files.mjs) under pull_request,
+# with no environment, no secret and read-only permissions: an applied migration modified or deleted, a duplicate
+# number, a number not above main, or a missing final newline fails the pull request.
 #
-# Owner decision (20 Dec. 2026): GitHub refuses pull_request_target on a public repository (every pull request run since
-# 12 Dec. failed at startup). Pull requests now run a files-only check (scripts/check-migration-files.mjs) under
-# pull_request, with no environment, no secret and read-only permissions: an applied migration modified or deleted,
-# a duplicate number, a number not above main, or a missing final newline fails the pull request.
+# The comparison with the staging history (scripts/check-migration-history.mjs) no longer runs here, on main or at
+# night: the staging and production runners already compare fingerprints before applying. To be taken up later.
 name: Migration history
 on:
-  push:
-    branches: [main]
   pull_request:
     types: [opened, synchronize, reopened]
-    paths: ['db/migrations/**', 'db/schema.sql', 'scripts/migration-history-legacy.json']
-  schedule:
-    - cron: '17 5 * * *'
-  workflow_dispatch:
+    paths: ['db/migrations/**', 'db/schema.sql', 'scripts/check-migration-files.mjs']
 permissions:
   contents: read
 concurrency:
-  group: migration-history-${{ github.event.pull_request.number || github.ref }}
+  group: migration-history-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
   pull-request-files:
@@ -52,36 +45,3 @@ jobs:
           script=base/scripts/check-migration-files.mjs
           [ -f "$script" ] || script=target/scripts/check-migration-files.mjs
           node "$script" base target
-  compare-with-staging:
-    if: github.repository == 'foodatoicontact/-ProspectOS' && github.event_name != 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    environment: prospectos-staging
-    steps:
-      - name: Checkout the comparison script
-        uses: actions/checkout@v5
-        with:
-          path: tool
-          persist-credentials: false
-      - name: Checkout the migrations to compare (read as data only)
-        uses: actions/checkout@v5
-        with:
-          ref: ${{ github.sha }}
-          path: target
-          fetch-depth: 1
-          persist-credentials: false
-      - name: PostgreSQL client
-        run: psql --version || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
-      - name: Read the staging history (read-only)
-        env:
-          SUPABASE_STAGING_DB_URL: ${{ secrets.SUPABASE_STAGING_DB_URL }}
-        run: |
-          echo "::add-mask::$SUPABASE_STAGING_DB_URL"
-          [[ "$SUPABASE_STAGING_DB_URL" == *ggilyurgopsjrpnvxovl* ]] || { echo "::error::the URL is not the staging project"; exit 1; }
-          [[ "$SUPABASE_STAGING_DB_URL" != *vptqxhlxwiljfbkybqej* ]] || { echo "::error::the URL mentions the production project"; exit 1; }
-          PGCONNECT_TIMEOUT=15 PGOPTIONS="-c default_transaction_read_only=on" psql "$SUPABASE_STAGING_DB_URL" -X -q -v ON_ERROR_STOP=1 -tA -F $'\t' \
-            -c "select name, case when statements is null then 'NULL' else md5(array_to_string(statements,'')) end from supabase_migrations.schema_migrations where name ~ '^[0-9]{3}_' order by name" \
-            > "$RUNNER_TEMP/history.tsv"
-          echo "$(wc -l < "$RUNNER_TEMP/history.tsv") records read."
-      - name: Compare every migration file with its staging record
-        run: node tool/scripts/check-migration-history.mjs target "$RUNNER_TEMP/history.tsv" --mode=main

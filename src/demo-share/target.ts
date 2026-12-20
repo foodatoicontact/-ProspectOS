@@ -17,7 +17,7 @@ export const DemoTargetSchema=z.object({
  counts:z.partialRecord(z.enum(EVENT_KEYS),Count),
 });
 export type DemoTarget=z.infer<typeof DemoTargetSchema>;
-export type DemoTargetView={sentence:string;days:number;total:number;shown?:boolean;rows:{key:EventKey;label:string;count:number}[]};
+export type DemoTargetView={sentence:string;days:number;total:number;shown?:boolean;tradeKey?:string;rows:{key:EventKey;label:string;count:number}[]};
 
 // The data → what the page shows. null when the trade is unknown (a table changed since): the section is simply left out.
 // Owner decision (20 Dec. 2026): a personal demo may carry a target sentence of its own, keyed by the demo project's exact
@@ -40,7 +40,7 @@ export function demoTargetView(raw:unknown,o:{projectName?:string|null;shown?:re
  const who=o.projectName?PROJECT_WHO[o.projectName]:undefined;
  const zone={departments:t.zone.departments,radius_km:t.zone.radius_km,centre_label:t.zone.centre_label,communes:[],postal_codes:[]};
  const sentence=proposalSentence({trade,city:t.zone.centre_label,targets,zone,events,...(who?{who}:{})});
- if(shown)return {sentence,days:t.days,total:o.shown!.length,shown:true,
+ if(shown)return {sentence,days:t.days,total:o.shown!.length,shown:true,tradeKey:t.trade_key,
   rows:SHOWN_EVENTS.map(k=>({key:k,label:k==='REPRISE'?'Reprise de fonds de commerce':EVENT_LABEL[k],count:shown[k]}))};
  return {sentence,days:t.days,total:t.total,
   rows:events.map(k=>({key:k,label:EVENT_LABEL[k],count:t.counts[k]??0}))};

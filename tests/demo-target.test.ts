@@ -116,13 +116,61 @@ test('demo page: « pourquoi maintenant » on each card, the footer wording',()=
  assert.doesNotMatch(rdp(view,{token:'x'.repeat(43),nonce:'n',target:null}),/demo-why/);
 });
 
+// Owner decision (20 Dec. 2026), all demos: the events joined by « ou » in the trade's own order, zero rows hidden, a whole
+// region named with its number of departments (the list of codes only for a partial selection), « Total : N », each
+// label and its number in two separate elements, and never « Pourquoi maintenant : » before the trade's sentence.
+import {renderDemoTarget as rdt} from '../src/demo-share/page.ts';
+import {demoZoneText} from '../src/demo-share/target.ts';
+test('demo « Votre cible »: « ou » in the trade order, zero rows hidden, region named, Total, label and number apart',()=>{
+ // The Normandie demo (agence-ia: creation, takeover, transfer) — 12 takeovers, 8 transfers, 1 creation; a whole region.
+ const norm={trade_key:'agence-ia',targets:tbk('agence-ia')!.targets.map(t=>t.key).slice(0,3),events:['REPRISE','TRANSFERT','CREATION','FUSION'],
+  zone:{departments:['14','27','50','61','76'],radius_km:0,centre_label:null},days:30,total:120,counts:{}};
+ const shown=(r:number,t:number,c:number)=>[...Array(r)].map(()=>({event:'REPRISE' as const})).concat([...Array(t)].map(()=>({event:'TRANSFERT' as const})),[...Array(c)].map(()=>({event:'CREATION' as const})));
+ const n=dtv(norm,{projectName:'Démo, Outils internes et applis web, Normandie',shown:shown(12,8,1)})!;
+ assert.match(n.sentence,/ en Normandie, 5 départements, qui viennent d’être créées, de reprendre un fonds de commerce ou de déménager leur siège\.$/);
+ assert.doesNotMatch(n.sentence,/les départements 14/);
+ // The agency demo (Paris and the inner suburbs): a partial selection keeps the codes; no transfer shown → no transfer row.
+ const ia={...norm,zone:{departments:['75','92','93','94'],radius_km:0,centre_label:null}};
+ const a=dtv(ia,{projectName:'Démo, Agence IA, Paris et petite couronne',shown:shown(10,0,10)})!;
+ assert.match(a.sentence,/dans les départements 75, 92, 93 et 94, qui viennent d’être créées ou de reprendre un fonds de commerce\.$/);
+ assert.deepEqual(a.rows.map(r=>[r.key,r.count]),[['CREATION',10],['REPRISE',10]],'zero rows hidden');
+ // A trade whose takeovers come first keeps that order (fournisseurs-restauration: takeover, creation).
+ const fr={trade_key:'fournisseurs-restauration',targets:tbk('fournisseurs-restauration')!.targets.map(t=>t.key),events:['REPRISE','CREATION'],
+  zone:{departments:['01','03','07','15','26','38','42','43','63','69','73','74'],radius_km:0,centre_label:null},days:30,total:16,counts:{}};
+ const f=dtv(fr,{projectName:'x',shown:shown(15,0,1)})!;
+ assert.match(f.sentence,/ en Auvergne-Rhône-Alpes, 12 départements, qui viennent de reprendre un fonds de commerce ou d’être créées\.$/);
+ assert.deepEqual(f.rows.map(r=>r.key),['REPRISE','CREATION']);
+ // The block: « Total : 16 », each label and its number in their own element (never glued together as text).
+ const html=rdt(f);
+ assert.match(html,/<li class="sum"><span>Total :<\/span><b>16<\/b><\/li>/);
+ assert.doesNotMatch(html,/Entreprises dans cette démo|Transfert de siège/);
+ for(const li of html.match(/<li[^>]*>.*?<\/li>/g)??[])assert.match(li,/^<li[^>]*><span>[^<]+<\/span><b>\d+<\/b><\/li>$/,li);
+ assert.match(html.replace(/<[^>]+>/g,' '),/Reprise de fonds de commerce\s+15\b/);
+ // Region text: exactly one whole region; otherwise null (the codes are listed).
+ assert.equal(demoZoneText(['76','61','50','27','14']),'en Normandie, 5 départements');
+ assert.equal(demoZoneText(['14','27']),null);
+ assert.equal(demoZoneText(['14','27','50','61','76','75']),null);
+ // The app's confirmation screen is unchanged: « et », the codes listed.
+ const t=tbk('agence-ia')!;
+ assert.match(ps({trade:t,city:null,targets:t.targets.slice(0,1),zone:{departments:['14','27','50','61','76'],radius_km:0,centre_label:null,communes:[],postal_codes:[]},events:['CREATION','REPRISE']}),
+  /dans les départements 14, 27, 50, 61 et 76, qui viennent d’être créées et de reprendre un fonds de commerce\.$/);
+});
+test('demo pages: « Pourquoi maintenant » is a label above the sentence, never « Pourquoi maintenant : » before it',()=>{
+ for(const f of ['src/demo-share/page.ts','src/demo-share/today-page.ts']){
+  const src=readFileSync(f,'utf8');assert.doesNotMatch(src,/Pourquoi maintenant ?:/,f);
+ }
+ assert.match(readFileSync('src/demo-share/page.ts','utf8'),/\.k\{display:block;/);
+});
+
 // Owner decision (20 Dec. 2026): the La Deux Cinq demo carries its own target sentence, on the beverage trade (table v6).
 test('La Deux Cinq demo: its own target sentence, the beverage trade, takeovers then creations',()=>{
  const raw={trade_key:'fournisseurs-boissons',targets:['restaurants-bars','cavistes','epiceries-fines'],events:['REPRISE','CREATION'],
   zone:{departments:['69','01','38','42','03','07','15','26','43','63','73','74'],radius_km:0,centre_label:null},days:30,total:16,counts:{REPRISE:15,CREATION:1}};
  const v=dtv(raw,{projectName:'Démo, Bières légères, Auvergne-Rhône-Alpes',shown:[{event:'REPRISE'},{event:'REPRISE'},{event:'CREATION'}]})!;
  assert.ok(v.sentence.startsWith('Vous vendez vos bières aux bars, restaurants et cavistes.'),v.sentence);
- assert.deepEqual(v.rows.map(r=>[r.key,r.count]),[['CREATION',1],['REPRISE',2],['TRANSFERT',0]]);
+ // Owner decision (20 Dec. 2026, all demos): the trade's order (takeovers first), zero rows hidden, « ou », the region named.
+ assert.deepEqual(v.rows.map(r=>[r.key,r.count]),[['REPRISE',2],['CREATION',1]]);
+ assert.match(v.sentence,/ en Auvergne-Rhône-Alpes, 12 départements, qui viennent de reprendre un fonds de commerce ou d’être créées\.$/);
  assert.equal(v.total,3);
 });
 

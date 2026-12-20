@@ -75,7 +75,7 @@ ${c.sourceUrl?`<a class="src" href="${esc(c.sourceUrl)}" target="_blank" rel="no
 export function renderDemoTarget(t:DemoTargetView):string{
  const n=(k:number)=>`${k} ${k>1?'entreprises':'entreprise'}`;
  return `<section class="cible" data-testid="demo-target" aria-label="Votre cible"><h2>Votre cible</h2><p>${esc(t.sentence)}</p>
-<ul>${t.rows.map(r=>`<li><span>${esc(r.label)}</span><b>${r.count}</b></li>`).join('')}<li class="sum"><span>${t.shown?'Entreprises dans cette démo':'Au total, chaque entreprise comptée une fois'}</span><b>${n(t.total)}</b></li></ul>
+<ul>${t.rows.map(r=>`<li><span>${esc(r.label)}</span><b>${r.count}</b></li>`).join('')}<li class="sum"><span>${t.shown?'Total :':'Au total, chaque entreprise comptée une fois'}</span><b>${t.shown?t.total:n(t.total)}</b></li></ul>
 <small>${t.shown?`Les entreprises de cette démo, par événement, publiées ces ${t.days} derniers jours dans les annonces légales officielles (BODACC). Entreprises inscrites contre la prospection et entrepreneurs individuels exclus.`:`Sur les ${t.days} derniers jours, d’après les annonces légales officielles (BODACC). Entreprises inscrites contre la prospection et entrepreneurs individuels non comptés.`}</small></section>`;
 }
 // Owner decision (19 Dec. 2026): a GENERIC demo (an example a partner shows to its network) never says « préparée pour

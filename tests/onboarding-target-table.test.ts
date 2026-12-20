@@ -16,7 +16,8 @@ test('table v1: the version and the event order of every trade, as frozen',()=>{
  // Owner decision (7 Dec. 2026): table v2 — two reclassifications (TABLE_RECLASS), the trades unchanged.
  // Owner decision (12 Dec. 2026): table v3 — the sentences « pourquoi maintenant » only.
  // Owner decision (19 Dec. 2026): v4 adds the trade « Agence digitale et IA »; nothing else changes.
- assert.equal(TABLE_VERSION,'v5-2026-12-20'); // Owner decision (20 Dec. 2026): sentences faithful to the notice.
+ // Owner decision (20 Dec. 2026): v5 — sentences faithful to the notice; v6 adds « Brasseurs et fournisseurs de boissons ».
+ assert.equal(TABLE_VERSION,'v6-2026-12-20');
  assert.deepEqual(Object.fromEntries(TABLE.map(t=>[t.key,t.events.map(e=>e.key)])),{
   'securite-incendie':['TRANSFERT','ETABLISSEMENT','REPRISE','CREATION','FUSION'],
   'agence-web-seo':['REPRISE','CREATION','TRANSFERT','ETABLISSEMENT','FUSION'],
@@ -28,6 +29,7 @@ test('table v1: the version and the event order of every trade, as frozen',()=>{
   'recrutement-interim':['ETABLISSEMENT','REPRISE','TRANSFERT','FUSION','CREATION'],
   'immobilier-entreprise':['CREATION','TRANSFERT','ETABLISSEMENT','FUSION'],
   'fournisseurs-restauration':['REPRISE','CREATION','ETABLISSEMENT'],
+  'fournisseurs-boissons':['REPRISE','CREATION'],
   'gestion-patrimoine':['CEDANT','FUSION','REPRISE'],
   'avocat-affaires':['FUSION','CEDANT','REPRISE','CREATION'],
  });
@@ -114,7 +116,7 @@ test('C1-bis: a trade that is not recognised gives no proposal (Protec Minéral:
 import {TABLE_RECLASS,TABLE_HISTORY} from '../src/onboarding/target-table.ts';
 import {activityTarget,categoryOf,type ProfileTarget} from '../src/autoverify/rules.ts';
 test('table v2: the two reclassifications, exactly, and the history',()=>{
- assert.deepEqual(TABLE_HISTORY.map(h=>h.version),['v1-2026-12-06','v2-2026-12-07','v3-2026-12-12','v4-2026-12-19','v5-2026-12-20']);
+ assert.deepEqual(TABLE_HISTORY.map(h=>h.version),['v1-2026-12-06','v2-2026-12-07','v3-2026-12-12','v4-2026-12-19','v5-2026-12-20','v6-2026-12-20']);
  assert.deepEqual([...TABLE_RECLASS.shop.naf],['10.71C','10.71D']);assert.deepEqual([...TABLE_RECLASS.shop.targets],['boulangeries','commerces']);
  assert.deepEqual([...TABLE_RECLASS.secondary.naf],['47.91A','47.91B']);assert.deepEqual([...TABLE_RECLASS.secondary.targets],['tertiaire']);
  assert.equal(TABLE_RECLASS.secondary.label,'bureaux / entrepôt (vente à distance)');
@@ -253,4 +255,22 @@ test('table v5: the event part of each sentence is faithful to the notice',()=>{
   if(e.key==='CREATION'){assert.ok(e.why.startsWith('Elle vient d’être créée : '),`${t.key}: ${e.why}`);assert.doesNotMatch(e.why,/vient d’ouvrir|a ouvert/,`${t.key}: ${e.why}`)}
   if(e.key==='TRANSFERT')assert.ok(e.why.startsWith('Elle a transféré son siège : '),`${t.key}: ${e.why}`);
  }
+});
+
+// Owner decision (20 Dec. 2026): table v6 adds the trade « Brasseurs et fournisseurs de boissons » (La Deux Cinq demo).
+// Its sentences word for word; its targets by exact code (never 56.10C fast food); and every OTHER trade byte-identical
+// to table v5 (fingerprint of v5's TABLE taken before the change).
+test('table v6: the beverage trade as validated, and every other trade unchanged since v5',async()=>{
+ const b=tradeByKey('fournisseurs-boissons')!;
+ assert.equal(b.label,'Brasseurs et fournisseurs de boissons');assert.equal(b.status,'VALIDE');
+ assert.deepEqual(b.events.map(e=>[e.key,e.why]),[
+  ['REPRISE','Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent ses fournisseurs et sa carte des boissons.'],
+  ['CREATION','Elle vient d’être créée : ses fournisseurs et sa carte des boissons se choisissent souvent avant l’ouverture.']]);
+ assert.deepEqual(b.targets.map(x=>[x.key,x.naf]),[['restaurants-bars',['56.10A','56.30Z']],['cavistes',['47.25Z']],['epiceries-fines',['47.29Z']]]);
+ assert.ok(!b.targets.flatMap(x=>x.naf).some(c=>'56.10C'.startsWith(c)),'never fast food');
+ const {createHash}=await import('node:crypto');
+ const others=TABLE.filter(t=>t.key!=='fournisseurs-boissons');
+ assert.equal(createHash('sha256').update(JSON.stringify(others)).digest('hex'),'4f69089629adfbd7de43096b4022bd9447ea735048275e22a07502a778c9ef63');
+ // Its own activity codes are not claimed by another trade.
+ for(const c of ['11.05Z','46.34Z'])assert.equal(TABLE.filter(t=>t.recognise.naf.includes(c)).map(t=>t.key).join(),'fournisseurs-boissons',c);
 });

@@ -115,3 +115,13 @@ test('demo page: « pourquoi maintenant » on each card, the footer wording',()=
  // Without a trade (an older link), no sentence is invented.
  assert.doesNotMatch(rdp(view,{token:'x'.repeat(43),nonce:'n',target:null}),/demo-why/);
 });
+
+// Owner decision (20 Dec. 2026): the La Deux Cinq demo carries its own target sentence, on the beverage trade (table v6).
+test('La Deux Cinq demo: its own target sentence, the beverage trade, takeovers then creations',()=>{
+ const raw={trade_key:'fournisseurs-boissons',targets:['restaurants-bars','cavistes','epiceries-fines'],events:['REPRISE','CREATION'],
+  zone:{departments:['69','01','38','42','03','07','15','26','43','63','73','74'],radius_km:0,centre_label:null},days:30,total:16,counts:{REPRISE:15,CREATION:1}};
+ const v=dtv(raw,{projectName:'Démo, Bières légères, Auvergne-Rhône-Alpes',shown:[{event:'REPRISE'},{event:'REPRISE'},{event:'CREATION'}]})!;
+ assert.ok(v.sentence.startsWith('Vous vendez vos bières aux bars, restaurants et cavistes.'),v.sentence);
+ assert.deepEqual(v.rows.map(r=>[r.key,r.count]),[['CREATION',1],['REPRISE',2],['TRANSFERT',0]]);
+ assert.equal(v.total,3);
+});

@@ -23,7 +23,9 @@ export type DemoTargetView={sentence:string;days:number;total:number;shown?:bool
 // Owner decision (20 Dec. 2026): a personal demo may carry a target sentence of its own, keyed by the demo project's exact
 // name (no migration). It replaces only « Vous êtes … »; the rest of the sentence is built as for any project.
 export const PROJECT_WHO:Readonly<Record<string,string>>=Object.freeze({
- 'Démo, Outils internes et applis web, Normandie':'Vous développez des outils internes et des applications web pour les TPE et PME.'});
+ 'Démo, Outils internes et applis web, Normandie':'Vous développez des outils internes et des applications web pour les TPE et PME.',
+ // Owner decision (20 Dec. 2026): La Deux Cinq demo (beverage trade, table v6).
+ 'Démo, Bières légères, Auvergne-Rhône-Alpes':'Vous vendez vos bières aux bars, restaurants et cavistes.'});
 // Owner decision (20 Dec. 2026): the counts are those of the companies the page shows — creation, takeover, head-office
 // transfer only (never a merger) — and the total is the number of companies shown.
 const SHOWN_EVENTS=['CREATION','REPRISE','TRANSFERT'] as const;

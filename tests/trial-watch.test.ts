@@ -86,7 +86,8 @@ test('in-app offers — the watch card first, inside the app only, never a payme
 });
 test('Today — the trial banner is read from the server and the offers open from it',()=>{
  const t=read('../src/ui/v2/today/TodayV2.tsx');
- assert.match(t,/<TrialBanner projectId=\{projectId\} api=\{api\} onOffers=\{onOffers\}\/>/);
+ // Owner decision (20 Dec. 2026, trial PR 094): the banner also reloads Today once the trial's companies are verified.
+ assert.match(t,/<TrialBanner projectId=\{projectId\} api=\{api\} onOffers=\{onOffers\} onVerified=\{\(\)=>\{setVerifiedTick\(n=>n\+1\);void load\('data_changed'\)\}\}\/>/);
  assert.match(read('../src/ui/v2/today/TrialBanner.tsx'),/api\(`projects\/\$\{projectId\}\/trial-banner`\)/);
  assert.match(read('../app/page.tsx'),/onOffers=\{\(\)=>setModal\('pricing'\)\}\/>/);
  assert.match(read('../vercel.json'),/"\/api\/cron\/trial-reminders"/);

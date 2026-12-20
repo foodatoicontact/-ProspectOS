@@ -70,7 +70,8 @@ test('4 — the card of a company without SIREN: the owner\'s sentence and butto
 
 test('3 — the screen: no list while nothing is to contact, the empty state leads to « Votre cible », one folded block',()=>{
  const ui=read('src/ui/v2/today/TodayV2.tsx');
- assert.match(ui,/\{model&&model\.counts\.contact===0&&<div className="pos-empty pos-card" data-testid="today-no-contact">/);
+ // Owner decision (20 Dec. 2026, trial PR): the invitation to paste the site only while there is no target.
+ assert.match(ui,/\{model&&model\.counts\.contact===0&&hasTarget===false&&<div className="pos-empty pos-card" data-testid="today-no-contact">/);
  assert.match(ui,/\{onTarget\?<Button size="sm" variant="primary" onClick=\{onTarget\}>\{t\.noContactAction\}<\/Button>/);
  assert.match(ui,/\{model&&model\.counts\.contact>0&&visible\.length>0&&<ol className="pos-today__list">/);
  assert.match(ui,/\{model&&model\.counts\.contact>0&&<ChipGroup/);

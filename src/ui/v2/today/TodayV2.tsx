@@ -237,8 +237,10 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
  // enregistrée » itself, so the plain notice is not repeated while the offer is shown).
  const [offer,setOffer]=useState(()=>takeTargetConfirmed(projectId));
  // The confirmed target (watch_profiles, migration 072) and the empty day's count: read once per project, never blocking.
- const [hasTarget,setHasTarget]=useState(false);const [preview,setPreview]=useState<number|null>(null);const [previewScope,setPreviewScope]=useState<'department'|'zone'>('department');
- useEffect(()=>{let live=true;setHasTarget(false);setPreview(null);
+ // 094: each time the trial's verification moved, Today and its blocks are read again.
+ const [verifiedTick,setVerifiedTick]=useState(0);
+ const [hasTarget,setHasTarget]=useState<boolean|null>(null);const [preview,setPreview]=useState<number|null>(null);const [previewScope,setPreviewScope]=useState<'department'|'zone'>('department');
+ useEffect(()=>{let live=true;setHasTarget(null);setPreview(null);
   api(`projects/${projectId}/watch-profile`).then(r=>{if(live)setHasTarget(!!r?.profile)}).catch(()=>{});
   api(`projects/${projectId}/home-preview`).then(r=>{if(live&&typeof r?.contactable==='number'&&(r?.department||r?.scope==='zone')){setPreviewScope(r.scope==='zone'?'zone':'department');setPreview(r.contactable)}}).catch(()=>{});
   return()=>{live=false}// Read once per project: the page's api wrapper is a new function at every render.
@@ -313,7 +315,7 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
    {paywall&&<div className="pos-banner pos-banner--verify" role="status"><p>{paywall.text}</p><Button size="sm" variant="primary" onClick={paywall.onAction}>{paywall.action}</Button>
     <button type="button" className="pos-iconbtn" aria-label={t.dismiss} onClick={paywall.onDismiss}><Icon name="close" size={18}/></button></div>}
    {/* Migration 093: the trial of the watch (title, the watch first, then Solo or Pro). Nothing outside a trial. */}
-   <TrialBanner projectId={projectId} api={api} onOffers={onOffers}/>
+   <TrialBanner projectId={projectId} api={api} onOffers={onOffers} onVerified={()=>{setVerifiedTick(n=>n+1);void load('data_changed')}}/>
    {offer&&<RecapOffer api={api} locale={locale} onClose={()=>setOffer(false)}/>}
    {(note||(!offer&&notice))&&<div className="pos-banner" role="status"><p>{note||notice}</p><button type="button" className="pos-iconbtn" aria-label={t.dismiss} onClick={()=>{setNote('');onDismissNotice()}}><Icon name="close" size={18}/></button></div>}
    {status==='loading'&&!model&&<div className="pos-today__skeleton" role="status" aria-label={tr('today.loading')}><span/><span/></div>}
@@ -322,7 +324,8 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
    {/* Owner decision (6 Dec. 2026, after the Today fix): the empty day stays inside the app — no external link. Its button opens
        « Votre cible » on the website field; the count comes from watch_preview for the organization's own department, and
        only when that department is known (nothing otherwise, never a guess). */}
-   {model&&model.counts.contact===0&&<div className="pos-empty pos-card" data-testid="today-no-contact"><p className="pos-empty__title">{t.noContactTitle}</p>
+   {/* Owner decision (20 Dec. 2026): this invitation to paste the site disappears once the target is saved (a watch profile). */}
+   {model&&model.counts.contact===0&&hasTarget===false&&<div className="pos-empty pos-card" data-testid="today-no-contact"><p className="pos-empty__title">{t.noContactTitle}</p>
     <p className="pos-empty__body">{t.noContactBody}</p>
     {preview!==null&&preview>0&&<p className="pos-empty__preview" data-testid="today-home-preview">{t.preview(preview,previewScope)}</p>}
     {onTarget?<Button size="sm" variant="primary" onClick={onTarget}>{t.noContactAction}</Button>
@@ -334,7 +337,7 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
    </ol>}
    {model&&<IdentifyBlock cards={model.identify} locale={locale} busy={busy} onIdentify={c=>openPanel(c,'identify')}/>}
    {/* Migration 075: the official notices waiting for a person's one-click confirmation (each opens its record). */}
-   <NoticesBlock projectId={projectId} api={api} locale={locale} onOpen={onOpenProspect}/>
+   <NoticesBlock key={`notices-${verifiedTick}`} projectId={projectId} api={api} locale={locale} onOpen={onOpenProspect}/>
    {/* Migration 081: the open public tenders (BOAMP) of the project's trade and zone, sorted by deadline. */}
    <TendersBlock projectId={projectId} api={api} locale={locale} onTarget={onTarget}/>
    {/* Morning recap (migration 040): the member's own opt-in, shown only where the server can send it. Owner decision

@@ -54,7 +54,8 @@ test('the morning recap waits for a confirmed target on « Aujourd’hui », and
 function fakeDb(o:{orgOf?:string|null;siren?:string|null;zone?:Record<string,unknown>;events?:Record<string,{contactable:number}>;calls?:unknown[]}){
  const q=(table:string)=>{const b:any={select:()=>b,eq:()=>b,not:()=>b,order:()=>b,limit:()=>b,
   maybeSingle:async()=>table==='projects'?{data:o.orgOf===null?null:{organization_id:o.orgOf??'org'},error:null}
-   :b.sel==='zone'?{data:o.zone?{zone:o.zone}:null,error:null}:{data:o.siren?{client_siren:o.siren}:null,error:null}};
+   // Owner decision (20 Dec. 2026, trial PR): the profile is read with its trade, targets and events (same count as « Votre cible »).
+   :b.sel==='zone,trade_key,targets,events'?{data:o.zone?{zone:o.zone}:null,error:null}:{data:o.siren?{client_siren:o.siren}:null,error:null}};
   b.select=(c:string)=>{b.sel=c;return b};return b};
  return {from:q,rpc:async(name:string,args:unknown)=>{o.calls?.push({name,args});return {data:{days:30,events:o.events??{}},error:null}}} as any;
 }

@@ -72,7 +72,9 @@ export type ProspectRecord={prospect:Prospect;criteria:Criterion[];scored:Scored
  // PR B1, « Joindre le décideur » (ContactSheet.tsx): a company that may be prospected and is identified in the register.
  contact?:ReactNode;
  // « Confirmer l'entreprise » (migration 075): the record's official notices, shown above the signals.
- notices?:ReactNode};
+ notices?:ReactNode;
+ // « Pourquoi l'appeler » (owner decision, 20 Dec. 2026): the official event and the reason to call, FIRST on the record.
+ whyCall?:ReactNode};
 export type ProspectsV2Props={locale:Locale;busy:boolean;
  visible:Prospect[];total:number;criteria:Criterion[];statuses:readonly string[];
  query:string;onQuery:(v:string)=>void;filter:string;onFilter:(v:string)=>void;onOpen:(id:string)=>void;
@@ -253,6 +255,7 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
     <p className="pos-prec__tags"><span className="pos-pstatus">{statusLabel(pr.status,locale)}</span>{r.badge&&<span className="pos-pstatus pos-pstatus--muted">{r.badge}</span>}{opposed&&<span className="pos-pstatus pos-pstatus--muted" data-testid="record-opposed" title={exclusion?.note??t.opposedNote}>{exclusion?.label??t.opposed}</span>}{unidentified&&<span className="pos-pstatus pos-pstatus--muted" data-testid="record-unidentified" title={t.unidentifiedNote}>{t.unidentified}</span>}</p>
    </div>
   </header>
+  {r.whyCall}
   <Section id="pos-prec-situation" title={t.situation} className="pos-psec--lead">
    <p className="pos-prec__situation"><FitTag kind={fit.kind} label={fit.label} hint={null} locale={locale}/> <span>{situationOf(view,locale)}</span></p>
    {r.note&&<p className="pos-psec__muted">{r.note}</p>}

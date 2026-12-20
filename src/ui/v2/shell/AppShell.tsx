@@ -184,3 +184,4 @@ export {displayNameFromToken} from './display-name.ts';
 export {MorningDigestToggle} from '../today/MorningDigestToggle.tsx';
 // « Confirmer l'entreprise » (migration 075): the official notices of the record, one-click confirmation, append-only journal.
 export {NoticeConfirm} from '../prospects/NoticeConfirm.tsx';
+export {WhyCallBlock} from '../prospects/WhyCallBlock.tsx';

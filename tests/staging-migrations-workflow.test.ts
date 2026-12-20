@@ -131,3 +131,50 @@ test('workflows: checkout and setup-node on v5 (Node.js 24), none on v4', async 
   for (const m of y.matchAll(/uses:\s*actions\/(checkout|setup-node)@(\S+)/g)) assert.equal(m[2], 'v5', `${f}: ${m[1]}@v5`);
  }
 });
+
+// Owner decision (20 Dec. 2026): staging is realigned only by a versioned repair script run through this same runner
+// (input `repair`), never by a query typed by hand. Same guards, same lock, one transaction, the repair alone.
+test('workflow: optional `repair` input, validated before any checkout, passed through env only', () => {
+ assert.match(wf, /\n      repair:\n        description: [^\n]+\n        required: false\n        type: string\n        default: ''/);
+ const validate = wf.slice(wf.indexOf('Validate inputs'), wf.indexOf('Checkout the runner'));
+ assert.match(validate, /INPUT_REPAIR: \$\{\{ inputs\.repair \}\}/);
+ assert.match(validate, /\[\[ -z "\$INPUT_REPAIR" \|\| "\$INPUT_REPAIR" =~ \^\[0-9\]\{3\}_\[a-z0-9_\]\+\$ \]\]/);
+ const apply = wf.slice(wf.indexOf('Apply pending migrations'));
+ assert.match(apply, /STAGING_REPAIR: \$\{\{ inputs\.repair \}\}/);
+});
+
+test('repair mode: guards on the name, the file of the pinned commit, meta-commands and the single transaction', async () => {
+ const dir = await mkdtemp(join(tmpdir(), 'staging-repair-'));
+ const put = (name: string, body: string) => execSync(`mkdir -p ${dir}/db/staging-repairs && printf '%s' "$B" > ${dir}/db/staging-repairs/${name}.sql`, {env: {...process.env, B: body}});
+ put('001_fixture_ok', '-- fixture\nbegin;\nselect 1;\ncommit;\n');
+ put('002_fixture_meta', 'begin;\n\\! touch /tmp/x\ncommit;\n');
+ put('003_fixture_notx', 'select 1;\n');
+ put('004_fixture_twotx', 'begin;\nselect 1;\ncommit;\nbegin;\nselect 2;\ncommit;\n');
+ execSync(`cp -r ${new URL('db/migrations', root).pathname} ${dir}/db/ && git -C ${dir} init -q && git -C ${dir} add -A && git -C ${dir} -c user.email=t@t -c user.name=t commit -qm f`);
+ const sha = execSync(`git -C ${dir} rev-parse HEAD`, {encoding: 'utf8'}).trim();
+ const r = (repair: string, extra: Record<string, string> = {}) => ok(DIRECT, {STAGING_MIGRATE_TARGET: dir, EXPECTED_SHA: sha, STAGING_REPAIR: repair, ...extra});
+ const good = r('001_fixture_ok'); assert.equal(good.status, 0, good.stderr);
+ assert.match(good.stdout, new RegExp(`commit ${sha}, repair 001_fixture_ok md5 [0-9a-f]{32}`)); assert.match(good.stdout, /Guard-only mode: no connection made/);
+ for (const [name, re] of [['../001_fixture_ok', /repair name must be NNN_name/], ['1_x', /repair name must be NNN_name/],
+  ['009_missing', /does not exist in commit/], ['002_fixture_meta', /psql meta-commands/], ['003_fixture_notx', /exactly one transaction/],
+  ['004_fixture_twotx', /exactly one transaction/]] as [string, RegExp][]) {
+  const x = r(name); assert.notEqual(x.status, 0, name); assert.match(x.stderr, re, name); assert.doesNotMatch(x.stdout, /Guard-only mode/, name);
+ }
+ // the repair is pinned like the migrations, and the project guards still come first
+ const wrongSha = r('001_fixture_ok', {EXPECTED_SHA: '0'.repeat(40)}); assert.notEqual(wrongSha.status, 0); assert.match(wrongSha.stderr, /is not the expected commit/);
+ const prod = run({CONFIRM_PROJECT_REF: STAGING, SUPABASE_STAGING_DB_URL: `postgresql://postgres:pw@db.${PROD}.supabase.co:5432/postgres`, STAGING_MIGRATE_TARGET: dir, STAGING_REPAIR: '001_fixture_ok'});
+ assert.notEqual(prod.status, 0); assert.match(prod.stderr, /PRODUCTION/);
+});
+
+test('repair scripts: each one passes the guards, says it is staging only, never names production; only the staging runner reads them', async () => {
+ const dir = new URL('db/staging-repairs/', root);
+ const files = (await readdir(dir)).filter(f => f.endsWith('.sql'));
+ assert.ok(files.includes('093_renumber_watch.sql'));
+ for (const f of files) {
+  const body = await readFile(new URL(f, dir), 'utf8');
+  assert.match(body, /^-- STAGING ONLY/, f); assert.doesNotMatch(body, new RegExp(PROD), f);
+  const g = ok(DIRECT, {STAGING_REPAIR: f.slice(0, -4)}); assert.equal(g.status, 0, `${f}: ${g.stderr}`);
+ }
+ const prodRunner = await readFile(new URL('scripts/production-migrate.sh', root), 'utf8');
+ assert.doesNotMatch(prodRunner, /staging-repairs|STAGING_REPAIR/, 'the production runner never reads a repair');
+});

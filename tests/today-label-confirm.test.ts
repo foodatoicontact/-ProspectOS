@@ -18,8 +18,8 @@ test('Today: chip, section, card badge and summary say « à confirmer »', ()=>
 });
 
 test('the public home page describes Today with the same word', ()=>{
+ // Owner decision (21 Dec. 2026): the homepage no longer lists Today's statuses; if it names one again, it is this word.
  const fr=JSON.stringify((HOME_COPY as any).fr);
- assert.match(fr,/à confirmer/);
  assert.doesNotMatch(fr,/une à vérifier|à contacter, à vérifier|verify":"à vérifier/);
 });
 

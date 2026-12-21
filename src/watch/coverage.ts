@@ -1,5 +1,5 @@
 import {WATCH_REGIONS} from '../domain/billing-catalog.ts';
-import {openCoverage,ratesFrom,coverageChanges,regionMeasure,NO_COVERAGE,type Coverage} from '../domain/watch-coverage.ts';
+import {openCoverage,ratesFrom,coverageChanges,regionMeasure,saleOpenCodes,NO_COVERAGE,type Coverage} from '../domain/watch-coverage.ts';
 // Couverture mesurée de la veille (migration 091). The measure is computed by the database at most once an hour
 // (watch_department_rates(60)): /veille and the checkout read the cached value, never a fresh count on each display.
 // Any failure means « nothing open »: a zone is never sold on a doubt.
@@ -29,13 +29,16 @@ export async function runCoverageCheck(o:{rpc:Rpc;listed:readonly string[];notif
  const {closed,opened}=coverageChanges(prev,c.regions);
  let alerted=false;
  if(closed.length||opened.length){
+  const sale=new Set(saleOpenCodes());const sellable=opened.filter(r=>sale.has(r)),waiting=opened.filter(r=>!sale.has(r));
   const line=(code:string)=>{const m=regionMeasure(code,c.rates);return `- ${nameOf(code)} : ${pct(m.rate)} relues sur 14 jours, département le plus bas ${pct(m.lowest)}`};
   const text=[
    ...(closed.length?['Région(s) repassée(s) sous le seuil — les nouvelles souscriptions en ligne sont arrêtées, les abonnements en cours ne changent pas :',...closed.map(line),'']:[]),
-   ...(opened.length?['Région(s) ayant atteint le seuil — désormais proposée(s) en libre-service :',...opened.map(line),'']:[]),
+   // Owner decision (21 Dec. 2026): reaching the threshold sells a region online only if it is in the sale list.
+   ...(sellable.length?['Région(s) ayant atteint le seuil — désormais proposée(s) en libre-service :',...sellable.map(line),'']:[]),
+   ...(waiting.length?['Région(s) ayant atteint le seuil, pas encore dans la liste des régions ouvertes à la vente (ajout par une PR, avec votre accord) :',...waiting.map(line),'']:[]),
    'Seuil : au moins 80 % des annonces des 14 derniers jours relues au registre dans la région, aucun département sous 70 %.',
   ].join('\n');
-  alerted=await o.notifyAdmin({subject:closed.length?`Veille : ${closed.length} région(s) fermée(s) à la souscription en ligne`:`Veille : ${opened.length} région(s) ouverte(s) à la souscription en ligne`,text});
+  alerted=await o.notifyAdmin({subject:closed.length?`Veille : ${closed.length} région(s) fermée(s) à la souscription en ligne`:sellable.length?`Veille : ${sellable.length} région(s) ouverte(s) à la souscription en ligne`:`Veille : ${waiting.length} région(s) au seuil de couverture, à ajouter à la liste des régions ouvertes`,text});
  }
  return {open:c.regions,france:c.france,closed,opened,alerted};
 }

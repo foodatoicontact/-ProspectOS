@@ -1,5 +1,5 @@
 import {CHECKOUT_TO_DB,type CheckoutPlan,type PaidDbPlan} from '../../domain/plans.ts';
-import type {BillingInterval,WatchPriceKey} from '../../domain/billing-catalog.ts';
+import {WATCH_REGIONS,type BillingInterval,type WatchPriceKey} from '../../domain/billing-catalog.ts';
 // Billing configuration, read on the server only. No value read here is ever returned to the browser.
 //
 // Locks, all fail-closed:
@@ -83,4 +83,16 @@ export function checkoutAvailability(config:BillingConfig|null){
   // Annual offers (owner decision, 13 Dec. 2026) and the self-service watch (090): booleans only, like the rest.
   year:{BETA:ready&&!!config!.yearPrices.BETA&&config!.betaCheckoutOpen,PRO:ready&&!!config!.yearPrices.PRO,TEAM:ready&&!!config!.yearPrices.TEAM},
   watch:{month:watchPrices('month'),year:watchPrices('year')}};
+}
+
+// Owner decision (21 Dec. 2026): WATCH_TEST_OPEN_REGIONS (region codes or names, comma-separated) adds regions to the
+// sale list (server only: it reads the Stripe key's mode, never its value) for a Stripe TEST run on a Preview only. Ignored in Production (VERCEL_ENV) and whenever the Stripe key is a
+// real one (sk_live_ / rk_live_) or missing: a real payment can never reach a region outside SALE_OPEN_REGIONS.
+export function watchTestOpenRegions(env:Record<string,string|undefined>):string[]{
+ const raw=env.WATCH_TEST_OPEN_REGIONS;
+ if(!raw)return [];
+ if(env.VERCEL_ENV==='production')return [];
+ if(stripeMode(env.STRIPE_SECRET_KEY)!=='test')return [];
+ const wanted=raw.split(',').map(x=>x.trim()).filter(Boolean);
+ return WATCH_REGIONS.filter(r=>wanted.includes(r.code)||wanted.includes(r.name)).map(r=>r.code);
 }

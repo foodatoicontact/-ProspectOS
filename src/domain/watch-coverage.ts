@@ -1,4 +1,5 @@
 import {WATCH_REGIONS,regionDepartments,coveredRegions,franceCovered,type WatchScope} from './billing-catalog.ts';
+import {SALE_OPEN_REGIONS} from './company-creations.ts';
 // Couverture mesurée (owner decision, 14 Dec. 2026; migration 091): « on ne vend jamais une zone qu'on ne lit pas ».
 // A region is open to self-service only if
 //  1. all its departments are in PUBLIC_EVENTS_ENRICH_DEPARTMENTS (coveredRegions), AND
@@ -46,4 +47,15 @@ export function scopeOpen(s:WatchScope,c:Coverage):boolean{
 // The daily check: regions that closed (a warning to the administrator; subscriptions are never touched) and opened.
 export function coverageChanges(before:readonly string[],now:readonly string[]):{closed:string[];opened:string[]}{
  return {closed:before.filter(r=>!now.includes(r)),opened:now.filter(r=>!before.includes(r))};
+}
+
+// Owner decision (21 Dec. 2026): a region is sold online only if BOTH hold — it is in the list of regions open to sale
+// (SALE_OPEN_REGIONS, src/domain/company-creations.ts, changed only by a pull request) AND its measured coverage is open
+// (above). A listed region whose measure falls under the threshold is refused until it comes back; the whole of France
+// needs every region listed. The measured part is never bypassed, not even by the test regions below.
+export const saleOpenCodes=(names:readonly string[]=SALE_OPEN_REGIONS):string[]=>WATCH_REGIONS.filter(r=>names.includes(r.name)).map(r=>r.code);
+export function sellableCoverage(c:Coverage,o:{saleOpen?:readonly string[];testOpen?:readonly string[]}={}):Coverage{
+ const allowed=new Set([...saleOpenCodes(o.saleOpen),...(o.testOpen??[])]);
+ const regions=c.regions.filter(r=>allowed.has(r));
+ return {regions,france:c.france&&WATCH_REGIONS.every(r=>allowed.has(r.code))};
 }

@@ -5,14 +5,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {billingConfig,checkoutAvailability} from '../src/server/billing/config.ts';
+import {billingConfig,checkoutAvailability,watchTestOpenRegions} from '../src/server/billing/config.ts';
 import {startWatchCheckout,watchSubscriptionShape,switchWatchToAnnual,isWatchSubscription,type WatchStore,type WatchRecord} from '../src/server/billing/watch.ts';
 import {handleStripeWebhook} from '../src/server/billing/webhook.ts';
 import {signPayload} from '../src/server/billing/signature.ts';
 import type {StripeApi,StripePrice,StripeSubscription} from '../src/server/billing/stripe-client.ts';
 import type {BillingStore} from '../src/server/billing/store.ts';
 import {WATCH_PRICES,watchLines,watchAmount,watchWeeklyLimit,WATCH_FRANCE_SUGGESTED_FROM,WATCH_REGIONS,ANNUAL_BADGE,planUnitAmount,teamTiers,ALL_DEPARTMENTS,coveredRegions,franceCovered,scopeCovered} from '../src/domain/billing-catalog.ts';
-import {openCoverage,regionOpen,scopeOpen,ratesFrom,NO_COVERAGE,type Rates} from '../src/domain/watch-coverage.ts';
+import {openCoverage,regionOpen,scopeOpen,ratesFrom,NO_COVERAGE,type Rates,sellableCoverage,saleOpenCodes} from '../src/domain/watch-coverage.ts';
 import {loadWatchCoverage,runCoverageCheck,COVERAGE_MAX_AGE_MINUTES,coverageStaleness,runCoverageFreshnessCheck,COVERAGE_STALE_HOURS} from '../src/watch/coverage.ts';
 import {eventSummary} from '../src/cockpit/model.ts';
 import {watchQuery,toItem,deliveryCsv,deliveryPdf,mondayOf} from '../src/watch/model.ts';
@@ -70,11 +70,11 @@ const body=(over:Record<string,unknown>={})=>({organization_id:ORG,scope:'REGION
 const ALL_READ=ALL_DEPARTMENTS();
 // Every listed department fully re-read, unless a test gives its own measure (migration 096).
 const fullRates=(deps:readonly string[]):Rates=>Object.fromEntries(deps.map(d=>[d,{events:10,read:10}]));
-async function checkout(b:unknown,o:{env?:Record<string,string>;stripe?:ReturnType<typeof fakeStripe>;watch?:ReturnType<typeof fakeWatchStore>;covered?:readonly string[];rates?:Rates;coverageFails?:boolean}={}){
+async function checkout(b:unknown,o:{env?:Record<string,string>;stripe?:ReturnType<typeof fakeStripe>;watch?:ReturnType<typeof fakeWatchStore>;covered?:readonly string[];rates?:Rates;coverageFails?:boolean;sale?:{saleOpen?:readonly string[];testOpen?:readonly string[]}}={}){
  const stripe=o.stripe??fakeStripe();const watch=o.watch??fakeWatchStore();const billing=fakeBillingStore();
  const r=await startWatchCheckout({userId:USER,email:'client@example.test',body:b,origin:'https://preview.example.test'},
   {config:o.env?billingConfig(o.env):config,stripe:stripe.api,store:billing.store,watch:watch.watch,
-   coverage:async()=>{if(o.coverageFails)throw Error('DATABASE_REQUEST_FAILED');const listed=o.covered??ALL_READ;return openCoverage(listed,o.rates??fullRates(listed))}});
+   coverage:async()=>{if(o.coverageFails)throw Error('DATABASE_REQUEST_FAILED');const listed=o.covered??ALL_READ;const c=openCoverage(listed,o.rates??fullRates(listed));return o.sale?sellableCoverage(c,o.sale):c}});
  return {r,stripe,watch,billing};
 }
 
@@ -398,4 +398,59 @@ test('coverage check — a failed daily check warns the administrator (e-mail an
  assert.doesNotMatch(branch,/notifyCustomers|customerDeliveryEmail|send\(to|getUserById|watch_subscriptions|prepare_watch_delivery|admin_validate/,'never a customer, a delivery or a subscription');
  const src=await read('../src/watch/coverage.ts');
  assert.doesNotMatch(src.split('\n').filter(l=>!l.trim().startsWith('//')).join('\n'),/watch_subscriptions|watch_deliveries|customer|stripe/i,'the coverage module touches no subscription, delivery, customer or payment');
+});
+
+// ---------------------------------------------------------------- sale list AND measured threshold (owner decision, 21 Dec. 2026)
+// The server sells a region online only when it is in the explicit sale list (SALE_OPEN_REGIONS, changed by a PR with the
+// owner's accord) AND its measured coverage reaches the threshold. A listed region that falls under the threshold is refused
+// until it comes back. WATCH_TEST_OPEN_REGIONS may add regions to the list on a Preview with a Stripe test key only.
+test('sale list — today only Île-de-France is in the list; the route applies the list to the measured coverage',async()=>{
+ assert.deepEqual(saleOpenCodes(),['11']);
+ const route=await read('../app/api/v1/[...path]/route.ts');
+ assert.match(route,/\.then\(c=>sellableCoverage\(c,\{testOpen:watchTestOpenRegions\(process\.env\)\}\)\)/,'checkout and « Votre veille » use the same rule');
+});
+test('sale list — a region needs both conditions: listed AND at the measured threshold',async()=>{
+ const listed=[...IDF,...NORMANDIE];const sale={saleOpen:['Île-de-France']};
+ const ok=await checkout(body({regions:['11']}),{covered:listed,sale});assert.equal(ok.r.status,200,'listed and open');
+ const notListed=await checkout(body({regions:['28']}),{covered:listed,sale});
+ assert.equal(notListed.r.status,400);assert.equal(notListed.r.body.code,'WATCH_ZONE_NOT_COVERED','measured open but not in the list: refused');
+ assert.equal(notListed.stripe.calls.length,0);assert.equal(notListed.watch.intents.length,0);
+ const low={...fullRates(listed),'75':rate(50)};
+ const under=await checkout(body({regions:['11']}),{covered:listed,rates:low,sale});
+ assert.equal(under.r.status,400,'listed but under the threshold: refused');assert.equal(under.stripe.calls.length,0);
+ const back=await checkout(body({regions:['11']}),{covered:listed,rates:fullRates(listed),sale});
+ assert.equal(back.r.status,200,'accepted again once the measure is back above the threshold');
+ const fr=await checkout(body({scope:'FRANCE',regions:[]}),{sale});
+ assert.equal(fr.r.status,400,'France is refused unless every region is in the list');
+ assert.equal(sellableCoverage(openCoverage(ALL_READ,fullRates(ALL_READ)),{saleOpen:WATCH_REGIONS.map(r=>r.name)}).france,true);
+});
+test('WATCH_TEST_OPEN_REGIONS — Preview with a Stripe test key only, never Production, never a live key',()=>{
+ const test_=['sk','test','abc123'].join('_'),rtest=['rk','test','abc123'].join('_');
+ const live=['sk','live','abc123'].join('_'),rlive=['rk','live','abc123'].join('_');
+ assert.deepEqual(watchTestOpenRegions({WATCH_TEST_OPEN_REGIONS:'28,Occitanie',VERCEL_ENV:'preview',STRIPE_SECRET_KEY:test_}).sort(),['28','76']);
+ assert.deepEqual(watchTestOpenRegions({WATCH_TEST_OPEN_REGIONS:'28',VERCEL_ENV:'preview',STRIPE_SECRET_KEY:rtest}),['28']);
+ for(const k of [live,rlive,'',undefined])
+  assert.deepEqual(watchTestOpenRegions({WATCH_TEST_OPEN_REGIONS:'28',VERCEL_ENV:'preview',STRIPE_SECRET_KEY:k}),[],`refused with ${k?k.slice(0,8):'no key'}`);
+ assert.deepEqual(watchTestOpenRegions({WATCH_TEST_OPEN_REGIONS:'28',VERCEL_ENV:'production',STRIPE_SECRET_KEY:test_}),[],'never in Production');
+ assert.deepEqual(watchTestOpenRegions({WATCH_TEST_OPEN_REGIONS:'99,xx',VERCEL_ENV:'preview',STRIPE_SECRET_KEY:test_}),[],'unknown codes ignored');
+ assert.deepEqual(watchTestOpenRegions({VERCEL_ENV:'preview',STRIPE_SECRET_KEY:test_}),[]);
+});
+test('WATCH_TEST_OPEN_REGIONS — a test region still needs the measured threshold',async()=>{
+ const listed=[...IDF,...NORMANDIE];const sale={saleOpen:['Île-de-France'],testOpen:['28']};
+ assert.equal((await checkout(body({regions:['11','28']}),{covered:listed,sale})).r.status,200);
+ const low=await checkout(body({regions:['28']}),{covered:listed,rates:{...fullRates(listed),'61':rate(50)},sale});
+ assert.equal(low.r.status,400,'under the threshold: refused even on the Preview');
+});
+test('sale list — the daily mail separates regions now sold online from those waiting for the list',async()=>{
+ const listed=[...IDF,...NORMANDIE];const mails:{subject:string;text:string}[]=[];
+ const r=await runCoverageCheck({listed,notifyAdmin:async m=>{mails.push(m);return true},
+  rpc:async name=>name==='watch_department_rates'?{rates:fullRates(listed)}:[]});
+ assert.deepEqual(r.opened,['11','28']);
+ assert.match(mails[0].subject,/1 région\(s\) ouverte\(s\) à la souscription en ligne/);
+ assert.match(mails[0].text,/désormais proposée\(s\) en libre-service :\n- Île-de-France/);
+ assert.match(mails[0].text,/pas encore dans la liste des régions ouvertes à la vente[^\n]*\n- Normandie/);
+ const only=await runCoverageCheck({listed,notifyAdmin:async m=>{mails.push(m);return true},
+  rpc:async name=>name==='watch_department_rates'?{rates:fullRates(listed)}:['11']});
+ assert.deepEqual(only.opened,['28']);assert.match(mails[1].subject,/au seuil de couverture, à ajouter à la liste/);
+ assert.doesNotMatch(mails[1].text,/désormais proposée/,'a region outside the list is never announced as sold');
 });

@@ -73,13 +73,18 @@ Many tests pin files byte-for-byte or pin the list of migrations. Before touchin
 
 ## 4. Validation before any push
 
-Run all of it, not a subset (a skipped suite already turned CI red once):
+By default, run all of it, not a subset (a skipped suite already turned CI red once):
 ```bash
 npm run typecheck
 npm test                                    # compare failures with main: none may be new
 node -e 'console.log(require("./package.json").scripts["test:all"])'   # then run EVERY test:* DB suite it lists
 rm -rf .next && npx next build
 ```
+- Display-only change (owner decision, 21 Dec. 2026): when the diff touches ONLY `src/ui/**`, CSS, public page copy,
+  `public/` assets and their tests, run `npm run typecheck`, `npm test` and the build locally; the DB suites are left to
+  CI. Anything else in the diff — `db/`, a migration, an API route or server module, billing/Stripe, rights, quotas,
+  partner commissions, workflows, scripts — means the full list above, every DB suite included, since CI runs only part
+  of them. When in doubt, it is not display-only.
 - Tests run with `node --experimental-strip-types`: no TypeScript parameter properties, no enums; test imports use `.ts`.
 - A stale `.next/` from another branch breaks typecheck: delete it.
 - Re-read the diff adversarially; check what an open parallel branch will conflict with (`git merge` it into a

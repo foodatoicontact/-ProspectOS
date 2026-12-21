@@ -153,7 +153,7 @@ test('demo « Votre cible »: « ou » in the trade order, zero rows hidden, reg
  // The app's confirmation screen is unchanged: « et », the codes listed.
  const t=tbk('agence-ia')!;
  assert.match(ps({trade:t,city:null,targets:t.targets.slice(0,1),zone:{departments:['14','27','50','61','76'],radius_km:0,centre_label:null,communes:[],postal_codes:[]},events:['CREATION','REPRISE']}),
-  /dans les départements 14, 27, 50, 61 et 76, qui viennent d’être créées et de reprendre un fonds de commerce\.$/);
+  /dans les départements 14, 27, 50, 61 et 76, qui viennent d’être reprises ou créées\.$/ /* Owner decision (21 Dec. 2026): app wording */);
 });
 test('demo pages: « Pourquoi maintenant » is a label above the sentence, never « Pourquoi maintenant : » before it',()=>{
  for(const f of ['src/demo-share/page.ts','src/demo-share/today-page.ts']){

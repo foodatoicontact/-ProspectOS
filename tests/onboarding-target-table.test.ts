@@ -76,7 +76,7 @@ test('the confirmation screen speaks plainly: never ICP, NAF nor poids',()=>{
  }
  const t=tradeByKey('securite-incendie')!;const p=defaultProposal(t);
  assert.equal(proposalSentence({trade:t,city:'Annet-sur-Marne',targets:p.targets.slice(0,2),zone,events:['TRANSFERT','REPRISE']}),
-  'Vous êtes dans la sécurité incendie à Annet-sur-Marne. On vous propose les entreprises (restaurants et bars et hôtels) à 30 km autour d’Annet-sur-Marne et dans le département 77, qui viennent de déménager leur siège et de reprendre un fonds de commerce.'); // Owner decision (20 Dec. 2026): one « de » per event, elided before a vowel.
+  'Vous êtes dans la sécurité incendie à Annet-sur-Marne. On vous propose les entreprises (restaurants et bars et hôtels) à 30 km autour d’Annet-sur-Marne et dans le département 77, qui viennent de transférer leur siège ou d’être reprises.'); // Owner decision (21 Dec. 2026): « de transférer leur siège, d’être reprises ou créées », no merger, no « déménager ».
  assert.equal(zoneLabel({departments:['77','93'],radius_km:0,centre_label:null}),'dans les départements 77 et 93');
 });
 test('score: the trade order first, a probable domiciliation lowers it and never excludes',()=>{
@@ -273,4 +273,19 @@ test('table v6: the beverage trade as validated, and every other trade unchanged
  assert.equal(createHash('sha256').update(JSON.stringify(others)).digest('hex'),'4f69089629adfbd7de43096b4022bd9447ea735048275e22a07502a778c9ef63');
  // Its own activity codes are not claimed by another trade.
  for(const c of ['11.05Z','46.34Z'])assert.equal(TABLE.filter(t=>t.recognise.naf.includes(c)).map(t=>t.key).join(),'fournisseurs-boissons',c);
+});
+
+// Owner decision (21 Dec. 2026): « Votre cible » never promises mergers (we do not detect them) nor new premises.
+test('Votre cible: transfers first, takeovers and creations, never a merger, an absorption, « déménager » nor an establishment',async()=>{
+ const {appEventsPhrase}=await import('../src/onboarding/proposal.ts');
+ assert.equal(appEventsPhrase(['TRANSFERT','REPRISE','FUSION','CREATION']),'de transférer leur siège, d’être reprises ou créées');
+ assert.equal(appEventsPhrase(['CREATION','REPRISE']),'d’être reprises ou créées');
+ assert.equal(appEventsPhrase(['FUSION','TRANSFERT','CEDANT']),'de transférer leur siège ou d’être reprises');
+ assert.equal(appEventsPhrase(['CREATION']),'d’être créées');
+ const FORBID=/fusion|fusionn|absorb|absorption|d[ée]m[ée]nag|[ée]tablissement/i;
+ const zone={departments:['77'],radius_km:30,centre_label:'Annet-sur-Marne',communes:[],postal_codes:[]};
+ for(const t of TABLE){const p=defaultProposal(t);
+  const s=proposalSentence({trade:t,city:'Annet-sur-Marne',targets:p.targets,zone,events:[...EVENT_KEYS]});
+  assert.doesNotMatch(s.split(', qui viennent')[1]??s,FORBID,s);
+  assert.doesNotMatch(proposalSentence({trade:t,city:null,targets:p.targets,zone,events:p.events}),FORBID);}
 });

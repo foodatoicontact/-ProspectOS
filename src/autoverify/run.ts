@@ -54,11 +54,30 @@ export function establishmentsOf(c:RawCompany):{establishments:Establishment[]|n
 export const READS_PER_SECOND=5;
 export const RETRY_WAITS_MS=[1000,2000,4000] as const;
 // deadline: no new attempt is started after it (a read takes up to TIMEOUT_MS), so a pass always ends within the limit.
-export type Pace={wait:(ms:number)=>Promise<void>;now:()=>number;next:number;sent:number;refused:number;deadline:number};
-export function createPace(o:{wait?:(ms:number)=>Promise<void>;now?:()=>number;deadline?:number}={}):Pace{
- return {wait:o.wait??(ms=>new Promise(r=>setTimeout(r,ms))),now:o.now??Date.now,next:0,sent:0,refused:0,deadline:o.deadline??Infinity};
+// gate (migration 094, owner decision of 20 Dec. 2026): the limit SHARED by every server — the nightly pass and every
+// trial verification. It returns 0 when a read is granted, else how many milliseconds to wait; a gate that fails (the
+// function absent, the database unreachable) leaves the local pace alone in charge.
+export type Gate=()=>Promise<number>;
+export type Pace={wait:(ms:number)=>Promise<void>;now:()=>number;next:number;sent:number;refused:number;deadline:number;gate?:Gate};
+export function createPace(o:{wait?:(ms:number)=>Promise<void>;now?:()=>number;deadline?:number;gate?:Gate}={}):Pace{
+ return {wait:o.wait??(ms=>new Promise(r=>setTimeout(r,ms))),now:o.now??Date.now,next:0,sent:0,refused:0,deadline:o.deadline??Infinity,...(o.gate?{gate:o.gate}:{})};
 }
-async function slot(p:Pace){const t=p.now();if(t<p.next){await p.wait(p.next-t)}p.next=Math.max(t,p.next)+Math.ceil(1000/READS_PER_SECOND)}
+// The shared gate, read through the service role (public.take_register_read, 094).
+export function registerGate(db:SupabaseClient,max=READS_PER_SECOND):Gate{
+ return async()=>{try{const {data,error}=await db.rpc('take_register_read',{p_max:max});if(error)return 0;const n=Number(data);return Number.isFinite(n)&&n>0?Math.min(n,1000):0}catch{return 0}};
+}
+// No read starts past the deadline: waiting for the shared limit that long means the register stays « à confirmer ».
+export const GATE_MAX_TRIES=60;
+async function slot(p:Pace){
+ const t=p.now();if(t<p.next){await p.wait(p.next-t)}p.next=Math.max(t,p.next)+Math.ceil(1000/READS_PER_SECOND);
+ if(!p.gate)return;
+ for(let i=0;i<GATE_MAX_TRIES;i++){
+  const w=await p.gate();if(w<=0)return;
+  if(p.now()+w>p.deadline)break;
+  await p.wait(w);
+ }
+ throw new PublicRecordsError('PUBLIC_RECORDS_UNAVAILABLE');
+}
 export async function readRegisterPaced(siren:string,fetchImpl:Fetch,pace:Pace):Promise<Register>{
  for(let attempt=0;;attempt++){
   await slot(pace);pace.sent++;
@@ -159,7 +178,7 @@ export const PASS_BUDGET_MS=40000,PASS_DEADLINE_MS=45000;
 export type PassReport={checked:number;verified:number;reasons:Record<string,number>;register_reads:number;register_refused:number;stopped_early:boolean};
 export async function autoVerifyPending(db:SupabaseClient,deps:AutoDeps&{limit?:number;clock?:()=>number}={}):Promise<PassReport>{
  const clock=deps.clock??Date.now;const started=clock();
- const pace=deps.pace??createPace({deadline:started+PASS_DEADLINE_MS});
+ const pace=deps.pace??createPace({deadline:started+PASS_DEADLINE_MS,gate:registerGate(db)});
  const report:PassReport={checked:0,verified:0,reasons:{},register_reads:0,register_refused:0,stopped_early:false};
  const {data:profiles}=await db.from('watch_profiles').select('project_id').limit(500);
  const projects=(profiles??[]).map(x=>(x as {project_id:string}).project_id);

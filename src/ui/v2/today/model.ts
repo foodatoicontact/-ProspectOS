@@ -89,11 +89,21 @@ function signalOf(r:TodayRow,locale:Locale):V2Signal|null{
 
 // B: a move's card (French): name + event, activity, « A transféré son siège … · il y a N jours », the trade's « pourquoi
 // maintenant », the date of the automatic verification — the same formatter as the morning email (src/transfer-origin/lead.ts).
+// Owner decision (20 Dec. 2026, trial PR): a repreneur's purchase and a creation get the same card once the automatic
+// verification CONFIRMED that very event (r.lead.event) — a seller, an absorbed company or an unverified notice keep the
+// generic card; the event is never guessed from the signal's label.
+const LEAD_EVENT:Record<string,{event:string;label:string}>={REPRISE_FONDS:{event:'REPRISE',label:'Reprise d’un fonds (repreneur)'},NEW_LOCATION:{event:'CREATION',label:'Création d’entreprise'}};
 export function leadOf(r:TodayRow,locale:Locale):LeadLines|null{
- if(locale!=='fr'||r.primary_kind!=='signal'||r.primary_signal_type!=='TRANSFERT_SIEGE'||!eventSourceUrl(r))return null;
- const label=REGISTRY.find(e=>e.type==='TRANSFERT_SIEGE')?.label.fr??'Transfert de siège';
- return leadLines({name:r.prospects?.name??'—',eventLabel:label,naf:r.lead?.naf??null,move:r.transfer??null,ageDays:r.signal_age_days,
-  tradeKey:r.lead?.trade_key??null,eventKey:'TRANSFERT',verifiedAt:r.lead?.verified_at??null,addressFlag:r.primary_detail?.address_flag??null});
+ if(locale!=='fr'||r.primary_kind!=='signal'||!eventSourceUrl(r))return null;
+ if(r.primary_signal_type==='TRANSFERT_SIEGE'){
+  const label=REGISTRY.find(e=>e.type==='TRANSFERT_SIEGE')?.label.fr??'Transfert de siège';
+  return leadLines({name:r.prospects?.name??'—',eventLabel:label,naf:r.lead?.naf??null,move:r.transfer??null,ageDays:r.signal_age_days,
+   tradeKey:r.lead?.trade_key??null,eventKey:'TRANSFERT',verifiedAt:r.lead?.verified_at??null,addressFlag:r.primary_detail?.address_flag??null});
+ }
+ const other=LEAD_EVENT[r.primary_signal_type??''];
+ if(!other||r.lead?.event!==other.event||!r.lead.verified_at)return null;
+ return leadLines({name:r.prospects?.name??'—',eventLabel:other.label,naf:r.lead.naf??null,move:null,ageDays:r.signal_age_days,
+  tradeKey:r.lead.trade_key??null,eventKey:other.event,verifiedAt:r.lead.verified_at,addressFlag:r.primary_detail?.address_flag??null});
 }
 
 // Owner decision (12 Dec. 2026, audit of the « Pourquoi cette recommandation ? » panel) — on a lead (an official event of

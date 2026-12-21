@@ -20,7 +20,8 @@ test('the empty state has no external link',()=>{
 test('the owner’s words, without jargon',()=>{
  const ui=read('src/ui/v2/today/TodayV2.tsx');
  const fr=['noContactTitle:\'Collez l’adresse de votre site, on vous montre vos premières entreprises\'',
-  'noContactBody:\'En quelques secondes : les entreprises qui viennent de déménager, d’être reprises ou de fusionner autour de vous, et que vous pouvez contacter.\'',
+  // Owner decision (21 Dec. 2026): mergers are not detected — « de transférer leur siège, d’être reprises ou créées ».
+  'noContactBody:\'En quelques secondes : les entreprises qui viennent de transférer leur siège, d’être reprises ou créées autour de vous, et que vous pouvez contacter.\'',
   'noContactAction:\'Voir mes entreprises\'',
   // Owner decision (19 Dec. 2026): « dans votre département » for one department, « dans votre zone » otherwise.
   "preview:(n,scope)=>{const w=scope==='zone'?'votre zone':'votre département';return n===1?`1 entreprise contactable dans ${w} ce mois-ci`:`${n.toLocaleString('fr-FR')} entreprises contactables dans ${w} ce mois-ci`}"];
@@ -29,6 +30,8 @@ test('the owner’s words, without jargon',()=>{
  const said=[...ui.matchAll(/(?:noContactTitle|noContactBody|noContactAction|preview):([^\n]*?)(?=,\n|,noContact|,preview|,\s*identifyHint|$)/gm)].map(m=>m[1]!);
  assert.ok(said.length>=8,`FR and EN sentences found: ${said.length}`);
  for(const t of said)assert.doesNotMatch(t,JARGON,t);
+ // Owner decision (21 Dec. 2026): forbidden words — events ProspectOS does not detect are never promised.
+ for(const t of said)assert.doesNotMatch(t,/fusion|merg|établissement|d[ée]m[ée]nag/i,t);
 });
 
 test('the button opens « Votre cible » on the website field; the count shows only when known',()=>{
@@ -54,7 +57,8 @@ test('the morning recap waits for a confirmed target on « Aujourd’hui », and
 function fakeDb(o:{orgOf?:string|null;siren?:string|null;zone?:Record<string,unknown>;events?:Record<string,{contactable:number}>;calls?:unknown[]}){
  const q=(table:string)=>{const b:any={select:()=>b,eq:()=>b,not:()=>b,order:()=>b,limit:()=>b,
   maybeSingle:async()=>table==='projects'?{data:o.orgOf===null?null:{organization_id:o.orgOf??'org'},error:null}
-   :b.sel==='zone'?{data:o.zone?{zone:o.zone}:null,error:null}:{data:o.siren?{client_siren:o.siren}:null,error:null}};
+   // Owner decision (20 Dec. 2026, trial PR): the profile is read with its trade, targets and events (same count as « Votre cible »).
+   :b.sel==='zone,trade_key,targets,events'?{data:o.zone?{zone:o.zone}:null,error:null}:{data:o.siren?{client_siren:o.siren}:null,error:null}};
   b.select=(c:string)=>{b.sel=c;return b};return b};
  return {from:q,rpc:async(name:string,args:unknown)=>{o.calls?.push({name,args});return {data:{days:30,events:o.events??{}},error:null}}} as any;
 }

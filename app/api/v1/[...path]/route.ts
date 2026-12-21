@@ -1,3 +1,4 @@
+import {after} from 'next/server';
 import {z} from 'zod';
 import {handleDiscovery} from '../../../../src/discovery/api';
 import {handlePublicRecords} from '../../../../src/discovery/public-records-api';
@@ -19,6 +20,7 @@ import {notifyAcceptance} from '../../../../src/dedicated/send';
 import {handleNotifications} from '../../../../src/notifications/api';
 import {handleLeads} from '../../../../src/leads/api';
 import {handleNotices} from '../../../../src/notices/api';
+import {handleWhyCall} from '../../../../src/whycall/api';
 import {handleTrial} from '../../../../src/trial/api';
 import {handleOnboarding} from '../../../../src/onboarding/api';
 import {onboardingDeps} from '../../../../src/onboarding/server';
@@ -44,6 +46,7 @@ import {hitForAccount,ruleForPath,tooManyRequests} from '../../../../src/server/
 import {releaseCommercialUse} from '../../../../src/server/commercial-usage';
 import {newInviteToken,inviteTokenHash,isInviteToken,inviteLink,teamError,TEAM_ERRORS} from '../../../../src/server/team';
 import {createAdminClient} from '../../../../src/server/admin-client';
+import {verifyTrialFill} from '../../../../src/trial/verify';
 import {recordUxEvent,handleZfEvent,UX_KIND_BY_ACTION} from '../../../../src/server/ux-events';
 import {handleProductEvent} from '../../../../src/server/product-events';
 import {writesBusinessData} from '../../../../src/server/read-only';
@@ -157,7 +160,9 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // Entrée d'un nouveau client (PR C, C1, src/onboarding/api.ts): the client's site → its trade → the companies proposed;
  // the watch profile is protected by the database (migration 072: members of the project's organization only).
  const onboardingResponse=await handleOnboarding(request,path,db,json,{...onboardingDeps(),
-  event:(kind,project)=>recordProductEvent({kind,project_id:project},db,{admin:uxAdmin,now:()=>new Date()})});
+  event:(kind,project)=>recordProductEvent({kind,project_id:project},db,{admin:uxAdmin,now:()=>new Date()}),
+  // Migration 094: the trial's companies verified right after the response (one run per project, the shared register limit).
+  verifyTrialFill:project=>after(async()=>{const admin=uxAdmin();if(!admin)return;try{await verifyTrialFill(admin,project,{log:e=>console.info(JSON.stringify(e))})}catch{/* the night verifies */}})});
  if(onboardingResponse)return onboardingResponse;
  // Veille des marchés publics BOAMP (migration 081, src/tenders/watch-api.ts): members of the project's organization only
  // (the database checks it); read-only, each notice with the DILA's mention and its official link.
@@ -195,6 +200,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
   log:event=>console.info(JSON.stringify(event))});if(contactResponse)return contactResponse;
  // « Confirmer l'entreprise » (migration 075, src/notices/api.ts): the register read live, written to the cache by the server,
  // then the database confirms (or refuses with the reason) and audits; « Annuler » adds a journal row, nothing is deleted.
+ // « Pourquoi l'appeler » (owner decision, 20 Dec. 2026, src/whycall/api.ts): read-only, as the member.
+ const whyCallResponse=await handleWhyCall(request,path,db,json);if(whyCallResponse)return whyCallResponse;
  const noticesResponse=await handleNotices(request,path,body,db,json,{writeCompanyCache:async rows=>{const {error}=await createAdminClient().rpc('upsert_company_cache',{p_rows:rows});if(error)throw Error('COMPANY_CACHE_UNAVAILABLE')},
   log:event=>console.info(JSON.stringify(event))});if(noticesResponse)return noticesResponse;
  // The watch's trial banner on « Aujourd'hui » (migration 093, src/trial/api.ts): read as the member, nothing outside a trial.

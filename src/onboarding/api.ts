@@ -18,6 +18,7 @@ import {proposalSentence,defaultProposal,zoneLabel,type Zone} from './proposal.t
 import {identifyClient,identityBySiren,type ClientIdentity,type IdentifyDeps} from './identify.ts';
 import {communesWithin,ZONE_RADIUS_KM,type Commune} from './zone.ts';
 import {placeNamed} from '../geo/gazetteer.ts';
+import {phraseDepartment} from './phrase-place.ts';
 import {DEFAULT_CRITERIA} from '../domain/core.ts';
 import {PROFILE_CRITERIA} from '../autoverify/rules.ts';
 import {CORPS_KEYS,type CorpsKey} from '../tenders/table.ts';
@@ -30,7 +31,10 @@ export const HOME_EVENTS=['TRANSFERT','REPRISE','FUSION'];
 class Refusal extends Error{response:Response;constructor(r:Response){super('refused');this.response=r}}
 export type OnboardingDeps=IdentifyDeps&{readWords:(website:string)=>Promise<string>;communes:(departments:string[])=>Promise<Commune[]>;arrondissements?:()=>Promise<Commune[]>;
  // Anonymous product measurement (src/server/product-events.ts): « cible_confirmee » once the profile is saved. Best effort.
- event?:(kind:'cible_confirmee',projectId:string)=>Promise<unknown>};
+ event?:(kind:'cible_confirmee',projectId:string)=>Promise<unknown>;
+ // Migration 094 (owner, 20 Dec. 2026): once the trial is filled, its companies are verified in the background (after the
+ // response, src/trial/verify.ts). Scheduled by the route; never awaited here, never breaks the save.
+ verifyTrialFill?:(projectId:string)=>void};
 const uuid=z.string().uuid();
 const Site=z.object({website:z.string().trim().min(4).max(300)}).strict();
 const Candidate=z.object({siren:z.string().regex(/^\d{9}$/),website:z.string().trim().min(4).max(300).optional()}).strict();
@@ -123,7 +127,13 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   if(b==='phrase'){
    const p=Phrase.safeParse(body);if(!p.success)return json({error:'Écrivez une phrase comme « Je vends … à … dans … ».',code:'INVALID'},422);
    const r=readPhrase(p.data.text);
-   const zone:Zone={departments:r.department?[r.department]:[],radius_km:0,centre_label:null,communes:[],postal_codes:[]};
+   // Owner decision (20 Dec. 2026): a town or a department named ANYWHERE after a place preposition fills the department
+   // (src/onboarding/phrase-place.ts); a homonym in several departments fills nothing. The communes list is the one
+   // « Votre cible » already reads; unavailable → departments only.
+   let communes:Commune[]|null=null;try{communes=await deps.communes([])}catch{/* departments only */}
+   const placed=phraseDepartment(p.data.text,communes);
+   const department=placed.department??(placed.ambiguous?null:r.department);
+   const zone:Zone={departments:department?[department]:[],radius_km:0,centre_label:null,communes:[],postal_codes:[]};
    return json({outcome:r.trades.length?'UNDERSTOOD':'NOT_UNDERSTOOD',trade:{decision:r.trades.length===1?'CONFIRM':r.trades.length?'CHOOSE':'UNKNOWN'},
     proposals:r.trades.map(t=>{const base=withBoamp(proposalFor(t,null,zone),null,p.data.text);const named=r.named(t);
      return named.length?{...base,targets:base.targets.map(x=>({...x,by_default:named.includes(x.key)}))}:base})});
@@ -173,13 +183,19 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   const none=()=>json({department:null,contactable:null});
   const {data:project,error:pe}=await db.from('projects').select('organization_id').eq('id',b).maybeSingle();
   if(pe)throw Error('DATABASE_REQUEST_FAILED');if(!project)return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);
-  const {data:wp,error:we}=await db.from('watch_profiles').select('zone').eq('project_id',b).maybeSingle();
+  const {data:wp,error:we}=await db.from('watch_profiles').select('zone,trade_key,targets,events').eq('project_id',b).maybeSingle();
   if(we)throw Error('DATABASE_REQUEST_FAILED');
   const zone=(wp as {zone?:{departments?:unknown;communes?:unknown;postal_codes?:unknown}}|null)?.zone;
   const list=(v:unknown)=>Array.isArray(v)?v.filter((x):x is string=>typeof x==='string'&&x.length>0):[];
   const zd=list(zone?.departments),zc=list(zone?.communes),zp=list(zone?.postal_codes);
   if(zd.length||zc.length||zp.length){
-   const {data,error}=await db.rpc('watch_preview',{p_project:b,p_naf:[],p_departments:zd,p_communes:zc,p_postal_codes:zp,p_events:HOME_EVENTS,p_days:30});
+   // Owner decision (20 Dec. 2026): with a target, the SAME count as « Votre cible » — the profile's activities and events
+   // (watch-preview above), never every activity of the zone (670 shown for 417 on the test account).
+   const prof=wp as {trade_key?:string;targets?:unknown;events?:unknown}|null;const trade=prof?.trade_key?tradeByKey(prof.trade_key):null;
+   const keys=Array.isArray(prof?.targets)?(prof!.targets as {key?:unknown}[]).map(t=>t?.key).filter((k):k is string=>typeof k==='string'):[];
+   const evs=Array.isArray(prof?.events)?(prof!.events as unknown[]).filter((e):e is (typeof EVENT_KEYS)[number]=>typeof e==='string'&&(EVENT_KEYS as readonly string[]).includes(e)).filter(eventHasSource):[];
+   const naf=trade?previewNaf(trade,keys,'all'):[];
+   const {data,error}=await db.rpc('watch_preview',{p_project:b,p_naf:naf,p_departments:zd,p_communes:zc,p_postal_codes:zp,p_events:trade&&evs.length?evs:HOME_EVENTS,p_days:30});
    if(error){if(/Project access required/.test(error.message))return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);throw Error('DATABASE_REQUEST_FAILED')}
    const events=(data as Preview).events??{};const total=(data as Preview).total;
    const scope=zd.length===1&&!zc.length&&!zp.length?'department':'zone';
@@ -230,7 +246,7 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   // zone, once, as the member (the database checks the trial and membership). A failure never breaks the save.
   let trial_fill:unknown=null;
   // Only with TRIAL_AUTOFILL_ENABLED (owner decision, 20 Dec. 2026).
-  if(trialAutofillEnabled(process.env))try{const {data,error:fe}=await db.rpc('fill_trial_today',{p_project:b});if(!fe)trial_fill=data}catch{/* the banner says what is missing */}
+  if(trialAutofillEnabled(process.env))try{const {data,error:fe}=await db.rpc('fill_trial_today',{p_project:b});if(!fe){trial_fill=data;try{deps.verifyTrialFill?.(b!)}catch{/* the night verifies */}}}catch{/* the banner says what is missing */}
   return json({saved:true,table_version:TABLE_VERSION,criteria,trial_fill});
  }
  return null;

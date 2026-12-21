@@ -460,6 +460,7 @@ export default function Home(){
     observations:<ObservationsReview key={`${mode}:${current.id}`} prospect={current} criteria={criteria} onReviewSummary={setReviewSummary} mode={mode} api={api} locale={locale} disabled={busy} onBusyChange={active=>{if(active){revision.current++;clearDraft()}setBusy(active)}} onChanged={syncDiscoveryEvidence}/>,
     signals:<SignalsPanel key={`signals:${mode}:${current.id}`} prospect={current} mode={mode} api={api} locale={locale} disabled={busy} onBusyChange={setBusy} onIntentChange={setDetailIntent}/>,
     // « Confirmer l'entreprise » (migration 075): official notices of the record, for a company identified by its SIREN.
+    whyCall:mode==='live'?<v2.WhyCallBlock key={`whycall:${current.id}`} prospectId={current.id} api={api} locale={locale}/>:null,
     notices:mode==='live'&&projectId&&(current as {siren?:string|null}).siren?<v2.NoticeConfirm key={`notices:${current.id}`} prospectId={current.id} projectId={projectId} api={api} locale={locale}/>:null,
     publicContent:<PublicContentPanel key={`public:${mode}:${current.id}`} prospect={current} mode={mode} api={api} locale={locale} disabled={busy} onBusyChange={setBusy} onRowsChange={setDetailContent}/>,
     outreach:{draft,status:draftStatus,description:tr(v2.outreachDescriptionKey(draft,draftEvidenceIds,draftAngle?.type)),

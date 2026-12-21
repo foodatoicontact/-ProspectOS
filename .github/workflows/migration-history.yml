@@ -26,22 +26,24 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout main (the migrations already merged)
+      # Owner decision (21 Dec. 2026): compare with main as it is NOW, not with the commit the branch started
+      # from, and check the pull request as GitHub would merge it (refs/pull/N/merge): a migration added to
+      # main after the branch was created is then seen (duplicate number, number not above main). A pull request in
+      # conflict has no merge ref: the checkout fails and so does the check, until the branch is brought up to date.
+      - name: Checkout main (the migrations already merged, current tip)
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.pull_request.base.ref }}
           path: base
           fetch-depth: 1
           persist-credentials: false
-      - name: Checkout the pull request
+      - name: Checkout the pull request merged into current main
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: refs/pull/${{ github.event.pull_request.number }}/merge
           path: target
           fetch-depth: 1
           persist-credentials: false
       - name: Check the migration files
         run: |
-          script=base/scripts/check-migration-files.mjs
-          [ -f "$script" ] || script=target/scripts/check-migration-files.mjs
-          node "$script" base target
+          node base/scripts/check-migration-files.mjs base target

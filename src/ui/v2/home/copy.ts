@@ -62,7 +62,7 @@ export const HOME_COPY:Record<Locale,HomeCopy>={
   faq:{title:'Avant de vous lancer',items:[
    {q:'Vous trouvez ces entreprises où\u00a0?',a:'Au Bodacc, le bulletin officiel des annonces commerciales, et au registre des entreprises. Le lien vers la source est sur chaque fiche.'},
    {q:'Et le numéro de téléphone\u00a0?',a:'Un bouton ouvre la fiche Google Maps de l’entreprise. Vous vérifiez que c’est bien elle, puis vous appelez.'},
-   {q:'La carte est à jour\u00a0?',a:'Elle compte les annonces publiées au Bodacc et la date de la dernière annonce est affichée dessous. Les entreprises individuelles n’y figurent pas.'},
+   {q:'La carte est à jour\u00a0?',a:'Elle compte les annonces publiées au Bodacc et la date de la dernière annonce est affichée dessous. Les entreprises individuelles n’y figurent pas. Celles qui refusent la prospection sont comptées sur la carte, mais elles ne vous sont jamais proposées.'},
    {q:'J’ai déjà Sales Navigator. Ça change quoi\u00a0?',a:'Sales Navigator vous montre qui contacter. ProspectOS vous montre quand. Une société reprise ou créée apparaît au registre dès la publication de son annonce, souvent bien avant d’avoir une page LinkedIn à jour. Les deux se complètent.'},
    {q:'Je dois configurer quelque chose\u00a0?',a:'Collez l’adresse de votre site\u00a0: votre métier et votre zone sont proposés. Vous corrigez si besoin.'}]},
   signup:{title:'Collez votre site. Commencez par une entreprise.',body:'Votre métier et votre zone sont proposés à partir de votre site.',
@@ -106,7 +106,7 @@ export const HOME_COPY:Record<Locale,HomeCopy>={
   faq:{title:'Before you start',items:[
    {q:'Where do you find these companies?',a:'In the Bodacc, the French official gazette of commercial notices, and in the company register. The link to the source is on every record.'},
    {q:'What about the phone number?',a:'A button opens the company’s Google Maps page. You check it is the right one, then you call.'},
-   {q:'Is the map up to date?',a:'It counts the notices published in the Bodacc, and the date of the latest one is shown below it. Sole traders are not included.'},
+   {q:'Is the map up to date?',a:'It counts the notices published in the Bodacc, and the date of the latest one is shown below it. Sole traders are not included. Companies that have opted out of sales outreach are counted on the map, but they are never suggested to you.'},
    {q:'I already have Sales Navigator. What does this change?',a:'Sales Navigator shows you who to contact. ProspectOS shows you when. A company that is taken over or set up appears in the register as soon as its notice is published, often well before it has an up-to-date LinkedIn page. The two work together.'},
    {q:'Do I need to set anything up?',a:'Paste your website address: your trade and your area are suggested. You correct them if needed.'}]},
   signup:{title:'Paste your website. Start with one company.',body:'Your trade and your area are suggested from your website.',

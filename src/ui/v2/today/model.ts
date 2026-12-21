@@ -4,6 +4,7 @@
 //   Level 1  company · signal (TYPE · place · age) · status · one short explanation · one action · "Voir pourquoi"
 //   Level 2  signal, source, freshness (age), place, favourable elements, missing information — never a score
 //   Level 3  scores, coverage, rule, evidence states, statements with their provenance, raw place
+import {mapsSearchUrl} from '../../../contact/maps.ts';
 import {buildTodayModel,cardOf,SECTION_ORDER,type TodayCard,type TodayRow,type TodaySection,type PrimaryAction} from '../../../nba/today.ts';
 import {REGISTRY} from '../../../nba/registry.ts';
 import {placeName} from '../../../ux/place-phrase.ts';
@@ -27,6 +28,9 @@ export type V2Card={
  // B (owner decision, 12 Dec. 2026): a head-office move's five elements, from the formatter shared with the morning email.
  // When present, they replace the signal line and the one-sentence explanation on the card.
  lead:LeadLines|null;
+ // « Trouver le numéro » (21 Dec. 2026): a Google Maps search link (company + commune) the person opens; null for a company
+ // not identified yet. Nothing is fetched or stored.
+ maps:string|null;
  // favourable / missing items carry how each is known (UI-4): verified with a source, declared by the person (no source),
  // estimated from a source not yet checked, or not documented. `legacy` = a row stored before UI-4 (no such detail).
  level2:{source:{label:string;url:string|null}|null;proof:string|null;freshness:string|null;place:string|null;favourable:string[];missing:string[];
@@ -161,7 +165,7 @@ export function v2CardOf(c:TodayCard,r:TodayRow,locale:Locale):V2Card{
  const src=c.proof?.url??null;
  return {
   id:c.id,prospectId:c.prospectId,name:c.name,initial:(c.name.trim()[0]??'?').toUpperCase(),section:c.section,status:statusForSection(c.section),
-  signal:signalOf(r,locale),lead:identify?null:leadOf(r,locale),explanation:identify?IDENTIFY_TEXT[locale].body:c.whyCompany,note:identify?null:[flagNoteOf(r,locale),noteOf(c,locale)].filter(Boolean).join(' ')||null,action,
+  signal:signalOf(r,locale),lead:identify?null:leadOf(r,locale),maps:identify?null:mapsSearchUrl(c.name,r.prospects?.city??null),explanation:identify?IDENTIFY_TEXT[locale].body:c.whyCompany,note:identify?null:[flagNoteOf(r,locale),noteOf(c,locale)].filter(Boolean).join(' ')||null,action,
   level2:{source:src||c.proof?{label:sourceLabel(src)??(locale==='fr'?'source non liée':'no linked source'),url:safeUrl(src)}:null,proof:c.proof?.text??null,
    freshness:c.details.timing,place:c.details.place,favourable:c.details.favourable,missing:c.details.missing,
    ...panelItems(r,!identify&&!!leadOf(r,locale),

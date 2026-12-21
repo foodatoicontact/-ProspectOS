@@ -1,0 +1,39 @@
+// « Trouver le numéro » (owner decision, 21 Dec. 2026): a Google Maps search link the person opens. Nothing is fetched,
+// read or stored by ProspectOS; the query holds the company and its commune only, never a person.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {mapsSearchUrl,FIND_PHONE_TEXT} from '../src/contact/maps.ts';
+
+const read=(p:string)=>readFileSync(new URL(p,import.meta.url),'utf8');
+
+test('builds an encoded Google Maps search on company + commune', ()=>{
+ const u=mapsSearchUrl('  Q & P  VOLTAIRE ','Meaux');
+ assert.equal(u,'https://www.google.com/maps/search/?api=1&query=Q%20%26%20P%20VOLTAIRE%20Meaux');
+ assert.equal(new URL(u!).searchParams.get('query'),'Q & P VOLTAIRE Meaux');
+});
+
+test('no commune: company alone; no company: no link', ()=>{
+ assert.equal(new URL(mapsSearchUrl('ACME',null)!).searchParams.get('query'),'ACME');
+ assert.equal(mapsSearchUrl('',null),null);
+ assert.equal(mapsSearchUrl('—','Paris'),null);
+ assert.equal(mapsSearchUrl(null,'Paris'),null);
+});
+
+test('the module never fetches nor stores anything', ()=>{
+ const src=read('../src/contact/maps.ts');
+ assert.doesNotMatch(src,/fetch\(|supabase|\.from\(|rpc\(|localStorage|import /);
+});
+
+test('the link is on the record block and on the Today card, opened by the person', ()=>{
+ const b=read('../src/ui/v2/prospects/WhyCallBlock.tsx');
+ assert.match(b,/data-testid="record-find-phone"/);
+ assert.match(b,/mapsSearchUrl\(company,city\)/);
+ assert.match(read('../app/page.tsx'),/WhyCallBlock key=\{`whycall:\$\{current\.id\}`\} prospectId=\{current\.id\} api=\{api\} locale=\{locale\} company=\{current\.name\} city=\{current\.city\}/);
+ const t=read('../src/ui/v2/today/TodayV2.tsx');
+ assert.match(t,/data-testid="today-find-phone"/);
+ assert.match(t,/target="_blank" rel="noreferrer"/);
+ // a company not identified yet gets no link
+ assert.match(read('../src/ui/v2/today/model.ts'),/maps:identify\?null:mapsSearchUrl\(c\.name,r\.prospects\?\.city\?\?null\)/);
+ assert.equal(FIND_PHONE_TEXT.fr.label,'Trouver le numéro');
+});

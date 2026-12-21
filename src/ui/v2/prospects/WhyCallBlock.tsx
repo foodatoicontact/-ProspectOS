@@ -3,7 +3,7 @@
 // source and the trade's reason to call, before the score, INTENT and « Non documenté ». Read-only (src/whycall/api.ts):
 // nothing for an excluded company (rule 068), nothing for an event not confirmed by the automatic verification, never a
 // person's name. When there is nothing to say, the block is absent (no empty frame).
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import type {Locale} from '../../../i18n/locale.ts';
 
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
@@ -26,9 +26,12 @@ export function WhyCallView({w}:{w:WhyCall}){
 
 export function WhyCallBlock({prospectId,api,locale}:{prospectId:string;api:Api;locale:Locale}){
  const [w,setW]=useState<WhyCall|null>(null);
+ // The page recreates `api` on every render: depending on it reset the block and refetched endlessly (21 Dec. 2026 bug,
+ // the record never showed « Pourquoi l'appeler »). Keep the latest api in a ref; refetch only when the record changes.
+ const apiRef=useRef(api);apiRef.current=api;
  useEffect(()=>{let live=true;setW(null);
   if(locale!=='fr')return;
-  api(`prospects/${prospectId}/why-call`).then(r=>{if(live)setW(r?.why??null)}).catch(()=>{/* block absent */});
-  return ()=>{live=false}},[prospectId,api,locale]);
+  apiRef.current(`prospects/${prospectId}/why-call`).then(r=>{if(live)setW(r?.why??null)}).catch(()=>{/* block absent */});
+  return ()=>{live=false}},[prospectId,locale]);
  return w?<WhyCallView w={w}/>:null;
 }

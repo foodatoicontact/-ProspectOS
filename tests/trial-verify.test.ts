@@ -153,6 +153,15 @@ test('the block is the first section of the record, live mode only, and has no p
  assert.match(read('../app/page.tsx'),/whyCall:mode==='live'\?<v2\.WhyCallBlock/);
 });
 
+// Bug of 21 Dec. 2026: the page recreates `api` on every render; with `api` in the effect deps the block reset and refetched
+// endlessly, and the record never showed « Pourquoi l'appeler ». The effect must depend on the record and the locale only.
+test('the block fetches once per record: its effect does not depend on the page api function',()=>{
+ const b=read('../src/ui/v2/prospects/WhyCallBlock.tsx');
+ const deps=[...b.matchAll(/\},\[([^\]]*)\]\);/g)].map(m=>m[1].replace(/\s/g,''));
+ assert.deepEqual(deps,['prospectId,locale']);
+ assert.match(b,/apiRef\.current\(`prospects\/\$\{prospectId\}\/why-call`\)/);
+});
+
 // Today: reprises and creations get the reason to call once the verification confirmed THAT event.
 const row=(type:string,lead:any)=>({id:'r1',prospect_id:P,project_id:PJ,primary_kind:'signal',primary_signal_type:type,signal_age_days:4,prospects:{name:'EXEMPLE'},
  explanation:{why_now:[{kind:'fact',text:'x',refs:[{kind:'signal',id:'s1',source_url:S('s1','B202612100002','x').source_url}]}]},lead}) as any;

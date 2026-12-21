@@ -28,6 +28,11 @@ export function BillingSection({locale,offers,status,usage,busy,entitlementPlan,
  const showPlans=!teamMember&&!view?.current&&entitlementPlan!=='INTERNAL'&&entitlementPlan!=='ENTERPRISE';
  // The error is shown here, inside the account dialog, not in the page notice hidden behind it.
  async function manage(){setOpening(true);setPortalError('');try{await onPortal()}catch(e){setPortalError(e instanceof Error?e.message:tr('error.generic'))}finally{setOpening(false)}}
+ // One portal access (button, or an explicit message when this deployment has no portal — never a dead button), placed
+ // in the subscription block, or alone for a Stripe customer whose only purchase is the watch.
+ const portalAccess=(open:boolean)=>open
+  ?<button type="button" className="primary subscription-manage" disabled={busy||opening} aria-busy={opening} onClick={manage}>{tr('billing.manage')}</button>
+  :<p className="subscription-unavailable" role="note">{tr('billing.portalUnavailable')} <a href={CONTACT_MAILTO}>{tr('offers.contact')}</a></p>;
  return <div className="account-field billing">
   {view&&<section className="subscription-card" aria-labelledby="subscription-title">
    <div className="subscription-head"><span id="subscription-title" className="muted">{tr('billing.currentTitle')}</span><span className={`status-pill tone-${view.current?'verified':'neutral'}`}>{tr(statusKey(view.status))}</span></div>
@@ -41,16 +46,14 @@ export function BillingSection({locale,offers,status,usage,busy,entitlementPlan,
     <p className={usage.aiOffer.reached?'reached':''}>{usageCounterLabel(locale,'ai_offer',usage.aiOffer.used,usage.aiOffer.limit)}</p>{usage.aiOutreach&&<p className={usage.aiOutreach.reached?'reached':''}>{usageCounterLabel(locale,'ai_outreach',usage.aiOutreach.used,usage.aiOutreach.limit)}</p>}
     {usage.active&&usage.kind==='paid'&&!view.cancelScheduled&&<p className="muted">{usageResetLabel(locale,usage.periodEnd)}</p>}
    </div>}
-   {view.manage==='portal'
-    ?<button type="button" className="primary subscription-manage" disabled={busy||opening} aria-busy={opening} onClick={manage}>{tr('billing.manage')}</button>
-    :<p className="subscription-unavailable" role="note">{tr('billing.portalUnavailable')} <a href={CONTACT_MAILTO}>{tr('offers.contact')}</a></p>}
+   {portalAccess(view.manage==='portal')}
    {portalError&&<p className="reached" role="alert">{portalError}</p>}
   </section>}
   {/* A customer without a Solo/Pro/Équipe subscription (the self-service watch only, migration 095) must also reach the
       customer portal: cancel, card, invoices (CGV, section on termination). */}
-  {!view&&status?.has_customer===true&&offers?.portal===true&&<section className="subscription-card">
-   <p className="muted">{locale==='fr'?'Votre veille, votre moyen de paiement et vos factures.':'Your watch, payment method and invoices.'}</p>
-   <button type="button" className="primary subscription-manage" disabled={busy||opening} aria-busy={opening} onClick={manage}>{tr('billing.manage')}</button>
+  {!view&&status?.has_customer===true&&offers&&<section className="subscription-card">
+   <p className="muted">{locale==='fr'?'Vos abonnements en cours, votre moyen de paiement et vos factures.':'Your current subscriptions, payment method and invoices.'}</p>
+   {portalAccess(offers.portal===true)}
    {portalError&&<p className="reached" role="alert">{portalError}</p>}
   </section>}
   {showPlans&&<PricingPlans locale={locale} context="account" availability={offers} busy={busy} onChoose={onCheckout} layout="stack"/>}

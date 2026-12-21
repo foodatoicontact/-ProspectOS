@@ -212,16 +212,24 @@ test('cancel_at_period_end → button still there, access kept until current_per
 test('portal not configured on this deployment → explicit message, never a dead button',()=>{
  const v=subscriptionView({has_customer:true,plan:'PAID',status:'active',cancel_at_period_end:true,current_period_end:END},{BETA:false,PRO:false,portal:false})!;
  assert.equal(v.manage,'unavailable');
- assert.match(billingSection,/\{view\.manage==='portal'\n?\s*\?<button type="button" className="primary subscription-manage"[^>]*onClick=\{manage\}>\{tr\('billing\.manage'\)\}<\/button>\n?\s*:<p className="subscription-unavailable" role="note">\{tr\('billing\.portalUnavailable'\)\}/);
+ // One definition (button or explicit message), used by the subscription block and by the watch-only block (migration 095).
+ assert.match(billingSection,/const portalAccess=\(open:boolean\)=>open\s*\?<button type="button" className="primary subscription-manage"[^>]*onClick=\{manage\}>\{tr\('billing\.manage'\)\}<\/button>\s*:<p className="subscription-unavailable" role="note">\{tr\('billing\.portalUnavailable'\)\}/);
+ assert.match(billingSection,/\{portalAccess\(view\.manage==='portal'\)\}/);
+ assert.match(billingSection,/\{portalAccess\(offers\.portal===true\)\}/);
  assert.match(fr['billing.portalUnavailable'],/n’est pas disponible/);assert.ok(en['billing.portalUnavailable']);
  assert.doesNotMatch(fr['plan.subscribedNotice'],/Gérer mon abonnement/,'the notice never points to a button that may not exist');
 });
-test('no subscription → no subscription block, no manage button',()=>{
+test('no subscription → no subscription block; the manage button only for a Stripe customer',()=>{
  assert.equal(subscriptionView({has_customer:false},OPEN),null);
  assert.equal(subscriptionView(null,OPEN),null);
  assert.equal(subscriptionView({has_customer:true,status:null},OPEN),null);
- assert.match(billingSection,/\{view&&<section className="subscription-card"/,'the button lives only inside the subscription block');
+ assert.match(billingSection,/\{view&&<section className="subscription-card"/,'the subscription block needs a subscription');
+ // One button (one route, one wording) in exactly two places: the subscription block, and — since the self-service
+ // watch (migration 095, review of 21 Dec. 2026) — alone for a Stripe customer who has no Solo/Pro/Équipe
+ // subscription, so that a watch-only customer can cancel. Never for an account that is not a customer.
  assert.equal((billingSection.match(/tr\('billing\.manage'\)/g)??[]).length,1);
+ assert.match(billingSection,/\{!view&&status\?\.has_customer===true&&offers&&<section className="subscription-card">[\s\S]{0,260}\{portalAccess\(/);
+ assert.equal((billingSection.match(/portalAccess\(/g)??[]).length,2,'placed twice, nowhere else');
 });
 test('click → existing portal route; the URL comes from the server, never built by the browser',async()=>{
  assert.match(page,/async function openBillingPortal\(\)\{const \{url\}=await api\('billing\/portal','POST',\{\}\);if\(typeof url==='string'\)window\.location\.assign\(url\)\}/);

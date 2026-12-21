@@ -368,7 +368,8 @@ test('screens — a watch-only customer can manage the subscription; only the pa
  assert.match(app,/api\('billing\/portal','POST',\{\}\)/);assert.match(app,/w\.payer\?<>/);assert.match(app,/w\.payer&&w\.billing_interval==='month'/);
  assert.match(app,/data&&!waiting&&\(/,'the payment form is not shown while the paid watch is being activated');
  const account=await read('../src/components/BillingSection.tsx');
- assert.match(account,/!view&&status\?\.has_customer===true&&offers\?\.portal===true/);
+ assert.match(account,/!view&&status\?\.has_customer===true&&offers&&<section/);
+ assert.match(account,/portalAccess\(offers\.portal===true\)/);
  const api=await read('../src/watch/api.ts');
  assert.match(api,/payer:owner_user_id===deps\.user\.id/);assert.match(api,/\(\{owner_user_id,\.\.\.w\}\)/,'the payer’s id is not sent');
 });

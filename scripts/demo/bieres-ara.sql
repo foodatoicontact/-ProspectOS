@@ -55,7 +55,7 @@ begin
   jsonb_build_array(jsonb_build_object('key','restaurants-bars','naf',jsonb_build_array('56.10A','56.30Z')),
    jsonb_build_object('key','cavistes','naf',jsonb_build_array('47.25Z')),
    jsonb_build_object('key','epiceries-fines','naf',jsonb_build_array('47.29Z'))),
-  jsonb_build_array('REPRISE','CREATION'),
+  array['REPRISE','CREATION']::text[],
   jsonb_build_object('communes','[]'::jsonb,'radius_km',0,'departments',to_jsonb(deps),'centre_label',null,'postal_codes','[]'::jsonb),owner);
  perform public.set_project_digest(target,false);
  declare r record; p uuid;

@@ -3,6 +3,7 @@
 // UI_V2_ENABLED and ZERO_FRICTION_TODAY_ENABLED are both on. Same data and same calls as TodayPanel (ensure-fresh then
 // home, recomputation only when stale or after a data change), same engine order, same ZF1.1 actions. Nothing here
 // sends, posts or contacts anyone, and no information is ever recorded without its source (USER_DECLARED is UI-4).
+import {FIND_PHONE_TEXT} from '../../../contact/maps.ts';
 import {useEffect,useRef,useState} from 'react';
 import './today.css';
 import {translate,todaySummary,type TKey} from '../../../i18n/index.ts';
@@ -120,6 +121,7 @@ function Card({card,locale,busy,onAct,onWhy,whyOpen}:{card:V2Card;locale:Locale;
   {!card.lead&&<p className="pos-tcard__why">{card.explanation}{card.note&&<span className="pos-tcard__note"> {card.note}</span>}</p>}
   <div className="pos-tcard__actions">
    {card.action.label?<ActionButton card={card} busy={busy} onAct={onAct}/>:<p className="pos-tcard__none">{translate(locale,'today.noActionNeeded')}</p>}
+   {card.maps&&<a className="pos-btn pos-btn--secondary pos-btn--sm" href={card.maps} target="_blank" rel="noreferrer" title={FIND_PHONE_TEXT[locale].hint} data-testid="today-find-phone">{FIND_PHONE_TEXT[locale].label}</a>}
    <Button variant="quiet" size="sm" iconEnd="chevron-right" aria-expanded={whyOpen} aria-haspopup="dialog" onClick={()=>onWhy(card)}>{t.why}</Button>
   </div>
  </article></li>;

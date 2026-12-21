@@ -20,7 +20,7 @@ export type TodayRow={id:string;prospect_id:string;recommended_action:'CONTACT'|
  scores?:{fit?:{profile?:{state?:string;coverage?:number;supporting?:string[];missing?:string[];against?:string[];verified_supporting?:string[];declared?:string[];declared_false?:string[];verified_score?:number};lines?:{label:string}[]}}|null;
  target?:{role:string|null;person:{name:string}|null}|null;
  explanation:{why_this_account:Statement[];why_now:Statement[];why_this_action:Statement[];inferred:Statement[];unknown:Statement[]};
- prepared_content?:{kind:string}|null;computed_at?:string;prospects?:{name:string;siren?:string|null}|null;
+ prepared_content?:{kind:string}|null;computed_at?:string;prospects?:{name:string;siren?:string|null;city?:string|null}|null;
  // B: the head-office move's former and new place (migration 079), when the row is a move.
  transfer?:Move;
  // B: what the lead's five elements need (src/transfer-origin/facts.ts), when the row is a move.

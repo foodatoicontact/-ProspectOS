@@ -4,7 +4,7 @@ import {WATCH_PRICES,isWatchRegion,watchLines,type BillingInterval,type WatchPri
 import {tradeByKey} from '../../onboarding/target-table.ts';
 import {watchPriceFor,type BillingConfig} from './config.ts';
 import {recurringMatches,type BillingResult} from './checkout.ts';
-import type {StripeApi,StripePrice,StripeSubscription} from './stripe-client.ts';
+import {StripeRequestError,type StripeApi,type StripePrice,type StripeSubscription} from './stripe-client.ts';
 import type {BillingStore} from './store.ts';
 // Veille en libre-service (migration 090; owner decisions, 12-14 Dec. 2026).
 //  * Before the payment, the server stores WHAT is bought (regions or the whole of France, the trade, the interval) as a
@@ -16,7 +16,7 @@ import type {BillingStore} from './store.ts';
 //    a Solo/Pro/Équipe plan — it never reaches apply_stripe_subscription_state.
 //  * WATCH_CHECKOUT_ENABLED must be true (absent in Production until the owner confirms the move to Vercel Pro).
 
-export type WatchRecord={id:string;organization_id:string;scope:'REGIONS'|'FRANCE';regions:string[];trade_key:string;
+export type WatchRecord={id:string;organization_id:string;owner_user_id:string;scope:'REGIONS'|'FRANCE';regions:string[];trade_key:string;
  billing_interval:BillingInterval;status:'PENDING'|'ACTIVE'|'PAST_DUE'|'CANCELED';stripe_subscription_id:string|null};
 export interface WatchStore{
  // As the signed-in user (RLS + create_watch_intent's own membership check).
@@ -25,8 +25,10 @@ export interface WatchStore{
  liveWatch(organizationId:string):Promise<WatchRecord|null>;
 }
 export interface WatchAdminStore{
- apply(input:{watchId:string;eventId:string;subscriptionId:string;customerId:string;status:string;interval:BillingInterval;
+ apply(input:{watchId:string;eventId:string;subscriptionId:string;customerId:string;status:string;interval:BillingInterval|null;
   france:boolean;regionCount:number;periodEnd:string|null;cancelAtPeriodEnd:boolean}):Promise<{outcome:string;status?:string}>;
+ // A subscription Stripe bills and that activated nothing: one line per subscription and day in the administrator's cockpit.
+ paymentIssue(input:{subscriptionId:string;watchId:string|null;outcome:string}):Promise<void>;
 }
 export type WatchWebhookDeps={store:WatchAdminStore};
 export type WatchCheckoutDeps={config:BillingConfig|null;stripe:StripeApi;store:BillingStore;watch:WatchStore;log?:(m:string)=>void;
@@ -37,6 +39,7 @@ export type WatchCheckoutDeps={config:BillingConfig|null;stripe:StripeApi;store:
 
 const fail=(status:number,code:string,error:string):BillingResult=>({status,body:{error,code}});
 const UNAVAILABLE=()=>fail(503,'WATCH_CHECKOUT_UNAVAILABLE','La souscription en ligne de la veille n’est pas encore ouverte. Demandez-la depuis « Demander un devis ».');
+export const WATCH_CHECKOUT_MINUTES=60;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Strict: a price, an amount, a quantity or any other key is refused, never ignored.
 const WatchCheckoutBody=z.object({
@@ -97,6 +100,8 @@ export async function startWatchCheckout(input:{userId:string;email:string|null;
   metadata,subscription_data:{metadata},
   billing_address_collection:'required',tax_id_collection:{enabled:true},customer_update:{name:'auto',address:'auto'},
   allow_promotion_codes:false,
+  // The page can be paid for one hour only (Stripe: 30 minutes to 24 hours): an old tab does not linger.
+  expires_at:Math.floor((input.now??Date.now())/1000)+WATCH_CHECKOUT_MINUTES*60,
   ...(config.automaticTax?{automatic_tax:{enabled:true}}:{}),
  },`prospectos-watch-${intent.id}`);
  if(!session.url||!/^https:\/\/checkout\.stripe\.com\//.test(session.url))throw Error('STRIPE_REQUEST_FAILED');
@@ -127,11 +132,27 @@ export function watchSubscriptionShape(sub:StripeSubscription,config:Pick<Billin
 }
 
 const iso=(s:unknown)=>typeof s==='number'&&Number.isFinite(s)?new Date(s*1000).toISOString():null;
+// Stripe states that stop the deliveries: applied whatever the lines are (a price changed since must never keep a canceled
+// or unpaid watch alive). An activation still needs exactly the catalogue's lines.
+const STOPS=new Set(['past_due','unpaid','canceled','incomplete_expired']);
+// States in which the customer pays, or is asked to: if nothing was activated, the administrator must know.
+const BILLED=new Set(['active','trialing','past_due','unpaid']);
+const HANDLED_OUTCOMES=new Set(['applied','duplicate','already_canceled']);
 export async function handleWatchSubscription(sub:StripeSubscription,event:{id:string;type:string},config:BillingConfig,deps:WatchWebhookDeps):Promise<{outcome:string}>{
+ const r=await applyWatch(sub,event,config,deps);
+ // Not best effort: if the alert cannot be written, the webhook answers 5xx and Stripe retries (a refused event is not recorded).
+ if(!HANDLED_OUTCOMES.has(r.outcome)&&BILLED.has(sub.status)){
+  const id=sub.metadata?.prospectos_watch_id;
+  await deps.store.paymentIssue({subscriptionId:sub.id,watchId:id&&UUID.test(id)?id:null,outcome:r.outcome});
+ }
+ return r;
+}
+async function applyWatch(sub:StripeSubscription,event:{id:string;type:string},config:BillingConfig,deps:WatchWebhookDeps):Promise<{outcome:string}>{
  const watchId=sub.metadata?.prospectos_watch_id;
  if(!watchId||!UUID.test(watchId))return {outcome:'unknown_watch'};
- const shape=watchSubscriptionShape(sub,config);
- if(!shape)return {outcome:'invalid_lines'};
+ const known=watchSubscriptionShape(sub,config);
+ if(!known&&!STOPS.has(sub.status))return {outcome:'invalid_lines'};
+ const shape=known??{interval:null,france:false,regionCount:0};
  const item=sub.items.data[0];
  const r=await deps.store.apply({watchId,eventId:event.id,subscriptionId:sub.id,customerId:sub.customer,status:sub.status,
   interval:shape.interval,france:shape.france,regionCount:shape.regionCount,
@@ -142,13 +163,16 @@ export async function handleWatchSubscription(sub:StripeSubscription,event:{id:s
 // Monthly → annual, from « Votre veille » (the Stripe portal cannot do it for a subscription of several lines). Each line
 // moves to its annual price, same quantity; Stripe prorates (the unused part of the month is credited) and bills now.
 // Annual → monthly is not offered here: it happens at the annual term (owner decision).
-export async function switchWatchToAnnual(input:{userId:string;body:unknown},deps:WatchCheckoutDeps&{stripe:StripeApi&{updateSubscription?:(id:string,params:Record<string,unknown>,key:string)=>Promise<unknown>}}):Promise<BillingResult>{
+// Only the person who pays may do it (owner decision, 21 Dec. 2026): their card is charged for a year, at once. If that
+// payment fails, Stripe changes nothing (error_if_incomplete): the watch stays monthly and the customer is told so.
+export async function switchWatchToAnnual(input:{userId:string;body:unknown;now?:number},deps:WatchCheckoutDeps&{stripe:StripeApi&{updateSubscription?:(id:string,params:Record<string,unknown>,key:string)=>Promise<unknown>}}):Promise<BillingResult>{
  const parsed=z.object({organization_id:z.string().regex(UUID)}).strict().safeParse(input.body);
  if(!parsed.success)return fail(400,'INVALID_WATCH_REQUEST','Demande invalide.');
  const {config,stripe}=deps;
  if(!config||!config.checkoutEnabled||!config.watchCheckoutEnabled||!stripe.updateSubscription)return UNAVAILABLE();
  const w=await deps.watch.liveWatch(parsed.data.organization_id);
  if(!w||w.status!=='ACTIVE'||!w.stripe_subscription_id)return fail(404,'NO_WATCH','Aucune veille active.');
+ if(w.owner_user_id!==input.userId)return fail(403,'WATCH_PAYER_ONLY','Seule la personne qui paie la veille peut passer à l’année.');
  if(w.billing_interval==='year')return fail(409,'ALREADY_ANNUAL','Votre veille est déjà facturée à l’année.');
  const sub=await stripe.retrieveSubscription(w.stripe_subscription_id);
  const shape=watchSubscriptionShape(sub,config);
@@ -161,6 +185,12 @@ export async function switchWatchToAnnual(input:{userId:string;body:unknown},dep
   if(!watchPriceMatches(p,known.key,'year',config.mode))return UNAVAILABLE();
   items.push({id:(it as {id?:string}).id,price:yearId,quantity:it.quantity??1});
  }
- await stripe.updateSubscription(sub.id,{items,proration_behavior:'always_invoice',metadata:{...(sub.metadata??{}),prospectos_interval:'year'}},`prospectos-watch-annual-${sub.id}`);
+ // Same minute (double click) → the same Stripe answer; later, a new attempt — Stripe replays a refusal for the same key.
+ const minute=Math.floor((input.now??Date.now())/60000);
+ try{await stripe.updateSubscription(sub.id,{items,proration_behavior:'always_invoice',payment_behavior:'error_if_incomplete',metadata:{...(sub.metadata??{}),prospectos_interval:'year'}},`prospectos-watch-annual-${sub.id}-${minute}`)}
+ catch(e){
+  if(e instanceof StripeRequestError&&e.status===402)return fail(402,'ANNUAL_PAYMENT_FAILED','Le paiement de l’année n’a pas abouti : rien n’a changé, votre veille reste mensuelle. Vérifiez votre carte depuis « Gérer mon abonnement », ou écrivez-nous.');
+  throw e;
+ }
  return {status:200,body:{switched:true}};
 }

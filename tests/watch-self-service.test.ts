@@ -9,7 +9,7 @@ import {billingConfig,checkoutAvailability,watchTestOpenRegions} from '../src/se
 import {startWatchCheckout,watchSubscriptionShape,switchWatchToAnnual,isWatchSubscription,type WatchStore,type WatchRecord} from '../src/server/billing/watch.ts';
 import {handleStripeWebhook} from '../src/server/billing/webhook.ts';
 import {signPayload} from '../src/server/billing/signature.ts';
-import type {StripeApi,StripePrice,StripeSubscription} from '../src/server/billing/stripe-client.ts';
+import {StripeRequestError,type StripeApi,type StripePrice,type StripeSubscription} from '../src/server/billing/stripe-client.ts';
 import type {BillingStore} from '../src/server/billing/store.ts';
 import {WATCH_PRICES,watchLines,watchAmount,watchWeeklyLimit,WATCH_FRANCE_SUGGESTED_FROM,WATCH_REGIONS,ANNUAL_BADGE,planUnitAmount,teamTiers,ALL_DEPARTMENTS,coveredRegions,franceCovered,scopeCovered} from '../src/domain/billing-catalog.ts';
 import {openCoverage,regionOpen,scopeOpen,ratesFrom,NO_COVERAGE,type Rates,sellableCoverage,saleOpenCodes} from '../src/domain/watch-coverage.ts';
@@ -263,9 +263,10 @@ function signed(event:Record<string,unknown>){
  const raw=JSON.stringify({livemode:false,...event});const t=Math.floor(Date.now()/1000);
  return {raw,sig:`t=${t},v1=${signPayload(raw,WHSEC,t)}`};
 }
-function watchAdmin(){
- const applied:any[]=[];
- return {applied,deps:{store:{apply:async(i:any)=>{applied.push(i);return {outcome:'applied',status:'ACTIVE'}}}}};
+function watchAdmin(outcome='applied',issueFails=false){
+ const applied:any[]=[];const issues:any[]=[];
+ return {applied,issues,deps:{store:{apply:async(i:any)=>{applied.push(i);return {outcome,status:'ACTIVE'}},
+  paymentIssue:async(i:any)=>{if(issueFails)throw Error('DATABASE_REQUEST_FAILED');issues.push(i)}}}};
 }
 test('webhook — a watch subscription activates the watch, never a Solo/Pro/Équipe plan',async()=>{
  const stripe=fakeStripe(PRICES,{sub_w1:sub({lines:[['price_wrm',1],['price_wem',2]]})});
@@ -304,20 +305,99 @@ test('webhook — partner commission: a watch invoice paid by an attributed clie
 
 // ---------------------------------------------------------------- monthly → annual
 test('annual — monthly → annual moves every line to its annual price, same quantity, prorated and billed now',async()=>{
- const live:WatchRecord={id:WATCH_ID,organization_id:ORG,scope:'REGIONS',regions:['11','28'],trade_key:'nettoyage',billing_interval:'month',status:'ACTIVE',stripe_subscription_id:'sub_w1'};
+ const live:WatchRecord={id:WATCH_ID,organization_id:ORG,owner_user_id:USER,scope:'REGIONS',regions:['11','28'],trade_key:'nettoyage',billing_interval:'month',status:'ACTIVE',stripe_subscription_id:'sub_w1'};
  const stripe=fakeStripe(PRICES,{sub_w1:sub({lines:[['price_wrm',1],['price_wem',1]]})});
- const r=await switchWatchToAnnual({userId:USER,body:{organization_id:ORG}},{config,stripe:stripe.api,store:fakeBillingStore().store,watch:fakeWatchStore({live}).watch});
+ const r=await switchWatchToAnnual({userId:USER,body:{organization_id:ORG},now:1766300000000},{config,stripe:stripe.api,store:fakeBillingStore().store,watch:fakeWatchStore({live}).watch});
  assert.equal(r.status,200);
  const u=stripe.calls.find(c=>c[0]==='update');
  assert.deepEqual(u[2].items,[{id:'si_0',price:'price_wry',quantity:1},{id:'si_1',price:'price_wey',quantity:1}]);
- assert.equal(u[2].proration_behavior,'always_invoice');assert.equal(u[3],'prospectos-watch-annual-sub_w1');
+ assert.equal(u[2].proration_behavior,'always_invoice');assert.equal(u[2].payment_behavior,'error_if_incomplete','a refused card changes nothing');
+ assert.equal(u[3],`prospectos-watch-annual-sub_w1-${1766300000000/60000|0}`);
  const already=await switchWatchToAnnual({userId:USER,body:{organization_id:ORG}},{config,stripe:fakeStripe().api,store:fakeBillingStore().store,watch:fakeWatchStore({live:{...live,billing_interval:'year'}}).watch});
  assert.equal(already.status,409,'annual → monthly is never offered here');
  const none=await switchWatchToAnnual({userId:USER,body:{organization_id:ORG}},{config,stripe:fakeStripe().api,store:fakeBillingStore().store,watch:fakeWatchStore().watch});
  assert.equal(none.status,404);
 });
 
+// ---------------------------------------------------------------- money safety (review of 21 Dec. 2026)
+const LIVE:WatchRecord={id:WATCH_ID,organization_id:ORG,owner_user_id:USER,scope:'REGIONS',regions:['11'],trade_key:'nettoyage',billing_interval:'month',status:'ACTIVE',stripe_subscription_id:'sub_w1'};
+test('annual — only the person who pays may switch: a colleague or an administrator is refused before any Stripe call',async()=>{
+ const stripe=fakeStripe(PRICES,{sub_w1:sub()});
+ const r=await switchWatchToAnnual({userId:'00000000-0000-4000-8000-000000000002',body:{organization_id:ORG}},{config,stripe:stripe.api,store:fakeBillingStore().store,watch:fakeWatchStore({live:LIVE}).watch});
+ assert.equal(r.status,403);assert.equal(r.body.code,'WATCH_PAYER_ONLY');assert.equal(stripe.calls.length,0);
+});
+test('annual — a refused card: 402, « rien n’a changé »; a later attempt is a new one, another failure is not hidden',async()=>{
+ const run=async(error:Error,now:number)=>{const stripe=fakeStripe(PRICES,{sub_w1:sub()});const keys:string[]=[];
+  stripe.api.updateSubscription=async(_i:string,_p:unknown,key:string)=>{keys.push(key);throw error};
+  return {keys,r:switchWatchToAnnual({userId:USER,body:{organization_id:ORG},now},{config,stripe:stripe.api,store:fakeBillingStore().store,watch:fakeWatchStore({live:LIVE}).watch})}};
+ const a=await run(new StripeRequestError(402,'card_error'),60_000_000),b=await run(new StripeRequestError(402,'card_error'),60_120_000);
+ const r=await a.r;await b.r;
+ assert.equal(r.status,402);assert.equal(r.body.code,'ANNUAL_PAYMENT_FAILED');assert.match(String(r.body.error),/rien n’a changé/);assert.equal(r.body.switched,undefined);
+ assert.notEqual(a.keys[0],b.keys[0],'Stripe would replay the refusal for the same key');
+ await assert.rejects((await run(new StripeRequestError(500,'api_error'),1)).r,/STRIPE_REQUEST_FAILED/);
+});
+test('checkout — the Stripe page can be paid for one hour only',async()=>{
+ const {stripe}=await checkout(body());const s=stripe.calls.find(c=>c[0]==='session')[1];const left=s.expires_at-Date.now()/1000;
+ assert.ok(left>3500&&left<=3601,String(left));
+});
+test('webhook — a subscription billed that activates nothing alerts the administrator; never a normal, repeated or ended one',async()=>{
+ const run=async(s:StripeSubscription,outcome='applied',issueFails=false)=>{const w=watchAdmin(outcome,issueFails);
+  const {raw,sig}=signed({id:'evt_m1',type:'customer.subscription.updated',data:{object:{id:'sub_w1'}}});
+  return {w,r:handleStripeWebhook(raw,sig,{config,stripe:fakeStripe(PRICES,{sub_w1:s}).api,store:fakeBillingStore().store,watch:w.deps})}};
+ for(const o of ['unknown_watch','watch_exists','other_subscription','scope_mismatch']){
+  const x=await run(sub(),o);assert.equal((await x.r).status,200);
+  assert.deepEqual(x.w.issues,[{subscriptionId:'sub_w1',watchId:WATCH_ID,outcome:o}],o);
+ }
+ const lines=await run(sub({lines:[['price_beta49',1]]}));await lines.r;
+ assert.deepEqual(lines.w.issues,[{subscriptionId:'sub_w1',watchId:WATCH_ID,outcome:'invalid_lines'}]);assert.equal(lines.w.applied.length,0);
+ for(const o of ['applied','duplicate','already_canceled']){const x=await run(sub(),o);await x.r;assert.equal(x.w.issues.length,0,o)}
+ for(const status of ['canceled','incomplete','incomplete_expired']){const x=await run(sub({status}),'unknown_watch');await x.r;assert.equal(x.w.issues.length,0,`${status}: nobody is being billed`)}
+ await assert.rejects((await run(sub(),'watch_exists',true)).r,/DATABASE_REQUEST_FAILED/,'an alert that cannot be written → 5xx, Stripe retries');
+ const line=eventSummary({id:1,kind:'PAYMENT_FAILED',occurred_at:'',organization_id:null,organization:null,source_table:'cron',source_id:'sub_w1',detail:{code:'WATCH_NOT_ACTIVATED'},source:null});
+ assert.match(line,/payée mais NON activée/);assert.match(line,/sub_w1/);
+});
+test('webhook — the end or a failed payment is applied even when the lines are no longer the catalogue’s',async()=>{
+ for(const status of ['canceled','past_due','unpaid']){
+  const w=watchAdmin();const {raw,sig}=signed({id:'evt_e1',type:'customer.subscription.deleted',data:{object:{id:'sub_w1'}}});
+  const r=await handleStripeWebhook(raw,sig,{config,stripe:fakeStripe(PRICES,{sub_w1:sub({status,lines:[['price_old',1]]})}).api,store:fakeBillingStore().store,watch:w.deps});
+  assert.equal(r.body.watch,'applied',status);assert.equal(w.applied[0].status,status);assert.equal(w.applied[0].interval,null,'the stored interval is kept');
+ }
+});
+test('screens — a watch-only customer can manage the subscription; only the payer sees it; no second payment while activating',async()=>{
+ const app=await read('../src/ui/v2/watch/WatchApp.tsx');
+ assert.match(app,/api\('billing\/portal','POST',\{\}\)/);assert.match(app,/w\.payer\?<>/);assert.match(app,/w\.payer&&w\.billing_interval==='month'/);
+ assert.match(app,/data&&!waiting&&\(/,'the payment form is not shown while the paid watch is being activated');
+ const account=await read('../src/components/BillingSection.tsx');
+ assert.match(account,/!view&&status\?\.has_customer===true&&offers\?\.portal===true/);
+ const api=await read('../src/watch/api.ts');
+ assert.match(api,/payer:owner_user_id===deps\.user\.id/);assert.match(api,/\(\{owner_user_id,\.\.\.w\}\)/,'the payer’s id is not sent');
+});
+
 // ---------------------------------------------------------------- the Monday list
+test('run — one watch that fails never blocks the others; the administrator is told',async()=>{
+ const calls:any[]=[];const mails:any[]=[];
+ const rpc=async(name:string,args:any)=>{calls.push([name,args]);
+  if(name==='watches_to_deliver')return ['w1','w2','w3'].map(id=>({id,owner_user_id:USER,scope:'REGIONS',regions:id==='w1'?['11','27','28','75']:['11'],trade_key:'nettoyage'}));
+  if(name==='watch_candidates'){if(args.p_watch_id==='w2')throw Error('DATABASE_REQUEST_FAILED');return []}
+  if(name==='prepare_watch_delivery')return {outcome:'prepared',id:`d-${args.p_watch_id}`,count:0};
+  return null};
+ const r=await runWatchPrepare({rpc,week:'2026-12-14',direct:false,notifyAdmin:async m=>{mails.push(m);return true},siteUrl:'https://prospectos.fr'});
+ assert.equal(r.prepared,2);assert.equal(r.failed,1);
+ assert.equal(calls.find(c=>c[0]==='watch_candidates')[1].p_limit,200,'4 regions: 50 each');
+ assert.deepEqual(calls.find(c=>c[0]==='record_collect_failure')[1],{p_job:'watch-prepare',p_code:'WATCH_PREPARE_FAILED'});
+ assert.match(mails[0].subject,/1 liste non préparée/);assert.match(mails[1].subject,/2 listes à valider/);
+ assert.match(eventSummary({kind:'COLLECT_FAILED',detail:{job:'watch-prepare',code:'WATCH_PREPARE_FAILED'}} as never),/n’a pas pu être préparée/);
+});
+test('model — « Trouver le numéro » in the CSV and the PDF: a Google Maps search on the company and its town, no number',()=>{
+ const item={siren:'123456789',event_id:1,kind:'CREATION',event_on:'2026-12-01',source_url:'https://www.bodacc.fr/x',name:'Café (Le) Été',naf:'56.10A',department:'77',commune:'Meaux',why:'x',note:null};
+ const url='https://www.google.com/maps/search/?api=1&query=Caf%C3%A9%20(Le)%20%C3%89t%C3%A9%20Meaux';
+ const [head,row]=deliveryCsv([item]).split('\r\n');
+ assert.equal(head.split(';')[9],'Trouver le numéro');assert.equal(row.split(';')[9],url);assert.equal(row.split(';')[10],'https://www.bodacc.fr/x');
+ const pdf=new TextDecoder('latin1').decode(deliveryPdf({title:'V',subtitle:'s',items:[item,{...item,name:''}]}));
+ assert.equal(pdf.match(/\/Subtype \/Link/g)?.length,1,'no link without a company name');
+ assert.ok(pdf.includes(`/URI (${url.replace('(','\\(').replace(')','\\)')})`),'parentheses escaped');
+ const xref=Number(pdf.match(/startxref\n(\d+)/)![1]);assert.equal(pdf.slice(xref,xref+4),'xref','offsets still exact');
+});
 test('model — query: the regions’ departments, the trade’s events, its activity codes and the weekly limit',()=>{
  const q=watchQuery({scope:'REGIONS',regions:['11'],trade_key:'securite-incendie'})!;
  assert.ok(q.departments.includes('77')&&q.departments.includes('75')&&!q.departments.includes('13'));

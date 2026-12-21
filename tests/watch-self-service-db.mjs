@@ -1,4 +1,4 @@
-// Migration 093 — self-service watch (owner decisions, 12-14 Dec. 2026), on real PostgreSQL (PGlite) with the full
+// Migration 095 — self-service watch (owner decisions, 12-14 Dec. 2026), on real PostgreSQL (PGlite) with the full
 // migration chain: the intent is a member's own, the webhook activates only what was stored before the payment and is
 // idempotent, the Monday list respects exclusion 068 and never repeats a company, a member never sees a list before
 // the administrator validates it, and nothing touches a Solo/Pro/Équipe entitlement.
@@ -6,7 +6,7 @@ import {strict as assert} from 'node:assert';
 import {readFile,readdir} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 
-const WITHOUT=process.env.WITHOUT_093==='1';
+const WITHOUT=process.env.WITHOUT_095==='1';
 const db=new PGlite();const sql=(t,p=[])=>db.query(t,p);
 async function as(user,text,params=[]){await sql('reset role');await sql("select set_config('request.jwt.claim.sub',$1,false)",[user??'']);await sql(`set role ${user===undefined?'anon':'authenticated'}`);try{return await sql(text,params)}finally{await sql('reset role')}}
 async function asService(text,params=[]){await sql('reset role');await sql("select set_config('request.jwt.claim.sub','',false)");await sql('set role service_role');try{return await sql(text,params)}finally{await sql('reset role')}}
@@ -21,7 +21,7 @@ try{
   grant usage on schema auth,public to anon,authenticated,service_role;grant execute on function auth.uid() to anon,authenticated,service_role;
   set timezone='UTC';`);
  await db.exec(await readFile(new URL('../db/schema.sql',import.meta.url),'utf8'));
- const files=(await readdir(new URL('../db/migrations/',import.meta.url))).filter(f=>f.endsWith('.sql')).filter(f=>!(WITHOUT&&f.startsWith('093_'))).sort();
+ const files=(await readdir(new URL('../db/migrations/',import.meta.url))).filter(f=>f.endsWith('.sql')).filter(f=>!(WITHOUT&&f.startsWith('095_'))).sort();
  for(const f of files)await db.exec(await readFile(new URL(`../db/migrations/${f}`,import.meta.url),'utf8'));
  const U=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
  const OWNER=U(1),COLLEAGUE=U(2),STRANGER=U(3),ADMIN=U(4);
@@ -121,6 +121,73 @@ try{
   assert.deepEqual((await asService('select public.watches_to_deliver($1) r',[later.toISOString().slice(0,10)])).rows[0].r,[]);
   assert.ok((await intent(OWNER,org,'FRANCE',[])).id);
   void other;
+ });
+
+ // ── Review of 21 Dec. 2026: money safety ──────────────────────────────────────────────────────────────────────────────
+ const row=async id=>(await sql('select status,stripe_subscription_id sub,billing_interval i,cancel_at_period_end c from public.watch_subscriptions where id=$1',[id])).rows[0];
+ const solo=async(n,name)=>{const u=U(n);await sql(`insert into auth.users(id,email,email_confirmed_at) values($1::uuid,$2,now())`,[u,`u${n}@t`]);
+  return {u,org:(await as(u,`select public.create_organization($1) id`,[name])).rows[0].id}};
+ await check('OLD TAB: an earlier unpaid choice, paid from an old Stripe tab, is activated; a second payment is refused, not lost',async()=>{
+  const a=await solo(10,'Ancien onglet');
+  const first=(await intent(a.u,a.org,'REGIONS',['11'])).id,second=(await intent(a.u,a.org,'REGIONS',['11','28'])).id;
+  assert.equal((await row(first)).status,'PENDING','the first choice is still there');
+  assert.equal((await apply(first,'evt_o1',{sub:'sub_old',count:1})).outcome,'applied');
+  assert.equal((await row(first)).status,'ACTIVE');
+  assert.equal((await apply(second,'evt_o2',{sub:'sub_second',count:2})).outcome,'watch_exists');
+  assert.equal((await apply(second,'evt_o2',{sub:'sub_second',count:2})).outcome,'watch_exists','a refused event is not recorded: it can be replayed');
+  await apply(first,'evt_o3',{sub:'sub_old',status:'canceled',count:1});
+  assert.equal((await apply(second,'evt_o2',{sub:'sub_second',count:2})).outcome,'applied','replayed once the first watch has ended');
+ });
+ await check('OLD INTENTS: removed after 2 days, never one that Stripe has confirmed',async()=>{
+  const a=await solo(11,'Vieux choix');
+  const old=(await intent(a.u,a.org,'REGIONS',['11'])).id;
+  await sql(`update public.watch_subscriptions set created_at=now()-interval '3 days' where id=$1`,[old]);
+  const confirmed=(await intent(a.u,a.org,'REGIONS',['28'])).id;
+  assert.equal(await row(old),undefined,'an abandoned choice of 3 days ago is gone');
+  await apply(confirmed,'evt_i1',{sub:'sub_inc',status:'incomplete',count:1});
+  await sql(`update public.watch_subscriptions set created_at=now()-interval '3 days' where id=$1`,[confirmed]);
+  await intent(a.u,a.org,'REGIONS',['11']);
+  assert.equal((await row(confirmed)).sub,'sub_inc','a payment being confirmed is kept');
+ });
+ await check('STOPS: canceled or unpaid applies whatever the lines; a canceled watch never comes back',async()=>{
+  const a=await solo(12,'Résiliation');
+  const w=(await intent(a.u,a.org,'REGIONS',['11'],'nettoyage','year')).id;
+  await apply(w,'evt_s1',{sub:'sub_s',interval:'year',count:1});
+  assert.equal((await apply(w,'evt_s2',{sub:'sub_s',status:'past_due',interval:null,count:0})).status,'PAST_DUE');
+  assert.equal((await row(w)).i,'year','unknown lines do not change the interval');
+  assert.equal((await apply(w,'evt_s3',{sub:'sub_s',status:'active',interval:'year',count:9})).outcome,'scope_mismatch','an activation still needs the exact lines');
+  assert.equal((await apply(w,'evt_s4',{sub:'sub_s',status:'canceled',interval:null,count:0})).status,'CANCELED');
+  assert.equal((await apply(w,'evt_s5',{sub:'sub_s',status:'active',interval:'year',count:1})).outcome,'already_canceled');
+  assert.equal((await row(w)).status,'CANCELED');
+ });
+ await check('VOLUME: 4 regions (200 companies) and 18 regions (900) are prepared; 901 is refused',async()=>{
+  const lim=n=>asService(`select public.watch_candidates($1,array['75'],array['CREATION'],array[]::text[],current_date-14,$2) r`,[W,n]);
+  await lim(200);await lim(900);await refused(()=>lim(901),/Invalid candidates request/,'above the maximum');
+  const a=await solo(13,'Quatre régions');
+  const w=(await intent(a.u,a.org,'REGIONS',['11','27','28','75'])).id;await apply(w,'evt_v1',{sub:'sub_v',count:4});
+  const items=JSON.stringify(Array.from({length:200},(_,i)=>({siren:String(200000000+i)})));
+  assert.equal((await asService(`select public.prepare_watch_delivery($1,$2,$3::jsonb,false) r`,[w,nextMonday(),items])).rows[0].r.count,200);
+ });
+ await check('ALERT: a payment that activates nothing is one cockpit line per subscription and day, pushed, server only',async()=>{
+  const a=await solo(14,'Alerte');const w=(await intent(a.u,a.org,'REGIONS',['11'])).id;
+  const issue=(s,id,o)=>asService('select public.record_watch_payment_issue($1,$2,$3) r',[s,id,o]).then(r=>r.rows[0].r.recorded);
+  assert.equal(await issue('sub_al1',w,'scope_mismatch'),true);assert.equal(await issue('sub_al1',w,'scope_mismatch'),false,'once a day');
+  assert.equal(await issue('sub_al2',null,'unknown_watch'),true,'another subscription the same day is not hidden');
+  const e=(await sql(`select e.kind,e.organization_id o,e.detail,q.state from public.admin_events e left join prospectos_private.admin_push_queue q on q.event_id=e.id where e.source_id='sub_al1'`)).rows[0];
+  assert.deepEqual(e,{kind:'PAYMENT_FAILED',o:a.org,detail:{code:'WATCH_NOT_ACTIVATED',reason:'scope_mismatch'},state:'PENDING'});
+  await refused(()=>issue('sub_x; drop',null,'unknown_watch'),/Invalid payment issue/,'an unexpected id');
+  for(const r of ['anon','authenticated'])assert.equal((await sql(`select has_function_privilege($1,'public.record_watch_payment_issue(text,uuid,text)','execute') x`,[r])).rows[0].x,false);
+ });
+ await check('ACCOUNT: the deletion is refused while the watch renews, allowed once its end is scheduled',async()=>{
+  const a=await solo(15,'Suppression');const w=(await intent(a.u,a.org,'REGIONS',['11'])).id;
+  const del=()=>as(a.u,'select public.delete_own_account() r').then(r=>r.rows[0].r);
+  await apply(w,'evt_d1',{sub:'sub_d',count:1});
+  await refused(del,/active_subscription_blocked/,'an account Stripe still charges');
+  await apply(w,'evt_d2',{sub:'sub_d',status:'past_due',count:1});await refused(del,/active_subscription_blocked/,'an unpaid watch Stripe retries');
+  await sql('update public.watch_subscriptions set cancel_at_period_end=true where id=$1',[w]);
+  assert.deepEqual(await del(),{memberships_removed:true});
+  const b=await solo(16,'Choix non payé');await intent(b.u,b.org,'REGIONS',['11']);
+  assert.deepEqual(await as(b.u,'select public.delete_own_account() r').then(r=>r.rows[0].r),{memberships_removed:true},'an unpaid choice blocks nothing');
  });
 }catch(e){results.push(['SETUP','FAIL',String(e?.message??e).split('\n')[0].slice(0,400)])}
 for(const [n,s,m] of results)console.log(`${s}  ${n}${m?` — ${m}`:''}`);

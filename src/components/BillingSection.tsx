@@ -46,6 +46,13 @@ export function BillingSection({locale,offers,status,usage,busy,entitlementPlan,
     :<p className="subscription-unavailable" role="note">{tr('billing.portalUnavailable')} <a href={CONTACT_MAILTO}>{tr('offers.contact')}</a></p>}
    {portalError&&<p className="reached" role="alert">{portalError}</p>}
   </section>}
+  {/* A customer without a Solo/Pro/Équipe subscription (the self-service watch only, migration 095) must also reach the
+      customer portal: cancel, card, invoices (CGV, section on termination). */}
+  {!view&&status?.has_customer===true&&offers?.portal===true&&<section className="subscription-card">
+   <p className="muted">{locale==='fr'?'Votre veille, votre moyen de paiement et vos factures.':'Your watch, payment method and invoices.'}</p>
+   <button type="button" className="primary subscription-manage" disabled={busy||opening} aria-busy={opening} onClick={manage}>{tr('billing.manage')}</button>
+   {portalError&&<p className="reached" role="alert">{portalError}</p>}
+  </section>}
   {showPlans&&<PricingPlans locale={locale} context="account" availability={offers} busy={busy} onChoose={onCheckout} layout="stack"/>}
   {/* Owner decision (13 Dec. 2026): every offer can also be billed annually, chosen on /abonnement. */}
   {showPlans&&locale==='fr'&&<p className="muted"><a href="/abonnement">Payer à l’année : 2 mois offerts</a></p>}

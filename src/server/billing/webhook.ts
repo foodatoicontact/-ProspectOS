@@ -76,7 +76,7 @@ export async function handleStripeWebhook(rawBody:string,signature:string|null,d
  // The self-service watch (090): its own path, idempotent in the database; it never grants or ends a Solo/Pro/Équipe plan.
  if(isWatchSubscription(sub)){
   const watch=deps.watch?await handleWatchSubscription(sub,event,config,deps.watch):{outcome:'watch_unconfigured'};
-  if(watch.outcome!=='applied'&&watch.outcome!=='duplicate')deps.log?.(`billing webhook ${event.id} (${event.type}): watch ${watch.outcome}`);
+  if(watch.outcome!=='applied'&&watch.outcome!=='duplicate'&&watch.outcome!=='already_canceled')deps.log?.(`billing webhook ${event.id} (${event.type}): watch ${watch.outcome}`);
   if(event.type==='invoice.paid'&&deps.partners)return ok({watch:watch.outcome,partner:(await handlePartnerEvent(event,config.mode==='live',deps.partners)).outcome});
   return ok({watch:watch.outcome});
  }

@@ -10,10 +10,14 @@
 --  * public.watch_deliveries: the Monday list. While VEILLE_DELIVERY_DIRECT is absent (owner decision: the first
 --    weeks), it is prepared as TO_VALIDATE and nothing reaches the customer until the administrator clicks
 --    « Valider l'envoi » (admin_validate_watch_delivery). The customer reads only SENT deliveries (RLS).
+--  * Money safety (review of 21 Dec. 2026): an earlier unpaid choice stays payable (an old Stripe tab still activates what it
+--    sold); a payment that activates nothing is announced to the administrator (record_watch_payment_issue); a suspension or
+--    an end is applied whatever the lines; a canceled watch never comes back; an account whose watch still renews cannot be
+--    deleted (delete_own_account: body of 018, plus the watch check).
 --  * Rules unchanged: exclusion 068 (opposition, sole traders, closed companies — company_cache), events still ACTIVE,
 --    no person's name, phone or e-mail stored (a delivery item is a company: SIREN, legal name, activity, place, event).
 --
--- Rollback: drop the functions below, then drop table public.watch_deliveries, public.watch_subscriptions and
+-- Rollback: restore delete_own_account from 018, drop the functions below, then drop table public.watch_deliveries, public.watch_subscriptions and
 -- prospectos_private.watch_stripe_events (no other object depends on them).
 begin;
 
@@ -47,7 +51,7 @@ create table if not exists public.watch_deliveries (
  subscription_id uuid not null references public.watch_subscriptions(id) on delete cascade,
  week_start date not null check (extract(isodow from week_start)=1),
  status text not null check (status in ('TO_VALIDATE','SENT')),
- items jsonb not null check (jsonb_typeof(items)='array' and jsonb_array_length(items)<=150),
+ items jsonb not null check (jsonb_typeof(items)='array' and jsonb_array_length(items)<=900),
  item_count int generated always as (jsonb_array_length(items)) stored,
  prepared_at timestamptz not null default now(),
  validated_at timestamptz,
@@ -91,8 +95,10 @@ begin
   raise exception 'Invalid regions' using errcode='22023'; end if;
  if exists (select 1 from public.watch_subscriptions s where s.organization_id=p_organization_id and s.status in ('ACTIVE','PAST_DUE')) then
   raise exception 'watch_exists' using errcode='P0001'; end if;
- -- An earlier unpaid intent of the same organization is replaced: only the latest choice can be activated.
- delete from public.watch_subscriptions s where s.organization_id=p_organization_id and s.status='PENDING';
+ -- An earlier unpaid intent is KEPT while its Stripe page can still be paid (it expires within the hour): a payment made
+ -- from an older tab activates what that tab sold. Only intents older than 2 days that Stripe never confirmed are removed.
+ delete from public.watch_subscriptions s where s.organization_id=p_organization_id and s.status='PENDING'
+  and s.stripe_subscription_id is null and s.created_at<now()-interval '2 days';
  insert into public.watch_subscriptions(organization_id,owner_user_id,scope,regions,trade_key,billing_interval)
  values (p_organization_id,uid,p_scope,case when p_scope='FRANCE' then '{}'::text[] else (select array_agg(x order by x) from unnest(p_regions) x) end,
   p_trade_key,p_interval) returning * into r;
@@ -101,21 +107,26 @@ end $$;
 revoke all on function public.create_watch_intent(uuid,text,text[],text,text) from public,anon;
 grant execute on function public.create_watch_intent(uuid,text,text[],text,text) to authenticated;
 
--- 2. The webhook (server only): applies Stripe's current state to the watch it already holds. Idempotent per event.
---    p_region_count / p_france: what Stripe bills; refused unless it is exactly what was stored before the payment.
+-- 2. The webhook (server only): applies Stripe's current state to the watch it already holds. Idempotent per event: an
+--    event is recorded only once it has been handled, so a refused one can be replayed after a correction.
+--    p_region_count / p_france: what Stripe bills. An activation is refused unless it is exactly what was stored before the
+--    payment; a suspension or an end (past due, unpaid, canceled) always applies — a delivery is never free by accident.
 create or replace function public.apply_watch_subscription(p_watch_id uuid,p_event_id text,p_subscription_id text,p_customer_id text,
  p_status text,p_interval text,p_france boolean,p_region_count int,p_period_end timestamptz,p_cancel_at_period_end boolean)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare w public.watch_subscriptions;next_status text;
+declare w public.watch_subscriptions;next_status text;stops boolean:=p_status in ('past_due','unpaid','canceled','incomplete_expired');
 begin
- insert into prospectos_private.watch_stripe_events(event_id,subscription_id) values (p_event_id,p_subscription_id) on conflict do nothing;
- if not found then return jsonb_build_object('outcome','duplicate'); end if;
  select * into w from public.watch_subscriptions where id=p_watch_id for update;
  if not found then return jsonb_build_object('outcome','unknown_watch'); end if;
+ if exists (select 1 from prospectos_private.watch_stripe_events e where e.event_id=p_event_id) then return jsonb_build_object('outcome','duplicate'); end if;
  if w.stripe_subscription_id is not null and w.stripe_subscription_id<>p_subscription_id then return jsonb_build_object('outcome','other_subscription'); end if;
- if (w.scope='FRANCE')<>coalesce(p_france,false) or (w.scope='REGIONS' and cardinality(w.regions)<>p_region_count) then
-  return jsonb_build_object('outcome','scope_mismatch'); end if;
- if p_interval not in ('month','year') then return jsonb_build_object('outcome','invalid_interval'); end if;
+ -- Stripe never revives a canceled subscription: a late event read before the end changes nothing.
+ if w.status='CANCELED' then return jsonb_build_object('outcome','already_canceled'); end if;
+ if not stops then
+  if (w.scope='FRANCE')<>coalesce(p_france,false) or (w.scope='REGIONS' and cardinality(w.regions) is distinct from p_region_count) then
+   return jsonb_build_object('outcome','scope_mismatch'); end if;
+  if p_interval is null or p_interval not in ('month','year') then return jsonb_build_object('outcome','invalid_interval'); end if;
+ end if;
  next_status:=case when p_status in ('active','trialing') then 'ACTIVE' when p_status in ('past_due','unpaid') then 'PAST_DUE'
   when p_status in ('canceled','incomplete_expired') then 'CANCELED' else w.status end;
  -- A PENDING watch whose checkout never completed stays PENDING (incomplete): nothing is delivered.
@@ -123,8 +134,10 @@ begin
  if next_status='ACTIVE' and w.status<>'ACTIVE' and exists (select 1 from public.watch_subscriptions s
    where s.organization_id=w.organization_id and s.id<>w.id and s.status in ('ACTIVE','PAST_DUE')) then
   return jsonb_build_object('outcome','watch_exists'); end if;
+ insert into prospectos_private.watch_stripe_events(event_id,subscription_id) values (p_event_id,p_subscription_id) on conflict do nothing;
  update public.watch_subscriptions set stripe_subscription_id=p_subscription_id,stripe_customer_id=p_customer_id,status=next_status,
-  billing_interval=p_interval,current_period_end=p_period_end,cancel_at_period_end=coalesce(p_cancel_at_period_end,false),
+  billing_interval=case when p_interval in ('month','year') then p_interval else billing_interval end,
+  current_period_end=coalesce(p_period_end,current_period_end),cancel_at_period_end=coalesce(p_cancel_at_period_end,false),
   activated_at=case when next_status='ACTIVE' and activated_at is null then now() else activated_at end,
   -- First delivery: the Monday after activation (Paris).
   first_delivery_on=case when next_status='ACTIVE' and first_delivery_on is null
@@ -135,6 +148,22 @@ begin
 end $$;
 revoke all on function public.apply_watch_subscription(uuid,text,text,text,text,text,boolean,int,timestamptz,boolean) from public,anon,authenticated;
 grant execute on function public.apply_watch_subscription(uuid,text,text,text,text,text,boolean,int,timestamptz,boolean) to service_role;
+
+-- A subscription Stripe bills and that activates nothing (unknown or second watch, unexpected lines): one line per
+-- subscription and day in the administrator's cockpit, with the push of a failed payment. Never a customer message.
+create or replace function public.record_watch_payment_issue(p_subscription_id text,p_watch_id uuid,p_outcome text) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare d date:=(now() at time zone 'Europe/Paris')::date;w public.watch_subscriptions;v bigint;
+begin
+ if coalesce(p_subscription_id,'') !~ '^sub_[A-Za-z0-9]{1,80}$' or coalesce(p_outcome,'') !~ '^[a-z_]{2,40}$' then
+  raise exception 'Invalid payment issue' using errcode='22023'; end if;
+ select * into w from public.watch_subscriptions where id=p_watch_id;
+ v:=prospectos_private.admin_emit('PAYMENT_FAILED',now(),w.organization_id,w.owner_user_id,'cron',p_subscription_id,
+  jsonb_build_object('code','WATCH_NOT_ACTIVATED','reason',p_outcome),'watch_not_activated:'||p_subscription_id||':'||d,true);
+ return jsonb_build_object('recorded',v is not null);
+end $$;
+revoke all on function public.record_watch_payment_issue(text,uuid,text) from public,anon,authenticated;
+grant execute on function public.record_watch_payment_issue(text,uuid,text) to service_role;
 
 -- 3. The Monday job (server only): the watches to deliver this week, and the candidates of one of them.
 create or replace function public.watches_to_deliver(p_week_start date) returns jsonb
@@ -155,7 +184,7 @@ create or replace function public.watch_candidates(p_watch_id uuid,p_departments
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare rows jsonb;
 begin
- if p_limit is null or p_limit<1 or p_limit>150 or p_since is null or cardinality(p_departments)<1 then
+ if p_limit is null or p_limit<1 or p_limit>900 or p_since is null or cardinality(p_departments)<1 then
   raise exception 'Invalid candidates request' using errcode='22023'; end if;
  with ev as (
   select e.* from public.public_events e
@@ -239,5 +268,41 @@ begin
 end $$;
 revoke all on function public.admin_validate_watch_delivery(uuid) from public,anon;
 grant execute on function public.admin_validate_watch_delivery(uuid) to authenticated;
+
+-- 5. Account deletion: body of 018, plus the watch check — otherwise Stripe would keep charging a deleted account.
+create or replace function public.delete_own_account() returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare actor uuid := auth.uid(); blocked jsonb := '[]'::jsonb; m record; other_owners int; other_members int; biz_count int;
+begin
+ if actor is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ if exists(select 1 from prospectos_private.billing_accounts where user_id=actor and not cancel_at_period_end
+           and subscription_status in ('active','trialing','past_due','unpaid','incomplete','paused')) then
+  raise exception 'active_subscription_blocked' using errcode='P0001';
+ end if;
+ -- Migration 095: a self-service watch this account pays for, still renewing (or a payment being confirmed).
+ if exists(select 1 from public.watch_subscriptions where owner_user_id=actor and stripe_subscription_id is not null
+           and (status='PENDING' or (status in ('ACTIVE','PAST_DUE') and not cancel_at_period_end))) then
+  raise exception 'active_subscription_blocked' using errcode='P0001';
+ end if;
+ for m in select organization_id, role from public.memberships where user_id=actor loop
+  if m.role='owner' then
+   select count(*) into other_owners from public.memberships where organization_id=m.organization_id and role='owner' and user_id<>actor;
+   if other_owners=0 then
+    select count(*) into other_members from public.memberships where organization_id=m.organization_id and user_id<>actor;
+    select count(*) into biz_count from public.projects where organization_id=m.organization_id;
+    if other_members>0 or biz_count>0 then blocked := blocked || jsonb_build_array(m.organization_id); end if;
+   end if;
+  end if;
+ end loop;
+ if jsonb_array_length(blocked)>0 then
+  raise exception 'last_owner_blocked' using errcode='P0001', detail=blocked::text;
+ end if;
+ delete from prospectos_private.offer_analyses where user_id=actor;
+ delete from public.memberships where user_id=actor;
+ update public.account_entitlements set status='REVOKED',updated_at=now() where user_id=actor and plan='BETA' and status<>'REVOKED';
+ return jsonb_build_object('memberships_removed', true);
+end $$;
+revoke all on function public.delete_own_account() from public,anon;
+grant execute on function public.delete_own_account() to authenticated;
 
 commit;

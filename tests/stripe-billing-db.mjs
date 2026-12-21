@@ -160,7 +160,14 @@ try {
   // 095 (veille en libre-service, Owner decision (12-14 Dec. 2026)): reviewed — its own subscriptions table, never the
   // billing account nor the plan: a watch is never a Solo/Pro/Équipe entitlement.
   { const m090 = (await readFile(new URL('../db/migrations/095_watch_self_service.sql', import.meta.url), 'utf8')).split('\n').filter(l => !l.trim().startsWith('--')).join('\n');
-    assert.doesNotMatch(m090, /account_entitlements|billing_accounts|function public\.(apply_stripe_subscription_state|link_stripe_customer|get_billing_account|get_billing_status|delete_own_account)/i); }
+    // Owner decision (21 Dec. 2026): one exception — delete_own_account is the body of 018, word for word, plus ONE check: a
+    // watch that Stripe still renews blocks the deletion. Everything else in 095 stays away from the billing objects.
+    const fn = t => { const i = t.indexOf('create or replace function public.delete_own_account()'), end = 'grant execute on function public.delete_own_account() to authenticated;'; assert.ok(i >= 0); return t.slice(i, t.indexOf(end, i) + end.length); };
+    const m018 = (await readFile(new URL('../db/migrations/018_deleted_accounts_release_beta_capacity.sql', import.meta.url), 'utf8')).split('\n').filter(l => !l.trim().startsWith('--')).join('\n');
+    const check = / if exists\(select 1 from public\.watch_subscriptions where owner_user_id=actor and stripe_subscription_id is not null\n\s+and \(status='PENDING' or \(status in \('ACTIVE','PAST_DUE'\) and not cancel_at_period_end\)\)\) then\n  raise exception 'active_subscription_blocked' using errcode='P0001';\n end if;\n/;
+    assert.match(fn(m090), check);
+    assert.equal(fn(m090).replace(check, ''), fn(m018), 'delete_own_account: 018 plus the watch check, nothing else');
+    assert.doesNotMatch(m090.replace(fn(m090), ''), /account_entitlements|billing_accounts|function public\.(apply_stripe_subscription_state|link_stripe_customer|get_billing_account|get_billing_status|delete_own_account)/i); }
   // 096 (couverture mesurée de la veille, Owner decision (14 Dec. 2026)): reviewed — one private measure table and two
   // service_role functions; no billing object, no subscription, no entitlement.
   { const m091 = (await readFile(new URL('../db/migrations/096_watch_coverage.sql', import.meta.url), 'utf8')).split('\n').filter(l => !l.trim().startsWith('--')).join('\n');

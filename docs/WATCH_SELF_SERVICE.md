@@ -31,8 +31,22 @@ formule au résultat et l'exclusivité.
 5. Première livraison : le lundi suivant l'activation.
 6. Mensuel → annuel : bouton « Passer à l'année » dans `/veille` (prorata Stripe, facturé tout de suite). Annuel →
    mensuel : seulement à l'échéance.
-7. Résiliation : depuis le compte (portail Stripe). L'accès et les livraisons continuent jusqu'à la fin de la période
+7. Résiliation : bouton « Gérer mon abonnement » dans `/veille` et dans le compte (portail Stripe), pour la personne qui paie. L'accès et les livraisons continuent jusqu'à la fin de la période
    payée, sans remboursement au prorata (CGV, section 5).
+
+## Sécurité du paiement (relecture du 21 décembre 2026)
+
+- La page Stripe est payable pendant une heure. Un choix payé depuis un ancien onglet est activé ; un second paiement ne
+  crée jamais une seconde veille.
+- Un abonnement facturé qui n'active rien (second paiement, lignes inattendues…) crée une ligne « veille payée mais NON
+  activée » dans le cockpit et une notification, une fois par abonnement et par jour (`record_watch_payment_issue`).
+  À faire : ouvrir l'abonnement dans Stripe, puis rembourser ou corriger. Un événement refusé peut être rejoué depuis Stripe.
+- Un impayé ou une fin d'abonnement s'applique toujours, même si les prix Stripe ont changé depuis. Une veille terminée ne
+  se réactive jamais.
+- Seule la personne qui paie peut passer à l'année. Carte refusée : rien ne change chez Stripe et le client le lit à
+  l'écran. Limite connue : une carte qui exige une validation 3D Secure à ce moment-là est refusée de la même façon.
+- Un compte dont la veille se renouvelle encore ne peut pas être supprimé (`delete_own_account`).
+- Une liste du lundi qui échoue ne bloque pas les autres ; l'administrateur est prévenu par e-mail et dans le cockpit.
 
 ## Zones proposées en ligne (couverture mesurée, migration 096)
 
@@ -59,7 +73,8 @@ formule au résultat et l'exclusivité.
   une alerte ; rien ne part au client avant « Valider l'envoi » dans le cockpit (`/cockpit#veille`).
 - 10:03 et 11:03 UTC (`remind`, `noon`) : relance unique à l'administrateur à partir de 12 h (Paris) si une liste n'est
   pas validée. Jamais d'envoi automatique.
-- Après validation : e-mail au client, liste visible dans `/veille`, PDF et CSV téléchargeables.
+- Après validation : e-mail au client, PDF et CSV téléchargeables dans `/veille`, avec un lien « Trouver le numéro »
+  (recherche Google Maps sur l'entreprise et sa commune ; aucun numéro n'est lu ni stocké).
 
 ## Interrupteurs
 
@@ -78,6 +93,6 @@ de la 088 (30 % du HT encaissé, 12 mois à partir du premier paiement). Testé 
 ## Retour arrière
 
 Supprimer les tables `watch_deliveries`, `watch_subscriptions`, `prospectos_private.watch_stripe_events` et les fonctions
-de la 095 ; retirer les crons `watch/*` de `vercel.json`. Aucune autre table n'est modifiée.
+de la 095 ; remettre `delete_own_account` de la 018 ; retirer les crons `watch/*` de `vercel.json`. Aucune autre table n'est modifiée.
 Pour la 096 seule : supprimer `watch_record_open_regions`, `watch_department_rates` et `prospectos_private.watch_coverage` ;
 sans elles, aucune région n'est proposée en ligne (la mesure échoue, donc rien n'est ouvert).

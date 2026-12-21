@@ -23,6 +23,9 @@ export function supabaseWatchAdminStore(admin:SupabaseClient):WatchAdminStore{
    p_customer_id:i.customerId,p_status:i.status,p_interval:i.interval,p_france:i.france,p_region_count:i.regionCount,
    p_period_end:i.periodEnd,p_cancel_at_period_end:i.cancelAtPeriodEnd});
   if(error)throw Error('DATABASE_REQUEST_FAILED');return data as {outcome:string;status?:string};
+ },paymentIssue:async i=>{
+  const {error}=await admin.rpc('record_watch_payment_issue',{p_subscription_id:i.subscriptionId,p_watch_id:i.watchId,p_outcome:i.outcome});
+  if(error)throw Error('DATABASE_REQUEST_FAILED');
  }};
 }
 // The customer side, AS THE SIGNED-IN USER: create_watch_intent checks the membership itself, and RLS limits the reads.
@@ -33,7 +36,7 @@ export function supabaseWatchStore(db:SupabaseClient):WatchStore{
    if(error)throw Error(error.message);return {id:(data as {id:string}).id};
   },
   liveWatch:async org=>{
-   const {data,error}=await db.from('watch_subscriptions').select('id,organization_id,scope,regions,trade_key,billing_interval,status,stripe_subscription_id')
+   const {data,error}=await db.from('watch_subscriptions').select('id,organization_id,owner_user_id,scope,regions,trade_key,billing_interval,status,stripe_subscription_id')
     .eq('organization_id',org).in('status',['ACTIVE','PAST_DUE']).maybeSingle();
    if(error)throw Error('DATABASE_REQUEST_FAILED');return (data as WatchRecord|null)??null;
   },

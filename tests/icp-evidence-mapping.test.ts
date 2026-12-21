@@ -386,7 +386,10 @@ test('14 — no migration was added by this bloc: the RPCs, RLS and evidence_gua
  {const m091=(await readFile(new URL('../db/migrations/096_watch_coverage.sql',import.meta.url),'utf8')).split('\n').filter(l=>!l.trim().startsWith('--')).join('\n');
   assert.deepEqual([...new Set([...m091.matchAll(/(?:insert into|update|delete from) ([\w.]+)/gi)].map(m=>m[1]).filter(t=>t!=='set'))].sort(),['prospectos_private.watch_coverage'],'only its own table');
   assert.doesNotMatch(m091,/create policy|evidence|observations/i);}
- {const m090=(await readFile(new URL('../db/migrations/095_watch_self_service.sql',import.meta.url),'utf8')).split('\n').filter(l=>!l.trim().startsWith('--')).join('\n');
+ {const m090=(await readFile(new URL('../db/migrations/095_watch_self_service.sql',import.meta.url),'utf8')).split('\n').filter(l=>!l.trim().startsWith('--')).join('\n')
+  // Owner decision (21 Dec. 2026): delete_own_account (018 plus one watch check) is compared word for word with 018 in
+  // tests/stripe-billing-db.mjs; the rest of 095 is reviewed here.
+  .replace(/create or replace function public\.delete_own_account\(\)[\s\S]*?grant execute on function public\.delete_own_account\(\) to authenticated;/,'');
   assert.deepEqual([...new Set([...m090.matchAll(/(?:insert into|update|delete from) ([\w.]+)/gi)].map(m=>m[1]))].sort(),
    ['prospectos_private.watch_stripe_events','public.watch_deliveries','public.watch_subscriptions'],'only its own tables');
   assert.deepEqual([...new Set([...m090.matchAll(/create policy (\w+) on ([\w.]+)/g)].map(m=>m[2]))].sort(),['public.watch_deliveries','public.watch_subscriptions']);

@@ -49,7 +49,7 @@ export async function handleWatch(request:Request,path:string[],db:SupabaseClien
  if(method==='GET'&&!a){
   const org=await callerOrganization(db);
   if(!org)return json({error:'Aucune organisation.'},404);
-  const {data:subs,error}=await db.from('watch_subscriptions').select('id,scope,regions,trade_key,billing_interval,status,current_period_end,cancel_at_period_end,first_delivery_on,activated_at')
+  const {data:subs,error}=await db.from('watch_subscriptions').select('id,owner_user_id,scope,regions,trade_key,billing_interval,status,current_period_end,cancel_at_period_end,first_delivery_on,activated_at')
    .eq('organization_id',org).in('status',['ACTIVE','PAST_DUE','CANCELED']).order('created_at',{ascending:false}).limit(1);
   if(error)throw Error('DATABASE_REQUEST_FAILED');
   const watch=(subs??[])[0]??null;
@@ -58,7 +58,9 @@ export async function handleWatch(request:Request,path:string[],db:SupabaseClien
    const d=await db.from('watch_deliveries').select('id,week_start,item_count,sent_at').eq('subscription_id',watch.id).eq('status','SENT').order('week_start',{ascending:false}).limit(12);
    if(d.error)throw Error('DATABASE_REQUEST_FAILED');deliveries=d.data??[];
   }
-  return json({organization_id:org,watch:watch?{...watch,scope_label:scopeLabel(watch)}:null,deliveries,prefill:await prefill(db,org),
+  // payer: may this person change the billing (annual, portal)? The payer's id itself is not sent.
+  const view=watch?(({owner_user_id,...w})=>({...w,payer:owner_user_id===deps.user.id,scope_label:scopeLabel(w)}))(watch):null;
+  return json({organization_id:org,watch:view,deliveries,prefill:await prefill(db,org),
    offers:deps.availability(),france_suggested_from:WATCH_FRANCE_SUGGESTED_FROM,
    ...await deps.coverage().catch(()=>NO_COVERAGE).then(c=>({covered_regions:c.regions,france_available:c.france}))});
  }

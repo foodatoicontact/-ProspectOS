@@ -192,7 +192,7 @@ try {
     await refused(() => as(K, `select public.record_dedicated_cashed($1,current_date)`, [ds]), /dedicated_statement_not_validated/, 'cashing an unvalidated statement');
     await sql(`update public.dedicated_statements set validated_at=now(),validated_by=$2 where id=$1`, [ds, K]);
     await refused(() => as(C(2), `select public.record_dedicated_cashed($1,current_date)`, [ds]), /Admin access required/, 'the client keying it');
-    await refused(() => as(K, `select public.record_dedicated_cashed($1,current_date+1)`, [ds]), /dedicated_cashed_on_invalid/, 'a future date');
+    await refused(() => as(K, `select public.record_dedicated_cashed($1,(now() at time zone 'Europe/Paris')::date+1)`, [ds]), /dedicated_cashed_on_invalid/, 'a future date');
     const r = (await as(K, `select public.record_dedicated_cashed($1,current_date-1) r`, [ds])).rows[0].r;
     assert.deepEqual([r.outcome, r.amount_cents, r.partner_id], ['recorded', 9000, B]);
     await refused(() => as(K, `select public.record_dedicated_cashed($1,current_date)`, [ds]), /dedicated_already_cashed/, 'cashed twice');
@@ -225,7 +225,7 @@ try {
     let v = (await sql(`select prospectos_private.partner_statement_view($1) v`, [s.id])).rows[0].v;
     assert.deepEqual([v.state, v.due_on], ['AWAITING_INVOICE', null], 'awaiting the partner invoice, no due date');
     await refused(() => as(K, `select public.mark_partner_statement_paid($1,current_date,'VIR-1')`, [s.id]), /partner_invoice_missing/, 'paid before the invoice');
-    await refused(() => as(K, `select public.record_partner_statement_invoice($1,current_date+1)`, [s.id]), /partner_invoice_date_invalid/, 'an invoice received in the future');
+    await refused(() => as(K, `select public.record_partner_statement_invoice($1,(now() at time zone 'Europe/Paris')::date+1)`, [s.id]), /partner_invoice_date_invalid/, 'an invoice received in the future');
     await refused(() => as(K, `select public.record_partner_statement_invoice($1,current_date-1)`, [s.id]), /partner_invoice_date_invalid/, 'an invoice received before the statement');
     await refused(() => as(P, `select public.record_partner_statement_invoice($1,current_date)`, [s.id]), /Admin access required/, 'the partner keying it');
     const inv = (await as(K, `select public.record_partner_statement_invoice($1,$2::date) r`, [s.id, today])).rows[0].r;

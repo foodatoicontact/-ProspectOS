@@ -81,7 +81,11 @@ test('the pull request job has no environment, no secret and read-only permissio
  assert.match(job,/if: github\.event_name == 'pull_request'\n/);
  assert.match(job,/permissions:\n      contents: read\n/);
  assert.doesNotMatch(job,/environment:|secrets\.|psql|SUPABASE|write/);
- assert.match(job,/node "\$script" base target/);
+ // Owner decision (21 Dec. 2026): current main (base.ref), and the pull request as it would be merged into it.
+ assert.match(job,/ref: \$\{\{ github\.event\.pull_request\.base\.ref \}\}\n          path: base\n/);
+ assert.match(job,/ref: refs\/pull\/\$\{\{ github\.event\.pull_request\.number \}\}\/merge\n          path: target\n/);
+ assert.doesNotMatch(job,/base\.sha|head\.sha/,'never the branch start point nor the branch alone');
+ assert.match(job,/node base\/scripts\/check-migration-files\.mjs base target/,'the script of current main always exists');
 });
 
 test('no workflow of the repository uses pull_request_target',()=>{

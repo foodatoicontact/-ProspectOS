@@ -15,6 +15,18 @@ export function zoneLabel(z:Pick<Zone,'departments'|'radius_km'|'centre_label'>)
  const ring=z.centre_label&&z.radius_km>0?`à ${z.radius_km} km autour ${de(z.centre_label)}`:'';
  return [ring,deps].filter(Boolean).join(' et ')||'votre secteur';
 }
+// Owner decision (21 Dec. 2026), « Votre cible »: we do not detect mergers and « déménager » promises new premises. The
+// sentence names only what the notices say, transfers first: « de transférer leur siège, d’être reprises ou créées ».
+// A takeover on either side (repreneur or cédant) reads « être reprises »; a merger or a new establishment is never named.
+export function appEventsPhrase(events:readonly EventKey[]):string{
+ const live=events.filter(eventHasSource);
+ const parts:string[]=[];
+ if(live.includes('TRANSFERT'))parts.push('de transférer leur siège');
+ const rep=live.includes('REPRISE')||live.includes('CEDANT'),cre=live.includes('CREATION');
+ if(rep&&cre)parts.push('d’être reprises ou créées');else if(rep)parts.push('d’être reprises');else if(cre)parts.push('d’être créées');
+ if(parts.length===2&&!(rep&&cre))return `${parts[0]} ou ${parts[1]}`;
+ return parts.join(', ');
+}
 // Owner decision (20 Dec. 2026), demo pages only: the events joined by « ou » (a company has one of them, not all) and a
 // zone text of its own (« en Auvergne-Rhône-Alpes, 12 départements »). The app's confirmation screen is unchanged.
 export function proposalSentence(p:{trade:Trade;city:string|null;targets:Target[];zone:Zone;events:EventKey[];who?:string;eventsJoin?:'et'|'ou';zoneText?:string}):string{
@@ -22,7 +34,8 @@ export function proposalSentence(p:{trade:Trade;city:string|null;targets:Target[
  const targets=list(p.targets.map(x=>x.label));
  // Owner decision (7 Dec. 2026): an event whose source is not connected yet is not named (src/onboarding/event-sources.ts).
  // Owner decision (20 Dec. 2026): each event gets its own « de », elided before a vowel (« d’être créées, de reprendre… »).
- const events=list(p.events.filter(eventHasSource).map(e=>de(EVENT_PHRASE[e])),p.eventsJoin??'et');
+ const events=p.eventsJoin?list(p.events.filter(eventHasSource).filter(e=>e!=='FUSION').map(e=>de(EVENT_PHRASE[e])),p.eventsJoin)
+  :appEventsPhrase(p.events);
  // Owner decision (20 Dec. 2026): « de » is elided before a vowel (« qui viennent d’être créées »).
  return `${who} On vous propose les entreprises (${targets}) ${p.zoneText??zoneLabel(p.zone)}, qui viennent ${events}.`;
 }

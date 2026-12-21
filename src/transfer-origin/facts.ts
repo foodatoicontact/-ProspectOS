@@ -7,7 +7,11 @@ import {noticeIdOf} from './format.ts';
 import {zoneProofPlace} from '../autoverify/rules.ts';
 
 // place (12 Dec. 2026, audit of the panel): the address the notice's own zone proof quotes (« Paris 1er »), or null.
-export type LeadFact={naf:string|null;trade_key:string|null;verified_at:string|null;place?:string|null};
+// event (Owner decision, 20 Dec. 2026, trial PR): the trade-table event the automatic verification CONFIRMED for this very
+// notice (notice_reviews.registry.event, written by auto_verify_official_notice) — a repreneur's « REPRISE », a « CREATION »…
+// Absent or revoked: null, and a non-move card keeps its generic text (an event is never guessed from a label).
+export type LeadFact={naf:string|null;trade_key:string|null;verified_at:string|null;place?:string|null;event?:string|null};
+export type LeadReview={prospect_id:string;action:string;seq:number;notice:{source_url?:string|null}|null;registry:{event?:string|null}|null};
 type Q={data:unknown;error:unknown};
 // The smallest client surface used here (Supabase's query builder).
 type Db={from:(t:string)=>any};
@@ -28,13 +32,18 @@ export async function readLeadFacts(db:Db,items:{key:string;prospect_id:string;p
   }
   const wp=await db.from('watch_profiles').select('project_id,trade_key').in('project_id',projects) as Q;
   const trade=new Map(((wp.error?[]:wp.data??[]) as {project_id:string;trade_key:string}[]).map(w=>[w.project_id,w.trade_key]));
-  return leadFactsFrom(items,ev,trade);
+  const reviews:LeadReview[]=[];
+  for(const c of chunks(prospects)){
+   const r=await db.from('notice_reviews').select('prospect_id,action,seq,notice,registry').in('prospect_id',c) as Q;
+   if(r.error)break;reviews.push(...((r.data??[]) as LeadReview[]));
+  }
+  return leadFactsFrom(items,ev,trade,reviews);
  }catch{/* card and email unchanged */}
  return out;
 }
 export type LeadEvidence={prospect_id:string;excerpt:string|null;source_url:string|null;created_at:string};
 // The same facts from rows already read (the app above; the public demo link 087 reads them in one server call).
-export function leadFactsFrom(items:{key:string;prospect_id:string;project_id:string;notice_id:string|null}[],ev:LeadEvidence[],trade:Map<string,string>):Record<string,LeadFact>{
+export function leadFactsFrom(items:{key:string;prospect_id:string;project_id:string;notice_id:string|null}[],ev:LeadEvidence[],trade:Map<string,string>,reviews:readonly LeadReview[]=[]):Record<string,LeadFact>{
  const out:Record<string,LeadFact>={};
  for(const i of items){
   const mine=ev.filter(e=>e.prospect_id===i.prospect_id);
@@ -43,7 +52,10 @@ export function leadFactsFrom(items:{key:string;prospect_id:string;project_id:st
   const own=i.notice_id?mine.filter(e=>noticeIdOf(e.source_url)===i.notice_id):[];
   const verified=own.map(e=>e.created_at).sort()[0]??null;
   const place=own.map(e=>zoneProofPlace(e.excerpt)).find((x):x is string=>!!x)??null;
-  out[i.key]={naf,trade_key:trade.get(i.project_id)??null,verified_at:verified,place};
+  // The LATEST review of this notice decides: confirmed → its event; revoked (or none) → no event.
+  const last=i.notice_id?reviews.filter(r=>r.prospect_id===i.prospect_id&&noticeIdOf(r.notice?.source_url)===i.notice_id).sort((a,b)=>b.seq-a.seq)[0]:undefined;
+  const event=last?.action==='CONFIRMED'&&typeof last.registry?.event==='string'?last.registry.event:null;
+  out[i.key]={naf,trade_key:trade.get(i.project_id)??null,verified_at:verified,place,...(event?{event}:{})};
  }
  return out;
 }

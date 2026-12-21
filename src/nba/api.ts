@@ -109,7 +109,15 @@ export const attachTransfers=<T extends HomeRow>(rows:T[],map:Record<string,Move
 // B (owner decision, 12 Dec. 2026): a move's card says the activity, the trade's « pourquoi maintenant » and the date of the
 // automatic verification — read as the member, from the proofs and the watch profile already stored.
 type LeadRow=HomeRow&{id:string;prospect_id:string;project_id:string;lead?:LeadFact};
-export const leadItemsOf=(rows:LeadRow[])=>rows.flatMap(r=>{const n=moveNoticeOf(r);return n?[{key:r.id,prospect_id:r.prospect_id,project_id:r.project_id,notice_id:n}]:[]});
+// Owner decision (20 Dec. 2026, trial PR): a repreneur's purchase and a creation are leads too — their card says the
+// trade's « pourquoi maintenant » once the automatic verification confirmed the event (LeadFact.event).
+const LEAD_TYPES=new Set(['TRANSFERT_SIEGE','REPRISE_FONDS','NEW_LOCATION']);
+export function leadNoticeOf(r:HomeRow):string|null{
+ if(!LEAD_TYPES.has(r.primary_signal_type??''))return null;
+ for(const st of r.explanation?.why_now??[])for(const ref of st.refs??[])if(ref.kind==='signal'){const id=noticeIdOf(ref.source_url);if(id)return id}
+ return null;
+}
+export const leadItemsOf=(rows:LeadRow[])=>rows.flatMap(r=>{const n=leadNoticeOf(r);return n?[{key:r.id,prospect_id:r.prospect_id,project_id:r.project_id,notice_id:n}]:[]});
 export const attachLeadFacts=<T extends LeadRow>(rows:T[],facts:Record<string,LeadFact>):T[]=>rows.map(r=>facts[r.id]?{...r,lead:facts[r.id]}:r);
 export async function withLeadFacts<T extends LeadRow>(db:SupabaseClient,rows:T[]):Promise<T[]>{
  const items=leadItemsOf(rows);

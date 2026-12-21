@@ -49,3 +49,19 @@ test('the repository itself passes against itself',()=>{
  assert.ok([...tree.keys()].some(k=>k.startsWith('db/migrations/')));
  assert.deepEqual(checkPullRequest({base:tree,head:tree}),[]);
 });
+
+// Owner decision (21 Dec. 2026): the check compares with main as it is now and with the pull request merged into it, so a
+// migration added to main after the branch was created is seen.
+test('a migration added to main after the branch was created is seen',()=>{
+ // The branch started when main ended at 093 and added 094_branch. Meanwhile main received 094_main.
+ const mainNow=new Map([...base,['db/migrations/094_main.sql','select 9;\n']]);
+ const merged=new Map([...mainNow,['db/migrations/094_branch.sql','select 3;\n']]);
+ const e=checkPullRequest({base:mainNow,head:merged}).join('\n');
+ assert.match(e,/094_branch\.sql: number 094 already used by db\/migrations\/094_main\.sql|094_main\.sql: number 094 already used by db\/migrations\/094_branch\.sql/);
+ assert.match(e,/094_branch\.sql: number 094 is not above the last migration on main \(094\)/);
+ // Against the branch start point, the same branch looked correct: that is the gap this decision closes.
+ const branchOnly=new Map([...base,['db/migrations/094_branch.sql','select 3;\n']]);
+ assert.deepEqual(checkPullRequest({base,head:branchOnly}),[]);
+ // A stale branch that simply lacks a later migration of main is not blamed: the merged tree still contains it.
+ assert.deepEqual(checkPullRequest({base:mainNow,head:new Map([...mainNow,['db/migrations/095_ok.sql','select 4;\n']])}),[]);
+});

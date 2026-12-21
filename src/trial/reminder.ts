@@ -5,7 +5,7 @@
 import {createHmac,timingSafeEqual} from 'node:crypto';
 import {smtpConfig} from '../mail/config.ts';
 import type {MailTransport} from '../mail/transport.ts';
-import {priceShown,CTA_DEMO} from './model.ts';
+import {priceShown,watchCta} from './model.ts';
 type Env=Record<string,string|undefined>;
 const on=(v:string|undefined)=>['1','true','yes','on'].includes(String(v??'').trim().toLowerCase());
 export const reminderSecret=(env:Env)=>{const s=env.MORNING_DIGEST_SECRET??'';return s.length>=32?s:null};
@@ -29,7 +29,7 @@ export function day6Mail(c:Day6Claim,read:readonly string[],site:string,unsubscr
  const lines=['Bonjour,','','Votre essai de ProspectOS se termine dans 2 jours.','',
   price?'Pour continuer à recevoir chaque lundi les entreprises à appeler dans votre zone : la veille, 179 € par mois par région, sans engagement.'
    :'Pour continuer à recevoir chaque lundi les entreprises à appeler dans votre zone : la veille.',
-  `${CTA_DEMO} : ${demo}`,'',
+  `${watchCta(c.departments,read)} : ${demo}`,'',
   `Je préfère chercher moi-même : Solo ou Pro, à partir de 49 € par mois : ${site}/tarifs`,'',
   `Vos entreprises de la zone : ${site}/app#aujourdhui`,'',
   'Vos entreprises, leurs sources et vos statuts sont conservés après l’essai.','',

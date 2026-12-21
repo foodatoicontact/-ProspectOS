@@ -66,7 +66,8 @@ test('company record: activity, size, legal form, active, objection; a sole trad
 });
 test('nightly job: two days × three families, then the records asked, within the time budget; a failure is reported, not fatal',async()=>{
  const calls:[string,Record<string,unknown>][]=[];let t=0;
- const rpc=async(name:string,args:Record<string,unknown>)=>{calls.push([name,args]);return name==='ingest_public_events'?{inserted:(args.p_events as unknown[]).length}:name==='sirens_to_enrich'?['900000001','900000002']:2};
+ // Owner decision (20 Dec. 2026): the night pass asks the common register limit (094) before each read; 0 = read granted now.
+ const rpc=async(name:string,args:Record<string,unknown>)=>{calls.push([name,args]);return name==='ingest_public_events'?{inserted:(args.p_events as unknown[]).length}:name==='sirens_to_enrich'?['900000001','900000002']:name==='take_register_read'?0:2};
  const fetchJson=async(url:string)=>{t+=100;if(url.includes('recherche-entreprises'))return {results:[{siren:new URL(url).searchParams.get('q'),etat_administratif:'A',nature_juridique:'5710'}]};
   if(url.includes('%22vente%22')&&url.includes('2026-11-14'))throw Error('HTTP_503');return [row({})]};
  const r=await runCollection(rpc,fetchJson,{days:['2026-11-14','2026-11-13'],enrich:{departments:['77'],kinds:['CREATION'],since:'2026-10-15',limit:400},deadline:1e9,now:()=>t,sleep:async()=>{}});

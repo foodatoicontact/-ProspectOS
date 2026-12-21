@@ -37,3 +37,9 @@ test('the link is on the record block and on the Today card, opened by the perso
  assert.match(read('../src/ui/v2/today/model.ts'),/maps:identify\?null:mapsSearchUrl\(c\.name,r\.prospects\?\.city\?\?null\)/);
  assert.equal(FIND_PHONE_TEXT.fr.label,'Trouver le numéro');
 });
+
+// 21 Dec. 2026: inside a record, `.pos-prec a.pos-btn` forces dark text — a filled green button became dark on green
+// (unreadable). The record uses the same light secondary button as the Today card.
+test('the record button is the readable secondary style', ()=>{
+ assert.match(read('../src/ui/v2/prospects/WhyCallBlock.tsx'),/className="pos-btn pos-btn--secondary pos-btn--sm" href=\{maps\}/);
+});

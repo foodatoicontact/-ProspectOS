@@ -21,7 +21,7 @@ export function WhyCallView({w,maps}:{w:WhyCall;maps?:string|null}){
   {w.why_now&&<p data-testid="record-why-now">{w.why_now}</p>}
   {w.activity&&<p className="pos-psec__muted">{w.activity}</p>}
   {w.verified&&<p className="pos-psec__muted">{w.verified}</p>}
-  {maps&&<p><a className="pos-btn pos-btn--contact pos-btn--sm" href={maps} target="_blank" rel="noreferrer" title={FIND_PHONE_TEXT.fr.hint} data-testid="record-find-phone">{FIND_PHONE_TEXT.fr.label}</a></p>}
+  {maps&&<p><a className="pos-btn pos-btn--secondary pos-btn--sm" href={maps} target="_blank" rel="noreferrer" title={FIND_PHONE_TEXT.fr.hint} data-testid="record-find-phone">{FIND_PHONE_TEXT.fr.label}</a></p>}
   <p><a href={w.source_url} target="_blank" rel="noreferrer">{t.source}</a></p>
  </section>;
 }

@@ -58,7 +58,7 @@ export const TODAY_TEXT:Record<Locale,{
   search:'Lancer une recherche',filteredEmpty:{contact:'Aucune entreprise à contacter aujourd’hui.',verify:'Aucune entreprise à confirmer.',watch:'Aucune entreprise en veille à afficher.'},
   showAll:'Tout afficher',signalPrefix:'Signal : ',close:'Fermer',dismiss:'Fermer le message',toDocument:'À documenter',recompute:'Recalculer',recomputing:'Recalcul…',recomputeFailed:'Le recalcul n’a pas abouti : les recommandations affichées sont les dernières calculées.',
   noContactTitle:'Collez l’adresse de votre site, on vous montre vos premières entreprises',
-  noContactBody:'En quelques secondes : les entreprises qui viennent de déménager, d’être reprises ou de fusionner autour de vous, et que vous pouvez contacter.',
+  noContactBody:'En quelques secondes : les entreprises qui viennent de transférer leur siège, d’être reprises ou créées autour de vous, et que vous pouvez contacter.',
   noContactAction:'Voir mes entreprises',preview:(n,scope)=>{const w=scope==='zone'?'votre zone':'votre département';return n===1?`1 entreprise contactable dans ${w} ce mois-ci`:`${n.toLocaleString('fr-FR')} entreprises contactables dans ${w} ce mois-ci`},
   identifyHint:'Choisissez la bonne entreprise parmi celles du registre. Rien n’est enregistré tant que vous n’avez pas choisi.',identifySearch:'Voir les entreprises du registre'},
  en:{filters:'Filter recommendations',contact:'to contact',verify:'to confirm',watch:'watching',why:'See why',
@@ -78,7 +78,7 @@ export const TODAY_TEXT:Record<Locale,{
   search:'Run a search',filteredEmpty:{contact:'No company to contact today.',verify:'No company to confirm.',watch:'No watched company to show.'},
   showAll:'Show all',signalPrefix:'Signal: ',close:'Close',dismiss:'Dismiss message',toDocument:'To document',recompute:'Recompute',recomputing:'Recomputing…',recomputeFailed:'The recomputation did not finish: the recommendations shown are the last ones computed.',
   noContactTitle:'Paste your website address, we show you your first companies',
-  noContactBody:'In a few seconds: the companies around you that have just moved, been taken over or merged, and that you can contact.',
+  noContactBody:'In a few seconds: the companies around you that have just moved their head office, been taken over or been created, and that you can contact.',
   noContactAction:'See my companies',preview:(n,scope)=>{const w=scope==='zone'?'your area':'your department';return n===1?`1 company you can contact in ${w} this month`:`${n.toLocaleString('en-GB')} companies you can contact in ${w} this month`},
   identifyHint:'Pick the right company among those of the register. Nothing is saved until you choose.',identifySearch:'See the companies of the register'},
 };

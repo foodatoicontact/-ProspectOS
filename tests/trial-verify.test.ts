@@ -48,7 +48,11 @@ test('verification in progress / left for tonight — true texts, the screen rel
  assert.doesNotMatch(b.body,/Voici les entreprises/,'never above an empty screen');
  const later=trialBanner(st({to_verify:18,verified:0,verify:{running:false,finished_at:'2026-12-20T08:59:00Z',remaining:18}}),['75'],NOW)!;
  assert.equal(later.fill,'verify_tonight');
- assert.match(later.fill_text!,/la vérification reprend cette nuit, elles apparaîtront ici demain matin/);
+ // Owner decision (21 Dec. 2026): some will be set aside (opposition…): never promise that they will all appear.
+ assert.match(later.fill_text!,/la vérification reprend cette nuit ; celles qui peuvent être contactées apparaîtront ici demain matin\./);
+ const one=trialBanner(st({to_verify:1,verified:0,verify:{running:false,finished_at:'2026-12-20T08:59:00Z',remaining:1}}),['75'],NOW)!;
+ assert.match(one.fill_text!,/si elle peut être contactée, elle apparaîtra ici demain matin\./);
+ assert.doesNotMatch(later.fill_text!+one.fill_text!,/nuit, elles? apparaîtr/,'no unconditional promise');
  const done=trialBanner(st({to_verify:0,verified:20,verify:{running:false,finished_at:'2026-12-20T08:59:00Z',remaining:0}}),['75'],NOW)!;
  assert.match(done.body,/^Voici les entreprises de votre zone à appeler/);
  assert.equal(read('../src/ui/v2/today/TrialBanner.tsx').includes('REFRESH_MAX'),true,'the reload is bounded');

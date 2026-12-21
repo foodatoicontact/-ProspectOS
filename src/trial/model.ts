@@ -3,7 +3,7 @@
 // public.trial_fill_status and the departments read each night (PUBLIC_EVENTS_ENRICH_DEPARTMENTS); the screen shows it.
 // The watch's price is shown ONLY when every department of the zone lies in a region open to sale (SALE_OPEN_REGIONS);
 // elsewhere the region « ouvre bientôt », with the same button. Until the self-service watch (#177) is live, the button is
-// « Recevoir une démo et un devis » → /demande-veille with the zone's department prefilled.
+// « Activer la veille <région> » / « Demander la veille de ma région » → /demande-veille with the zone's department prefilled.
 import {CREATIONS_DEPARTMENTS,departmentSaleState} from '../domain/company-creations.ts';
 
 // Owner decision (20 Dec. 2026): the automatic fill (at « C'est bon » and the nightly top-up) runs only with
@@ -49,15 +49,23 @@ export const FILL_TEXT:Record<Exclude<FillState,'filled'|'no_target'|'verifying'
 // Texts of 094, to be shown to the owner on the Preview before the merge (owner decision, 20 Dec. 2026).
 export function verifyingText(n:number){return n===1?'Nous vérifions une entreprise de votre zone dans les registres officiels. Elle apparaît ici dans quelques secondes.'
  :`Nous vérifions ${n} entreprises de votre zone dans les registres officiels. Elles apparaissent ici dans quelques secondes.`}
-export function tonightText(n:number){return n===1?'Une entreprise n’a pas encore pu être vérifiée dans les registres officiels : la vérification reprend cette nuit, elle apparaîtra ici demain matin.'
- :`${n} entreprises n’ont pas encore pu être vérifiées dans les registres officiels : la vérification reprend cette nuit, elles apparaîtront ici demain matin.`}
+export function tonightText(n:number){return n===1?'Une entreprise n’a pas encore pu être vérifiée dans les registres officiels : la vérification reprend cette nuit ; si elle peut être contactée, elle apparaîtra ici demain matin.'
+ :`${n} entreprises n’ont pas encore pu être vérifiées dans les registres officiels : la vérification reprend cette nuit ; celles qui peuvent être contactées apparaîtront ici demain matin.`}
 export function fillText(fill:FillState,s:Pick<TrialStatus,'to_verify'|'verify'>):string|null{
  if(fill==='filled'||fill==='no_target')return null;
  if(fill==='verifying')return verifyingText(s.to_verify??0);
  if(fill==='verify_tonight')return tonightText(Math.min(s.to_verify??0,s.verify?.remaining??0)||(s.to_verify??0));
  return FILL_TEXT[fill];
 }
-export const CTA_DEMO='Recevoir une démo et un devis';
+// Owner decision (21 Dec. 2026): in a region open to sale the button reads « Activer la veille <région> »; elsewhere
+// « Demander la veille de ma région » (no « Être prévenu de l'ouverture » function exists: it is the same request form).
+// Until the online watch (#177) is live, both lead to the current watch request (/demande-veille, department prefilled).
+export const CTA_ASK='Demander la veille de ma région';
+export function watchCta(departments:readonly string[],read:readonly string[]):string{
+ if(!priceShown(departments,read))return CTA_ASK;
+ const region=CREATIONS_DEPARTMENTS.find(x=>x.code===departments[0])?.region;
+ return region?`Activer la veille ${region}`:CTA_ASK;
+}
 export const CTA_SELF='Je préfère chercher moi-même : Solo ou Pro';
 const PRICE='179 € par mois par région, sans engagement.';
 const plural=(n:number)=>n>1?'s':'';
@@ -80,6 +88,6 @@ export function trialBanner(s:TrialStatus,read:readonly string[],now:number):Tri
    ?`Avec la veille, vous recevez chaque lundi les entreprises de votre zone à appeler, et pourquoi maintenant.${price?` ${PRICE}`:''}`
    :`Voici les entreprises de votre zone à appeler en ce moment. Avec la veille, vous en recevez de nouvelles chaque lundi, avec la raison d’appeler.${price?` ${PRICE}`:''}`;
  return {days_left:left,ending,fill,price,cta_href:dep?`/demande-veille?departement=${encodeURIComponent(dep)}`:'/demande-veille',
-  title,body,fill_text:fillText(fill,s),cta:CTA_DEMO,secondary:CTA_SELF,
+  title,body,fill_text:fillText(fill,s),cta:watchCta(s.departments,read),secondary:CTA_SELF,
   ...(fill==='verifying'?{refresh:true}:{})};
 }

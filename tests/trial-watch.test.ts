@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {trialBanner,fillState,priceShown,FILL_TEXT,CTA_DEMO,CTA_SELF,type TrialStatus} from '../src/trial/model.ts';
+import {trialBanner,fillState,priceShown,FILL_TEXT,CTA_ASK,CTA_SELF,watchCta,type TrialStatus} from '../src/trial/model.ts';
 import {day6Mail,reminderToken,verifyReminderUnsubscribe,reminderUnsubscribeUrl,runTrialDay6,trialReminderAvailable} from '../src/trial/reminder.ts';
 import {unsubscribeToken} from '../src/digest/morning.ts';
 import {NOTIFY} from '../src/pwa/copy.ts';
@@ -18,9 +18,14 @@ test('banner — the validated text during the trial, the price only in a region
  const b=trialBanner(st({}),[...IDF,...OCC],NOW)!;
  assert.equal(b.title,'Votre essai de la veille · encore 5 jours');
  assert.equal(b.body,'Voici les entreprises de votre zone à appeler en ce moment. Avec la veille, vous en recevez de nouvelles chaque lundi, avec la raison d’appeler. 179 € par mois par région, sans engagement.');
- assert.equal(b.cta,CTA_DEMO);assert.equal(b.secondary,CTA_SELF);assert.equal(b.cta_href,'/demande-veille?departement=77');
+ // Owner decision (21 Dec. 2026): « Activer la veille <région> » where the region is open to sale, otherwise
+ // « Demander la veille de ma région »; both lead to the current watch request until #177 is live.
+ assert.equal(b.cta,'Activer la veille Île-de-France');assert.equal(b.secondary,CTA_SELF);assert.equal(b.cta_href,'/demande-veille?departement=77');
  const occ=trialBanner(st({departments:['31']}),[...IDF,...OCC],NOW)!;
  assert.equal(occ.price,false);assert.doesNotMatch(occ.body,/€/,'no price outside the regions open to sale');
+ assert.equal(occ.cta,CTA_ASK);assert.equal(CTA_ASK,'Demander la veille de ma région');assert.equal(occ.cta_href,'/demande-veille?departement=31');
+ assert.equal(watchCta(['77','31'],[...IDF,...OCC]),CTA_ASK,'a zone across an open and a closed region: no « Activer »');
+ assert.equal(watchCta([],IDF),CTA_ASK);
  assert.equal(priceShown(['77','31'],[...IDF,...OCC]),false,'a zone across an open and a closed region: no price');
  assert.equal(priceShown([],IDF),false);
 });
@@ -51,7 +56,8 @@ test('day-6 e-mail — the watch first, Solo/Pro as the option, price only where
  assert.equal(m.subject,'Votre essai se termine dans 2 jours');
  assert.ok(m.text.includes('la veille, 179 € par mois par région, sans engagement.'));
  assert.ok(m.text.indexOf('la veille')<m.text.indexOf('Solo ou Pro'),'the watch first');
- assert.ok(m.text.includes('https://prospectos.fr/demande-veille?departement=77'));assert.ok(m.text.includes('https://prospectos.fr/app#aujourdhui'));
+ assert.ok(m.text.includes('Activer la veille Île-de-France : https://prospectos.fr/demande-veille?departement=77'));
+ assert.ok(day6Mail({...c,departments:['31']},IDF,'https://prospectos.fr','U').text.includes('Demander la veille de ma région : '));assert.ok(m.text.includes('https://prospectos.fr/app#aujourdhui'));
  assert.ok(m.text.includes('U'),'the unsubscribe link');assert.doesNotMatch(m.text,DASH);
  assert.doesNotMatch(day6Mail({...c,departments:['31']},IDF,'https://prospectos.fr','U').text,/179/,'no price outside an open region');
  const s='x'.repeat(40),tok=reminderToken(s,c.user_id);

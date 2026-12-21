@@ -25,6 +25,9 @@ declare
  demo_name constant text:='Démo, Bières légères, Auvergne-Rhône-Alpes';
  deps constant text[]:=array['01','03','07','15','26','38','42','43','63','69','73','74'];
  codes constant text[]:=array['56.10A','56.30Z','47.25Z','47.29Z'];
+ -- Owner decision (21 Dec. 2026), after the dry run: three notices whose declared activity is far from the target despite
+ -- their activity code (two tobacco-newsagents, one potato-fritter maker) are left out, by SIREN. No general rule yet.
+ excluded constant text[]:=array['419926043','832162960','897985982'];
  target uuid;
 begin
  if exists(select 1 from public.projects where organization_id=org and name=demo_name) then raise exception 'demo_fill_already_exists'; end if;
@@ -40,6 +43,7 @@ begin
   from ev join public.company_cache c on c.siren=ev.siren
   where c.active and not c.individual and not c.opposition and c.name is not null
    and left(c.naf,6)=any(codes) and coalesce(ev.department,c.department)=any(deps)
+   and not (ev.siren=any(excluded))
  ), ordered as (
   select z.*,row_number() over (partition by k order by published_on desc) n from z where per_company=1
  )

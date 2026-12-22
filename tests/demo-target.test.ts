@@ -187,3 +187,12 @@ test('list demo page: neutral banner for the generic agency demo only',()=>{
  assert.match(personal,/Démo préparée pour vous par <b>Kevin<\/b>, ProspectOS/);
  assert.match(rdp(view,{token:'x'.repeat(43),nonce:'n',author:'Kevin',target:null}),/Démo préparée pour vous par <b>Kevin<\/b>/,'no trade known: the personal banner');
 });
+
+// Owner decision (22 Dec. 2026): the Axians demo carries its own target sentence, on the network integrator trade (table v7).
+test('Axians demo: its own target sentence, the network integrator trade, transfers only',()=>{
+ const raw={trade_key:'integrateur-reseau',targets:['toutes'],events:['TRANSFERT'],
+  zone:{departments:['75','77','78','91','92','93','94','95'],radius_km:0,centre_label:null},days:30,total:25,counts:{TRANSFERT:25}};
+ const v=dtv(raw,{projectName:'Démo, Réseau, télécoms et sécurité, Île-de-France',shown:[{event:'TRANSFERT'},{event:'TRANSFERT'}]})!;
+ assert.ok(v.sentence.startsWith('Vous équipez les entreprises en réseau, téléphonie et sécurité informatique.'),v.sentence);
+ assert.equal(v.total,2);
+});

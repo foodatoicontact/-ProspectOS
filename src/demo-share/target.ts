@@ -26,7 +26,9 @@ export type DemoTargetView={sentence:string;days:number;total:number;shown?:bool
 export const PROJECT_WHO:Readonly<Record<string,string>>=Object.freeze({
  'Démo, Outils internes et applis web, Normandie':'Vous développez des outils internes et des applications web pour les TPE et PME.',
  // Owner decision (20 Dec. 2026): La Deux Cinq demo (beverage trade, table v6).
- 'Démo, Bières légères, Auvergne-Rhône-Alpes':'Vous vendez vos bières aux bars, restaurants et cavistes.'});
+ 'Démo, Bières légères, Auvergne-Rhône-Alpes':'Vous vendez vos bières aux bars, restaurants et cavistes.',
+ // Owner decision (22 Dec. 2026): Axians demo (network, telecom and IT-security integrator, table v7).
+ 'Démo, Réseau, télécoms et sécurité, Île-de-France':'Vous équipez les entreprises en réseau, téléphonie et sécurité informatique.'});
 // Owner decision (20 Dec. 2026): the counts are those of the companies the page shows — creation, takeover, head-office
 // transfer only (never a merger) — and the total is the number of companies shown.
 const SHOWN_EVENTS=['CREATION','REPRISE','TRANSFERT'] as const;

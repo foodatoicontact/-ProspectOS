@@ -19,4 +19,6 @@ export const homePaletteCss=()=>`.pos-ui.pos-home{${vars(PAPER,'light')};--pos-h
  `--pos-radius-sm:3px;--pos-radius-md:3px;--pos-radius-lg:3px;--pos-radius-xl:4px;--pos-radius-sheet:4px;--pos-font-ui:${FONT_TEXT};--pos-font-display:${FONT_TITLE};`+
  `--pos-text-xs:14px;--pos-text-sm:15px;--pos-text-base:16px;--pos-text-md:17px;--pos-text-lg:19px}`+
  `.pos-ui.pos-home :is(.pos-home__night,.pos-public__top,.pos-public__footer){${vars(NIGHT,'dark')}}`+
- `.pos-ui.pos-home .pos-home__light{${vars(PAPER,'light')}}`;
+ `.pos-ui.pos-home .pos-home__light{${vars(PAPER,'light')}}`+
+ // Behind the page (status bar of a phone, overscroll): the night of the header, never a light strip above it.
+ `html:has(.pos-ui.pos-home.pos-public),html:has(.pos-ui.pos-home.pos-public) body{background:${NIGHT.bg}}`;

@@ -12,7 +12,7 @@ import {HOME_COPY} from '../src/ui/v2/home/copy.ts';
 import {HOT,MAP_RAMP,NIGHT,PAPER,homePaletteCss} from '../src/ui/v2/home/palette.ts';
 import {HOME_TRADES,DEFAULT_TRADE,whyNow} from '../src/ui/v2/home/trades.ts';
 import {HOME_ZONES} from '../src/ui/v2/home/zones.ts';
-import {euros,homePlans,period,plural} from '../src/ui/v2/home/words.ts';
+import {count,euros,homePlans,period,plural} from '../src/ui/v2/home/words.ts';
 import {TABLE} from '../src/onboarding/target-table.ts';
 import {CREATIONS_DEPARTMENTS} from '../src/domain/company-creations.ts';
 import {CHECKOUT_PRICES,PLAN_QUOTAS,TEAM_PRICING} from '../src/domain/plans.ts';
@@ -119,6 +119,14 @@ test('trades and zones — the frozen table and the public pages, word for word'
  assert.equal(HOME_TRADES[DEFAULT_TRADE]!.key,'nettoyage');
  assert.deepEqual(HOME_ZONES.map(z=>z.code),[...MAP_DEPARTMENTS]);
  for(const z of HOME_ZONES){const d=CREATIONS_DEPARTMENTS.find(d=>d.code===z.code)!;assert.equal(z.name,d.name);assert.equal(z.in,d.in)}
+});
+// Owner's screenshots (iPhone, 22 Dec. 2026): the main button was under Safari's bar, « 1123 » read as one block, a light strip
+// sat above the dark header.
+test('phone — the buttons come before the figures of the week; thousands readable; the night behind the page',()=>{
+ assert.ok(home.indexOf('className="pos-home__ctas"')>0&&home.indexOf('className="pos-home__ctas"')<home.indexOf('className="pos-home__week"'));
+ assert.equal(count(1123,'fr'),'1\u00a0123');assert.equal(count(1123,'en'),'1,123');
+ assert.ok(homePaletteCss().includes(`html:has(.pos-ui.pos-home.pos-public),html:has(.pos-ui.pos-home.pos-public) body{background:${NIGHT.bg}}`));
+ assert.match(css,/@media \(min-width:480px\)\{[^]*?\.pos-home__sell select\{width:auto;max-width:100%\}/,'full width on a phone, like the fields above');
 });
 test('dates and numbers — written as each language does',()=>{
  assert.equal(period('2026-12-14','2026-12-20','fr'),'du 14 au 20 décembre');assert.equal(period('2026-11-21','2026-12-01','fr'),'du 21 novembre au 1er décembre');

@@ -4,7 +4,8 @@ import {CHECKOUT_PRICES,PLAN_QUOTAS,TEAM_PRICING} from '../../../domain/plans.ts
 import {WATCH_REGION_PRICE_EUR} from '../../../domain/watch-price.ts';
 import {HOME_COPY} from './copy.ts';
 
-export const count=(n:number,l:Locale)=>new Intl.NumberFormat(l==='en'?'en-GB':'fr-FR').format(n);
+// French thousands: a full no-break space — the narrow one Intl writes is almost invisible in the page's typeface.
+export const count=(n:number,l:Locale)=>new Intl.NumberFormat(l==='en'?'en-GB':'fr-FR').format(n).replace(/\u202f/g,'\u00a0');
 export const euros=(eur:number,l:Locale)=>l==='en'?`€${count(eur,l)}`:`${count(eur,l)}\u00a0€`;
 const part=(iso:string,l:Locale,o:Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat(l==='en'?'en-GB':'fr-FR',{timeZone:'UTC',...o}).format(new Date(`${iso}T00:00:00Z`));
 export function day(iso:string,l:Locale,month=true):string{

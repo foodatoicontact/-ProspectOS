@@ -68,11 +68,12 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
       <label htmlFor="pos-home-trade">{copy.hero.trade}{trades('pos-home-trade')}</label>
       <label htmlFor="pos-home-zone">{copy.hero.zone}<select id="pos-home-zone" value={zone} onChange={e=>setZone(e.target.value)}><option value="">{copy.hero.wholeRegion}</option>{HOME_ZONES.map(z=><option key={z.code} value={z.code}>{z.name} ({z.code})</option>)}</select></label>
      </div>
-     <p className="pos-home__week" aria-live="polite">{week&&<>{locale==='en'?'Published':'Publié'} {inZone(zone,locale)} {week.when}{locale==='en'?': ':'\u00a0: '}
-      <b>{copy.map.counts.map((w,k)=>`${count(week.n[k]!,locale)} ${plural(week.n[k]!,w,locale)}`).join(', ')}</b>.</>}</p>
      {/* Owner decision (20 Dec. 2026): the demo is the main button; the trial is a secondary link. */}
      <div className="pos-home__ctas">{demo}
       <a className="pos-home__textlink" href="#inscription" data-testid="home-cta">{copy.hero.trial(BETA_OFFER.trialDays)}</a></div>
+     {/* After the buttons: on a phone they must be seen without scrolling, above Safari's bar (owner's screenshots, 22 Dec. 2026). */}
+     <p className="pos-home__week" aria-live="polite">{week&&<>{locale==='en'?'Published':'Publié'} {inZone(zone,locale)} {week.when}{locale==='en'?': ':'\u00a0: '}
+      <b>{copy.map.counts.map((w,k)=>`${count(week.n[k]!,locale)} ${plural(week.n[k]!,w,locale)}`).join(', ')}</b>.</>}</p>
      {cta.sub&&<p className="pos-home__cta-sub">{cta.sub}</p>}
      <a className="pos-home__textlink pos-home__barometer" href="/creations-entreprises">{copy.hero.barometer}</a>
     </div>

@@ -53,14 +53,17 @@ test('commercial behaviour — CTA, sign-up card, demo link and footer come unch
  assert.match(page,/demoLabel=\{tr\('landing\.exploreDemo'\)\} onDemo=\{demo\}/);
  assert.match(page,/onLogin=\{\(\)=>switchAuthView\('login'\)\} contactLabel=\{tr\('landing\.footerContact'\)\}>\{pricingModal\}<\/HomeV2>/);
  assert.match(page,/const authCard=<section className="login card" id="inscription">/,'the CTA destination still exists');
- // Owner decision (20 Dec. 2026): the main button becomes « Recevoir une démo de ma zone » (/demande-veille); the trial
- // stays, as a secondary link to the very same sign-up card.
- // Owner decision (21 Dec. 2026): the button carries the department chosen on the page (the form already reads it, 19 Dec.).
- assert.match(home,/<a className="pos-btn pos-btn--primary pos-btn--lg" href=\{demoHref\(zone\)\} data-testid="home-demo-cta">\{copy\.hero\.demo\}<\/a>/,'the demo is the main button');
+ // Owner decision (22 Dec. 2026): the trial is the main button again (« Essai gratuit 7 jours », the sign-up card); « Recevoir une
+ // démo de ma zone » becomes a secondary link that still carries the department chosen on the page (21 Dec. 2026).
+ assert.match(home,/<a className="pos-home__textlink" href=\{demoHref\(zone\)\} data-testid="home-demo-cta">\{copy\.hero\.demo\}<\/a>/,'the demo, secondary');
  assert.match(home,/const demoHref=\(zone:string\)=>zone\?`\/demande-veille\?departement=\$\{zone\}`:'\/demande-veille';/);
  assert.equal(HOME_COPY.fr.hero.demo,'Recevoir une démo de ma zone');assert.equal(HOME_COPY.fr.hero.trial(7),'Essai gratuit 7 jours');
- assert.match(home,/<a className="pos-home__textlink" href="#inscription" data-testid="home-cta">\{copy\.hero\.trial\(BETA_OFFER\.trialDays\)\}<\/a>/,'the trial stays, secondary, same destination');
- assert.ok(home.indexOf('data-testid="home-demo-cta"')>0&&home.indexOf('>{demo}\n')<home.indexOf('data-testid="home-cta"'),'the demo first');
+ assert.match(home,/<a className="pos-btn pos-btn--primary pos-btn--lg" href="#inscription" data-testid="home-cta">\{copy\.hero\.trial\(BETA_OFFER\.trialDays\)\}<\/a>/,'the trial is the main button, same destination');
+ assert.ok(home.indexOf('data-testid="home-cta"')>0&&home.indexOf('data-testid="home-cta"')<home.indexOf('\n      {demo}</div>'),'the trial first');
+ // The map hint: under the ring (never over the town name), gone at the first touch.
+ const map=readFileSync(new URL('../src/ui/v2/home/NoticesMap.tsx',import.meta.url),'utf8'),css=readFileSync(new URL('../src/ui/v2/home/home.css',import.meta.url),'utf8');
+ assert.match(map,/className="pos-home__view" ref=\{view\} onPointerDown=\{\(\)=>setTouched\(true\)\}/);
+ assert.match(css,/\.pos-home__mark span\{transform:translate\(-50%,34px\)\}/);
  assert.match(home,/\{cta\.sub&&<p className="pos-home__cta-sub">\{cta\.sub\}<\/p>\}/);
  assert.doesNotMatch(home+copySrc,/fetch\(|\/api\/|stripe|checkout|supabase|localStorage/i,'presentation only: no call, no payment, no storage');
 });

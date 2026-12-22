@@ -62,7 +62,8 @@
 .pos-ui .pos-home__tip{transform:translate(-50%,-150%)}
 .pos-ui .pos-home__tip[hidden]{display:none}
 .pos-ui .pos-home__mark{position:absolute;width:0;height:0;pointer-events:none}
-.pos-ui .pos-home__mark span{transform:translate(-50%,-64px)}
+/* Owner decision (22 Dec. 2026): the hint sits under the ring, never over the town name drawn at its centre. */
+.pos-ui .pos-home__mark span{transform:translate(-50%,34px)}
 .pos-ui .pos-home__mark i{position:absolute;left:-24px;top:-24px;width:48px;height:48px;border:2px solid var(--pos-text-1);border-radius:50%}
 .pos-ui .pos-home__days{padding:10px var(--pos-home-gutter) 16px;background:var(--pos-bg);min-height:150px}
 .pos-ui .pos-home__days-bar{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;margin-bottom:6px;font-size:var(--pos-text-sm)}

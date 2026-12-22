@@ -53,7 +53,7 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
  const kindNow=([0,1,2] as const).find(k=>whyNow(trade,k,locale))??0;
  const reason=whyNow(trade,kindNow,locale)??'';const plans=homePlans(locale);
  const trades=(id:string)=><select id={id} value={tradeAt} onChange={e=>setTrade(Number(e.target.value))}>{HOME_TRADES.map((t,i)=><option key={t.key} value={i}>{t.label[locale]}</option>)}</select>;
- const demo=<a className="pos-btn pos-btn--primary pos-btn--lg" href={demoHref(zone)} data-testid="home-demo-cta">{copy.hero.demo}</a>;
+ const demo=<a className="pos-home__textlink" href={demoHref(zone)} data-testid="home-demo-cta">{copy.hero.demo}</a>;
  const header=<PublicHeader labels={{...copy.nav,login:loginLabel,creations:locale==='en'?'New businesses (FR)':'Créations d’entreprises'}} locale={localeSwitch}
   login={<button type="button" className="pos-pbtn pos-pbtn--secondary pos-pbtn--sm" onClick={login}>{loginLabel}</button>}/>;
  return <PublicSiteShell className="pos-home" lang={locale} header={header} footer={<PublicFooter labels={{...copy.footer,contact:contactLabel}}/>}>
@@ -70,9 +70,9 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
      </div>
      <p className="pos-home__week" aria-live="polite">{week&&<>{locale==='en'?'Published':'Publié'} {inZone(zone,locale)} {week.when}{locale==='en'?': ':'\u00a0: '}
       <b>{copy.map.counts.map((w,k)=>`${count(week.n[k]!,locale)} ${plural(week.n[k]!,w,locale)}`).join(', ')}</b>.</>}</p>
-     {/* Owner decision (20 Dec. 2026): the demo is the main button; the trial is a secondary link. */}
-     <div className="pos-home__ctas">{demo}
-      <a className="pos-home__textlink" href="#inscription" data-testid="home-cta">{copy.hero.trial(BETA_OFFER.trialDays)}</a></div>
+     {/* Owner decision (22 Dec. 2026): the trial is the main button again; the demo of one's zone becomes a secondary link. */}
+     <div className="pos-home__ctas"><a className="pos-btn pos-btn--primary pos-btn--lg" href="#inscription" data-testid="home-cta">{copy.hero.trial(BETA_OFFER.trialDays)}</a>
+      {demo}</div>
      {cta.sub&&<p className="pos-home__cta-sub">{cta.sub}</p>}
      <a className="pos-home__textlink pos-home__barometer" href="/creations-entreprises">{copy.hero.barometer}</a>
     </div>

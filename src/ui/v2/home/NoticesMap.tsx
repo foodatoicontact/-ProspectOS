@@ -71,7 +71,8 @@ export default function NoticesMap({locale,trade,zone,notices,demoHref}:{locale:
     <input type="search" list="pos-home-towns" placeholder={c.town} autoComplete="off" disabled={!towns} onChange={e=>find(e.target.value)}/></label>
    <datalist id="pos-home-towns">{towns?.map(t=><option key={t.code} value={label(t,twins)}/>)}</datalist>
   </div>
-  <div className="pos-home__view" ref={view}>
+  {/* Owner decision (22 Dec. 2026): the « Touchez une commune » hint goes away at the first touch of the map, whatever it hits. */}
+  <div className="pos-home__view" ref={view} onPointerDown={()=>setTouched(true)}>
    <canvas ref={canvas} role="img" aria-label={c.aria}/>
    {!towns&&<p className="pos-home__wait" role="status">{lost?c.failed:c.loading}</p>}
    {towns&&!touched&&chosen&&<div className="pos-home__mark" ref={mark} aria-hidden="true"><i/><i/><span>{c.tap}</span></div>}

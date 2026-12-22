@@ -41,7 +41,7 @@ export const TODAY_TEXT:Record<Locale,{
  declareTitle:string;declareCriterion:string;declareValue:string;declareMet:string;declareNotMet:string;declareNote:string;declareNoteHint:string;
  declareWarning:string;declareSave:string;declareSaved:string;declareError:string;declaredByYou:string;declaredNotMet:string;estimatedToCheck:string;
  filteredEmpty:Record<Filter,string>;showAll:string;signalPrefix:string;close:string;dismiss:string;toDocument:string;recompute:string;recomputing:string;recomputeFailed:string;
- noContactTitle:string;noContactBody:string;noContactAction:string;preview:(n:number,scope?:'department'|'zone')=>string;identifyHint:string;identifySearch:string}>={
+ calls:(n:number)=>string;noContactTitle:string;noContactBody:string;noContactAction:string;preview:(n:number,scope?:'department'|'zone')=>string;identifyHint:string;identifySearch:string}>={
  fr:{filters:'Filtrer les recommandations',contact:'à contacter',verify:'à confirmer',watch:'en veille',why:'Voir pourquoi',
   whyTitle:'Pourquoi cette recommandation ?',completeTitle:'Que manque-t-il pour décider ?',verifyTitle:'Vérifier le signal',
   source:'Source',freshness:'Fraîcheur',place:'Localisation',sourceSays:'Ce que dit la source',favourable:'Ce qui correspond déjà',
@@ -58,6 +58,7 @@ export const TODAY_TEXT:Record<Locale,{
   emptyTitle:'Aucune entreprise à contacter aujourd’hui.',emptyBody:'Une journée normale : rien n’est forcé. Une nouvelle recherche peut faire apparaître de nouveaux signaux.',
   search:'Lancer une recherche',filteredEmpty:{contact:'Aucune entreprise à contacter aujourd’hui.',verify:'Aucune entreprise à confirmer.',watch:'Aucune entreprise en veille à afficher.'},
   showAll:'Tout afficher',signalPrefix:'Signal : ',close:'Fermer',dismiss:'Fermer le message',toDocument:'À documenter',recompute:'Recalculer',recomputing:'Recalcul…',recomputeFailed:'Le recalcul n’a pas abouti : les recommandations affichées sont les dernières calculées.',
+  calls:n=>`${n} appel${n>1?'s':''} à passer`,
   noContactTitle:'Collez l’adresse de votre site, on vous montre vos premières entreprises',
   noContactBody:'En quelques secondes : les entreprises qui viennent de transférer leur siège, d’être reprises ou créées autour de vous, et que vous pouvez contacter.',
   noContactAction:'Voir mes entreprises',preview:(n,scope)=>{const w=scope==='zone'?'votre zone':'votre département';return n===1?`1 entreprise contactable dans ${w} ce mois-ci`:`${n.toLocaleString('fr-FR')} entreprises contactables dans ${w} ce mois-ci`},
@@ -78,6 +79,7 @@ export const TODAY_TEXT:Record<Locale,{
   emptyTitle:'No company to contact today.',emptyBody:'A normal day: nothing is forced. A new search can bring new signals.',
   search:'Run a search',filteredEmpty:{contact:'No company to contact today.',verify:'No company to confirm.',watch:'No watched company to show.'},
   showAll:'Show all',signalPrefix:'Signal: ',close:'Close',dismiss:'Dismiss message',toDocument:'To document',recompute:'Recompute',recomputing:'Recomputing…',recomputeFailed:'The recomputation did not finish: the recommendations shown are the last ones computed.',
+  calls:n=>`${n} call${n>1?'s':''} to make`,
   noContactTitle:'Paste your website address, we show you your first companies',
   noContactBody:'In a few seconds: the companies around you that have just moved their head office, been taken over or been created, and that you can contact.',
   noContactAction:'See my companies',preview:(n,scope)=>{const w=scope==='zone'?'your area':'your department';return n===1?`1 company you can contact in ${w} this month`:`${n.toLocaleString('en-GB')} companies you can contact in ${w} this month`},
@@ -92,9 +94,10 @@ function SignalLine({s,prefix,id}:{s:V2Signal;prefix:string;id?:string}){
  </div>;
 }
 
-function ActionButton({card,busy,onAct,full}:{card:V2Card;busy:boolean;onAct:(c:V2Card)=>void;full?:boolean}){
+// quiet: beside « Trouver le numéro » the message is the second thing to do (owner decision, 22 Dec. 2026: the call first).
+function ActionButton({card,busy,onAct,full,quiet}:{card:V2Card;busy:boolean;onAct:(c:V2Card)=>void;full?:boolean;quiet?:boolean}){
  if(!card.action.label)return null;
- return <Button variant={card.action.tone==='contact'?'contact':'primary'} size="sm" fullWidth={full} disabled={busy} onClick={()=>onAct(card)}
+ return <Button variant={quiet?'secondary':card.action.tone==='contact'?'contact':'primary'} size="sm" fullWidth={full} disabled={busy} onClick={()=>onAct(card)}
   data-action={card.action.kind}>{card.action.label}</Button>;
 }
 
@@ -114,14 +117,14 @@ function Card({card,locale,busy,onAct,onWhy,whyOpen}:{card:V2Card;locale:Locale;
  const t=TODAY_TEXT[locale];
  const titleId=`pos-tcard-${card.id}`;
  return <li><article className={`pos-tcard pos-tcard--${card.section}`} aria-labelledby={titleId} data-testid="today-v2-card">
-  <div className="pos-tcard__head"><span className="pos-tcard__initial" aria-hidden="true">{card.initial}</span><h3 id={titleId} className="pos-tcard__name">{card.name}</h3></div>
+  <div className="pos-tcard__head"><h3 id={titleId} className="pos-tcard__name">{card.name}</h3></div>
   {card.lead?<LeadBlock lead={card.lead}/>:card.signal&&<SignalLine s={card.signal} prefix={t.signalPrefix}/>}
   {/* Owner decision (13 Dec. 2026): « à confirmer », never « à vérifier », for a Today card — the card already says « Vérifiée dans les registres officiels ». */}
   <StatusBadge status={card.status} locale={locale} label={card.status==='verify'?(locale==='fr'?'À confirmer':'To confirm'):undefined} className="pos-tcard__status"/>
   {!card.lead&&<p className="pos-tcard__why">{card.explanation}{card.note&&<span className="pos-tcard__note"> {card.note}</span>}</p>}
   <div className="pos-tcard__actions">
-   {card.action.label?<ActionButton card={card} busy={busy} onAct={onAct}/>:<p className="pos-tcard__none">{translate(locale,'today.noActionNeeded')}</p>}
-   {card.maps&&<a className="pos-btn pos-btn--secondary pos-btn--sm" href={card.maps} target="_blank" rel="noreferrer" title={FIND_PHONE_TEXT[locale].hint} data-testid="today-find-phone">{FIND_PHONE_TEXT[locale].label}</a>}
+   {card.maps&&<a className={`pos-btn pos-btn--${card.action.tone==='contact'?'contact':'secondary'} pos-btn--sm`} href={card.maps} target="_blank" rel="noreferrer" title={FIND_PHONE_TEXT[locale].hint} data-testid="today-find-phone">{FIND_PHONE_TEXT[locale].label}</a>}
+   {card.action.label?<ActionButton card={card} busy={busy} onAct={onAct} quiet={!!card.maps&&card.action.tone==='contact'}/>:<p className="pos-tcard__none">{translate(locale,'today.noActionNeeded')}</p>}
    <Button variant="quiet" size="sm" iconEnd="chevron-right" aria-expanded={whyOpen} aria-haspopup="dialog" onClick={()=>onWhy(card)}>{t.why}</Button>
   </div>
  </article></li>;
@@ -302,7 +305,7 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
  return <div className="pos-today">
   <div className="pos-today__main">
    <header className="pos-today__head">
-    <h2 className="pos-today__title">{tr('today.title')}</h2>
+    <h2 className="pos-today__title">{model&&model.counts.contact>0?t.calls(model.counts.contact):tr('today.title')}</h2>
     {model&&model.counts.contact>0&&<ChipGroup label={t.filters} variant="segmented">
      <Chip tone="contact" count={model.counts.contact} pressed={filter==='contact'} onPressedChange={toggle('contact')}>{t.contact}</Chip>
      <Chip tone="verify" count={model.counts.verify} pressed={filter==='verify'} onPressedChange={toggle('verify')}>{t.verify}</Chip>

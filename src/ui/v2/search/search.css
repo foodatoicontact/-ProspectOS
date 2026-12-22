@@ -5,7 +5,7 @@
 .pos-ui .pos-search{min-width:0}
 .pos-ui .pos-search__main{padding:var(--pos-space-4) var(--pos-space-4) var(--pos-space-7);min-width:0}
 .pos-ui .pos-search__head{margin-bottom:var(--pos-space-4)}
-.pos-ui .pos-search__title{margin:0;font-size:var(--pos-text-3xl);font-weight:var(--pos-weight-heavy);letter-spacing:-.04em}
+.pos-ui .pos-search__title{margin:0;font-size:var(--pos-text-3xl);font-weight:var(--pos-weight-heavy)}
 .pos-ui .pos-search__intro{margin:var(--pos-space-1) 0 0;max-width:62ch;font-size:var(--pos-text-base);color:var(--pos-text-2)}
 
 .pos-ui .pos-search .pos-snative{display:grid;gap:var(--pos-space-3);min-width:0}
@@ -57,7 +57,7 @@
 /* ── Results ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .pos-ui .pos-search .pos-sresults{display:grid;gap:var(--pos-space-3);min-width:0}
 .pos-ui .pos-search .pos-sresults__head{display:grid;gap:2px}
-.pos-ui .pos-search .pos-sresults__title{margin:0;font-size:var(--pos-text-2xl);font-weight:var(--pos-weight-heavy);letter-spacing:-.03em}
+.pos-ui .pos-search .pos-sresults__title{margin:0;font-size:var(--pos-text-2xl);font-weight:var(--pos-weight-heavy)}
 .pos-ui .pos-search .pos-sresults__head p{margin:0;font-size:var(--pos-text-sm)}
 .pos-ui .pos-search .pos-sresults__list{list-style:none;margin:0;padding:0;display:grid;gap:var(--pos-space-3)}
 .pos-ui .pos-search .pos-sstatus{display:flex;align-items:center;gap:var(--pos-space-2);margin:0;padding:var(--pos-space-4);color:var(--pos-text-2)}
@@ -81,7 +81,7 @@
  border:1px solid var(--pos-border);border-radius:var(--pos-radius-xl);box-shadow:var(--pos-shadow-card);min-width:0}
 .pos-ui .pos-search .pos-sres--added,.pos-ui .pos-search .pos-sres--ignored{background:var(--pos-surface-inset);box-shadow:none}
 .pos-ui .pos-search .pos-sres__head{display:grid;gap:2px;min-width:0;align-content:start}
-.pos-ui .pos-search .pos-sres__name{margin:0;font-size:var(--pos-text-md);font-weight:var(--pos-weight-heavy);letter-spacing:-.02em;line-height:var(--pos-leading-snug);overflow-wrap:anywhere}
+.pos-ui .pos-search .pos-sres__name{margin:0;font-size:var(--pos-text-md);font-weight:var(--pos-weight-heavy);line-height:var(--pos-leading-snug);overflow-wrap:anywhere}
 .pos-ui .pos-search .pos-sres__place{display:flex;flex-wrap:wrap;align-items:center;gap:2px var(--pos-space-3);margin:0;font-size:var(--pos-text-sm);color:var(--pos-text-2);overflow-wrap:anywhere}
 .pos-ui .pos-search .pos-sres__source{font-size:var(--pos-text-sm);color:var(--pos-signal)}
 .pos-ui .pos-search .pos-sres__tags{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;margin:0}
@@ -120,7 +120,7 @@
 
 /* ── History ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .pos-ui .pos-search .pos-shistory{display:grid;gap:var(--pos-space-3);min-width:0}
-.pos-ui .pos-search .pos-shistory__title{margin:0;font-size:var(--pos-text-lg);font-weight:var(--pos-weight-heavy);letter-spacing:-.02em}
+.pos-ui .pos-search .pos-shistory__title{margin:0;font-size:var(--pos-text-lg);font-weight:var(--pos-weight-heavy)}
 .pos-ui .pos-search .pos-shistory p{margin:0;font-size:var(--pos-text-sm)}
 .pos-ui .pos-search .pos-slast{display:grid;gap:var(--pos-space-2);padding:var(--pos-space-3);border-radius:var(--pos-radius-lg);background:var(--pos-surface-inset);border:1px solid var(--pos-border)}
 .pos-ui .pos-search .pos-slast .pos-btn{justify-self:start}
@@ -146,7 +146,7 @@
  .pos-ui .pos-search .pos-sres__actions{grid-column:2;grid-row:1/span 4;align-self:start;flex-direction:column;align-items:stretch;margin-top:0}
 }
 @media (min-width:1024px){
- .pos-ui .pos-search{min-height:calc(100dvh - 2 * var(--pos-shell-gap,12px));border-radius:26px;overflow:hidden;background:var(--pos-surface-shell);
+ .pos-ui .pos-search{min-height:calc(100dvh - 2 * var(--pos-shell-gap,12px));border-radius:var(--pos-radius-shell);overflow:hidden;background:var(--pos-surface-shell);
   border:1px solid var(--pos-glass-border);box-shadow:var(--pos-glass-highlight),var(--pos-shadow-float)}
  .pos-ui .pos-search__main{max-width:1280px;margin:0 auto;padding:var(--pos-space-8)}
  .pos-ui .pos-search .pos-sform__grid{grid-template-columns:repeat(3,minmax(0,1fr))}

@@ -5,6 +5,10 @@
 import {useState} from 'react';
 import {AppShell} from '../shell/AppShell.tsx';
 import {ProspectsV2} from './ProspectsV2.tsx';
+import {WhyCallView} from './WhyCallBlock.tsx';
+import {ContactSheet} from './ContactSheet.tsx';
+import {PublicRecordsControl} from '../../../components/PublicRecordsControl.tsx';
+import {isUnidentified} from './model.ts';
 import {BENCH_CRITERIA,benchProspects} from './fixture.ts';
 import {scoreProspect} from '../../../domain/core.ts';
 import {estimateFit} from '../../../domain/fit-estimate.ts';
@@ -17,6 +21,11 @@ import type {ReviewSummary} from '../../../components/evidence-presentation.ts';
 
 const PROJECTS=[{id:'bench',name:'Banc Prospects 2.0'},{id:'empty',name:'Projet sans prospect'}];
 const api=async()=>({});
+// The answers of the two « Joindre le décideur » buttons, invented (numbers reserved for fiction by the regulator).
+const contactApi=async(path:string)=>path.endsWith('/phone')
+ ?{status:'FOUND',source:'site',phones:[{number:'+33199000000',display:'01 99 00 00 00',source_url:'https://kantina.example/contact',mobile:false}],quota:{used:1,limit:20}}
+ :{name:'Kantina',siren:'000000001',people:[{first_names:'Camille',last_name:'Exemple',role:'Gérant'}],address:'1 rue de l’Exemple, 31000 Toulouse',source_url:'https://annuaire.example/000000001'};
+const WHY={event:'Reprise d’un fonds de commerce',date:'18 décembre 2026',source_url:'https://annonces.example/1',why_now:'Un nouveau patron revoit souvent ses fournisseurs dans les premières semaines.',activity:'Restauration traditionnelle',move:null,verified:'Vérifiée dans les registres officiels le 19 décembre 2026'};
 
 export function ProspectsBench(){
  const [now]=useState(()=>new Date());
@@ -52,6 +61,9 @@ export function ProspectsBench(){
       linkedin:current.channels?.find(c=>c.kind==='linkedin'&&c.verified)?.value??null,style:<StyleProfilePanel organizationId="org" mode="demo" api={api} locale="fr" disabled={false}/>,
       onChange:setDraft,onGenerate:()=>{did('generate');setDraft(`Bonjour, j’ai vu que ${current.name} ouvre un nouveau lieu.`);setDraftStatus('DRAFT')},
       onSave:()=>did('save'),onApprove:()=>{did('approve');setDraftStatus('APPROVED')},onCopy:()=>{did('copy');setDraftStatus('USED')}},
+     whyCall:current.id==='kantina'?<WhyCallView w={WHY}/>:null,
+     identify:isUnidentified(current)?<PublicRecordsControl prospectId={current.id} api={api} locale="fr" disabled={false} hideHint buttonLabel="Voir les entreprises du registre" onBusyChange={()=>{}} onSaved={async()=>{}}/>:null,
+     contact:isUnidentified(current)?null:<ContactSheet key={current.id} api={contactApi} prospectId={current.id} draft={draft} locale="fr" company={current.name} city={current.city}/>,
      history:log.map(text=>({text,at:'banc'}))}:null}/>
    <p className="pos-visually-hidden" data-testid="bench-log">{log.join(' ')}</p>
   </>}>{null}</AppShell>;

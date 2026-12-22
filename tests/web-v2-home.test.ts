@@ -140,7 +140,7 @@ test('contrast — every text role of the page passes AA on paper, on night and 
  for(const [name,g] of [['paper',PAPER],['night',NIGHT]] as const){
   for(const under of [g.bg,g.card,g.inset]){over(g.ink,under,7,`${name} ink`);over(g.soft,under,4.5,`${name} soft`)}
   over(g.bg,g.ink,7,`${name} button`);over(g.bg,g.hover,4.5,`${name} button hover`);
-  over(g.soft,g.card,3,`${name} field border`);over(HOT.focus,g.bg,2.6,`${name} focus ring`);
+  over(g.soft,g.card,3,`${name} field border`);over(HOT.focus,g.bg,3,`${name} focus ring`);over(HOT.focus,g.card,3,`${name} focus ring on a card`);
  }
  over(HOT.on,HOT.fill,4.5,'ink on pink');
  for(const c of [MAP_RAMP[3],MAP_RAMP[4]])over(HOT.on,c,4.5,`town name on ${c}`);

@@ -18,12 +18,13 @@ import {statusLabel,evidenceStatusLabel,declaredValueLabel} from '../../../i18n/
 import type {Locale} from '../../../i18n/locale.ts';
 import {maskContacts} from '../../../domain/contact-mask.ts';
 import {isSystemVerifier} from '../../../autoverify/rules.ts';
+import {MIN_SAMPLE} from '../../../domain/feedback.ts';
 
 export type FitKind='verified'|'estimated'|'document';
 export type FitBadge={kind:FitKind;label:string;hint:string|null};
 // opposed: the register says the company refused prospecting (migration 063, prospects.registry_opposition_at) — the row
 // stays for the team that added it, marked; its contact tools are off.
-export type ProspectRow={id:string;name:string;initial:string;place:string|null;status:string;statusLabel:string;fit:FitBadge;opposed:boolean};
+export type ProspectRow={id:string;name:string;initial:string;place:string|null;status:string;statusLabel:string;fit:FitBadge;opposed:boolean;next:RowNext};
 // PR D1 (owner decision, 5 Dec. 2026): a record without a SIREN is a company nobody identified in the registers — its
 // opposition to prospecting cannot be checked, so no message, letter or phone until it is identified (PR D2).
 export const isUnidentified=(p:Prospect)=>!/^\d{9}$/.test(String((p as Prospect&{siren?:string|null}).siren??''));
@@ -66,12 +67,57 @@ export function fitBadge(f:FitDisplay,e:FitEstimate,locale:Locale):FitBadge{
  const hint=kind==='document'?(locale==='fr'?'Aucune information documentée':'Nothing documented yet'):parts.length?parts.join(' · '):null;
  return {kind,label:FIT_LABEL[locale][kind],hint};
 }
+// Owner decision (22 Dec. 2026): a row says one sentence and one action, instead of three labels (« À analyser »,
+// « À documenter », « Aucune inf… ») that never said what to do. The sentence is a fact of the record, never a promise:
+// the register's exclusion first, then what the person already did, then whether the company is identified, then how it
+// matches the target. Display only: opening the record stays the one thing the row does.
+export type RowNext={kind:'excluded'|'done'|'identify'|'off'|'call';text:string;action:string};
+const NEXT:Record<Locale,{open:string;call:string;identify:string;excluded:string;unidentified:string;pageTitle:string;done:Record<string,string>}>={
+ fr:{open:'Ouvrir',call:'Préparer l’appel',identify:'Confirmer l’entreprise',excluded:'à ne pas appeler.',unidentified:'À confirmer au registre avant d’appeler.',
+  pageTitle:'Titre d’une page web : l’entreprise reste à confirmer.',
+  done:{'Contacté':'Contactée, réponse attendue.','Réponse':'A répondu : à rappeler.','Intéressé':'Intéressée : rendez-vous à proposer.',RDV:'Rendez-vous pris.','Gagné':'Cliente.','Perdu':'Affaire perdue.','Ignoré':'Mise de côté.'}},
+ en:{open:'Open',call:'Prepare the call',identify:'Confirm the company',excluded:'do not call.',unidentified:'To confirm in the register before calling.',
+  pageTitle:'Title of a web page: the company is still to confirm.',
+  done:{'Contacté':'Contacted, waiting for a reply.','Réponse':'Replied: call back.','Intéressé':'Interested: suggest a meeting.',RDV:'Meeting booked.','Gagné':'Customer.','Perdu':'Lost.','Ignoré':'Set aside.'}},
+};
+// How the company matches the target, in one sentence. « Correspond » needs verified facts; anything resting on sources to
+// check or on the person's own declarations only « semble » to match; nothing known = to check. Never a figure.
+export type Match={kind:'full'|'so_far'|'partial'|'off'|'seems'|'unknown';text:string};
+const MATCH:Record<Locale,Record<Match['kind'],string>>={
+ fr:{full:'Correspond à votre cible.',so_far:'Correspond à votre cible sur ce qui est vérifié.',partial:'Correspond en partie à votre cible.',off:'Ne correspond pas à votre cible.',
+  seems:'Semble correspondre à votre cible.',unknown:'Correspondance avec votre cible à vérifier.'},
+ en:{full:'Matches your target.',so_far:'Matches your target on what is verified.',partial:'Partly matches your target.',off:'Does not match your target.',
+  seems:'Seems to match your target.',unknown:'Match with your target to check.'},
+};
+export function matchOf(f:FitDisplay,e:FitEstimate,locale:Locale):Match{
+ const states=e.verified.breakdown.map(b=>b.state),is=(s:string)=>states.includes(s as never);
+ const kind:Match['kind']=f.kind==='verified'
+  ?!is('TRUE')?(is('FALSE')?'off':'unknown'):is('FALSE')||is('CONFLICT')?'partial':is('UNKNOWN')?'so_far':'full'
+  :e.estimated.score>0?'seems':'unknown';
+ return {kind,text:MATCH[locale][kind]};
+}
+// A name read from a page's title (« Commande en ligne … | Resto Drive »): said as such while the company is not confirmed.
+// The stored name is shown as it is — never shortened into a company name nobody checked.
+const looksLikePageTitle=(name:string)=>/\s\|\s/.test(name);
+export function rowNext(p:Prospect,match:Match,locale:Locale):RowNext{
+ const t=NEXT[locale];const out=registryExclusionOf(p,locale);
+ if(out)return {kind:'excluded',text:`${out.label}${locale==='fr'?'\u00a0: ':': '}${t.excluded}`,action:t.open};
+ const done=t.done[p.status];
+ if(done)return {kind:'done',text:done,action:t.open};
+ if(isUnidentified(p))return {kind:'identify',text:looksLikePageTitle(p.name)?t.pageTitle:t.unidentified,action:t.identify};
+ return match.kind==='off'?{kind:'off',text:match.text,action:t.open}:{kind:'call',text:match.text,action:t.call};
+}
+// « Ce qui produit des réponses » needs MIN_SAMPLE contacts to say anything: under it, the panel is not shown at all
+// (owner decision, 22 Dec. 2026: with two prospects it only took room). Every status reached after a contact counts.
+const CONTACTED=['Contacté','Réponse','Intéressé','RDV','Gagné','Perdu'];
+export const enoughContacts=(prospects:readonly {status:string}[]):boolean=>prospects.filter(p=>CONTACTED.includes(p.status)).length>=MIN_SAMPLE;
+
 const initialOf=(name:string)=>(name.trim()[0]??'?').toUpperCase();
 
 // One row per prospect the legacy list shows (same `visible` array: same search, same status filter, same order).
 export function prospectRows(visible:readonly Prospect[],criteria:Criterion[],locale:Locale,now:Date):ProspectRow[]{
- return visible.map(p=>({id:p.id,name:p.name,initial:initialOf(p.name),place:p.city?.trim()||null,status:p.status,statusLabel:statusLabel(p.status,locale),opposed:isRegistryOpposed(p),
-  fit:(e=>fitBadge(fitDisplay(e),e,locale))(estimateFit(criteria,p.evidence,now))}));
+ return visible.map(p=>{const e=estimateFit(criteria,p.evidence,now),fit=fitBadge(fitDisplay(e),e,locale);
+  return {id:p.id,name:p.name,initial:initialOf(p.name),place:p.city?.trim()||null,status:p.status,statusLabel:statusLabel(p.status,locale),opposed:isRegistryOpposed(p),fit,next:rowNext(p,matchOf(fitDisplay(e),e,locale),locale)}});
 }
 
 // ── The record ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -145,13 +191,13 @@ export function situationOf(view:CriterionView[],locale:Locale):string{
 export function advancedOf(scored:{score:number;coverage:number},fit:FitDisplay,locale:Locale,intent:{score:number;estimated:{score:number}}|null=null):{label:string;value:string}[]{
  const fr=locale==='fr';
  return [
-  ...(intent?[{label:fr?'INTENT (signaux vérifiés)':'INTENT (verified signals)',value:`${intent.score}/100`},
-   {label:fr?'INTENT estimé':'Estimated INTENT',value:intent.estimated.score>intent.score?`${intent.estimated.score}/100`:'—'}]:[]),
-  {label:fr?'FIT vérifié':'Verified FIT',value:fit.verified===null?(fr?'non établi':'not established'):`${fit.verified}/100`},
-  {label:fr?'FIT estimé':'Estimated FIT',value:fit.kind==='estimated'?`${fit.main}/100`:'—'},
+  ...(intent?[{label:fr?'Moment d’appeler, signaux vérifiés':'Time to call, verified signals',value:`${intent.score}/100`},
+   {label:fr?'Moment d’appeler, estimé':'Time to call, estimated',value:intent.estimated.score>intent.score?`${intent.estimated.score}/100`:'—'}]:[]),
+  {label:fr?'Correspondance vérifiée':'Verified match',value:fit.verified===null?(fr?'non établi':'not established'):`${fit.verified}/100`},
+  {label:fr?'Correspondance estimée':'Estimated match',value:fit.kind==='estimated'?`${fit.main}/100`:'—'},
   {label:fr?'Sources à vérifier':'Sources to check',value:fit.toVerify?`${fit.toVerify} (${fit.toVerifyPoints} pt)`:'0'},
   {label:fr?'Couverture des preuves':'Evidence coverage',value:`${scored.coverage}%`},
-  {label:fr?'Score vérifié (scoreProspect)':'Verified score (scoreProspect)',value:`${scored.score}/100`},
+  {label:fr?'Score vérifié':'Verified score',value:`${scored.score}/100`},
  ];
 }
 
@@ -171,4 +217,15 @@ export type OutreachDescriptionKey='outreach.noDraftDesc'|'outreach.withEvidence
 export function outreachDescriptionKey(draft:string,evidenceIds:readonly string[],angleType:string|null|undefined):OutreachDescriptionKey{
  if(!draft)return 'outreach.noDraftDesc';
  return evidenceIds.length||(angleType&&angleType!=='generic')?'outreach.withEvidenceDesc':'outreach.genericDesc';
+}
+
+// The engine's own word for a criterion (scoreProspect), said in plain words in « Chiffres du moteur ».
+const ENGINE_STATE:Record<Locale,Record<string,string>>={fr:{TRUE:'rempli',FALSE:'non rempli',CONFLICT:'contradictoire',UNKNOWN:'non documenté'},en:{TRUE:'met',FALSE:'not met',CONFLICT:'contradictory',UNKNOWN:'not documented'}};
+export const engineStateLabel=(state:string,locale:Locale):string=>ENGINE_STATE[locale][state]??state;
+
+// The evidence is folded on the sheet: its heading says how many proposals wait for a person. The summary of another
+// prospect (the previous sheet, until its observations are loaded) counts for nothing.
+export function pendingChecks(summary:ReviewSummary,prospectId:string):number{
+ if(!reviewSummaryReady(summary,prospectId))return 0;
+ return Object.values(summary.criteria).reduce((n,c)=>n+c.pending,0);
 }

@@ -54,7 +54,12 @@ test('colours — green is CONTACT only; every other primary action is indigo',(
   else if(c.action.kind!=='NONE')assert.equal(c.action.tone,'primary',c.id);
  }
  const src=read('../src/ui/v2/today/TodayV2.tsx');
- assert.match(src,/variant=\{card\.action\.tone==='contact'\?'contact':'primary'\}/);
+ assert.match(src,/variant=\{quiet\?'secondary':card\.action\.tone==='contact'\?'contact':'primary'\}/);
+ // Owner decision (22 Dec. 2026): the call comes first. « Trouver le numéro » takes the action colour, the message is beside it;
+ // on the screen only the first company has a filled one.
+ assert.match(src,/pos-btn--\$\{card\.action\.tone==='contact'\?'contact':'secondary'\} pos-btn--sm`\} href=\{card\.maps\}/);
+ assert.match(src,/quiet=\{!!card\.maps&&card\.action\.tone==='contact'\}/);
+ assert.match(read('../src/ui/v2/today/today.css'),/\.pos-today__list>li:not\(:first-child\) \.pos-btn--contact\{background:transparent;/);
  const css=read('../src/ui/v2/foundations.css');
  assert.match(css,/\.pos-ui \.pos-btn--contact\{background:var\(--pos-action-contact\);color:var\(--pos-on-action-contact\)\}/);
  assert.match(css,/\.pos-ui \.pos-btn--primary\{background:var\(--pos-accent\)/);

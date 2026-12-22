@@ -58,6 +58,14 @@ export const HOME_TRADES:readonly HomeTrade[]=[
    'Pacte d’associés et premiers contrats sont souvent à écrire.',
    null]},
 ];
+// Owner's remark (22 Dec. 2026): a visitor whose trade is not in the list must not feel left out. This choice closes the list;
+// its sentences are true for any supplier and claim nothing about a trade the table does not know.
+export const OTHER_TRADE:HomeTrade={key:'autre',label:{fr:'Un autre métier',en:'Another trade'},ask:{fr:'de choisir vos prestataires',en:'choosing your suppliers'},
+ why:['Un repreneur revoit souvent ses fournisseurs et ses prestataires dans les premiers mois.',
+  'Une jeune entreprise choisit souvent ses premiers prestataires dans les premiers mois.',
+  'Quand une entreprise change de locaux, elle cherche souvent de nouveaux prestataires.']};
+export const TRADE_CHOICES:readonly HomeTrade[]=[...HOME_TRADES,OTHER_TRADE];
+export const OTHER_AT=HOME_TRADES.length;
 // English page: the need in general terms, one sentence per event (the table exists in French only).
 export const WHY_EN=['A new owner often reviews suppliers in the first months.','A new company often picks its first suppliers in its first months.','When a company changes premises, it often looks for new suppliers.'] as const;
 export const DEFAULT_TRADE=HOME_TRADES.findIndex(t=>t.key==='nettoyage');

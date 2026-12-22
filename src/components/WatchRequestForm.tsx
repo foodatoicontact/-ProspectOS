@@ -35,8 +35,13 @@ export function WatchRequestForm(){
  // Owner decision (19 Dec. 2026): a department page's button opens this form with ?departement=NN; a known code is
  // preselected, anything else is ignored. Read once from the address, nothing is stored in the browser.
  const [department,setDepartment]=useState('');
+ // Owner decision (22 Dec. 2026): the homepage carries the trade the visitor picked or typed (#activite=…, never sent to a
+ // server); it fills the first field, stays editable, and is taken out of the address.
+ const [activity,setActivity]=useState('');
  useEffect(()=>{const c=new URLSearchParams(window.location.search).get('departement')??'';
-  if(CREATIONS_DEPARTMENTS.some(d=>d.code===c))setDepartment(c)},[]);
+  if(CREATIONS_DEPARTMENTS.some(d=>d.code===c))setDepartment(c);
+  const said=new URLSearchParams(window.location.hash.slice(1)).get('activite');
+  if(said){setActivity(said.slice(0,WATCH_LIMITS.activity));window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search)}},[]);
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();
   const f=new FormData(e.currentTarget);
@@ -57,7 +62,7 @@ export function WatchRequestForm(){
  return <form className="pos-request" onSubmit={submit} noValidate={false}>
   <style href="pos-request" precedence="default">{CSS}</style>
   <label>Ce que vous vendez<small>Par exemple : expertise comptable, maintenance incendie, assurance professionnelle</small>
-   <input name="activity" required minLength={3} maxLength={WATCH_LIMITS.activity} autoComplete="off"/></label>
+   <input name="activity" required minLength={3} maxLength={WATCH_LIMITS.activity} autoComplete="off" value={activity} onChange={e=>setActivity(e.target.value)}/></label>
   <label>Les entreprises que vous visez <small>(facultatif) Par exemple : reprises de commerces, sociétés récemment créées, PME industrielles</small>
    <input name="target" maxLength={WATCH_LIMITS.target} autoComplete="off"/></label>
   <div className="pos-request__row">

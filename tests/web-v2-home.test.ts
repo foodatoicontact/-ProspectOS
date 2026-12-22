@@ -10,7 +10,7 @@ import {existsSync,readFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import {HOME_COPY} from '../src/ui/v2/home/copy.ts';
 import {HOT,MAP_RAMP,NIGHT,PAPER,homePaletteCss} from '../src/ui/v2/home/palette.ts';
-import {HOME_TRADES,DEFAULT_TRADE,whyNow} from '../src/ui/v2/home/trades.ts';
+import {HOME_TRADES,DEFAULT_TRADE,OTHER_AT,OTHER_TRADE,TRADE_CHOICES,whyNow} from '../src/ui/v2/home/trades.ts';
 import {HOME_ZONES} from '../src/ui/v2/home/zones.ts';
 import {count,euros,homePlans,period,plural} from '../src/ui/v2/home/words.ts';
 import {TABLE} from '../src/onboarding/target-table.ts';
@@ -56,8 +56,9 @@ test('commercial behaviour — CTA, sign-up card, demo link and footer come unch
  // Owner decision (20 Dec. 2026): the main button becomes « Recevoir une démo de ma zone » (/demande-veille); the trial
  // stays, as a secondary link to the very same sign-up card.
  // Owner decision (21 Dec. 2026): the button carries the department chosen on the page (the form already reads it, 19 Dec.).
- assert.match(home,/<a className="pos-btn pos-btn--primary pos-btn--lg" href=\{demoHref\(zone\)\} data-testid="home-demo-cta">\{copy\.hero\.demo\}<\/a>/,'the demo is the main button');
- assert.match(home,/const demoHref=\(zone:string\)=>zone\?`\/demande-veille\?departement=\$\{zone\}`:'\/demande-veille';/);
+ assert.match(home,/<a className="pos-btn pos-btn--primary pos-btn--lg" href=\{href\(zone\)\} data-testid="home-demo-cta">\{copy\.hero\.demo\}<\/a>/,'the demo is the main button');
+ // 22 Dec. 2026: the trade the visitor picked follows, after the # (see « a trade outside the list »).
+ assert.ok(home.includes("const demoHref=(zone:string,activity='')=>`/demande-veille${zone?`?departement=${zone}`:''}")&&home.includes('const href=(z:string)=>demoHref(z,activity);'));
  assert.equal(HOME_COPY.fr.hero.demo,'Recevoir une démo de ma zone');assert.equal(HOME_COPY.fr.hero.trial(7),'Essai gratuit 7 jours');
  assert.match(home,/<a className="pos-home__textlink" href="#inscription" data-testid="home-cta">\{copy\.hero\.trial\(BETA_OFFER\.trialDays\)\}<\/a>/,'the trial stays, secondary, same destination');
  assert.ok(home.indexOf('data-testid="home-demo-cta"')>0&&home.indexOf('>{demo}\n')<home.indexOf('data-testid="home-cta"'),'the demo first');
@@ -120,6 +121,16 @@ test('trades and zones — the frozen table and the public pages, word for word'
  assert.deepEqual(HOME_ZONES.map(z=>z.code),[...MAP_DEPARTMENTS]);
  for(const z of HOME_ZONES){const d=CREATIONS_DEPARTMENTS.find(d=>d.code===z.code)!;assert.equal(z.name,d.name);assert.equal(z.in,d.in)}
 });
+// Owner's remark (22 Dec. 2026): « si le métier n'est pas dans la liste, un client peut se sentir pas représenté ».
+test('a trade outside the list — last choice of the list, a visible link, a free field, carried to the request form',()=>{
+ assert.equal(TRADE_CHOICES.length,TABLE.length+1);assert.equal(TRADE_CHOICES[OTHER_AT],OTHER_TRADE);assert.ok(!TABLE.some(t=>t.key===OTHER_TRADE.key),'never confused with a trade of the table');
+ for(const k of [0,1,2])assert.match(whyNow(OTHER_TRADE,k,'fr')!,/souvent/,'a need is frequent, never certain');
+ assert.match(home,/TRADE_CHOICES\.map/);assert.match(home,/data-testid="home-other-trade"/);assert.match(home,/<input id="pos-home-own"[^>]*maxLength=\{160\}/);
+ assert.ok(home.includes('#activite=${encodeURIComponent(activity)}')&&!home.includes('?activite=')&&!home.includes('&activite='),'typed words stay in the browser until the form is sent');
+ assert.ok(home.includes("other?own.trim():chosen?trade.label.fr:''"),'the example trade of the page is never taken for the visitor’s');
+ const form=readFileSync(new URL('../src/components/WatchRequestForm.tsx',import.meta.url),'utf8');
+ assert.ok(form.includes(".get('activite')")&&form.includes('slice(0,WATCH_LIMITS.activity)')&&form.includes('window.history.replaceState'));
+});
 // Owner's screenshots (iPhone, 22 Dec. 2026): the main button was under Safari's bar, « 1123 » read as one block, a light strip
 // sat above the dark header.
 test('phone — the buttons come before the figures of the week; thousands readable; the night behind the page',()=>{
@@ -148,7 +159,7 @@ test('contrast — every text role of the page passes AA on paper, on night and 
  for(const [name,g] of [['paper',PAPER],['night',NIGHT]] as const){
   for(const under of [g.bg,g.card,g.inset]){over(g.ink,under,7,`${name} ink`);over(g.soft,under,4.5,`${name} soft`)}
   over(g.bg,g.ink,7,`${name} button`);over(g.bg,g.hover,4.5,`${name} button hover`);
-  over(g.soft,g.card,3,`${name} field border`);over(HOT.focus,g.bg,2.6,`${name} focus ring`);
+  over(g.soft,g.card,3,`${name} field border`);over(HOT.focus,g.bg,3,`${name} focus ring`);over(HOT.focus,g.card,3,`${name} focus ring on a card`);
  }
  over(HOT.on,HOT.fill,4.5,'ink on pink');
  for(const c of [MAP_RAMP[3],MAP_RAMP[4]])over(HOT.on,c,4.5,`town name on ${c}`);

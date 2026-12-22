@@ -4,7 +4,7 @@
 // tests/web-v2-home.test.ts.
 export const PAPER={bg:'#E8EBE9',card:'#FFFFFF',inset:'#EDF0EE',ink:'#0B1517',soft:'#4F5C5B',line:'#BFC9C6',hover:'#33413F'} as const;
 export const NIGHT={bg:'#0B1517',card:'#16262A',inset:'#1D3035',ink:'#FFFFFF',soft:'#A3B3B3',line:'#2B3C40',hover:'#D3DBD8'} as const;
-export const HOT={fill:'#FF2F7D',hover:'#FF5795',on:'#0B1517',focus:'#3F8CFF'} as const;
+export const HOT={fill:'#FF2F7D',hover:'#FF5795',on:'#0B1517',focus:'#2B75F0'} as const;
 // No notice → the busiest communes.
 export const MAP_RAMP=['#15252A','#2B2430','#6D1C45','#FF2F7D','#FFC4AE'] as const;
 

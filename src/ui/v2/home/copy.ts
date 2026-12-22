@@ -12,6 +12,7 @@ export type HomeCopy={
  map:{aria:string;filter:string;kinds:[string,string,string,string];town:string;townHint:string;tap:string;zoomIn:string;zoomOut:string;
   week:string;month:string;more:string;replay:string;stop:string;source:string;loading:string;failed:string;none:string;other:string;
   counts:[[string,string],[string,string],[string,string]]};
+ own:{link:string;label:string;hint:string;note:string;demo:string};
  phrase:{trade:string;hello:string;you:[string,string,string];who:(ask:string)=>string;open:string;close:string;
   known:string;why:string;noMore:string;old:string};
  morning:{title:string;body:string;fictitious:string;rows:HomeRow[];events:[string,string,string]};
@@ -39,6 +40,9 @@ export const HOME_COPY:Record<Locale,HomeCopy>={
    none:'Rien de publié ici sur cette période. Essayez 30 jours, ou une commune voisine.',
    other:'Ces annonces ne correspondent pas à votre métier. Essayez une commune voisine.',
    counts:[['fonds repris','fonds repris'],['société créée','sociétés créées'],['siège transféré','sièges transférés']]},
+  own:{link:'Mon métier n’est pas dans la liste',label:'Ce que vous vendez',hint:'Traiteur, contrôle d’accès, formation…',
+   note:'Une reprise, une création ou un déménagement concerne souvent d’autres métiers que ceux de la liste. Dites-nous le vôtre, on regarde ce qui a changé dans votre zone.',
+   demo:'Demander une démo pour mon métier'},
   phrase:{trade:'Vous décrochez votre téléphone. Votre métier\u00a0:',hello:'Bonjour,',you:['vous venez de reprendre l’affaire.','vous venez de créer votre société.','vous venez de transférer votre siège.'],
    who:ask=>`Qui s’occupe ${ask}\u00a0?`,open:'«\u00a0',close:'\u00a0»',known:'Ce que vous savez',why:'Pourquoi cette semaine',noMore:'Ce que vous ne dites plus',
    old:'«\u00a0Bonjour, je me permets de vous appeler pour vous présenter notre société.\u00a0»'},
@@ -83,6 +87,9 @@ export const HOME_COPY:Record<Locale,HomeCopy>={
    none:'Nothing published here over this period. Try 30 days, or a nearby town.',
    other:'These notices do not match your trade. Try a nearby town.',
    counts:[['takeover','takeovers'],['new company','new companies'],['head-office move','head-office moves']]},
+  own:{link:'My trade is not in the list',label:'What you sell',hint:'Catering, access control, training…',
+   note:'A takeover, a new company or a move often concerns other trades than those in the list. Tell us yours and we will look at what has changed in your area.',
+   demo:'Ask for a demo for my trade'},
   phrase:{trade:'You pick up the phone. Your trade:',hello:'Hello,',you:['you have just taken over the business.','you have just set up your company.','you have just moved your head office.'],
    who:ask=>`Who handles ${ask}?`,open:'“',close:'”',known:'What you know',why:'Why this week',noMore:'What you no longer say',
    old:'“Hello, I am calling to introduce our company.”'},

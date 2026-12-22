@@ -16,7 +16,7 @@ import {BETA_OFFER} from '../../../domain/pricing.ts';
 import {HOME_COPY} from './copy.ts';
 import {HOME_FONT_CSS} from './fonts.ts';
 import {homePaletteCss} from './palette.ts';
-import {DEFAULT_TRADE,HOME_TRADES,whyNow} from './trades.ts';
+import {DEFAULT_TRADE,OTHER_AT,TRADE_CHOICES,whyNow} from './trades.ts';
 import {useNotices,zoneCounts} from './use-notices.ts';
 import {count,euros,homePlans,period,plural} from './words.ts';
 import {HOME_ZONES,inZone} from './zones.ts';
@@ -26,11 +26,15 @@ const NoticesMap=dynamic(()=>import('./NoticesMap.tsx'),{ssr:false});
 
 export type HomeV2Props={locale:Locale;localeSwitch:ReactNode;authCard:ReactNode;onLocale:(l:Locale)=>void;
  cta:{label:string;sub:string|null};demoLabel:string;onDemo:()=>void;loginLabel:string;onLogin:()=>void;contactLabel:string;children?:ReactNode};
-const demoHref=(zone:string)=>zone?`/demande-veille?departement=${zone}`:'/demande-veille';
+// The trade goes after the # : it fills the form's first field and never reaches a server log (a visitor may type anything).
+const demoHref=(zone:string,activity='')=>`/demande-veille${zone?`?departement=${zone}`:''}${activity?`#activite=${encodeURIComponent(activity)}`:''}`;
 
 export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDemo,loginLabel,onLogin,contactLabel,children}:HomeV2Props){
  const copy=HOME_COPY[locale];
- const [tradeAt,setTrade]=useState(DEFAULT_TRADE);const trade=HOME_TRADES[tradeAt]!;
+ const [tradeAt,setTradeAt]=useState(DEFAULT_TRADE);const trade=TRADE_CHOICES[tradeAt]!;const other=tradeAt===OTHER_AT;
+ // `chosen`: the trade the page starts with is an example, only one the visitor picked is carried to the form.
+ const [chosen,setChosen]=useState(false),[own,setOwn]=useState('');const setTrade=(i:number)=>{setTradeAt(i);setChosen(true)};
+ const activity=other?own.trim():chosen?trade.label.fr:'';const href=(z:string)=>demoHref(z,activity);const ownField=useRef<HTMLInputElement>(null);
  const [zone,setZone]=useState('');const notices=useNotices();
  const authRef=useRef<HTMLDivElement>(null),mapRef=useRef<HTMLDivElement>(null);
  // "Me connecter": the existing sign-in view of the existing card, then the card itself (focus on its first field).
@@ -52,8 +56,8 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
  const week=notices.data?{n:zoneCounts(notices.data,zone,notices.data.days-7,notices.data.days-1),when:period(dayBefore(notices.data.to,6),notices.data.to,locale)}:null;
  const kindNow=([0,1,2] as const).find(k=>whyNow(trade,k,locale))??0;
  const reason=whyNow(trade,kindNow,locale)??'';const plans=homePlans(locale);
- const trades=(id:string)=><select id={id} value={tradeAt} onChange={e=>setTrade(Number(e.target.value))}>{HOME_TRADES.map((t,i)=><option key={t.key} value={i}>{t.label[locale]}</option>)}</select>;
- const demo=<a className="pos-btn pos-btn--primary pos-btn--lg" href={demoHref(zone)} data-testid="home-demo-cta">{copy.hero.demo}</a>;
+ const trades=(id:string)=><select id={id} value={tradeAt} onChange={e=>setTrade(Number(e.target.value))}>{TRADE_CHOICES.map((t,i)=><option key={t.key} value={i}>{t.label[locale]}</option>)}</select>;
+ const demo=<a className="pos-btn pos-btn--primary pos-btn--lg" href={href(zone)} data-testid="home-demo-cta">{copy.hero.demo}</a>;
  const header=<PublicHeader labels={{...copy.nav,login:loginLabel,creations:locale==='en'?'New businesses (FR)':'Créations d’entreprises'}} locale={localeSwitch}
   login={<button type="button" className="pos-pbtn pos-pbtn--secondary pos-pbtn--sm" onClick={login}>{loginLabel}</button>}/>;
  return <PublicSiteShell className="pos-home" lang={locale} header={header} footer={<PublicFooter labels={{...copy.footer,contact:contactLabel}}/>}>
@@ -77,11 +81,18 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
      {cta.sub&&<p className="pos-home__cta-sub">{cta.sub}</p>}
      <a className="pos-home__textlink pos-home__barometer" href="/creations-entreprises">{copy.hero.barometer}</a>
     </div>
-    <div className="pos-home__map" ref={mapRef}>{near&&<NoticesMap locale={locale} trade={trade} zone={zone} notices={notices} demoHref={demoHref}/>}</div>
+    <div className="pos-home__map" ref={mapRef}>{near&&<NoticesMap locale={locale} trade={trade} zone={zone} notices={notices} demoHref={href}/>}</div>
    </section>
 
    <section className="pos-home__band pos-home__wrap" aria-labelledby="pos-home-call">
-    <label className="pos-home__sell" htmlFor="pos-home-trade-2">{copy.phrase.trade}{trades('pos-home-trade-2')}</label>
+    <div className="pos-home__sell">
+     <label htmlFor="pos-home-trade-2">{copy.phrase.trade}{trades('pos-home-trade-2')}</label>
+     {other?<div className="pos-home__own" data-testid="home-own-trade">
+       <label htmlFor="pos-home-own">{copy.own.label}<input id="pos-home-own" ref={ownField} type="text" maxLength={160} autoComplete="off" placeholder={copy.own.hint} value={own} onChange={e=>setOwn(e.target.value)}/></label>
+       <p>{copy.own.note}</p>
+       <a className="pos-btn pos-btn--primary pos-btn--md" href={href(zone)}>{copy.own.demo}</a></div>
+      :<button type="button" className="pos-home__textlink" data-testid="home-other-trade" onClick={()=>{setTrade(OTHER_AT);requestAnimationFrame(()=>ownField.current?.focus())}}>{copy.own.link}</button>}
+    </div>
     <blockquote id="pos-home-call" className="pos-home__call">{copy.phrase.open}{copy.phrase.hello} <mark>{copy.phrase.you[kindNow]}</mark> <span>{copy.phrase.who(trade.ask[locale])}{copy.phrase.close}</span></blockquote>
     <dl className="pos-home__notes">
      <div><dt>{copy.phrase.known}</dt><dd>{copy.morning.events[kindNow]}.</dd></div>
@@ -109,7 +120,7 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
    <section className="pos-home__band pos-home__wrap" aria-labelledby="pos-home-pricing">
     <h2 id="pos-home-pricing" className="pos-home__h2">{copy.pricing.title(euros(plans[0].eur,locale))}</h2><p className="pos-home__lead">{copy.hero.audience} {copy.pricing.body}</p>
     <ul className="pos-home__plans">{plans.map(p=><li key={p.key}><h3>{p.name}</h3><p className="pos-home__price">{euros(p.eur,locale)}<small>{copy.pricing.perMonth}</small></p><p>{p.text}</p>
-     <a className="pos-home__textlink" href={p.watch?demoHref(zone):'#inscription'} aria-label={`${p.watch?copy.pricing.ask:copy.pricing.try} : ${p.name}`}>{p.watch?copy.pricing.ask:copy.pricing.try}</a></li>)}</ul>
+     <a className="pos-home__textlink" href={p.watch?href(zone):'#inscription'} aria-label={`${p.watch?copy.pricing.ask:copy.pricing.try} : ${p.name}`}>{p.watch?copy.pricing.ask:copy.pricing.try}</a></li>)}</ul>
     <p className="pos-home__small">{copy.pricing.stop} {locale==='en'?'VAT not applicable (VAT franchise scheme).':`${VAT_PRICE_NOTE}.`}</p>
     <a className="pos-home__textlink" href="/tarifs">{copy.pricing.compare}</a>
    </section>

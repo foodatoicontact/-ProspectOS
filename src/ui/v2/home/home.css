@@ -86,7 +86,13 @@
 .pos-ui .pos-home__band+.pos-home__band::before{content:'';display:block;margin-top:calc(-1 * clamp(52px,5.8vw,86px));margin-bottom:clamp(52px,5.8vw,86px);border-top:1px solid var(--pos-border);grid-column:1/-1}
 .pos-ui.pos-home .pos-home__h2{margin:0 0 16px;max-width:19ch;font-size:clamp(44px,5.6vw,82px)}
 .pos-ui .pos-home__lead{margin:0;max-width:34em;font-size:20px;line-height:1.42;color:var(--pos-text-2)}
-.pos-ui .pos-home__sell{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 clamp(26px,3vw,44px);font-size:20px}
+.pos-ui .pos-home__sell{margin:0 0 clamp(26px,3vw,44px)}
+.pos-ui .pos-home__sell>label{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0;font-size:20px}
+/* A trade that is not in the list: the visitor writes it. */
+.pos-ui .pos-home__own{display:grid;gap:12px;max-width:34em;margin-top:18px;justify-items:start}
+.pos-ui .pos-home__own label{display:grid;gap:6px;width:100%;margin:0;font-weight:600}
+.pos-ui.pos-home .pos-home__own input{width:100%;min-height:48px;padding:0 14px;border:1px solid var(--pos-border-strong);border-radius:var(--pos-radius-md);background:var(--pos-surface-card);color:var(--pos-text-1);font:inherit;font-size:17px;font-weight:400}
+.pos-ui .pos-home__own p{margin:0;line-height:1.42;color:var(--pos-text-2)}
 .pos-ui .pos-home__call{margin:0;max-width:24ch;font-family:var(--pos-font-display);font-size:clamp(48px,8vw,122px);line-height:1.04;text-wrap:balance}
 .pos-ui.pos-home .pos-home__call mark{padding:0 .06em;background:linear-gradient(transparent 15%,var(--pos-hot) 15%,var(--pos-hot) 91%,transparent 91%)}
 .pos-ui .pos-home__call span{display:block}

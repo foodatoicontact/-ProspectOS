@@ -208,3 +208,13 @@ test('signup — the closing title speaks of pasting the site; no button promisi
  assert.equal(HOME_COPY.fr.signup.title,'Collez votre site. Commencez par une entreprise.');
  assert.doesNotMatch(home,/Collez votre site<\/(a|button)>/);
 });
+
+// Owner question (22 Dec. 2026): the map card counts ONE commune (its own notices), so its subtitle names the commune's
+// department with its code — « Paris (75) », « Seine-et-Marne (77) » — never « Île-de-France », which read as the region.
+test('map card: the subtitle names the department of the commune counted, never the region',()=>{
+ const map=readFileSync(new URL('../src/ui/v2/home/NoticesMap.tsx',import.meta.url),'utf8');
+ const card=map.slice(map.indexOf('<h3>{chosen.name}</h3>'),map.indexOf('<dl>',map.indexOf('<h3>{chosen.name}</h3>')));
+ assert.match(card,/\{zoneName\(chosen\.code\.slice\(0,2\)\)\} \(\{chosen\.code\.slice\(0,2\)\}\), /);
+ assert.doesNotMatch(card,/Île-de-France/);
+ assert.match(map,/const got=chosen&&\(\[0,1,2\] as const\)\.map\(k=>sumNotices\(chosen\.events,/,'the figures are the commune’s own');
+});

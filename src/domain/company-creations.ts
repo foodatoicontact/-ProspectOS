@@ -417,7 +417,9 @@ export const watchCtaHref=(dep:{code:string})=>`/demande-veille?departement=${en
 //  - OPENING: every department is read each night (PUBLIC_EVENTS_ENRICH_DEPARTMENTS, parsed by src/collect/config.ts,
 //    never a copied list) but the region is not on sale yet: demo, no price.
 //  - SOON: not read yet: « Être prévenu ».
-export const SALE_OPEN_REGIONS:readonly string[]=['Île-de-France'];
+// Owner decision (22 Dec. 2026): Normandie, Nouvelle-Aquitaine and Bourgogne-Franche-Comté held the threshold (region
+// ≥ 80 %, no department under 70 %, over 14 days) on three consecutive measures (20, 21, 22 Dec.).
+export const SALE_OPEN_REGIONS:readonly string[]=['Île-de-France','Normandie','Nouvelle-Aquitaine','Bourgogne-Franche-Comté'];
 export type RegionSaleState='OPEN'|'OPENING'|'SOON';
 export const WATCH_EXAMPLE_HREF='/veille-entreprises#exemple';
 export function regionCovered(region:Pick<CreationsRegion,'departments'>,read:readonly string[]):boolean{

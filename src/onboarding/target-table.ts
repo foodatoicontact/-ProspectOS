@@ -26,7 +26,7 @@
 // v7 (owner decision, 22 Dec. 2026 — Axians demo): one new trade « Intégrateurs réseau, télécoms et sécurité »,
 // recognised by the words of the site only (no register code), proposing every company; head-office transfers first.
 // Every other trade, target, event and sentence is unchanged.
-export const TABLE_VERSION='v8-2026-12-22';
+export const TABLE_VERSION='v9-2026-12-22';
 export const TABLE_HISTORY=Object.freeze([
  {version:'v1-2026-12-06',change:'Table frozen by the owner (PR C, step C1).'},
  {version:'v2-2026-12-07',change:'Boulangeries-pâtisseries (10.71C, 10.71D) classées « commerces » (établissement recevant du public), plus « industrie » ; vente à distance (47.91A, 47.91B) jamais en cible prioritaire : cible secondaire « bureaux / entrepôt ».'},
@@ -36,6 +36,7 @@ export const TABLE_HISTORY=Object.freeze([
  {version:'v6-2026-12-20',change:'Nouveau métier « Brasseurs et fournisseurs de boissons » (démo La Deux Cinq) : cibles par code exact (restauration traditionnelle 56.10A, débits de boissons 56.30Z, cavistes 47.25Z, épiceries fines 47.29Z ; jamais la restauration rapide 56.10C) ; reprises puis créations ; les autres métiers inchangés.'},
  {version:'v7-2026-12-22',change:'Nouveau métier « Intégrateurs réseau, télécoms et sécurité » (démo Axians) : toutes les sociétés, transferts de siège d’abord, reconnu par les mots du site ; les autres métiers sont inchangés.'},
  {version:'v8-2026-12-22',change:'Phrases « pourquoi maintenant » : jamais « cherche », « a besoin de », « va », « doit » ; l’entreprise « revoit », « choisit », « met en place » souvent (accueil et table, mêmes mots). Les 10 phrases « nouvel établissement » retirées (aucune source branchée ; l’événement reste dans la liste pour la future source Sirene).'},
+ {version:'v9-2026-12-22',change:'La fusion n’est plus jamais montrée : les 10 phrases « fusion » retirées, l’événement n’est plus proposé ni coché par défaut (il reste dans la liste interne ; les annonces de fusion restent collectées pour la règle de groupe).'},
 ] as const);
 // Table v2 — the two reclassifications, by exact activity code (never a prefix).
 //  - shop: a bakery-pastry shop is a shop open to the public — the target « boulangeries » when the trade has it, else
@@ -121,7 +122,6 @@ export const TABLE:readonly Trade[]=Object.freeze([
    {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle fait souvent équiper et vérifier ses locaux (extincteurs, alarme, registre de sécurité).'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les vérifications de sécurité et les prestataires.'},
    {key:'CREATION',why:'Elle vient d’être créée : une jeune entreprise a souvent des locaux à équiper et à faire vérifier.'},
-   {key:'FUSION',why:'Elle a absorbé une autre société : les sites regroupés ont souvent besoin d’une remise à niveau.'},
   ]},
  {key:'agence-web-seo',label:'Agence web et SEO',who:'une agence web et SEO',status:'VALIDE',
   recognise:{naf:['62.01Z','73.11Z','63.12Z'],keywords:['site internet','referencement','seo','creation de site','agence web']},
@@ -130,7 +130,6 @@ export const TABLE:readonly Trade[]=Object.freeze([
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur refait souvent le site et la fiche Google.'},
    {key:'CREATION',why:'Elle vient d’être créée : elle met souvent en place son site et sa fiche Google.'},
    {key:'TRANSFERT',why:'Elle a transféré son siège : son adresse est souvent à mettre à jour sur son site et sa fiche Google.'},
-   {key:'FUSION',why:'Elle a absorbé une autre société : sa marque et son site sont souvent à refaire.'},
   ]},
  {key:'agence-ia',label:'Agence digitale et IA',who:'une agence digitale et IA',status:'VALIDE',
   recognise:{naf:[],keywords:['intelligence artificielle','agence ia','ia generative','automatisation','agents ia','chatbot','transformation digitale']},
@@ -139,7 +138,6 @@ export const TABLE:readonly Trade[]=Object.freeze([
    {key:'CREATION',why:'Elle vient d’être créée : une jeune entreprise met souvent en place ses outils, son site et sa présence en ligne dans les premiers mois.'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les outils, le site et les process dans les premiers mois.'},
    {key:'TRANSFERT',why:'Elle a transféré son siège : si elle a changé de locaux, elle en profite souvent pour remettre à plat ses outils et ses supports.'},
-   {key:'FUSION',why:'Elle a absorbé une autre société : les outils et les process des deux structures sont souvent à rapprocher.'},
   ]},
  {key:'nettoyage',label:'Nettoyage et propreté',who:'dans le nettoyage et la propreté',status:'VALIDE',
   recognise:{naf:['81.21Z','81.22Z'],keywords:['nettoyage','proprete','entretien de locaux']},
@@ -149,7 +147,6 @@ export const TABLE:readonly Trade[]=Object.freeze([
    {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle revoit souvent son nettoyage.'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les prestataires, dont le nettoyage.'},
    {key:'CREATION',why:'Elle vient d’être créée : elle choisit souvent ses premiers prestataires dans les premiers mois.'},
-   {key:'FUSION',why:'Elle a absorbé une autre société : ses prestataires sont souvent renégociés.'},
   ]},
  {key:'expert-comptable',label:'Expert-comptable',who:'expert-comptable',status:'VALIDE',
   recognise:{naf:['69.20Z'],keywords:['expertise comptable','expert comptable','comptabilite','bilan']},
@@ -158,7 +155,6 @@ export const TABLE:readonly Trade[]=Object.freeze([
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : elle choisit souvent un expert-comptable, ou en change, avant son premier bilan.'},
    {key:'CREATION',why:'Elle vient d’être créée : elle choisit souvent son expert-comptable avant son premier bilan.'},
    {key:'CEDANT',why:'Elle a vendu son fonds : la société qui reste est souvent à liquider ou à transformer, avec des formalités.'},
-   {key:'FUSION',why:'Elle a absorbé une autre société : une opération comptable souvent lourde.'},
    {key:'TRANSFERT',why:'Elle a transféré son siège : c’est souvent le moment où l’on change de cabinet.'},
   ]},
  {key:'courtage-assurance',label:'Courtage en assurance',who:'courtier en assurance',status:'VALIDE',
@@ -168,7 +164,6 @@ export const TABLE:readonly Trade[]=Object.freeze([
    {key:'CREATION',why:'Elle vient d’être créée : elle a souvent ses premiers contrats d’assurance à souscrire.'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : les contrats d’assurance sont souvent à revoir.'},
    {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, ses contrats d’assurance sont souvent à revoir.'},
-   {key:'FUSION',why:'Elle a absorbé une autre société : ses contrats sont souvent à regrouper.'},
   ]},
  {key:'btp-second-oeuvre',label:'BTP et second œuvre',who:'dans le BTP et le second œuvre',status:'VALIDE',
   recognise:{naf:['41','43.21A','43.22A','43.31Z','43.32A','43.32B','43.33Z','43.34Z'],keywords:['renovation','platrerie','peinture','menuiserie','electricite','plomberie']},
@@ -185,7 +180,6 @@ export const TABLE:readonly Trade[]=Object.freeze([
   events:[
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur renforce souvent l’équipe.'},
    {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, une partie de l’équipe est souvent à recruter sur place.'},
-   {key:'FUSION',why:'Elle a absorbé une autre société : l’organisation et les équipes sont souvent revues.'},
    {key:'CREATION',why:'Elle vient d’être créée : ses premiers recrutements arrivent souvent dans les premiers mois.'},
   ]},
  {key:'immobilier-entreprise',label:'Immobilier d’entreprise',who:'dans l’immobilier d’entreprise',status:'VALIDE',
@@ -194,7 +188,6 @@ export const TABLE:readonly Trade[]=Object.freeze([
   events:[
    {key:'CREATION',why:'Elle vient d’être créée : elle s’installe souvent dans ses premiers locaux.'},
    {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, l’ancien local se libère souvent.'},
-   {key:'FUSION',why:'Elle a absorbé une autre société : ses locaux sont souvent regroupés.'},
   ]},
  {key:'fournisseurs-restauration',label:'Fournisseurs de la restauration (caisse, paiement, équipement)',who:'fournisseur de la restauration (caisse, paiement, équipement)',status:'VALIDE',
   recognise:{naf:['46.66Z','46.69B','66.19B','47.41Z'],keywords:['caisse enregistreuse','terminal de paiement','terminaux de paiement','equipement de cuisine','chr']},
@@ -228,14 +221,12 @@ export const TABLE:readonly Trade[]=Object.freeze([
   targets:[t(T.toutes)],
   events:[
    {key:'CEDANT',why:'La société a vendu son fonds : son dirigeant a souvent un capital à placer et une société à transformer.'},
-   {key:'FUSION',why:'Elle a absorbé une autre société : le patrimoine de la société et de son dirigeant est souvent à réorganiser.'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : son financement et la protection du dirigeant sont souvent à organiser.'},
   ]},
  {key:'avocat-affaires',label:'Avocat d’affaires',who:'avocat d’affaires',status:'A_VALIDER',
   recognise:{naf:['69.10Z'],keywords:['droit des affaires','cession','fusion']},
   targets:[t(T.toutes)],
   events:[
-   {key:'FUSION',why:'Elle a absorbé une autre société : contrats, baux et salariés sont souvent à reprendre.'},
    {key:'CEDANT',why:'Elle a vendu son fonds : garanties et suites de la cession sont souvent à suivre.'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : bail, contrats et garanties sont souvent à vérifier.'},
    {key:'CREATION',why:'Elle vient d’être créée : pacte d’associés et premiers contrats sont souvent à écrire.'},

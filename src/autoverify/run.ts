@@ -15,6 +15,7 @@
 //  - a second run of the pass changes nothing (ALREADY_REVIEWED), and it stops before the function's time limit.
 // Nothing is ever sent to anyone: verifying a fact is not deciding to contact.
 import type {SupabaseClient} from '@supabase/supabase-js';
+import {eventShown} from '../onboarding/event-sources.ts';
 import {SIRENE_SEARCH,PublicRecordsError} from '../discovery/public-records.ts';
 import {parseCompany} from '../collect/enrich.ts';
 import {projectCriteria} from '../domain/relations.ts';
@@ -142,7 +143,7 @@ export async function autoVerifySignal(db:SupabaseClient,signalId:string,deps:Au
  //    address for a move) lies in the zone. Only a notice that passed both costs a register read.
  const event=EVENT_OF[ev.kind]??null;
  if(!event)return out('EVENT_NOT_MATCHED');
- if(!(profile.events??[]).includes(event))return out('EVENT_NOT_ELIGIBLE');
+ if(!(profile.events??[]).includes(event)||!eventShown(event))return out('EVENT_NOT_ELIGIBLE');// Owner decision (22 Dec. 2026): a merger is never shown
  if(!inZone(profile.zone,ev))return out('OUT_OF_ZONE');
 
  // 1. The register, live and paced; its reading goes to the cache the database checks (< 24 h). Unavailable → nothing is

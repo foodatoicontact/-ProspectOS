@@ -19,10 +19,8 @@ const hit=(s:string)=>{const t=unquoted(s);const m=NEED_CERTAIN.exec(t);if(!m)re
 // Our method's sentences are allowed (owner, 22 Dec. 2026): a sentence whose subject is ProspectOS, the software, « vous » or « nous ».
 const OURS=/^\s*(?:\[?ProspectOS|Le logiciel|Vous|Nous)\b/;
 const pageHit=(text:string)=>text.replace(/\$\{[^}]*\}/g,'…').split(/(?<=[.!?])\s+/).map(x=>x.replace(/^[^\p{L}\[]*(?:\w+:\s*['`])?/u,'')).filter(x=>!OURS.test(x)).map(hit).find(Boolean)??null;
-// Pending the owner's decision on mergers (22 Dec. 2026): this one merger sentence is left as it is, and only it.
 // A sentence about OUR client (the agency, consultant or freelance reading the page), not about a prospected company.
 const ABOUT_OUR_CLIENT=new Set(['Une agence, un consultant ou un freelance n’a pas besoin de mille prospects, mais de quelques PME au bon moment : celles qui viennent de changer. ProspectOS les repère dans les annonces officielles, chaque fiche avec sa source.']);
-const PENDING_MERGER=new Set(['Elle a absorbé une autre société : les sites regroupés ont souvent besoin d’une remise à niveau.']);
 
 test('need wording: whole words only — « recherche », « avant » and a quoted « doivent-ils » pass; the certain forms fail',()=>{
  assert.equal(hit('Une recherche par secteur et par zone.'),null);
@@ -36,9 +34,10 @@ test('need wording: whole words only — « recherche », « avant » and a quot
   assert.notEqual(hit(bad),null,bad);
 });
 test('need wording: every sentence of every event of the trade table',()=>{
- let n=0;for(const t of TABLE)for(const e of t.events){n++;if(PENDING_MERGER.has(e.why))continue;assert.equal(hit(e.why),null,`${t.key} ${e.key}: ${e.why}`)}
- assert.ok(n>=40);
- assert.equal([...PENDING_MERGER].filter(s=>TABLE.some(t=>t.events.some(e=>e.why===s))).length,1,'the pending exception names a real sentence');
+ let n=0;for(const t of TABLE)for(const e of t.events){n++;assert.equal(hit(e.why),null,`${t.key} ${e.key}: ${e.why}`)}
+ assert.ok(n>=30);
+ // Owner decision (22 Dec. 2026): v9 removed the merger sentences — no exception is left, every sentence is checked.
+ assert.ok(TABLE.every(t=>t.events.every(e=>e.key!=='FUSION')));
 });
 test('need wording: the home page (French and English)',()=>{
  for(const t of HOME_TRADES)for(const w of t.why)if(w)assert.equal(hit(w),null,`${t.key}: ${w}`);

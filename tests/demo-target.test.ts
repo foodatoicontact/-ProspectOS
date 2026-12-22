@@ -224,4 +224,13 @@ test('demo /d/: none of the forbidden words, whatever the trade, the project or 
   checked++;
  }
  assert.ok(checked>=DEMO_TABLE.length*4);
+ // Owner decision (22 Dec. 2026): the guard is on OUR words only. The official quote of a notice is shown as published,
+ // even when its activity is « Services de déménagement » or a transport activity that names moving.
+ const quote=DVS.parse({project:{name:'Démo, Autre'},prospects:[{name:'Y',city:'Caen',signals:[{signal_type:'new_site',title:'Transfert de siège publié au BODACC',
+  excerpt:'Services de déménagement',source_url:'https://www.bodacc.fr/z',event_date:'2026-12-10',demo:{department:'14',activity:'Transport routier, logistique, déménagement'}}]}]});
+ const v=dtv({trade_key:'nettoyage',targets:tbk('nettoyage')!.targets.map(x=>x.key),events:['TRANSFERT'],zone:{departments:['14'],radius_km:0,centre_label:null},days:30,total:1,counts:{}},{projectName:'Démo, Autre',shown:[{event:'TRANSFERT'}]})!;
+ const html=rdp(quote,{token:'x'.repeat(43),nonce:'n',target:{...v,tradeKey:'nettoyage'}});
+ assert.match(html,/Services de déménagement/,'the official quote is shown untouched');
+ const ours=html.replace(/Services de déménagement|Transport routier, logistique, déménagement/g,'').replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g,' ').replace(/<[^>]+>/g,' ');
+ assert.doesNotMatch(ours,FORBIDDEN,'our own words around it stay clean');
 });

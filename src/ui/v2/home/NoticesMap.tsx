@@ -90,7 +90,7 @@ export default function NoticesMap({locale,trade,zone,notices,demoHref}:{locale:
   </section>
   <article className="pos-home__card pos-home__light" ref={cardBox} aria-live={playing?'off':'polite'}>
    {chosen&&got&&data&&<>
-    <h3>{chosen.name}</h3><p className="pos-home__small">{chosen.code.startsWith('75')?'Île-de-France':zoneName(chosen.code.slice(0,2))}, {period(iso(from),iso(to),locale)}</p>
+    <h3>{chosen.name}</h3><p className="pos-home__small">{zoneName(chosen.code.slice(0,2))} ({chosen.code.slice(0,2)}), {period(iso(from),iso(to),locale)}</p>
     <dl>{([0,1,2] as const).map(k=><div key={k}><dt>{plural(got[k]!,c.counts[k],locale)}</dt><dd>{count(got[k]!,locale)}</dd></div>)}</dl>
     <p className="pos-home__card-why">{reason??(any?c.other:c.none)}</p>
     {reason||from===0?<a className="pos-btn pos-btn--primary pos-btn--full" href={demoHref(chosen.code.slice(0,2))}>{HOME_COPY[locale].hero.demo}</a>

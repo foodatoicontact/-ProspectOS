@@ -23,7 +23,10 @@
 // IA », recognised by the words of the site only (no register code: 62.01Z stays with « Agence web et SEO »), proposing
 // small service and retail companies without specific regulated activities (no finance, insurance, law, accounting,
 // health, schools). Every other trade, target, event and sentence is unchanged.
-export const TABLE_VERSION='v6-2026-12-20';
+// v7 (owner decision, 22 Dec. 2026 — Axians demo): one new trade « Intégrateurs réseau, télécoms et sécurité »,
+// recognised by the words of the site only (no register code), proposing every company; head-office transfers first.
+// Every other trade, target, event and sentence is unchanged.
+export const TABLE_VERSION='v7-2026-12-22';
 export const TABLE_HISTORY=Object.freeze([
  {version:'v1-2026-12-06',change:'Table frozen by the owner (PR C, step C1).'},
  {version:'v2-2026-12-07',change:'Boulangeries-pâtisseries (10.71C, 10.71D) classées « commerces » (établissement recevant du public), plus « industrie » ; vente à distance (47.91A, 47.91B) jamais en cible prioritaire : cible secondaire « bureaux / entrepôt ».'},
@@ -31,6 +34,7 @@ export const TABLE_HISTORY=Object.freeze([
  {version:'v4-2026-12-19',change:'Nouveau métier « Agence digitale et IA » (démo partenaire) : services aux entreprises et commerces de proximité, sans activité réglementée ; phrases prudentes (« souvent »).'},
  {version:'v5-2026-12-20',change:'Phrases fidèles à l’annonce : une reprise dit « Elle vient de reprendre un fonds de commerce » (jamais « a changé de dirigeant / de propriétaire ») ; une création ne dit jamais que l’établissement a ouvert.'},
  {version:'v6-2026-12-20',change:'Nouveau métier « Brasseurs et fournisseurs de boissons » (démo La Deux Cinq) : cibles par code exact (restauration traditionnelle 56.10A, débits de boissons 56.30Z, cavistes 47.25Z, épiceries fines 47.29Z ; jamais la restauration rapide 56.10C) ; reprises puis créations ; les autres métiers inchangés.'},
+ {version:'v7-2026-12-22',change:'Nouveau métier « Intégrateurs réseau, télécoms et sécurité » (démo Axians) : toutes les sociétés, transferts de siège d’abord, reconnu par les mots du site ; les autres métiers sont inchangés.'},
 ] as const);
 // Table v2 — the two reclassifications, by exact activity code (never a prefix).
 //  - shop: a bakery-pastry shop is a shop open to the public — the target « boulangeries » when the trade has it, else
@@ -215,6 +219,16 @@ export const TABLE:readonly Trade[]=Object.freeze([
   events:[
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent ses fournisseurs et sa carte des boissons.'},
    {key:'CREATION',why:'Elle vient d’être créée : ses fournisseurs et sa carte des boissons se choisissent souvent avant l’ouverture.'},
+  ]},
+ // Added by the owner on 22 Dec. 2026 (table v7): network, telecom and IT-security integrators (Axians demo).
+ // Every company is a target; head-office transfers first. Recognised by the words of the site only.
+ {key:'integrateur-reseau',label:'Intégrateurs réseau, télécoms et sécurité',who:'intégrateur réseau, télécoms et sécurité',status:'VALIDE',
+  recognise:{naf:[],keywords:['integrateur reseau','integrateur telecom','integrateur telecoms','integrateur reseaux','telephonie d entreprise','telephonie ip','infrastructure reseau','reseaux et telecoms','cybersecurite','securite informatique']},
+  targets:[t(T.toutes)],
+  events:[
+   {key:'TRANSFERT',why:'Elle a transféré son siège : une entreprise qui change de locaux revoit souvent son réseau, sa téléphonie et sa sécurité informatique.'},
+   {key:'CREATION',why:'Elle vient d’être créée : son réseau, sa téléphonie et sa sécurité informatique sont souvent à mettre en place.'},
+   {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent le réseau, la téléphonie et la sécurité en place.'},
   ]},
  // Added by the owner on 6 Dec. 2026, to be read again (A_VALIDER).
  {key:'gestion-patrimoine',label:'Gestion de patrimoine et banque privée',who:'en gestion de patrimoine ou banque privée',status:'A_VALIDER',

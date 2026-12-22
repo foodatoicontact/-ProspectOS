@@ -17,7 +17,8 @@ test('table v1: the version and the event order of every trade, as frozen',()=>{
  // Owner decision (12 Dec. 2026): table v3 — the sentences « pourquoi maintenant » only.
  // Owner decision (19 Dec. 2026): v4 adds the trade « Agence digitale et IA »; nothing else changes.
  // Owner decision (20 Dec. 2026): v5 — sentences faithful to the notice; v6 adds « Brasseurs et fournisseurs de boissons ».
- assert.equal(TABLE_VERSION,'v6-2026-12-20');
+ // Owner decision (22 Dec. 2026): v7 adds « Intégrateurs réseau, télécoms et sécurité »; nothing else changes.
+ assert.equal(TABLE_VERSION,'v7-2026-12-22');
  assert.deepEqual(Object.fromEntries(TABLE.map(t=>[t.key,t.events.map(e=>e.key)])),{
   'securite-incendie':['TRANSFERT','ETABLISSEMENT','REPRISE','CREATION','FUSION'],
   'agence-web-seo':['REPRISE','CREATION','TRANSFERT','ETABLISSEMENT','FUSION'],
@@ -30,6 +31,7 @@ test('table v1: the version and the event order of every trade, as frozen',()=>{
   'immobilier-entreprise':['CREATION','TRANSFERT','ETABLISSEMENT','FUSION'],
   'fournisseurs-restauration':['REPRISE','CREATION','ETABLISSEMENT'],
   'fournisseurs-boissons':['REPRISE','CREATION'],
+  'integrateur-reseau':['TRANSFERT','CREATION','REPRISE'],
   'gestion-patrimoine':['CEDANT','FUSION','REPRISE'],
   'avocat-affaires':['FUSION','CEDANT','REPRISE','CREATION'],
  });
@@ -116,7 +118,7 @@ test('C1-bis: a trade that is not recognised gives no proposal (Protec Minéral:
 import {TABLE_RECLASS,TABLE_HISTORY} from '../src/onboarding/target-table.ts';
 import {activityTarget,categoryOf,type ProfileTarget} from '../src/autoverify/rules.ts';
 test('table v2: the two reclassifications, exactly, and the history',()=>{
- assert.deepEqual(TABLE_HISTORY.map(h=>h.version),['v1-2026-12-06','v2-2026-12-07','v3-2026-12-12','v4-2026-12-19','v5-2026-12-20','v6-2026-12-20']);
+ assert.deepEqual(TABLE_HISTORY.map(h=>h.version),['v1-2026-12-06','v2-2026-12-07','v3-2026-12-12','v4-2026-12-19','v5-2026-12-20','v6-2026-12-20','v7-2026-12-22']);
  assert.deepEqual([...TABLE_RECLASS.shop.naf],['10.71C','10.71D']);assert.deepEqual([...TABLE_RECLASS.shop.targets],['boulangeries','commerces']);
  assert.deepEqual([...TABLE_RECLASS.secondary.naf],['47.91A','47.91B']);assert.deepEqual([...TABLE_RECLASS.secondary.targets],['tertiaire']);
  assert.equal(TABLE_RECLASS.secondary.label,'bureaux / entrepôt (vente à distance)');
@@ -218,7 +220,8 @@ test('table v3 — needs said as frequent, never certain; a transfer never asser
   assert.match(why,/^Elle a transféré son siège : /,trade);
   assert.doesNotMatch(why,/déménag|s’install|s'install|nouveaux locaux|quitte son/i,`${trade}: a transfer asserts a move`);
   // Owner decision (19 Dec. 2026): « si elle a changé de locaux » (agence-ia) is the same condition, worded by the owner.
-  if(/\blocaux?\b/.test(why))assert.match(why,/quand une entreprise change de locaux|si elle a changé de locaux/,`${trade}: premises named without the condition`);
+  // Owner decision (22 Dec. 2026): « une entreprise qui change de locaux » (integrateur-reseau) is the same condition, said in general.
+  if(/\blocaux?\b/.test(why))assert.match(why,/quand une entreprise change de locaux|si elle a changé de locaux|une entreprise qui change de locaux/,`${trade}: premises named without the condition`);
  }
  // The five trades the owner named say the change of premises as a condition.
  for(const k of ['securite-incendie','nettoyage','courtage-assurance','btp-second-oeuvre','recrutement-interim'])
@@ -269,7 +272,8 @@ test('table v6: the beverage trade as validated, and every other trade unchanged
  assert.deepEqual(b.targets.map(x=>[x.key,x.naf]),[['restaurants-bars',['56.10A','56.30Z']],['cavistes',['47.25Z']],['epiceries-fines',['47.29Z']]]);
  assert.ok(!b.targets.flatMap(x=>x.naf).some(c=>'56.10C'.startsWith(c)),'never fast food');
  const {createHash}=await import('node:crypto');
- const others=TABLE.filter(t=>t.key!=='fournisseurs-boissons');
+ // Owner decision (22 Dec. 2026): the v7 trade is left out too, so this fingerprint still pins v5's trades.
+ const others=TABLE.filter(t=>t.key!=='fournisseurs-boissons'&&t.key!=='integrateur-reseau');
  assert.equal(createHash('sha256').update(JSON.stringify(others)).digest('hex'),'4f69089629adfbd7de43096b4022bd9447ea735048275e22a07502a778c9ef63');
  // Its own activity codes are not claimed by another trade.
  for(const c of ['11.05Z','46.34Z'])assert.equal(TABLE.filter(t=>t.recognise.naf.includes(c)).map(t=>t.key).join(),'fournisseurs-boissons',c);
@@ -288,4 +292,21 @@ test('Votre cible: transfers first, takeovers and creations, never a merger, an 
   const s=proposalSentence({trade:t,city:'Annet-sur-Marne',targets:p.targets,zone,events:[...EVENT_KEYS]});
   assert.doesNotMatch(s.split(', qui viennent')[1]??s,FORBID,s);
   assert.doesNotMatch(proposalSentence({trade:t,city:null,targets:p.targets,zone,events:p.events}),FORBID);}
+});
+
+// Owner decision (22 Dec. 2026): table v7 adds the trade « Intégrateurs réseau, télécoms et sécurité » (Axians demo).
+// Its sentences word for word; every company as target; recognised by the words of the site only; and every OTHER trade
+// byte-identical to table v6 (fingerprint of v6's TABLE taken before the change).
+test('table v7: the network integrator trade as validated, and every other trade unchanged since v6',async()=>{
+ const n=tradeByKey('integrateur-reseau')!;
+ assert.equal(n.label,'Intégrateurs réseau, télécoms et sécurité');assert.equal(n.status,'VALIDE');
+ assert.deepEqual(n.events.map(e=>[e.key,e.why]),[
+  ['TRANSFERT','Elle a transféré son siège : une entreprise qui change de locaux revoit souvent son réseau, sa téléphonie et sa sécurité informatique.'],
+  ['CREATION','Elle vient d’être créée : son réseau, sa téléphonie et sa sécurité informatique sont souvent à mettre en place.'],
+  ['REPRISE','Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent le réseau, la téléphonie et la sécurité en place.']]);
+ assert.deepEqual(n.targets.map(x=>x.key),['toutes']);
+ assert.deepEqual(n.recognise.naf,[]);
+ const {createHash}=await import('node:crypto');
+ const others=TABLE.filter(t=>t.key!=='integrateur-reseau');
+ assert.equal(createHash('sha256').update(JSON.stringify(others)).digest('hex'),'e6b77c806709739181466bba9190eb0aa618f3c76a20ff3f757d95c445e1422b');
 });

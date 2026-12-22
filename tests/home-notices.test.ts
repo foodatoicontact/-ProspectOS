@@ -48,3 +48,21 @@ test('what goes out — counts per commune only: no company, SIREN, address or p
  assert.match(route,/export async function GET\(\)/);assert.doesNotMatch(route,/POST|request|searchParams/,'nothing to pass, nothing to abuse');
  assert.match(route,/s-maxage=3600, stale-while-revalidate=86400/);assert.match(route,/'s-maxage=300'/,'recorded figures leave the edge quickly');
 });
+
+// Owner decision (22 Dec. 2026): the map opens on a representative commune, never a near-empty one.
+test('home map: the opening commune has at least 10 notices over the period shown; figures untouched; fallback the busiest',async()=>{
+ const {showcaseTown,SHOWCASE_MIN,sumNotices}=await import('../src/home/notices-map.ts');
+ assert.equal(SHOWCASE_MIN,10);
+ const T=(code:string,events:number[])=>({code,events});
+ const towns=[T('a',[29,2,1,28,0,1]),T('b',[29,2,6,25,1,5]),T('c',[29,2,12]),T('d',[10,2,40,29,0,3])];
+ for(const r of [0,0.3,0.6,0.999]){const t=showcaseTown(towns,23,29,()=>r)!;assert.ok(sumNotices(t.events,23,29)>=10,`${t.code} has 10+ on the period`)}
+ assert.deepEqual(new Set([0,0.5,0.99].map(r=>showcaseTown(towns,23,29,()=>r)!.code)),new Set(['b','c']),'drawn among all those over the threshold');
+ assert.equal(showcaseTown([T('a',[29,2,1]),T('d',[10,2,40,29,0,3])],23,29,()=>0)!.code,'d','none over 10: the busiest of the period, not of the window');
+ assert.equal(showcaseTown([],0,29),null);
+ assert.deepEqual(towns.map(t=>t.events.join()),['29,2,1,28,0,1','29,2,6,25,1,5','29,2,12','10,2,40,29,0,3'],'no figure changed');
+});
+test('home map: the card no longer opens on a fixed commune; a commune picked by the visitor keeps its own figures',()=>{
+ const s=readFileSync('src/ui/v2/home/NoticesMap.tsx','utf8');
+ assert.doesNotMatch(s,/FIRST=|91228/);assert.match(s,/setChosen\(showcaseTown\(t,last-6,last\)\)/);
+ assert.match(s,/onPick:t=>\{setChosen\(t\);setTouched\(true\)/,'a click shows that commune, whatever its figures');
+});

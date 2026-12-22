@@ -3,7 +3,7 @@
 // the visitor is close to it (HomeV2.tsx), so the text of the page never waits for it. The drawing is map-canvas.ts.
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Locale} from '../../../i18n/locale.ts';
-import {dayBefore,sumNotices,type MapKind} from '../../../home/notices-map.ts';
+import {dayBefore,showcaseTown,sumNotices,type MapKind} from '../../../home/notices-map.ts';
 import {HOME_COPY} from './copy.ts';
 import {NoticeMap,readTowns,setLevels,type RawTown,type Town} from './map-canvas.ts';
 import {whyNow,type HomeTrade} from './trades.ts';
@@ -12,7 +12,6 @@ import {zoneCounts,type Notices} from './use-notices.ts';
 import {inZone,zoneName} from './zones.ts';
 
 const OUTLINES='/geo/communes-idf.json';
-const FIRST='91228';// Évry-Courcouronnes: clear of the controls on every screen
 const label=(t:Town,twins:Set<string>)=>twins.has(t.name)?`${t.name} (${t.code.slice(0,2)})`:t.name;
 
 export default function NoticesMap({locale,trade,zone,notices,demoHref}:{locale:Locale;trade:HomeTrade;zone:string;notices:Notices;demoHref:(zone:string)=>string}){
@@ -27,7 +26,7 @@ export default function NoticesMap({locale,trade,zone,notices,demoHref}:{locale:
  // 1. The outlines, once the figures are known (an outline without its figures has nothing to say).
  useEffect(()=>{if(!data)return;let on=true;
   fetch(OUTLINES).then(r=>r.ok?r.json() as Promise<{towns:RawTown[]}>:Promise.reject(Error(String(r.status))))
-   .then(o=>{if(!on)return;const t=readTowns(o.towns,data.towns);setTowns(t);setChosen(t.find(x=>x.code===FIRST)??null)},()=>{if(on)setFailed(true)});
+   .then(o=>{if(!on)return;const t=readTowns(o.towns,data.towns);setTowns(t);setChosen(showcaseTown(t,last-6,last))},()=>{if(on)setFailed(true)});
   return ()=>{on=false}},[data]);
 
  // 2. The drawing, and the size of its box.

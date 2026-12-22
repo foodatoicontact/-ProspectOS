@@ -112,7 +112,9 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // it says « vient d’être créée, de transférer son siège ou d’être reprise ». Guarded by geo-no-establishment-claims.
   // Owner decision (19 Dec. 2026, SEO PR 1): the « Alerte BODACC » page (weekly, creations/takeovers/transfers only;
   // price only for covered regions, guarded by company-creations).
-  'src/domain/seo-content.ts':'d8a7f0528ec774ff436efdee67cd98ccbc3bc8238ddac069ad93077521e493e9',
+  // Owner decision (22 Dec. 2026, table v8 wording): two sentences no longer say a company « doit » do something
+  // (« équipe souvent ses locaux… », « …qu’elle emploie souvent dans les mois qui suivent »). Guarded by need-wording.
+  'src/domain/seo-content.ts':'792c6c234c3c0d2041422c61081b7a36bdce67f9bd2a0d7511916c9628524b69',
   // Owner decision (11 nov. 2026, SEO): prospectos.fr as the default site address, robots closing the connected and
   // technical routes, the LinkedIn pages of ProspectOS and of its founder as sameAs.
   // Owner request (13 nov. 2026, demo links, migration 042): robots also closes /d/ (private demo pages) — that one entry only.

@@ -487,7 +487,7 @@ export const seoPages:SeoPage[]=[
       ]},
       {h2:'Les événements qui déclenchent un appel',blocks:[
         {type:'h3',text:'Créations de sociétés'},
-        {type:'p',text:'Une société qui s’immatricule doit équiper ses locaux et choisir ses premiers fournisseurs. L’annonce indique l’activité déclarée et la commune.'},
+        {type:'p',text:'Une société qui s’immatricule équipe souvent ses locaux et choisit ses premiers fournisseurs. L’annonce indique l’activité déclarée et la commune.'},
         {type:'h3',text:'Transferts de siège'},
         {type:'p',text:'Une nouvelle adresse signifie souvent de nouveaux locaux : aménagement, sécurité, maintenance, télécoms. C’est le signal le plus utile pour les métiers qui interviennent sur place.'},
         {type:'h3',text:'Reprises de fonds de commerce'},
@@ -585,7 +585,7 @@ export const seoPages:SeoPage[]=[
           'Reprise d’un fonds de commerce (BODACC) : un repreneur revoit ses outils et son organisation dans les premiers mois. Recherche « Reprises de commerces » sur 90 jours, par zone et activité.',
           'Création de société : tout est à mettre en place, du site au logiciel de gestion. Repérée dans la veille dédiée et dans le suivi des entreprises.',
           'Transfert du siège social : de nouveaux locaux et une organisation à revoir. Veille dédiée et suivi.',
-          'Augmentation de capital : l’entreprise se donne des moyens et doit les employer vite. Repérée sur les entreprises que vous suivez.',
+          'Augmentation de capital : l’entreprise se donne des moyens, qu’elle emploie souvent dans les mois qui suivent. Repérée sur les entreprises que vous suivez.',
           'Changement de dirigeant : un nouveau responsable remet à plat les priorités et les prestataires. Repéré sur les entreprises que vous suivez.',
         ]},
         {type:'p',text:'Une procédure collective n’est jamais présentée comme un moment d’achat : ProspectOS l’écarte et le signale.'},

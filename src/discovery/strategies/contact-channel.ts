@@ -1,5 +1,5 @@
 import type {Criterion} from '../../domain/core.ts';
-import {DECISION_MAKER_LABEL} from './icp-intents.ts';
+import {DECISION_MAKER_LABEL} from './decision-maker-label.ts';
 // Deterministic, explainable recognition of a "documented professional contact channel" criterion,
 // driven entirely by the project's own ICP — never a per-project hardcode (no "if Test SaaS").
 // Recognition is a closed, literal key vocabulary, deliberately NOT a fuzzy label/word match: a

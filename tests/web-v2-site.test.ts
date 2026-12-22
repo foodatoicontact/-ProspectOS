@@ -45,7 +45,9 @@ test('inventory — every public page renders through one of the three envelopes
   assert.ok(routes.includes(p.slug),`route for ${p.slug}`);
   assert.ok(sitemapEntries.some(e=>e.url.endsWith(`/${p.slug}`)),`sitemap has ${p.slug}`);
  }
- assert.match(read('src/ui/v2/public/PublicSite.tsx'),/\{seoPages\.map\(p=><li key=\{p\.slug\}><Link href=\{`\/\$\{p\.slug\}`\}>\{p\.navLabel\}<\/Link><\/li>\)\}/);
+ // 21 Dec. 2026: slugs and labels come from seo-nav.ts, held identical to seoPages by tests/browser-weight.test.ts, so that the
+ // footer no longer makes the browser download the text of every page.
+ assert.match(read('src/ui/v2/public/PublicSite.tsx'),/\{SEO_NAV\.map\(p=><li key=\{p\.slug\}><Link href=\{`\/\$\{p\.slug\}`\}>\{p\.navLabel\}<\/Link><\/li>\)\}/);
 });
 
 test('flag OFF parity — the legacy envelopes are byte-for-byte main’s once the v2 branch is set aside',()=>{

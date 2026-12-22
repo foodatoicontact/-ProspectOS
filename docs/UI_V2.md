@@ -271,6 +271,16 @@ All three use `PublicSiteShell`, `PublicHeader`, `PublicFooter`, `PublicHero`, `
   CSS. That is why a page built without the flag keeps exactly main's stylesheets. Tokens only, scoped to `.pos-ui.pos-public`.
   The bare-element rules of `globals.css` (`footer`, `h1`/`h2` margins, `small`) are neutralised there.
 
+**The homepage since 21 Dec. 2026** (owner's approval of the clickable mockup).
+- **Look.** Its own palette and typefaces, in `src/ui/v2/home/` only (`palette.ts`, `fonts.ts`, `home.css`): night for the first
+  screen, the sign-up band and the footer, paper elsewhere. The pink marks the map and what has just changed, nothing else.
+- **Map.** Notices per commune over 30 days, Île-de-France, all trades. `/api/public/carte` returns counts only (no company,
+  no SIREN), read in `public_events` with status `ACTIVE` and kept one hour. Under 1,000 notices (staging, Preview) it answers
+  the recorded figures of 21 November to 20 December 2026 (`src/home/notices-recorded.json`), with their dates.
+- **Outlines.** `public/geo/communes-idf.json` (IGN, Licence Ouverte), built by `scripts/build-home-map.ts`.
+- **Weight.** The map code and outlines load when the map comes near. `tests/browser-weight.test.ts` keeps Node modules and the
+  text of the other public pages out of the browser.
+
 **What does not change.**
 - **Text, prices and data.** The SEO texts (`seo-content.ts`), the legal pages, prices, quotas, trial, plans, i18n and demo
   data are main's. `tests/web-v2-site.test.ts` pins their hashes.

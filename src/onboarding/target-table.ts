@@ -43,7 +43,7 @@ export const TABLE_HISTORY=Object.freeze([
  {version:'v7-2026-12-22',change:'Nouveau métier « Intégrateurs réseau, télécoms et sécurité » (démo Axians) : toutes les sociétés, transferts de siège d’abord, reconnu par les mots du site ; les autres métiers sont inchangés.'},
  {version:'v8-2026-12-22',change:'Phrases « pourquoi maintenant » : jamais « cherche », « a besoin de », « va », « doit » ; l’entreprise « revoit », « choisit », « met en place » souvent (accueil et table, mêmes mots). Les 10 phrases « nouvel établissement » retirées (aucune source branchée ; l’événement reste dans la liste pour la future source Sirene).'},
  {version:'v9-2026-12-22',change:'La fusion n’est plus jamais montrée : les 10 phrases « fusion » retirées, l’événement n’est plus proposé ni coché par défaut (il reste dans la liste interne ; les annonces de fusion restent collectées pour la règle de groupe).'},
- {version:'v10-2026-12-23',change:'Dix nouveaux métiers (vérifications réglementaires, logiciel pour commerces de bouche, production vidéo, formation cybersécurité, mutuelle et prévoyance, travaux et aménagement, mobilier de bureau, signalétique et enseignes, alarme et vidéoprotection, logiciel de gestion pour PME) avec leurs mots équivalents ; mots de la téléphonie ajoutés à « Intégrateurs réseau, télécoms et sécurité » ; « ménage » et mots courants ajoutés à « Nettoyage et propreté ». Les autres métiers sont inchangés.'},
+ {version:'v10-2026-12-23',change:'Dix nouveaux métiers (vérifications réglementaires des bâtiments, logiciel pour commerces de bouche, production vidéo, formation cybersécurité, mutuelle et prévoyance, aménagement de bureaux et commerces, mobilier de bureau, signalétique et enseignes, alarme et vidéoprotection, logiciel de gestion pour PME) avec leurs mots équivalents ; mots de la téléphonie ajoutés à « Intégrateurs réseau, télécoms et sécurité » ; « ménage » et mots courants ajoutés à « Nettoyage et propreté ». Les autres métiers sont inchangés. « Brasseurs et fournisseurs de boissons » s’affiche « Bières et boissons » (nom seul, rien d’autre ne change).'},
 ] as const);
 // Table v2 — the two reclassifications, by exact activity code (never a prefix).
 //  - shop: a bakery-pastry shop is a shop open to the public — the target « boulangeries » when the trade has it, else
@@ -207,7 +207,7 @@ export const TABLE:readonly Trade[]=Object.freeze([
   ]},
  // Added by the owner on 20 Dec. 2026 (table v6): breweries and beverage suppliers selling to bars, restaurants and
  // wine shops. Takeovers first, then creations; recognised by its own activity codes or the words of its site.
- {key:'fournisseurs-boissons',label:'Brasseurs et fournisseurs de boissons',who:'brasseur ou fournisseur de boissons',status:'VALIDE',
+ {key:'fournisseurs-boissons',label:'Bières et boissons',who:'brasseur ou fournisseur de boissons',status:'VALIDE',
   recognise:{naf:['11.05Z','46.34Z'],keywords:['brasserie artisanale','micro-brasserie','microbrasserie','brasseur','brasseurs','bieres artisanales','biere artisanale','distributeur de boissons','grossiste en boissons']},
   targets:[t(T.restaurantsBars),t(T.cavistes),t(T.epiceriesFines)],
   events:[
@@ -225,7 +225,7 @@ export const TABLE:readonly Trade[]=Object.freeze([
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent le réseau, la téléphonie et la sécurité en place.'},
   ]},
  // v10 (owner decision, 23 Dec. 2026): first batch of new trades, words a client would type included.
- {key:'controle-reglementaire',label:'Contrôle technique et vérifications réglementaires',who:'dans le contrôle technique et les vérifications réglementaires',status:'VALIDE',
+ {key:'controle-reglementaire',label:'Vérifications réglementaires des bâtiments',who:'dans les vérifications réglementaires des bâtiments',status:'VALIDE',
   recognise:{naf:['71.20B'],keywords:['bureau de controle','verification periodique','verifications periodiques','controle electrique','verification electrique','controle reglementaire','verifications reglementaires','inspection technique','controle technique batiment','controle ascenseur']},
   targets:[t(T.restaurants),t(T.hotels),t(T.commerces),t(T.ecoles),t(T.ehpad),t(T.medical),t(T.industrie),t(T.entrepots),t(T.tertiaire,2)],
   events:[
@@ -266,7 +266,7 @@ export const TABLE:readonly Trade[]=Object.freeze([
    {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle revoit souvent ses contrats, dont la mutuelle.'},
    {key:'CREATION',why:'Elle vient d’être créée : la mutuelle et la prévoyance des salariés sont souvent à mettre en place.'},
   ]},
- {key:'travaux-amenagement',label:'Travaux et aménagement',who:'dans les travaux et l’aménagement de locaux',status:'VALIDE',
+ {key:'travaux-amenagement',label:'Aménagement de bureaux et commerces',who:'dans l’aménagement de bureaux et commerces',status:'VALIDE',
   recognise:{naf:[],keywords:['amenagement de bureaux','amenagement de boutique','amenagement interieur','travaux d amenagement','agencement','agenceur','agencement de magasin','cloisons','faux plafonds']},
   targets:[t(T.commerces),t(T.restaurants),t(T.tertiaire),t(T.medical),t(T.hotels,2)],
   events:[

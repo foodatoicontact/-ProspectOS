@@ -485,8 +485,10 @@ test('coverage check — a failed daily check warns the administrator (e-mail an
 // The server sells a region online only when it is in the explicit sale list (SALE_OPEN_REGIONS, changed by a PR with the
 // owner's accord) AND its measured coverage reaches the threshold. A listed region that falls under the threshold is refused
 // until it comes back. WATCH_TEST_OPEN_REGIONS may add regions to the list on a Preview with a Stripe test key only.
-test('sale list — today only Île-de-France is in the list; the route applies the list to the measured coverage',async()=>{
- assert.deepEqual(saleOpenCodes(),['11']);
+// Owner decision (22 Dec. 2026, #222 on main): Normandie, Nouvelle-Aquitaine and Bourgogne-Franche-Comté joined Île-de-France
+// in the sale list.
+test('sale list — Île-de-France, Normandie, Nouvelle-Aquitaine, Bourgogne-Franche-Comté; the route applies the list to the measured coverage',async()=>{
+ assert.deepEqual(saleOpenCodes().sort(),['11','27','28','75']);
  const route=await read('../app/api/v1/[...path]/route.ts');
  assert.match(route,/\.then\(c=>sellableCoverage\(c,\{testOpen:watchTestOpenRegions\(process\.env\)\}\)\)/,'checkout and « Votre veille » use the same rule');
 });
@@ -522,16 +524,18 @@ test('WATCH_TEST_OPEN_REGIONS — a test region still needs the measured thresho
  const low=await checkout(body({regions:['28']}),{covered:listed,rates:{...fullRates(listed),'61':rate(50)},sale});
  assert.equal(low.r.status,400,'under the threshold: refused even on the Preview');
 });
+// Owner decision (22 Dec. 2026): Normandie is now in the list; Occitanie (not in it) plays the waiting region.
+const OCCITANIE=['09','11','12','30','31','32','34','46','48','65','66','81','82'];
 test('sale list — the daily mail separates regions now sold online from those waiting for the list',async()=>{
- const listed=[...IDF,...NORMANDIE];const mails:{subject:string;text:string}[]=[];
+ const listed=[...IDF,...OCCITANIE];const mails:{subject:string;text:string}[]=[];
  const r=await runCoverageCheck({listed,notifyAdmin:async m=>{mails.push(m);return true},
   rpc:async name=>name==='watch_department_rates'?{rates:fullRates(listed)}:[]});
- assert.deepEqual(r.opened,['11','28']);
+ assert.deepEqual(r.opened,['11','76']);
  assert.match(mails[0].subject,/1 région\(s\) ouverte\(s\) à la souscription en ligne/);
  assert.match(mails[0].text,/désormais proposée\(s\) en libre-service :\n- Île-de-France/);
- assert.match(mails[0].text,/pas encore dans la liste des régions ouvertes à la vente[^\n]*\n- Normandie/);
+ assert.match(mails[0].text,/pas encore dans la liste des régions ouvertes à la vente[^\n]*\n- Occitanie/);
  const only=await runCoverageCheck({listed,notifyAdmin:async m=>{mails.push(m);return true},
   rpc:async name=>name==='watch_department_rates'?{rates:fullRates(listed)}:['11']});
- assert.deepEqual(only.opened,['28']);assert.match(mails[1].subject,/au seuil de couverture, à ajouter à la liste/);
+ assert.deepEqual(only.opened,['76']);assert.match(mails[1].subject,/au seuil de couverture, à ajouter à la liste/);
  assert.doesNotMatch(mails[1].text,/désormais proposée/,'a region outside the list is never announced as sold');
 });

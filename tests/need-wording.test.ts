@@ -58,3 +58,17 @@ test('need wording: the public pages about creations, takeovers and transfers',(
  for(const m of cc.matchAll(/>([^<>{}]{20,})</g))assert.equal(pageHit(m[1]!),null,m[1]);
  for(const m of cc.matchAll(/'([^'\n]{20,})'|`([^`\n]{20,})`/g)){const s=(m[1]??m[2])!;if(/\p{L}{3,}\s\p{L}{3,}/u.test(s))assert.equal(pageHit(s),null,s)}
 });
+// Owner decision (23 Dec. 2026): on every public page, a sentence about what a client does says « souvent »; the former
+// assertions never come back. A transfer is a new address, never « de nouveaux locaux » as a fact.
+test('need wording: what a client does is said with « souvent », on every public page',()=>{
+ const texts=(o:unknown):string[]=>typeof o==='string'?[o]:Array.isArray(o)?o.flatMap(texts):o&&typeof o==='object'?Object.values(o).flatMap(texts):[];
+ const creations=readFileSync('src/components/CompanyCreations.tsx','utf8').replace(/\/\/[^\n]*/g,' ');
+ const all=[...seoPages.flatMap(p=>texts(p).map(t=>[p.slug,t] as const)),['creations-entreprises',creations] as const];
+ const FORMER=/(?:elle|société qui démarre) choisit (?!souvent)|remet (?!souvent)(?:les contrats )?à plat|repreneur revoit (?!souvent)|tout est à mettre en place|presque tout à mettre en place|de nouveaux locaux et une organisation|où elles achètent|PME achète quand/;
+ for(const [slug,t] of all)assert.doesNotMatch(t,FORMER,`${slug}: ${t.slice(0,160)}`);
+ for(const bad of ['au moment précis où elle choisit ses prestataires','Un nouveau propriétaire remet les contrats à plat.','un nouveau responsable remet à plat les priorités','Une PME achète quand quelque chose change'])assert.match(bad,FORMER);
+ // The table of trades: one « souvent » in the sentence that introduces it.
+ const section=seoPages.find(p=>p.slug==='prospection-agences-consultants')!.sections.find(x=>x.h2==='Quel signal suivre selon votre métier')!;
+ assert.deepEqual(section.blocks.map(b=>b.type).slice(0,2),['p','table']);
+ assert.match(texts(section.blocks[0]).join(' '),/entraînent souvent/);
+});

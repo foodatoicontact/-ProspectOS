@@ -41,6 +41,9 @@ test('4 — the confirmation link comes back to the site the user signed up on; 
  assert.equal(confirmationRedirect('http://localhost:3000'),'http://localhost:3000/');
  assert.equal(confirmationRedirect('http://evil.example'),undefined);
  assert.equal(confirmationRedirect('not a url'),undefined);
+ // Owner decision (23 Dec. 2026): the trade chosen on the home page comes back with the link, and nothing else of the address.
+ assert.equal(confirmationRedirect('https://prospectos.fr','?metier=nettoyage&next=https://evil.example&lang=en'),'https://prospectos.fr/?metier=nettoyage');
+ for(const bad of ['?metier=https://evil.example','?metier=%3Cscript%3E','?metier=a&metier=b','?metier=','?next=/x'])assert.equal(confirmationRedirect('https://prospectos.fr',bad),'https://prospectos.fr/',bad);
  assert.match(loginFn,/signUp\(\{email,password,options:\{emailRedirectTo:confirmationRedirect\(window\.location\.origin\)/);
  assert.match(resendFn,/emailRedirectTo:confirmationRedirect\(window\.location\.origin\)/);
 });

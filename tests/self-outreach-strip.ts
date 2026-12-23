@@ -40,9 +40,25 @@ const PARTNER_FRAGMENTS=[
  ",...(PARTNERS?partnerSignupData(partnerCode):{})",
  "{PARTNERS&&authView==='signup'&&<SignupCode value={partnerCode} onChange={setPartnerCode} locale={locale}/>}",
 ];
+// « Mot de passe oublié » (owner decision, 23 Dec. 2026) is set aside the same way: the imports, the open/closed state, the link
+// under the password of « Me connecter » and the request that replaces the form in the same card. The rest of the screen is main's.
+const FORGOT_FRAGMENTS=[
+ "import {ForgotPassword} from '../src/components/ForgotPassword';\nimport {PASSWORD_TEXTS} from '../src/domain/password-reset';\n",
+ ";setForgot(false)",
+ "\n // « Mot de passe oublié » (23 Dec. 2026): the request replaces the sign-in form in the same card (src/components/ForgotPassword.tsx).\n const [forgot,setForgot]=useState<false|'password'|'confirmation'>(false);",
+ "forgot?<ForgotPassword locale={locale} kind={forgot} initialEmail={email} onBack={()=>switchAuthView('login')}/>:",
+ "{authView==='login'&&auth&&<p className=\"forgot-link\"><button type=\"button\" className=\"text-button\" onClick={()=>{setNotice('');setForgot('password')}}>{PASSWORD_TEXTS[locale].link}</button></p>}",
+];
+function withoutForgot(src:string):string{
+ // An expired confirmation link opens « Recevoir un nouveau lien » instead of a notice (owner decision, 23 Dec. 2026).
+ let out=src.split("setAuthView('login');setForgot('confirmation');try{").join("setAuthView('login');setNotice(tr('auth.linkInvalid'));try{");
+ for(const f of FORGOT_FRAGMENTS)out=out.split(f).join('');
+ if(/ForgotPassword|setForgot|forgot-link|\bforgot\?|PASSWORD_TEXTS|password-reset/.test(out))throw Error('a « mot de passe oublié » fragment outside the known ones');
+ return out;
+}
 const I18N_KEYS=/^ '(?:nav\.selfOutreach|so\.[A-Za-z.]+)':.*\n/gm;
 export function withoutSelfOutreach(src:string):string{
- let out=src;
+ let out=withoutForgot(src);
  for(const f of PARTNER_FRAGMENTS)out=out.split(f).join('');
  if(/PARTNERS|partnerCode|SignupCode|partnerSignupData/.test(out))throw Error('a programme partenaires fragment outside the known ones');
  for(const f of DEDICATED_FRAGMENTS)out=out.split(f).join('');
@@ -54,7 +70,7 @@ export function withoutSelfOutreach(src:string):string{
 }
 // The programme partenaires fragments alone (for pins that only cover the sign-up card, e.g. the welcome screen).
 export function withoutPartners(src:string):string{
- let out=src;for(const f of PARTNER_FRAGMENTS)out=out.split(f).join('');
+ let out=withoutForgot(src);for(const f of PARTNER_FRAGMENTS)out=out.split(f).join('');
  if(/PARTNERS|partnerCode|SignupCode|partnerSignupData/.test(out))throw Error('a programme partenaires fragment outside the known ones');
  return out;
 }

@@ -111,7 +111,8 @@ test('#11 C — no session: no app, no trial claim, no authenticated load',()=>{
 test('#11 D — expired or already used link: "Me connecter" tab, plain French message, never a raw Supabase error',()=>{
  for(const url of ['https://p.example/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired','https://p.example/?error=access_denied&error_code=otp_expired','https://p.example/?error_code=flow_state_expired'])
   assert.equal(authUx.authReturnFromUrl(url),'LINK_INVALID',url);
- assert.match(page,/if\(AUTH_RETURN==='LINK_INVALID'\)\{setAuthView\('login'\);setNotice\(tr\('auth\.linkInvalid'\)\)/);
+ // Owner decision (23 Dec. 2026): the expired link opens a card that sends a new one in one click (no password), not a notice.
+ assert.match(page,/if\(AUTH_RETURN==='LINK_INVALID'\)\{setAuthView\('login'\);setForgot\('confirmation'\);/);
  assert.match(fr['auth.linkInvalid'],/n’est plus valide/);assert.match(fr['auth.linkInvalid'],/connectez-vous|renvoyer/i);
  assert.doesNotMatch(fr['auth.linkInvalid'],/otp|expired|supabase/i);
 });

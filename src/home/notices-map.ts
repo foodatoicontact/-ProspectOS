@@ -1,0 +1,61 @@
+// The live map of the public homepage (owner decision, 21 Dec. 2026): how many official notices each commune of
+// Île-de-France had, day by day, over the last 30 days. Counts only — never a company, a SIREN, a person or an address.
+// Pure functions, shared by the server route (app/api/public/carte), the browser (matching an outline to its counts) and
+// the script that builds the committed files (scripts/build-home-map.ts).
+export const MAP_REGION='Île-de-France';
+export const MAP_DEPARTMENTS=['75','77','78','91','92','93','94','95'] as const;
+export type MapDepartment=typeof MAP_DEPARTMENTS[number];
+// The three events the homepage speaks of, in this order: a number of the payload is an index of this list.
+export const MAP_KINDS=['VENTE_FONDS','CREATION','TRANSFERT_SIEGE'] as const;
+export type MapKind=0|1|2;
+export const MAP_DAYS=30;
+// Under this many notices in 30 days the database is not a real collection (a preview, an incident): the recorded figures
+// are shown instead, with their own dates. A normal month is about 7 000.
+export const MIN_LIVE_NOTICES=1000;
+
+export type NoticeRow={department:string|null;commune:string|null;kind:string;published_on:string};
+// towns: « 77|meaux » → [day, kind, count, day, kind, count…], day 0 being the oldest of the window; `to` is its last day.
+export type NoticesPayload={to:string;days:number;source:'live'|'recorded';towns:Record<string,number[]>};
+
+const fold=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/œ/g,'oe').replace(/[^a-z]+/g,' ').trim();
+// Same commune under two spellings (the notice's and the outline's).
+const RENAMED:Record<string,string>={'evry courcouronnes':'evry','saint ouen sur seine':'saint ouen'};
+export function townKey(department:string,commune:string):string{
+ if(department==='75')return '75|paris';
+ const n=fold(commune).replace(/\s*\bcedex\b.*$/,'').replace(/^st /,'saint ').replace(/^ste /,'sainte ').replace(/^(le|la|les|l) /,'');
+ return `${department}|${RENAMED[n]??n}`;
+}
+
+const DAY=86400000;
+export const dayBefore=(iso:string,n:number)=>new Date(Date.parse(`${iso}T00:00:00Z`)-n*DAY).toISOString().slice(0,10);
+
+// The last 30 published days, ending on the most recent notice read (not on today: nothing is published at weekends).
+export function buildNotices(rows:readonly NoticeRow[],source:NoticesPayload['source']):NoticesPayload|null{
+ const kept=rows.filter(r=>r.department&&r.commune&&(MAP_DEPARTMENTS as readonly string[]).includes(r.department)&&(MAP_KINDS as readonly string[]).includes(r.kind)&&/^\d{4}-\d{2}-\d{2}$/.test(r.published_on));
+ if(!kept.length)return null;
+ const to=kept.reduce((m,r)=>r.published_on>m?r.published_on:m,'');
+ const start=Date.parse(`${dayBefore(to,MAP_DAYS-1)}T00:00:00Z`);
+ const n=new Map<string,Map<number,number>>();
+ for(const r of kept){
+  const day=(Date.parse(`${r.published_on}T00:00:00Z`)-start)/DAY;if(day<0)continue;
+  const key=townKey(r.department!,r.commune!);const code=day*3+(MAP_KINDS as readonly string[]).indexOf(r.kind);
+  const t=n.get(key)??new Map<number,number>();t.set(code,(t.get(code)??0)+1);n.set(key,t);
+ }
+ const towns:Record<string,number[]>={};
+ for(const key of [...n.keys()].sort())towns[key]=[...n.get(key)!].sort((a,b)=>a[0]-b[0]).flatMap(([code,c])=>[Math.floor(code/3),code%3,c]);
+ return {to,days:MAP_DAYS,source,towns};
+}
+
+export function sumNotices(e:readonly number[],from:number,to:number,kind:MapKind|null=null):number{
+ let n=0;for(let i=0;i<e.length;i+=3)if(e[i]!>=from&&e[i]!<=to&&(kind===null||e[i+1]===kind))n+=e[i+2]!;return n;
+}
+export const totalNotices=(p:NoticesPayload)=>Object.values(p.towns).reduce((n,e)=>n+sumNotices(e,0,p.days-1),0);
+
+const PAGE=1000,MAX_PAGES=30;
+// Reads the table page by page. A few days more than the window: it ends on the last published day, not always today.
+export async function collectNotices(read:(since:string,from:number,to:number)=>Promise<NoticeRow[]>,today:string):Promise<NoticesPayload|null>{
+ const rows:NoticeRow[]=[];const since=dayBefore(today,MAP_DAYS+4);
+ for(let i=0;i<MAX_PAGES;i++){const page=await read(since,i*PAGE,(i+1)*PAGE-1);rows.push(...page);if(page.length<PAGE)break}
+ return buildNotices(rows,'live');
+}
+export const isLive=(p:NoticesPayload|null):p is NoticesPayload=>p!==null&&totalNotices(p)>=MIN_LIVE_NOTICES;

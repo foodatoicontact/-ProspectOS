@@ -3,6 +3,7 @@ import type {Observation} from '../types.ts';
 import type {Criterion} from '../../domain/core.ts';
 import type {ObservationContext} from './restaurant.ts';
 import {isMeaningfulTerm} from './text-match.ts';
+import {DECISION_MAKER_LABEL} from './decision-maker-label.ts';
 import {icpSignalType,icpSignalHash,conceptsForLabel,NEGATION,withoutNegationExemptions} from './icp-concepts.ts';
 // Semantic ICP mapping, deterministic: what a criterion ASKS FOR (its intent, read from the label the user
 // wrote) against what a sentence of the page SAYS (an explicit construction, not a lone keyword).
@@ -35,7 +36,7 @@ const PHONE=/(?:\+33\s*(?:\(0\)\s*)?|(?:^|[^0-9])0)[1-9](?:[ .-]?\d{2}){4}/;
 const EMAIL=/[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/;
 const hasContactData=(n:string)=>PHONE.test(n)||EMAIL.test(n);
 // A label asking for an identifiable decision-maker (see decisionMaker below). Shared with contact-channel.ts.
-export const DECISION_MAKER_LABEL=/(decisionnaire|decideur|decision[- ]?maker|dirigeant|interlocuteur|nominati)/;
+export {DECISION_MAKER_LABEL};
 
 // ---------------------------------------------------------------- guards (all on the normalized line)
 // NEGATION / withoutNegationExemptions: the single definition shared with the rule engine (icp-concepts.ts).

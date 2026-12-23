@@ -18,13 +18,14 @@ test('positioning — the full sentence in the meta description, llms.txt, /tari
  assert.match(page('lead-scoring').intro,/^Dans ProspectOS, la raison d’appeler vient d’un événement officiel .* le score sert seulement à ordonner/);
  assert.match(page('lead-scoring').h1,/un outil pour ordonner les entreprises à appeler, pas une probabilité de vente/);
 });
-test('positioning — the homepage H1 without « ProspectOS vous dit »',()=>{
- assert.equal(HOME_COPY.fr.hero.title,'Les entreprises à appeler cette semaine dans votre zone, et pourquoi maintenant.');
- assert.doesNotMatch(HOME_COPY.fr.hero.title,/ProspectOS vous dit/);
+// Owner decision (21 Dec. 2026): the H1 speaks like a salesperson (tests/web-v2-home.test.ts); the full positioning sentence
+// is the line right under it, so the page still says it word for word.
+test('positioning — the homepage says the full sentence, right under its title',()=>{
+ assert.equal(HOME_COPY.fr.hero.subtitle,`${P}.`);
 });
-test('positioning — no BOAMP, no score promise and no « HT » in the new homepage texts',()=>{
+test('positioning — no BOAMP, no score promise and no « HT » in the homepage texts',()=>{
  for(const l of ['fr','en'] as const){
-  const c=HOME_COPY[l];const t=[c.hero.title,c.hero.subtitle,...c.positioning.pillars.flatMap(p=>[p.key,p.question,p.body]),...Object.values(c.example),c.signup.title,c.signup.body].join(' ');
+  const c=HOME_COPY[l];const t=[c.hero.title,c.hero.subtitle,...c.sources.promises.flatMap(p=>[p.name,p.body]),...c.faq.items.flatMap(x=>[x.q,x.a]),c.morning.title,c.morning.body,c.signup.title,c.signup.body].join(' ');
   assert.doesNotMatch(t,/BOAMP|marchés publics|public tenders|score|\bHT\b|hors taxes/i,l);
  }
  for(const slug of ['tarifs','prospection-b2b','prospection-ia','lead-scoring'])assert.doesNotMatch(page(slug).intro.split('.')[0]!,/BOAMP/,slug);

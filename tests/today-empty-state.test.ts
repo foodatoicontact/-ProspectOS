@@ -68,12 +68,13 @@ const deps=(dep:string|null)=>({readPages:async()=>[],readWords:async()=>'',comm
  fetch:(async()=>new Response(JSON.stringify({results:dep?[{siren:'123456789',nom_complet:'X',siege:{departement:dep,libelle_commune:'Meaux',code_postal:'77100'},activite_principale:'43.21A',matching_etablissements:[]}]:[]}),{status:200})) as any});
 
 test('home preview: the organization’s department from its confirmed SIREN, three events summed; unknown → nothing',async()=>{
- assert.deepEqual(HOME_EVENTS,['TRANSFERT','REPRISE','FUSION']);
+ // Owner decision (22 Dec. 2026): a merger is never counted nor shown.
+ assert.deepEqual(HOME_EVENTS,['TRANSFERT','REPRISE']);
  const calls:unknown[]=[];
  const r=await handleOnboarding(new Request('http://x'),['projects',P,'home-preview'],fakeDb({siren:'123456789',events:{TRANSFERT:{contactable:5},REPRISE:{contactable:2},CREATION:{contactable:99}},calls}),json,deps('77'));
  const body=await r!.json();
  assert.equal(body.department,'77');assert.equal(body.scope,'department');assert.equal(body.contactable,7,'creations are not counted');
- assert.deepEqual((calls[0] as any).args,{p_project:P,p_naf:[],p_departments:['77'],p_communes:[],p_postal_codes:[],p_events:['TRANSFERT','REPRISE','FUSION'],p_days:30});
+ assert.deepEqual((calls[0] as any).args,{p_project:P,p_naf:[],p_departments:['77'],p_communes:[],p_postal_codes:[],p_events:['TRANSFERT','REPRISE'],p_days:30});
  const none=await (await handleOnboarding(new Request('http://x'),['projects',P,'home-preview'],fakeDb({siren:null}),json,deps('77')))!.json();
  assert.deepEqual(none,{department:null,contactable:null},'no confirmed SIREN: nothing, never a guess');
  const nodep=await (await handleOnboarding(new Request('http://x'),['projects',P,'home-preview'],fakeDb({siren:'123456789'}),json,deps(null)))!.json();

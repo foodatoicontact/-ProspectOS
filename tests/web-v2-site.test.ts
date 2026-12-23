@@ -137,7 +137,8 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   'src/domain/plans.ts':'cf5e701c415bb9cfbadf4caf1d60e3e9b6d80822de5d30ed3648b7d1c2e60a02',
   // Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon in the interface (« votre cible », « vos critères »), the
   // « Information de contexte… » sentence withdrawn, and the phone card titled « Numéro de téléphone publié sur le site ».
-  'src/i18n/fr.ts':'925736c29cb637733d0d04714561f7442d8802b9f8d7bf77708f1ba1360965b6',
+  // Owner decision (22 Dec. 2026, v9): no « fusion » in the interface — « Aucun regroupement automatique », « Rachat ou cession ».
+  'src/i18n/fr.ts':'f941728e80ed8013e9859e8f67cb7e1f2ec3a414fcc0e23f8c10e8e27bf097d5',
   'src/i18n/en.ts':'25cb0d20853b231f45923fb052a868859af81acedec70b60aebf033cb2b33ca1',
   'src/domain/demo.ts':'70a67774e17b28d664f696846572febeac3c64ecaa320e7a85d8ecc9235e84ee',
  };

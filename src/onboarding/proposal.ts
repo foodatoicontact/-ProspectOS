@@ -2,7 +2,7 @@
 //   « Vous êtes [métier] à [ville]. On vous propose les entreprises de [cibles] autour de [zone] qui viennent de [événements]. »
 // and the score explained in plain words. Never the words ICP, NAF or poids on screen (guard: FORBIDDEN_WORDS, tested).
 import {EVENT_PHRASE,type EventKey,type Target,type Trade,defaultTargets} from './target-table.ts';
-import {eventHasSource} from './event-sources.ts';
+import {eventShown} from './event-sources.ts';
 
 export const FORBIDDEN_WORDS=/\b(ICP|NAF|APE|poids|pond[ée]ration|weight)\b/i;
 // « de » before a vowel is written « d’ » (« autour d’Annet-sur-Marne »).
@@ -19,7 +19,7 @@ export function zoneLabel(z:Pick<Zone,'departments'|'radius_km'|'centre_label'>)
 // sentence names only what the notices say, transfers first: « de transférer leur siège, d’être reprises ou créées ».
 // A takeover on either side (repreneur or cédant) reads « être reprises »; a merger or a new establishment is never named.
 export function appEventsPhrase(events:readonly EventKey[]):string{
- const live=events.filter(eventHasSource);
+ const live=events.filter(eventShown);
  const parts:string[]=[];
  if(live.includes('TRANSFERT'))parts.push('de transférer leur siège');
  const rep=live.includes('REPRISE')||live.includes('CEDANT'),cre=live.includes('CREATION');
@@ -34,7 +34,7 @@ export function proposalSentence(p:{trade:Trade;city:string|null;targets:Target[
  const targets=list(p.targets.map(x=>x.label));
  // Owner decision (7 Dec. 2026): an event whose source is not connected yet is not named (src/onboarding/event-sources.ts).
  // Owner decision (20 Dec. 2026): each event gets its own « de », elided before a vowel (« d’être créées, de reprendre… »).
- const events=p.eventsJoin?list(p.events.filter(eventHasSource).filter(e=>e!=='FUSION').map(e=>de(EVENT_PHRASE[e])),p.eventsJoin)
+ const events=p.eventsJoin?list(p.events.filter(eventShown).map(e=>de(EVENT_PHRASE[e])),p.eventsJoin)
   :appEventsPhrase(p.events);
  // Owner decision (20 Dec. 2026): « de » is elided before a vowel (« qui viennent d’être créées »).
  return `${who} On vous propose les entreprises (${targets}) ${p.zoneText??zoneLabel(p.zone)}, qui viennent ${events}.`;

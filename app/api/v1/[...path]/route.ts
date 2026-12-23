@@ -617,6 +617,11 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  if(body.confirm!=='SUPPRIMER')return json({error:'Confirmation requise'},400);
  const {error:rpcError}=await db.rpc('delete_own_account');
  if(rpcError){
+  // The watch has its own words (owner decision, 23 Dec. 2026). RLS: the caller's organization; the payer's own watch only.
+  if(rpcError.message?.includes('active_subscription_blocked')){
+   const w=await db.from('watch_subscriptions').select('id').eq('owner_user_id',user.id).not('stripe_subscription_id','is',null).in('status',['PENDING','ACTIVE','PAST_DUE']).eq('cancel_at_period_end',false).limit(1);
+   if(w.data?.length)return json({error:'Votre veille se renouvelle encore. Résiliez-la depuis « Gérer mon abonnement », puis supprimez votre compte.',code:'ACTIVE_WATCH_BLOCKED'},409);
+  }
   if(rpcError.message?.includes('active_subscription_blocked'))return json({error:'Votre abonnement est toujours actif. Résiliez-le depuis « Gérer mon abonnement » avant de supprimer votre compte.',code:'ACTIVE_SUBSCRIPTION_BLOCKED'},409);
   if(rpcError.message?.includes('last_owner_blocked'))return json({error:'Vous êtes le dernier propriétaire d’une organisation encore active (membres ou données). Transférez la propriété ou supprimez l’organisation avant de supprimer votre compte.',code:'LAST_OWNER_BLOCKED'},409);
   throw Error('DATABASE_REQUEST_FAILED');

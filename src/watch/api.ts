@@ -93,6 +93,8 @@ export async function handleWatch(request:Request,path:string[],db:SupabaseClien
    const {data,error}=await db.rpc('admin_validate_watch_delivery',{p_delivery_id:c});
    if(error){
     if(/Admin access required/.test(error.message))return json({error:'Accès administrateur requis.',code:'ADMIN_ACCESS_REQUIRED'},403);
+    // Migration 097: unpaid, or past its scheduled end. The list stays to validate; it can leave once the watch is paid.
+    if(/watch_not_in_force/.test(error.message))return json({error:'Cette veille est impayée ou terminée : la liste n’est pas envoyée.',code:'WATCH_NOT_IN_FORCE'},409);
     if(/delivery_not_to_validate/.test(error.message))return json({error:'Cette liste a déjà été envoyée.'},409);
     throw Error('DATABASE_REQUEST_FAILED');
    }

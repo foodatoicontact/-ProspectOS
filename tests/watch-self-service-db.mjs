@@ -160,6 +160,50 @@ try{
   assert.equal((await apply(w,'evt_s5',{sub:'sub_s',status:'active',interval:'year',count:1})).outcome,'already_canceled');
   assert.equal((await row(w)).status,'CANCELED');
  });
+ // ── Owner decision (23 Dec. 2026), before production: no list during an unpaid period, none once a scheduled end has passed ──
+ const week=nextMonday();
+ const due=async()=>(await asService('select public.watches_to_deliver($1) r',[week])).rows[0].r.map(x=>x.id);
+ const prepare=(w,direct=false)=>asService(`select public.prepare_watch_delivery($1,$2,'[{"siren":"300000001"}]'::jsonb,$3) r`,[w,week,direct]).then(r=>r.rows[0].r);
+ const validate=id=>as(ADMIN,'select public.admin_validate_watch_delivery($1) r',[id]);
+ const sent=async w=>(await sql(`select count(*)::int n from public.watch_deliveries where subscription_id=$1 and status='SENT'`,[w])).rows[0].n;
+ const remind=async()=>(await asService('select public.claim_watch_reminders($1) r',[week])).rows[0].r.map(x=>x.id);
+ await check('UNPAID: no list is prepared, reminded, validated nor sent while a payment is missing; it leaves once the payment is made',async()=>{
+  const a=await solo(20,'Impayé');const w=(await intent(a.u,a.org,'REGIONS',['11'])).id;
+  await apply(w,'evt_u1',{sub:'sub_u',count:1});assert.ok((await due()).includes(w),'paid: due');
+  // Refused by the bank before the Monday job.
+  for(const status of ['past_due','unpaid']){
+   await apply(w,status==='unpaid'?'evt_u2b':'evt_u2a',{sub:'sub_u',status,count:1});
+   assert.ok(!(await due()).includes(w),`${status}: not due`);
+   for(const direct of [false,true])assert.equal((await prepare(w,direct)).outcome,'exists_or_inactive',`${status}: nothing prepared (direct ${direct})`);
+  }
+  await apply(w,'evt_u3',{sub:'sub_u',count:1});
+  // Refused AFTER the list was prepared, before « Valider l'envoi ».
+  const p=await prepare(w);assert.equal(p.outcome,'prepared');
+  await apply(w,'evt_u4',{sub:'sub_u',status:'past_due',count:1});
+  assert.ok(!(await remind()).includes(p.id),'the administrator is not asked to validate it');
+  await refused(()=>validate(p.id),/watch_not_in_force/,'a list prepared before the refusal is sent during it');
+  assert.equal(await sent(w),0);
+  assert.equal((await as(a.u,'select count(*)::int n from public.watch_deliveries')).rows[0].n,0,'the customer reads nothing');
+  // Paid again: the same list can leave.
+  await apply(w,'evt_u5',{sub:'sub_u',count:1});await validate(p.id);assert.equal(await sent(w),1);
+ });
+ await check('SCHEDULED END: once the date has passed, no list, even while Stripe has not confirmed; before it, the watch is served',async()=>{
+  const a=await solo(21,'Fin programmée');const w=(await intent(a.u,a.org,'REGIONS',['11'])).id;
+  await apply(w,'evt_e1',{sub:'sub_e',count:1});
+  const end=(when,cancel=true)=>sql(`update public.watch_subscriptions set cancel_at_period_end=$2,current_period_end=now()+$3::interval where id=$1`,[w,cancel,when]);
+  await end('10 days');assert.ok((await due()).includes(w),'paid until the end: still served');
+  const p=await prepare(w);assert.equal(p.outcome,'prepared');
+  // The date has passed; no event from Stripe: the row still says ACTIVE.
+  await end('-1 minute');assert.equal((await row(w)).status,'ACTIVE');
+  assert.ok(!(await remind()).includes(p.id),'the administrator is not asked to validate it');
+  await refused(()=>validate(p.id),/watch_not_in_force/,'a list prepared before the end is sent after it');
+  await sql('delete from public.watch_deliveries where id=$1',[p.id]);
+  assert.ok(!(await due()).includes(w),'not due');
+  for(const direct of [false,true])assert.equal((await prepare(w,direct)).outcome,'exists_or_inactive',`nothing prepared (direct ${direct})`);
+  assert.equal(await sent(w),0);
+  // A renewal whose confirmation is late is not an end: a paying customer is not cut off.
+  await end('-1 minute',false);assert.ok((await due()).includes(w),'renewing: served');
+ });
  await check('VOLUME: 4 regions (200 companies) and 18 regions (900) are prepared; 901 is refused',async()=>{
   const lim=n=>asService(`select public.watch_candidates($1,array['75'],array['CREATION'],array[]::text[],current_date-14,$2) r`,[W,n]);
   await lim(200);await lim(900);await refused(()=>lim(901),/Invalid candidates request/,'above the maximum');

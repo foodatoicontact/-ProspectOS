@@ -619,6 +619,7 @@ export const fr={
  'account.paidEnded':'Période ProspectOS Solo terminée.',
  'account.upgrade':'ProspectOS Solo — 49 €/mois',
  'error.activeSubscriptionBlocked':'Votre abonnement est toujours actif. Résiliez-le depuis « Gérer mon abonnement » avant de supprimer votre compte.',
+ 'error.activeWatchBlocked':'Votre veille se renouvelle encore. Résiliez-la depuis « Gérer mon abonnement », puis supprimez votre compte.',
  'error.subscriptionExists':'Vous avez déjà un abonnement. Gérez-le depuis « Gérer mon abonnement ».',
  'error.billingUnavailable':'Le paiement en ligne n’est pas disponible pour le moment.',
  'error.betaOfferClosed':'L’offre ProspectOS Solo n’est plus proposée aux nouveaux abonnés.',

@@ -554,3 +554,21 @@ test('owner decision, 23 Dec. 2026: the refusals say what happens — a list tha
  const route=await read('../app/api/v1/[...path]/route.ts');
  assert.ok(route.includes(`error:'${text}',code:'ACTIVE_WATCH_BLOCKED'`));
 });
+
+// Found while preparing the Stripe scenarios (23 Dec. 2026): an account has no organization until its first project. Someone
+// who signs up from /veille and comes straight back read « Aucune organisation. » and could not pay.
+test('new account — no organization yet: the zones and prices are shown, reading creates nothing, « Payer » creates the first one once',async()=>{
+ const {handleWatch}=await import('../src/watch/api.ts');
+ const writes:string[]=[];const from=(table:string)=>({select:async()=>{assert.equal(table,'memberships');return {data:[],error:null}},insert:()=>{writes.push(table)}});
+ const deps={user:{id:'u',email:null},availability:()=>({month:true,year:true}),coverage:async()=>({regions:['11'],france:false})};
+ const get=async(d:unknown)=>{const r=await handleWatch(new Request('https://x/api/v1/watch'),['watch'],{from,rpc:async(n:string)=>{writes.push(n);return {data:null,error:null}}} as never,(v,status=200)=>Response.json(v,{status}),d as never);return [r!.status,await r!.json()]};
+ assert.deepEqual(await get(deps),[200,{organization_id:null,watch:null,deliveries:[],prefill:null,offers:{month:true,year:true},france_suggested_from:WATCH_FRANCE_SUGGESTED_FROM,covered_regions:['11'],france_available:false}]);
+ const closed=await get({...deps,coverage:async()=>{throw Error('x')}});
+ assert.deepEqual((closed as any)[1].covered_regions,[],'a failed measure still opens nothing');
+ assert.deepEqual(writes,[],'reading the page writes nothing');
+ const ui=await read('../src/ui/v2/watch/WatchApp.tsx');
+ assert.match(ui,/organization_id:data\.organization_id\?\?await firstOrganization\(\)/,'created with the click on « Payer », never before');
+ assert.match(ui,/const id=known\[0\]\?\.id\?\?await api\('organizations','POST'/,'an organization that exists is used, never doubled');
+ // The server still decides: a checkout without an organization is refused.
+ const {r}=await checkout({...body(),organization_id:null});assert.equal(r.status,400);assert.equal(r.body.code,'INVALID_WATCH_REQUEST');
+});

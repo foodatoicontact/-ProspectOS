@@ -14,7 +14,7 @@ const message=(e:unknown)=>e instanceof Error&&e.message?e.message:'Action impos
 const TRADES=TABLE.filter(t=>t.status==='VALIDE');
 type Watch={id:string;scope:'REGIONS'|'FRANCE';regions:string[];trade_key:string;billing_interval:BillingInterval;status:string;
  current_period_end:string|null;cancel_at_period_end:boolean;first_delivery_on:string|null;scope_label:string;payer:boolean};
-type Data={organization_id:string;watch:Watch|null;deliveries:{id:string;week_start:string;item_count:number}[];
+type Data={organization_id:string|null;watch:Watch|null;deliveries:{id:string;week_start:string;item_count:number}[];
  prefill:{trade_key:string|null;regions:string[]}|null;offers:{month:boolean;year:boolean};france_suggested_from:number;
  covered_regions:string[];france_available:boolean};
 const fr=(iso:string)=>new Date(`${iso.slice(0,10)}T12:00:00Z`).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
@@ -39,6 +39,13 @@ export function WatchApp(){
  // Activated: the address loses its marker, so a later visit never says « Paiement reçu » again.
  useEffect(()=>{if(paid&&live){window.history.replaceState(null,'',window.location.pathname);setPaid(false)}},[paid,live]);
  useEffect(()=>{if(!waiting||reads>=20)return;const t=setTimeout(()=>{setReads(n=>n+1);load()},3000);return()=>clearTimeout(t)},[waiting,reads,load]);
+ // A new account that comes straight here has no organization yet: the first one is created with the click on « Payer »,
+ // exactly as the first project does (read again first: another tab may just have created it).
+ const firstOrganization=async():Promise<string>=>{
+  const known=await api('organizations') as {id:string}[];
+  const id=known[0]?.id??await api('organizations','POST',{name:'Mon organisation'}) as string;
+  setData(d=>d&&{...d,organization_id:id});return id;
+ };
  const download=async(id:string,format:'pdf'|'csv')=>{
   try{const res=await fetch(`/api/v1/watch/deliveries/${id}?format=${format}`,{headers:{Authorization:`Bearer ${token}`}});
    if(!res.ok)throw Error('Téléchargement impossible pour le moment.');
@@ -68,7 +75,7 @@ export function WatchApp(){
      setBusy(true);setError('');setNotice('');try{await api('watch/annual','POST',{organization_id:data.organization_id});setNotice('C’est fait : votre veille passe à l’année. L’affichage se met à jour dans quelques instants.');await load()}catch(e){setError(message(e))}finally{setBusy(false)}}}/>
    :<WatchSubscribe data={data} busy={busy} onSubmit={async choice=>{
      setBusy(true);setError('');
-     try{const r=await api('watch/checkout','POST',{organization_id:data.organization_id,...choice});if(typeof r.url==='string'&&r.url.startsWith('https://checkout.stripe.com/'))window.location.assign(r.url)}
+     try{const r=await api('watch/checkout','POST',{organization_id:data.organization_id??await firstOrganization(),...choice});if(typeof r.url==='string'&&r.url.startsWith('https://checkout.stripe.com/'))window.location.assign(r.url)}
      catch(e){setError(message(e))}finally{setBusy(false)}}}/>)}
  </div>;
 }

@@ -22,7 +22,7 @@ export const BENCH_CLIENT:ClientData={
  proposals:[{contract_id:C,version:1,file_name:'proposition-exemple.pdf',sha256:'3f0c1d9e8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f10',created_at:'2026-11-14T10:00:00Z'}],
  deliveries:[{id:D2,contract_id:C,number:2,delivered_on:'2026-11-23',scope:'Île-de-France — semaine 48',pdf_sha256:'b'.repeat(64),pdf_file_name:'livraison-exemple.pdf',
    header:{prepared_for:'Exemple Sécurité',eyebrow:'Île-de-France · 23 novembre 2026',lead:'',title_count:3},
-   sections:[{key:'tr',title:'Entreprises qui déménagent',subtitle:'transfert de siège publié ces trois dernières semaines',source:'BODACC — annonces légales',color:'#5b8def',badge:'BODACC'},
+   sections:[{key:'tr',title:'Entreprises qui transfèrent leur siège',subtitle:'transfert de siège publié ces trois dernières semaines',source:'BODACC — annonces légales',color:'#5b8def',badge:'BODACC'},
     {key:'syn',title:'Syndics & administrateurs de biens',subtitle:'qui viennent de racheter un portefeuille',source:'BODACC — annonces légales',color:'#f0a33a',badge:'BODACC'}]},
   {id:D1,contract_id:C,number:1,delivered_on:'2026-11-16',scope:'Île-de-France — liste simple, semaine 47'}],
  items:[

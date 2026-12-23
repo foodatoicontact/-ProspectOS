@@ -118,9 +118,9 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // one keyword); « dédiée » dropped from that description to stay within 175 characters. Guarded by geo-no-establishment-claims.
   // Owner decision (23 Dec. 2026): the /veille-entreprises introduction says a company « revoit souvent ses prestataires :
   // contrats à renégocier, matériel à choisir, vérifications à programmer » (validated text), and its date is that day.
-  // Owner decision (23 Dec. 2026): a sentence about what a client does says « souvent » (« choisit souvent », « revoit
+  // Owner decision (23 Dec. 2026): a sentence about what a client does says « souvent » (« souvent, elle choisit », « revoit
   // souvent », « remet souvent à plat »…); a transfer is no longer said to mean new premises. Guarded by need-wording.
-  'src/domain/seo-content.ts':'cb48c8ad3645e46ffb1643e9e439c8f768f8579770f24729124b13a3d5b63635',
+  'src/domain/seo-content.ts':'ec0ca45ecee494d8cc3adeab86bc4f6ff83b471333de735a48c3cc8cbb3578c6',
   // Owner decision (11 nov. 2026, SEO): prospectos.fr as the default site address, robots closing the connected and
   // technical routes, the LinkedIn pages of ProspectOS and of its founder as sameAs.
   // Owner request (13 nov. 2026, demo links, migration 042): robots also closes /d/ (private demo pages) — that one entry only.

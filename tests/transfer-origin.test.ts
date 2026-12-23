@@ -185,7 +185,8 @@ test('guard (owner, 12 Dec. 2026) — the FIVE elements, on the card AND in the 
  const expected={name:'EXEMPLE SAS',event:'Transfert de siège',activity:'Restauration traditionnelle',
   move:'A transféré son siège de Drancy (93) à Serris (77) · il y a 8 jours',
   // Owner decision (12 Dec. 2026): table v3 — a transfer never asserts a move; the need said as frequent.
-  whyNow:'Elle a transféré son siège : quand une entreprise change de locaux, elle a souvent besoin de les équiper et de les faire vérifier (extincteurs, alarme, registre de sécurité).',
+  // Owner decision (22 Dec. 2026): table v8 wording.
+  whyNow:'Elle a transféré son siège : quand une entreprise change de locaux, elle fait souvent équiper et vérifier ses locaux (extincteurs, alarme, registre de sécurité).',
   verified:'Vérifiée dans les registres officiels le 7 décembre 2026'};
  assert.deepEqual(card.lead,expected);
  // The email: same facts, read for the recap's signal, through the same formatter.

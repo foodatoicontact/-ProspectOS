@@ -13,7 +13,7 @@ export const SALE_TEXT:Record<Locale,{party:string;buyers:string;sellers:string;
  fr:{party:'Qui chercher',buyers:'Repreneurs (entreprises qui ont racheté)',sellers:'Entreprises ayant cédé un fonds',naf:'Secteur du cédant (code NAF)',
   nafAll:'Toutes activités',nafOther:'Autres codes NAF',nafHint:'Séparés par des virgules, ex. 56.10A, 56.30',period:'Période',days:n=>`${n} derniers jours`,
   buyersNote:'Entreprises qui ont racheté un fonds de commerce ou un établissement, d’après les annonces officielles du BODACC. Seuls les acheteurs qui sont des sociétés sont proposés ; chaque résultat renvoie à son annonce, à vérifier avant tout contact.',
-  sellersNote:'Sociétés qui ont vendu un fonds de commerce, d’après les annonces officielles du BODACC et le registre des entreprises (activité, lieu). Un cédant personne physique n’est jamais affiché ; fusions, apports et annonces annulées sont exclus.',
+  sellersNote:'Sociétés qui ont vendu un fonds de commerce, d’après les annonces officielles du BODACC et le registre des entreprises (activité, lieu). Un cédant personne physique n’est jamais affiché ; restructurations de groupe, apports et annonces annulées sont exclus.',
   sellerPm:s=>`Cédant : société, SIREN ${s.replace(/(\d{3})(\d{3})(\d{3})/,'$1 $2 $3')}`,sellerPp:SELLER_PP_LABEL,sellerUnknown:SELLER_UNKNOWN_LABEL,sold:'A cédé un fonds'},
  en:{party:'Look for',buyers:'Buyers (companies that took over)',sellers:'Companies that sold a business',naf:'Seller’s sector (NAF code)',
   nafAll:'All activities',nafOther:'Other NAF codes',nafHint:'Comma-separated, e.g. 56.10A, 56.30',period:'Period',days:n=>`last ${n} days`,

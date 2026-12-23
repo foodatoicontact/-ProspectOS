@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {demoTodayView} from '../src/demo-share/today.ts';
+import {demoTodayView as viewAt} from '../src/demo-share/today.ts';
 import {renderDemoTodayPage,demoTodayCtaPath,deadlineText,DEMO_TODAY_CTA_DEFAULT} from '../src/demo-share/today-page.ts';
 import {renderDemoUnavailable} from '../src/demo-share/page.ts';
 import {isPreviewBot} from '../src/demo-share/bots.ts';
@@ -15,6 +15,9 @@ import {leadLines,leadText} from '../src/transfer-origin/lead.ts';
 import {attachTransfers,attachLeadFacts,leadItemsOf} from '../src/nba/api.ts';
 import {readLeadFacts} from '../src/transfer-origin/facts.ts';
 
+// Owner decision (23 Dec. 2026): the age is the one of the day the link is opened (tests/age-at-opening.test.ts). These tests
+// open it the day the rows were computed.
+const demoTodayView=(raw:unknown,now=new Date('2026-12-13T09:00:00Z'))=>viewAt(raw,now);
 const P='07f01451-0000-4000-8000-000000000077';
 const url=(n:string)=>`https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:${n}`;
 const row=(id:string,name:string,notice:string,o:{action?:string;rule?:string;state?:string;siren?:string|null;unknown?:boolean}={})=>({id,project_id:P,prospect_id:`p-${id}`,

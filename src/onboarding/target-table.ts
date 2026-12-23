@@ -26,7 +26,13 @@
 // v7 (owner decision, 22 Dec. 2026 — Axians demo): one new trade « Intégrateurs réseau, télécoms et sécurité »,
 // recognised by the words of the site only (no register code), proposing every company; head-office transfers first.
 // Every other trade, target, event and sentence is unchanged.
-export const TABLE_VERSION='v9-2026-12-22';
+// v10 (owner decision, 23 Dec. 2026 — first batch of trades): ten new trades (regulatory checks, software for food shops,
+// video production, cybersecurity training, mutual health and provident insurance, fit-out works, office furniture,
+// signs, alarms and video protection, management software for SMEs), each with the words a client would type; the
+// telephony words join « Intégrateurs réseau, télécoms et sécurité »; « ménage » and other everyday words join
+// « Nettoyage et propreté ». Mutual insurance puts takeovers and transfers before creations (a company just created often
+// has no employee yet). Every other trade, target, event and sentence is unchanged.
+export const TABLE_VERSION='v10-2026-12-23';
 export const TABLE_HISTORY=Object.freeze([
  {version:'v1-2026-12-06',change:'Table frozen by the owner (PR C, step C1).'},
  {version:'v2-2026-12-07',change:'Boulangeries-pâtisseries (10.71C, 10.71D) classées « commerces » (établissement recevant du public), plus « industrie » ; vente à distance (47.91A, 47.91B) jamais en cible prioritaire : cible secondaire « bureaux / entrepôt ».'},
@@ -37,6 +43,7 @@ export const TABLE_HISTORY=Object.freeze([
  {version:'v7-2026-12-22',change:'Nouveau métier « Intégrateurs réseau, télécoms et sécurité » (démo Axians) : toutes les sociétés, transferts de siège d’abord, reconnu par les mots du site ; les autres métiers sont inchangés.'},
  {version:'v8-2026-12-22',change:'Phrases « pourquoi maintenant » : jamais « cherche », « a besoin de », « va », « doit » ; l’entreprise « revoit », « choisit », « met en place » souvent (accueil et table, mêmes mots). Les 10 phrases « nouvel établissement » retirées (aucune source branchée ; l’événement reste dans la liste pour la future source Sirene).'},
  {version:'v9-2026-12-22',change:'La fusion n’est plus jamais montrée : les 10 phrases « fusion » retirées, l’événement n’est plus proposé ni coché par défaut (il reste dans la liste interne ; les annonces de fusion restent collectées pour la règle de groupe).'},
+ {version:'v10-2026-12-23',change:'Dix nouveaux métiers (vérifications réglementaires, logiciel pour commerces de bouche, production vidéo, formation cybersécurité, mutuelle et prévoyance, travaux et aménagement, mobilier de bureau, signalétique et enseignes, alarme et vidéoprotection, logiciel de gestion pour PME) avec leurs mots équivalents ; mots de la téléphonie ajoutés à « Intégrateurs réseau, télécoms et sécurité » ; « ménage » et mots courants ajoutés à « Nettoyage et propreté ». Les autres métiers sont inchangés.'},
 ] as const);
 // Table v2 — the two reclassifications, by exact activity code (never a prefix).
 //  - shop: a bakery-pastry shop is a shop open to the public — the target « boulangeries » when the trade has it, else
@@ -109,6 +116,8 @@ const T={
  restaurantsBars:{key:'restaurants-bars',label:'restaurants, brasseries et bars',naf:['56.10A','56.30Z'],words:['restaurant','restaurants','brasserie','brasseries','bar','bars','cafe','cafes']},
  cavistes:{key:'cavistes',label:'cavistes',naf:['47.25Z'],words:['caviste','cavistes','cave a vins','vins et spiritueux']},
  epiceriesFines:{key:'epiceries-fines',label:'épiceries fines',naf:['47.29Z'],words:['epicerie fine','epiceries fines']},
+ // v10 (owner decision, 23 Dec. 2026): food shops — butchers, bakeries, delicatessens, grocers, wine shops (exact codes).
+ commercesBouche:{key:'commerces-bouche',label:'commerces alimentaires (boucheries, boulangeries, épiceries, cavistes)',naf:['10.13B','10.71B','10.71C','10.71D','10.72Z','47.2'],words:['commerce de bouche','commerces de bouche','boucherie','boucheries','boulangerie','boulangeries','epicerie','epiceries','fromagerie','fromageries','caviste','cavistes']},
  toutes:{key:'toutes',label:'toutes les sociétés',naf:[] as string[],words:['entreprise','entreprises','societe','societes','pme','tpe']},
 };
 const t=(base:Omit<Target,'priority'|'byDefault'>,priority:1|2=1,byDefault=true):Target=>({...base,priority,byDefault});
@@ -140,7 +149,7 @@ export const TABLE:readonly Trade[]=Object.freeze([
    {key:'TRANSFERT',why:'Elle a transféré son siège : si elle a changé de locaux, elle en profite souvent pour remettre à plat ses outils et ses supports.'},
   ]},
  {key:'nettoyage',label:'Nettoyage et propreté',who:'dans le nettoyage et la propreté',status:'VALIDE',
-  recognise:{naf:['81.21Z','81.22Z'],keywords:['nettoyage','proprete','entretien de locaux']},
+  recognise:{naf:['81.21Z','81.22Z'],keywords:['nettoyage','proprete','entretien de locaux','menage','entretien de bureaux','nettoyage de bureaux','agent d entretien','societe de nettoyage','menage de bureaux']},
   // Restaurants: not by default (they often clean themselves), offered under « Modifier ».
   targets:[t(T.tertiaire),t(T.commerces),t(T.medical),t(T.syndics),t(T.entrepots),t(T.industrie),t(T.hotels),t(T.restaurants,2,false)],
   events:[
@@ -208,12 +217,94 @@ export const TABLE:readonly Trade[]=Object.freeze([
  // Added by the owner on 22 Dec. 2026 (table v7): network, telecom and IT-security integrators (Axians demo).
  // Every company is a target; head-office transfers first. Recognised by the words of the site only.
  {key:'integrateur-reseau',label:'Intégrateurs réseau, télécoms et sécurité',who:'intégrateur réseau, télécoms et sécurité',status:'VALIDE',
-  recognise:{naf:[],keywords:['integrateur reseau','integrateur telecom','integrateur telecoms','integrateur reseaux','telephonie d entreprise','telephonie ip','infrastructure reseau','reseaux et telecoms','cybersecurite','securite informatique']},
+  recognise:{naf:[],keywords:['integrateur reseau','integrateur telecom','integrateur telecoms','integrateur reseaux','telephonie d entreprise','telephonie ip','infrastructure reseau','reseaux et telecoms','cybersecurite','securite informatique','telephonie','standard telephonique','ligne pro','lignes pro','voip','forfait mobile pro','operateur telecom']},
   targets:[t(T.toutes)],
   events:[
    {key:'TRANSFERT',why:'Elle a transféré son siège : une entreprise qui change de locaux revoit souvent son réseau, sa téléphonie et sa sécurité informatique.'},
    {key:'CREATION',why:'Elle vient d’être créée : son réseau, sa téléphonie et sa sécurité informatique sont souvent à mettre en place.'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent le réseau, la téléphonie et la sécurité en place.'},
+  ]},
+ // v10 (owner decision, 23 Dec. 2026): first batch of new trades, words a client would type included.
+ {key:'controle-reglementaire',label:'Contrôle technique et vérifications réglementaires',who:'dans le contrôle technique et les vérifications réglementaires',status:'VALIDE',
+  recognise:{naf:['71.20B'],keywords:['bureau de controle','verification periodique','verifications periodiques','controle electrique','verification electrique','controle reglementaire','verifications reglementaires','inspection technique','controle technique batiment','controle ascenseur']},
+  targets:[t(T.restaurants),t(T.hotels),t(T.commerces),t(T.ecoles),t(T.ehpad),t(T.medical),t(T.industrie),t(T.entrepots),t(T.tertiaire,2)],
+  events:[
+   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle en fait souvent vérifier les installations.'},
+   {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur fait souvent vérifier les installations reprises.'},
+   {key:'CREATION',why:'Elle vient d’être créée : ses premières vérifications d’installations sont souvent à planifier.'},
+  ]},
+ {key:'logiciel-bouche',label:'Logiciel pour commerces de bouche',who:'éditeur ou revendeur de logiciels pour commerces de bouche',status:'VALIDE',
+  recognise:{naf:[],keywords:['logiciel de caisse','logiciel caisse','caisse enregistreuse','logiciel boulangerie','logiciel boucherie','tracabilite alimentaire','etiquetage alimentaire','logiciel commerce de bouche','caisse boulangerie']},
+  targets:[t(T.commercesBouche)],
+  events:[
+   {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent la caisse et les outils du commerce.'},
+   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle revoit souvent ses outils de caisse et de gestion.'},
+   {key:'CREATION',why:'Elle vient d’être créée : sa caisse et ses outils de gestion sont souvent à choisir.'},
+  ]},
+ {key:'production-video',label:'Production vidéo',who:'dans la production vidéo',status:'VALIDE',
+  recognise:{naf:['59.11A','59.11B','59.11C'],keywords:['production video','video d entreprise','film d entreprise','videaste','motion design','tournage','realisation video','film institutionnel']},
+  targets:[t(T.commerces),t(T.restaurants),t(T.services),t(T.artisans,2)],
+  events:[
+   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle met souvent à jour sa présentation et ses contenus.'},
+   {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur refait souvent sa communication.'},
+   {key:'CREATION',why:'Elle vient d’être créée : ses premiers contenus de présentation sont souvent à créer.'},
+  ]},
+ {key:'formation-cyber',label:'Formation cybersécurité',who:'dans la formation à la cybersécurité',status:'VALIDE',
+  recognise:{naf:[],keywords:['formation cybersecurite','sensibilisation cybersecurite','cybersecurite','phishing','sensibilisation phishing','formation securite informatique','hygiene informatique']},
+  targets:[t(T.tertiaire),t(T.services),t(T.medical)],
+  events:[
+   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle revoit souvent ses accès et ses usages informatiques.'},
+   {key:'CREATION',why:'Elle vient d’être créée : les bons réflexes informatiques de l’équipe sont souvent à mettre en place.'},
+   {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les accès et les usages informatiques.'},
+  ]},
+ // Takeovers and transfers before creations (owner decision, 23 Dec. 2026): a company just created often has no employee.
+ {key:'protection-sociale',label:'Mutuelle et prévoyance',who:'dans la mutuelle et la prévoyance',status:'VALIDE',
+  recognise:{naf:[],keywords:['mutuelle','mutuelle entreprise','mutuelle collective','prevoyance','prevoyance collective','protection sociale','sante collective','complementaire sante']},
+  targets:[t(T.toutes)],
+  events:[
+   {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les contrats en place, dont la mutuelle et la prévoyance des salariés.'},
+   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle revoit souvent ses contrats, dont la mutuelle.'},
+   {key:'CREATION',why:'Elle vient d’être créée : la mutuelle et la prévoyance des salariés sont souvent à mettre en place.'},
+  ]},
+ {key:'travaux-amenagement',label:'Travaux et aménagement',who:'dans les travaux et l’aménagement de locaux',status:'VALIDE',
+  recognise:{naf:[],keywords:['amenagement de bureaux','amenagement de boutique','amenagement interieur','travaux d amenagement','agencement','agenceur','agencement de magasin','cloisons','faux plafonds']},
+  targets:[t(T.commerces),t(T.restaurants),t(T.tertiaire),t(T.medical),t(T.hotels,2)],
+  events:[
+   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle fait souvent aménager les lieux.'},
+   {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur rafraîchit souvent les lieux dans les premiers mois.'},
+   {key:'CREATION',why:'Elle vient d’être créée : ses locaux sont souvent à aménager.'},
+  ]},
+ {key:'mobilier-bureau',label:'Mobilier de bureau',who:'dans le mobilier de bureau',status:'VALIDE',
+  recognise:{naf:['46.65Z','31.01Z'],keywords:['mobilier de bureau','mobilier professionnel','mobilier pro','sieges de bureau','fauteuils de bureau','bureaux operatifs','amenagement de bureau']},
+  targets:[t(T.tertiaire),t(T.services)],
+  events:[
+   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle renouvelle souvent une partie de son mobilier.'},
+   {key:'CREATION',why:'Elle vient d’être créée : ses bureaux sont souvent à équiper.'},
+   {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur renouvelle souvent une partie du mobilier.'},
+  ]},
+ {key:'signaletique-enseignes',label:'Signalétique et enseignes',who:'dans la signalétique et les enseignes',status:'VALIDE',
+  recognise:{naf:[],keywords:['enseigne','enseignes','signaletique','vitrophanie','enseigne lumineuse','marquage vitrine','panneau publicitaire','totem']},
+  targets:[t(T.commerces),t(T.restaurants),t(T.medical),t(T.services,2)],
+  events:[
+   {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur change souvent l’enseigne et la vitrine.'},
+   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle refait souvent son enseigne et sa signalétique.'},
+   {key:'CREATION',why:'Elle vient d’être créée : son enseigne et sa signalétique sont souvent à faire.'},
+  ]},
+ {key:'alarme-videoprotection',label:'Alarme et vidéoprotection',who:'dans l’alarme et la vidéoprotection',status:'VALIDE',
+  recognise:{naf:[],keywords:['alarme','alarme intrusion','systeme d alarme','telesurveillance','videosurveillance','videoprotection','camera de surveillance','controle d acces']},
+  targets:[t(T.commerces),t(T.restaurants),t(T.boulangeries),t(T.artisans),t(T.medical)],
+  events:[
+   {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent l’alarme et les accès.'},
+   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle fait souvent installer une alarme et des accès.'},
+   {key:'CREATION',why:'Elle vient d’être créée : la protection de ses locaux est souvent à installer.'},
+  ]},
+ {key:'logiciel-gestion-pme',label:'Logiciel de gestion pour PME',who:'éditeur ou intégrateur de logiciels de gestion',status:'VALIDE',
+  recognise:{naf:['58.29A','58.29B','58.29C'],keywords:['logiciel de gestion','erp','logiciel devis facture','devis et facturation','logiciel de facturation','gestion commerciale','logiciel metier']},
+  targets:[t(T.btp),t(T.commerces),t(T.transport),t(T.restaurants),t(T.services)],
+  events:[
+   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle revoit souvent ses outils de gestion.'},
+   {key:'CREATION',why:'Elle vient d’être créée : ses outils de devis et de facturation sont souvent à choisir.'},
+   {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les outils de gestion.'},
   ]},
  // Added by the owner on 6 Dec. 2026, to be read again (A_VALIDER).
  {key:'gestion-patrimoine',label:'Gestion de patrimoine et banque privée',who:'en gestion de patrimoine ou banque privée',status:'A_VALIDER',

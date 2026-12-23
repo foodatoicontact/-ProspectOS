@@ -31,13 +31,21 @@ export async function runCollection(rpc:Rpc,fetchJson:Fetcher,c:CollectConfig):P
 // what is left for the next one is the least useful.
 export const REGISTER_MAX_PER_SECOND=6;
 export const ENRICH_PRIORITY:EventKind[]=['VENTE_FONDS','TRANSFERT_SIEGE','ETABLISSEMENT','CREATION'];
-export type EnrichConfig={enrich:{departments:string[];kinds:EventKind[];since:string;limit:number};deadline:number;now:()=>number;sleep:(ms:number)=>Promise<void>};
+// tiers (owner decision, 23 Dec. 2026): read in this order — the regions open to sale (recent notices first), then the
+// next regions to open, then the rest. Absent: one tier with every department since `since` (unchanged behaviour).
+export type EnrichTier={departments:string[];since:string};
+export type EnrichConfig={enrich:{departments:string[];kinds:EventKind[];since:string;limit:number;tiers?:EnrichTier[]};deadline:number;now:()=>number;sleep:(ms:number)=>Promise<void>};
 export async function enrichCompanies(rpc:Rpc,fetchJson:Fetcher,c:EnrichConfig,report:{enriched:number;enrichFailed:number;rateLimited?:number}):Promise<void>{
  const list:string[]=[];const seen=new Set<string>();
- for(const kind of ENRICH_PRIORITY.filter(k=>c.enrich.kinds.includes(k))){
-  const room=c.enrich.limit-list.length;if(room<=0)break;
-  const sirens=await rpc('sirens_to_enrich',{p_departments:c.enrich.departments,p_kinds:[kind],p_since:c.enrich.since,p_limit:room}) as string[]|{sirens_to_enrich:string}[];
-  for(const s of sirens??[]){const siren=typeof s==='string'?s:s.sirens_to_enrich;if(!seen.has(siren)){seen.add(siren);list.push(siren)}}
+ const tiers=c.enrich.tiers?.filter(t=>t.departments.length);
+ for(const tier of tiers?.length?tiers:[{departments:c.enrich.departments,since:c.enrich.since}]){
+  for(const kind of ENRICH_PRIORITY.filter(k=>c.enrich.kinds.includes(k))){
+   const room=c.enrich.limit-list.length;if(room<=0)break;
+   // A later tier can return SIRENs an earlier tier already took (same department, longer horizon): ask for that many
+   // more, so the room is filled with new ones.
+   const sirens=await rpc('sirens_to_enrich',{p_departments:tier.departments,p_kinds:[kind],p_since:tier.since,p_limit:tiers?.length?room+list.length:room}) as string[]|{sirens_to_enrich:string}[];
+   for(const s of sirens??[]){if(list.length>=c.enrich.limit)break;const siren=typeof s==='string'?s:s.sirens_to_enrich;if(!seen.has(siren)){seen.add(siren);list.push(siren)}}
+  }
  }
  // Up to 6 requests run at once, but one gate spaces their starts by 170 ms at least (≈ 6 per second, under the API's 7):
  // the API answers in ~0.7 s, so one request at a time only enriched ~70 companies in the 55 s budget (first night,
@@ -54,12 +62,17 @@ export async function enrichCompanies(rpc:Rpc,fetchJson:Fetcher,c:EnrichConfig,r
   return false;
  };
  let closed=false;// the common limit stayed closed until the deadline: the pass stops, the rows read so far are kept
- const pace=()=>gate=gate.then(async()=>{if(closed)return;const wait=last+170-c.now();if(wait>0)await c.sleep(wait);if(!await shared()){closed=true;return}last=c.now()});
+ // Owner decision (23 Dec. 2026): the gate only spaces the starts (170 ms); each reader then asks the common limit on its
+ // own, so the round trip to the database no longer waits in the queue (the night pass fell from ~5.5 to ~2.8 reads a
+ // second when the ask sat inside the gate). The database still grants at most 6 a second for every reader together.
+ const pace=()=>gate=gate.then(async()=>{if(closed)return;const wait=last+170-c.now();if(wait>0)await c.sleep(wait);last=c.now()});
  const worker=async()=>{
   while(next<list.length){
    if(c.now()>c.deadline-3000)return;
    const siren=list[next++]!;
    await pace();
+   if(closed||c.now()>c.deadline-3000)return;
+   if(!await shared()){closed=true;return}
    if(closed||c.now()>c.deadline-3000)return;
    try{const row=parseCompany(siren,await fetchJson(`${RECHERCHE}?${new URLSearchParams({q:siren,per_page:'1'})}`,8000) as Record<string,unknown>);if(row){rows.push(row);report.enriched++}else report.enrichFailed++}
    // A refusal by the API (HTTP 429) is counted apart, so the nightly measure shows whether the pace is too high.

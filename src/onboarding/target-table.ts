@@ -54,7 +54,8 @@ export const EVENT_PHRASE:Record<EventKey,string>={
  REPRISE:'reprendre un fonds de commerce',
  CEDANT:'vendre leur fonds de commerce',
  FUSION:'absorber une autre société',
- TRANSFERT:'déménager leur siège',
+ // Owner decision (22 Dec. 2026): a transfer notice does not prove new premises — « transférer », never « déménager ».
+ TRANSFERT:'transférer leur siège',
  ETABLISSEMENT:'ouvrir un nouvel établissement',
  CREATION:'être créées',
 };

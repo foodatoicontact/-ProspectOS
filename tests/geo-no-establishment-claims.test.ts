@@ -20,3 +20,14 @@ test('the watch page promises only creations, takeovers and head-office transfer
  assert.ok(s.includes('Une entreprise qui vient d’être créée, de transférer son siège ou d’être reprise revoit'));
  assert.ok(readFileSync('src/components/CompanyCreations.tsx','utf8').includes('annonces BODACC (création, reprise, transfert de siège)'));
 });
+
+// Owner decision (22 Dec. 2026): a head-office transfer notice does not prove new premises. Our own copy never says
+// « déménager » / « déménagement » for it — the public watch page, the ICP import labels, the dedicated-watch screens.
+// The official activity labels (« Services de déménagement », a transport activity naming moving) are not our copy and
+// live in other files.
+test('no « déménag… » for a head-office transfer in our own copy',()=>{
+ for(const f of ['src/domain/seo-content.ts','src/icp-import/messages.ts','src/ui/v2/dedicated/DedicatedBench.tsx','src/leads/model.ts','src/domain/geo.ts','app/veille-entreprises/page.tsx']){
+  let s='';try{s=readFileSync(f,'utf8')}catch{continue}
+  const m=s.match(/déménag\w*/i);assert.equal(m,null,`${f}: « ${m?.[0]} »`)}
+ for(const tenders of [false,true])for(const t of [llmsTxt({tenders}),llmsFullTxt({tenders}),geoSummary({tenders})])assert.doesNotMatch(t,/déménag/i);
+});

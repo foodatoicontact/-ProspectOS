@@ -469,13 +469,13 @@ export const seoPages:SeoPage[]=[
   {
     slug:'veille-entreprises',
     navLabel:'Veille entreprises : chaque lundi',
-    updated:'2026-11-19',
+    updated:'2026-12-23',
     keywords:{primary:'veille entreprises',secondary:['liste des entreprises nouvellement créées','veille BODACC','entreprises qui transfèrent leur siège','fichier de prospection B2B']},
     title:'Veille entreprises : nouvelles sociétés et reprises | ProspectOS',
     description:'Veille entreprises : chaque lundi, les sociétés qui viennent de s’installer, de transférer leur siège ou d’être reprises dans vos zones, vérifiées et sourcées au BODACC.',
     eyebrow:'SERVICE · VEILLE DÉDIÉE',
     h1:'Veille entreprises : les sociétés à appeler cette semaine, livrées chaque lundi',
-    intro:'Une entreprise qui vient d’être créée, de transférer son siège ou d’être reprise revoit ses prestataires : locaux à équiper, contrats à renégocier, vérifications à programmer. Ces événements sont publics, datés et publiés chaque jour. La veille dédiée de ProspectOS les repère pour vous, les vérifie et vous livre chaque lundi la liste des entreprises à appeler dans vos zones, avec la raison de l’appel et le lien vers la source officielle.',
+    intro:'Une entreprise qui vient d’être créée, reprise ou de transférer son siège revoit souvent ses prestataires : contrats à renégocier, matériel à choisir, vérifications à programmer. Ces événements sont publics, datés et publiés chaque jour. La veille dédiée de ProspectOS les repère pour vous, les vérifie et vous livre chaque lundi la liste des entreprises à appeler dans vos zones, avec la raison de l’appel et le lien vers la source officielle.',
     sections:[
       {h2:'Ce que vous recevez chaque lundi',blocks:[
         {type:'ul',items:[

@@ -120,6 +120,18 @@ test('trades and zones — the frozen table and the public pages, word for word'
  assert.deepEqual(HOME_ZONES.map(z=>z.code),[...MAP_DEPARTMENTS]);
  for(const z of HOME_ZONES){const d=CREATIONS_DEPARTMENTS.find(d=>d.code===z.code)!;assert.equal(z.name,d.name);assert.equal(z.in,d.in)}
 });
+// Owner decision (23 Dec. 2026): the visitor reads the trades in alphabetical order, in each language; none is lost.
+test('trades — listed in alphabetical order for the visitor, every one of them, the default choice unchanged',async()=>{
+ const {tradeOrder}=await import('../src/ui/v2/home/trades.ts');
+ for(const l of ['fr','en'] as const){
+  const order=tradeOrder(l);assert.deepEqual([...order].sort((a,b)=>a-b),HOME_TRADES.map((_,i)=>i),`${l}: every trade once`);
+  const labels=order.map(i=>HOME_TRADES[i]!.label[l]);
+  assert.deepEqual(labels,[...labels].sort((a,b)=>a.localeCompare(b,l)),l);
+ }
+ assert.equal(HOME_TRADES[tradeOrder('fr')[0]!]!.label.fr,'Agence digitale et IA');
+ assert.equal(HOME_TRADES.length,24);
+ assert.equal(HOME_TRADES[DEFAULT_TRADE]!.key,'nettoyage');
+});
 test('dates and numbers — written as each language does',()=>{
  assert.equal(period('2026-12-14','2026-12-20','fr'),'du 14 au 20 décembre');assert.equal(period('2026-11-21','2026-12-01','fr'),'du 21 novembre au 1er décembre');
  assert.equal(period('2026-12-20','2026-12-20','fr'),'le 20 décembre');assert.equal(period('2026-12-14','2026-12-20','en'),'from 14 to 20 December');

@@ -116,7 +116,9 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // (« équipe souvent ses locaux… », « …qu’elle emploie souvent dans les mois qui suivent »). Guarded by need-wording.
   // Owner decision (22 Dec. 2026): /veille-entreprises says « transférer leur siège », never « déménager » (description and
   // one keyword); « dédiée » dropped from that description to stay within 175 characters. Guarded by geo-no-establishment-claims.
-  'src/domain/seo-content.ts':'5c0b3955e3be8ede3dc969da7062c306f8e6fa8a95ee14ee7d6763255a25a79e',
+  // Owner decision (23 Dec. 2026): the /veille-entreprises introduction says a company « revoit souvent ses prestataires :
+  // contrats à renégocier, matériel à choisir, vérifications à programmer » (validated text), and its date is that day.
+  'src/domain/seo-content.ts':'34b566d9ded934432117358dbf4e0a8eec7c82a6e46dd9d0a8828c47cc81777b',
   // Owner decision (11 nov. 2026, SEO): prospectos.fr as the default site address, robots closing the connected and
   // technical routes, the LinkedIn pages of ProspectOS and of its founder as sameAs.
   // Owner request (13 nov. 2026, demo links, migration 042): robots also closes /d/ (private demo pages) — that one entry only.

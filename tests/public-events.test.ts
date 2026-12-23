@@ -193,3 +193,52 @@ test('enrichment job: 1 800 a run, 429 counted apart, same pace',async()=>{
  assert.deepEqual(report,{enriched:0,enrichFailed:2,rateLimited:2});
  assert.match(read('src/collect/run.ts'),/const wait=last\+170-c\.now\(\)/,'pace unchanged');
 });
+
+// Owner decision (23 Dec. 2026): the ask to the common limit leaves the queue (each reader asks on its own), the limit
+// itself is unchanged, and the night reads by tiers of regions.
+test('common limit outside the queue: two night passes at once are never granted more than 6 reads in a second, and no read goes without a grant',async()=>{
+ const clock={t:0};const used=new Map<number,number>();const reads:number[]=[];
+ const take=async(max:number)=>{clock.t+=120;const w=Math.floor(clock.t/1000);const n=used.get(w)??0;if(n<Math.min(max,6)){used.set(w,n+1);return 0}return 1000-(clock.t%1000)||1};
+ const sleep=async(ms:number)=>{clock.t+=ms};
+ const pass=(base:number)=>{const sirens=Array.from({length:60},(_,i)=>String(base+i));
+  const rpc=async(name:string,args:any)=>name==='take_register_read'?take(args.p_max):name==='sirens_to_enrich'?(args.p_kinds[0]==='CREATION'?sirens:[]):null;
+  const fetchJson=async()=>{reads.push(clock.t);clock.t+=30;return {results:[]}};
+  return enrichCompanies(rpc as never,fetchJson as never,{enrich:{departments:['75'],kinds:['CREATION'],since:'2026-11-20',limit:60},deadline:1e9,now:()=>clock.t,sleep},{enriched:0,enrichFailed:0});
+ };
+ await Promise.all([pass(100000000),pass(200000000)]);
+ assert.equal(reads.length,120,'both passes read everything');
+ for(const [s,n] of used)assert.ok(n<=6,`${n} reads granted in second ${s}`);
+ assert.ok([...used.values()].reduce((a,n)=>a+n,0)>=reads.length,'every read was granted first');
+});
+test('common limit outside the queue: a slow answer from the database no longer slows the pace (real timers)',async()=>{
+ const K=20;const t0=performance.now();const now=()=>(performance.now()-t0)*K;const starts:number[]=[];
+ const sirens=Array.from({length:200},(_,i)=>String(900000000+i));
+ // The database takes 300 ms to answer (round trip), the register 700 ms: the queue used to wait for the first one.
+ const rpc=async(name:string)=>{if(name==='take_register_read'){await new Promise(r=>setTimeout(r,300/K));return 0}if(name==='sirens_to_enrich')return sirens;return 0};
+ const fetchJson=async(url:string)=>{starts.push(now());await new Promise(r=>setTimeout(r,700/K));return {results:[{siren:new URL(url).searchParams.get('q'),etat_administratif:'A',nature_juridique:'5710'}]}};
+ const report={enriched:0,enrichFailed:0};
+ await enrichCompanies(rpc as never,fetchJson as never,{enrich:{departments:['75'],kinds:['CREATION'],since:'2026-10-15',limit:200},deadline:20000,now,sleep:ms=>new Promise(r=>setTimeout(r,ms/K))},report);
+ const s=[...starts].sort((a,b)=>a-b);
+ for(let i=6;i<s.length;i++)assert.ok(s[i]-s[i-6]>=950,`7 starts within ${Math.round(s[i]-s[i-6])} ms`);
+ assert.ok(report.enriched>=80,`only ${report.enriched} in 20 s: the ask still waits in the queue (~3 a second)`);
+});
+test('night order by tiers: regions open to sale (14 days, then 30), then Auvergne-Rhône-Alpes and Occitanie, then the rest',async()=>{
+ const {enrichTiers,enrichConfigFrom}=await import('../src/collect/config.ts');
+ const {SALE_OPEN_REGIONS}=await import('../src/domain/company-creations.ts');
+ assert.deepEqual([...SALE_OPEN_REGIONS],['Île-de-France','Normandie','Nouvelle-Aquitaine','Bourgogne-Franche-Comté']);
+ const t=enrichTiers(['31','50','75','69','35','44'],'2026-12-23');
+ assert.deepEqual(t,[{departments:['50','75'],since:'2026-12-09'},{departments:['50','75'],since:'2026-11-23'},
+  {departments:['31','69'],since:'2026-11-23'},{departments:['35','44'],since:'2026-11-23'}]);
+ assert.deepEqual(enrichTiers(['35'],'2026-12-23'),[{departments:['35'],since:'2026-11-23'}],'an empty tier is skipped');
+ const c=enrichConfigFrom({PUBLIC_EVENTS_COLLECT_ENABLED:'true',PUBLIC_EVENTS_ENRICH_DEPARTMENTS:'75,31,35'},new Date('2026-12-23T04:07:00Z'),{deadline:0,now:()=>0,sleep:async()=>{}})!;
+ assert.deepEqual(c.enrich.tiers!.map(x=>x.departments),[['75'],['75'],['31'],['35']]);
+ // The run follows the tiers; a SIREN of the 14-day tier met again in the 30-day tier is read once, the room still filled.
+ const asked:[string[],string,number][]=[];const fetched:string[]=[];
+ const data:Record<string,string[]>={'75|2026-12-09':['1','2'],'75|2026-11-23':['1','2','3'],'31|2026-11-23':['4'],'35|2026-11-23':['5','6']};
+ const rpc=async(name:string,args:any)=>{if(name==='sirens_to_enrich'){asked.push([args.p_departments,args.p_since,args.p_limit]);
+  return args.p_kinds[0]==='CREATION'?(data[`${args.p_departments.join()}|${args.p_since}`]??[]).slice(0,args.p_limit):[]}return 0};
+ const fetchJson=async(url:string)=>{const q=new URL(url).searchParams.get('q')!;fetched.push(q);return {results:[]}};
+ await enrichCompanies(rpc as never,fetchJson as never,{enrich:{...c.enrich,kinds:['CREATION'],limit:5},deadline:1e12,now:()=>0,sleep:async()=>{}},{enriched:0,enrichFailed:0});
+ assert.deepEqual(asked.map(a=>a[0].join()),['75','75','31','35']);
+ assert.deepEqual(fetched.sort(),['1','2','3','4','5'],'tiers in order, no SIREN twice, the limit applies to the whole night');
+});

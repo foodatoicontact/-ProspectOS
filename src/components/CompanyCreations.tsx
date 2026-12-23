@@ -74,7 +74,7 @@ function purchasesFaq(p:Purchases|null,where:string):SeoPage['faq']{
  if(!p)return [];
  const month=monthLabel(p.month);
  return [{q:`Combien de commerces ont été repris ${where} en ${month} ?`,
-  a:`${n(p.count)} rachats de fonds de commerce ou d’établissement ont été annoncés au BODACC ${where} en ${month} (famille « Ventes et cessions », hors apports, fusions et cessions judiciaires). Un repreneur reprend le plus souvent un commerce existant avec ses clients, mais doit revoir ses contrats, ses fournisseurs et ses outils : c’est un moment où il choisit de nouveaux prestataires.`}];
+  a:`${n(p.count)} rachats de fonds de commerce ou d’établissement ont été annoncés au BODACC ${where} en ${month} (famille « Ventes et cessions », hors apports, fusions et cessions judiciaires). Un repreneur reprend le plus souvent un commerce existant avec ses clients, et revoit souvent ses contrats, ses fournisseurs et ses outils : c’est un moment où il choisit souvent de nouveaux prestataires.`}];
 }
 
 export function departmentSeoPage(d:DepartmentCreations):SeoPage{

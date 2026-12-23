@@ -26,7 +26,7 @@ test('site with its legal number: identified, trade agreed, plain-words proposal
  assert.deepEqual(p.zone.communes,['77|meaux','93|noisy le grand']);assert.equal(p.zone.radius_km,30);
  assert.match(p.sentence,/^Vous êtes dans la sécurité incendie à Annet-sur-Marne\. On vous propose les entreprises \(restaurants et bars, hôtels/);
  assert.doesNotMatch(JSON.stringify({s:p.sentence,e:p.events,t:p.targets.map((x:any)=>x.label)}),FORBIDDEN_WORDS);
- assert.deepEqual(p.events.map((e:any)=>e.key),['TRANSFERT','ETABLISSEMENT','REPRISE','CREATION','FUSION']);
+ assert.deepEqual(p.events.map((e:any)=>e.key),['TRANSFERT','REPRISE','CREATION','FUSION']); // Owner decision (22 Dec. 2026): v8, no « nouvel établissement » sentence.
 });
 test('site without a number: 2–3 candidates from the name and the postal code it shows — never chosen for the person',async()=>{
  const html='<title>Protec Minéral | nettoyage et traitement des minéraux</title><p>Zone artisanale 33650 MARTILLAC</p>';
@@ -74,7 +74,7 @@ test('profile: the events the trade does not use are dropped, the table version 
  assert.equal(r.status,200);assert.deepEqual(row.events,['TRANSFERT']);assert.deepEqual(row.targets,[{key:'restaurants',naf:['56.10','56.30']}]);
  // Owner decision (12 Dec. 2026): table v3 (sentences « pourquoi maintenant »). The organisation check, swallowed by a
  // comment since v2, is restored.
- assert.equal(row.table_version,'v7-2026-12-22'); // Owner decision (22 Dec. 2026): table v7 (network integrator trade added).
+ assert.equal(row.table_version,'v8-2026-12-22'); // Owner decision (22 Dec. 2026): table v8 (wording; establishment sentences removed).
 assert.equal(row.organization_id,'org');
  assert.equal(r.body.criteria,'set');assert.deepEqual(written.criteria.map((c:any)=>[c.key,c.weight]),[['zone',40],['event',30],['activity',30]]);
  // Criteria a person wrote are never replaced.

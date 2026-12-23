@@ -60,10 +60,6 @@ test('commercial behaviour — CTA, sign-up card, demo link and footer come unch
  assert.equal(HOME_COPY.fr.hero.demo,'Recevoir une démo de ma zone');assert.equal(HOME_COPY.fr.hero.trial(7),'Essai gratuit 7 jours');
  assert.match(home,/<a className="pos-btn pos-btn--primary pos-btn--lg" href="#inscription" data-testid="home-cta">\{copy\.hero\.trial\(BETA_OFFER\.trialDays\)\}<\/a>/,'the trial is the main button, same destination');
  assert.ok(home.indexOf('data-testid="home-cta"')>0&&home.indexOf('data-testid="home-cta"')<home.indexOf('\n      {demo}</div>'),'the trial first');
- // The map hint: under the ring (never over the town name), gone at the first touch.
- const map=readFileSync(new URL('../src/ui/v2/home/NoticesMap.tsx',import.meta.url),'utf8'),css=readFileSync(new URL('../src/ui/v2/home/home.css',import.meta.url),'utf8');
- assert.match(map,/className="pos-home__view" ref=\{view\} onPointerDown=\{\(\)=>setTouched\(true\)\}/);
- assert.match(css,/\.pos-home__mark span\{transform:translate\(-50%,34px\)\}/);
  assert.match(home,/\{cta\.sub&&<p className="pos-home__cta-sub">\{cta\.sub\}<\/p>\}/);
  assert.doesNotMatch(home+copySrc,/fetch\(|\/api\/|stripe|checkout|supabase|localStorage/i,'presentation only: no call, no payment, no storage');
 });
@@ -222,6 +218,33 @@ test('homepage — no person, no exact date typed in the copy, no real company',
 test('signup — the closing title speaks of pasting the site; no button promising an action that first needs a sign-up',()=>{
  assert.equal(HOME_COPY.fr.signup.title,'Collez votre site. Commencez par une entreprise.');
  assert.doesNotMatch(home,/Collez votre site<\/(a|button)>/);
+});
+
+// Owner decision (23 Dec. 2026): the hint is a line of text above the map; nothing covers the map but the + and − buttons.
+// Real case: on a phone, the bubble « Touchez une commune » under Colombes hid « Paris » and part of « Versailles ».
+test('map: nothing covers it but the + and − buttons; the hint is a line of text above it, in both languages',()=>{
+ const map=readFileSync(new URL('../src/ui/v2/home/NoticesMap.tsx',import.meta.url),'utf8'),css=readFileSync(new URL('../src/ui/v2/home/home.css',import.meta.url),'utf8');
+ const canvasSrc=readFileSync(new URL('../src/ui/v2/home/map-canvas.ts',import.meta.url),'utf8');
+ const view=map.slice(map.indexOf('<div className="pos-home__view"'),map.indexOf('<section className="pos-home__days"'));
+ // All that lives in the box of the map: the drawing, the loading message (before the drawing only), the ring, + and −.
+ assert.deepEqual([...view.matchAll(/className="([^"]+)"/g)].map(m=>m[1]),['pos-home__view','pos-home__wait','pos-home__mark','pos-home__zoom']);
+ assert.match(view,/\{!towns&&<p className="pos-home__wait"/);
+ assert.match(view,/\{towns&&chosen&&<div className="pos-home__mark" ref=\{mark\} aria-hidden="true"><i\/><i\/><\/div>\}/,'the ring of the chosen commune: always there, without a word');
+ assert.equal((view.match(/<button /g)??[]).length,2);
+ assert.match(css,/\.pos-home__mark i\{[^}]*border:2px solid[^}]*border-radius:50%\}/);
+ assert.doesNotMatch(css,/\.pos-home__mark i\{[^}]*background/,'an outline: what is inside stays readable');
+ assert.match(map,/onMove:p=>\{const el=mark\.current;if\(el&&p\)\{el\.style\.left=`\$\{p\.x\}px`;el\.style\.top=`\$\{p\.y\}px`\}\}/,'centred on the commune, near an edge too');
+ assert.doesNotMatch(map+css+canvasSrc,/pos-home__tip|onHover|touched/,'no bubble, touched or hovered');
+ assert.match(canvasSrc,/\(x\+m\/2>w-76&&y<106\)\)continue;/,'a name is never written half under + and −');
+ // The hint: after the search field, before the map, in the normal flow of the text.
+ const at=(s:string)=>{const i=map.indexOf(s);assert.ok(i>0,s);return i};
+ assert.ok(at('className="pos-home__find"')<at('<p className="pos-home__hint">{c.tap}</p>')&&at('<p className="pos-home__hint">{c.tap}</p>')<at('<div className="pos-home__view"'));
+ assert.doesNotMatch(css.match(/\.pos-home__hint\{[^}]*\}/)![0],/position|transform|margin-\w+:-/);
+ assert.equal(HOME_COPY.fr.map.tap,'Touchez une commune pour voir ce qui a bougé.');assert.equal(HOME_COPY.en.map.tap,'Tap a town to see what has changed.');
+ // On a computer too: the filters, the days and the card are beside the map in the flow of the page, never laid over it.
+ for(const b of ['tools','hint','days','card'])for(const m of css.matchAll(new RegExp(`\\.pos-home__${b}\\{([^}]*)\\}`,'g')))assert.doesNotMatch(m[1]!,/position:|z-index|transform|margin(?:-\w+)?:[^;]*-\d/,b);
+ for(const m of css.matchAll(/\.pos-home__view\{([^}]*)\}/g))assert.doesNotMatch(m[1]!,/position:absolute|inset/);
+ assert.ok(at('<div className="pos-home__view"')<at('<section className="pos-home__days"')&&at('<section className="pos-home__days"')<at('<article className="pos-home__card'));
 });
 
 // Owner question (22 Dec. 2026): the map card counts ONE commune (its own notices), so its subtitle names the commune's

@@ -64,5 +64,5 @@ test('home map: the opening commune has at least 10 notices over the period show
 test('home map: the card no longer opens on a fixed commune; a commune picked by the visitor keeps its own figures',()=>{
  const s=readFileSync('src/ui/v2/home/NoticesMap.tsx','utf8');
  assert.doesNotMatch(s,/FIRST=|91228/);assert.match(s,/setChosen\(showcaseTown\(t,last-6,last\)\)/);
- assert.match(s,/onPick:t=>\{setChosen\(t\);setTouched\(true\)/,'a click shows that commune, whatever its figures');
+ assert.match(s,/onPick:t=>\{setChosen\(t\);m\.select\(t,true\)\}/,'a click shows that commune, whatever its figures');
 });

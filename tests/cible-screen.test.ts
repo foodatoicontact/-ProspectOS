@@ -13,7 +13,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {withoutLegacyForm} from '../src/ui/v2/onboarding/legacy-form.ts';
 import {handleOnboarding,type OnboardingDeps} from '../src/onboarding/api.ts';
 import {proposalSentence,defaultProposal} from '../src/onboarding/proposal.ts';
-import {eventHasSource,EVENT_SOURCE} from '../src/onboarding/event-sources.ts';
+import {eventHasSource,eventShown,EVENT_SOURCE} from '../src/onboarding/event-sources.ts';
 import {EVENT_KEYS,TABLE,tradeByKey} from '../src/onboarding/target-table.ts';
 import {viewTitle,NAV_LABEL} from '../src/ui/v2/shell/nav.ts';
 import {ICP_MESSAGES} from '../src/icp-import/messages.ts';
@@ -90,8 +90,10 @@ test('2. an event whose source is not connected yet is not shown, named nor coun
  for(const k of EVENT_KEYS)assert.ok(k in EVENT_SOURCE,`every event of the table has its source: ${k}`);
  for(const k of ['TRANSFERT','REPRISE','CEDANT','FUSION','CREATION'])assert.equal(eventHasSource(k),true,k);
  const w=read('../src/ui/v2/onboarding/WatchSetup.tsx');
- assert.match(w,/const ordered=pick\?pick\.events\.filter\(e=>events\.includes\(e\.key\)&&eventHasSource\(e\.key\)\):\[\];/);
- assert.match(w,/pick\.events\.filter\(e=>eventHasSource\(e\.key\)\)\.map\(e=><label className="check"/);
+ assert.match(w,/const ordered=pick\?pick\.events\.filter\(e=>events\.includes\(e\.key\)&&eventShown\(e\.key\)\):\[\];/); // Owner decision (22 Dec. 2026): eventShown also hides a merger
+ assert.match(w,/pick\.events\.filter\(e=>eventShown\(e\.key\)\)\.map\(e=><label className="check"/);
+ // Owner decision (22 Dec. 2026): a merger keeps its source (collected for the group rule) but is never shown.
+ assert.equal(eventShown('FUSION'),false);assert.equal(eventShown('TRANSFERT'),true);assert.equal(eventShown('ETABLISSEMENT'),false);
  const t=tradeByKey('securite-incendie')!;const p=defaultProposal(t);
  const s=proposalSentence({trade:t,city:'Annet-sur-Marne',targets:p.targets,zone:{departments:['77'],radius_km:0,centre_label:null,communes:[],postal_codes:[]},events:p.events});
  assert.doesNotMatch(s,/établissement/,'the sentence does not name it either');

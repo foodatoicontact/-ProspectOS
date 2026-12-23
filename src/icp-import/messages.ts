@@ -85,8 +85,8 @@ export function icpText(locale:Locale,key:IcpMessageKey,vars?:Record<string,stri
 
 // Signal types and the refusal codes of the API, in the reader's language. A code not listed keeps the server's message.
 export const SIGNAL_LABELS:Record<Locale,Record<string,string>>={
- fr:{CREATION:'Création d’entreprise',TRANSFER:'Déménagement',OPENING:'Ouverture d’un site',WORKS:'Travaux',HIRING:'Recrutement',ACQUISITION:'Rachat',CONTRACT_RENEWAL:'Renouvellement de contrat'},
- en:{CREATION:'Company creation',TRANSFER:'Relocation',OPENING:'New site opening',WORKS:'Works',HIRING:'Hiring',ACQUISITION:'Acquisition',CONTRACT_RENEWAL:'Contract renewal'},
+ fr:{CREATION:'Création d’entreprise',TRANSFER:'Transfert de siège',OPENING:'Ouverture d’un site',WORKS:'Travaux',HIRING:'Recrutement',ACQUISITION:'Rachat',CONTRACT_RENEWAL:'Renouvellement de contrat'},
+ en:{CREATION:'Company creation',TRANSFER:'Head-office transfer',OPENING:'New site opening',WORKS:'Works',HIRING:'Hiring',ACQUISITION:'Acquisition',CONTRACT_RENEWAL:'Contract renewal'},
 };
 export const ERROR_TEXT:Record<Locale,Record<string,string>>={
  fr:{IMPORT_STALE:'Cet import ne s’est pas terminé. Relancez-le : votre fichier ou votre texte n’a pas été conservé.',NETWORK:'Connexion impossible. Vérifiez votre réseau et réessayez.'},

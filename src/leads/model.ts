@@ -2,7 +2,7 @@
 export const LEAD_KINDS=['VENTE_FONDS','TRANSFERT_SIEGE','ETABLISSEMENT','CREATION'] as const;
 // FUSION, APPORT, VENTE_JUDICIAIRE and INDETERMINE (migration 055) are never a lead: labelled only for the company sheet.
 export const KIND_LABEL:Record<string,string>={VENTE_FONDS:'Reprise de fonds',TRANSFERT_SIEGE:'Transfert de siège',ETABLISSEMENT:'Nouvel établissement',CREATION:'Création',
- FUSION:'Fusion ou restructuration',APPORT:'Apport',VENTE_JUDICIAIRE:'Vente judiciaire',INDETERMINE:'À relire'};
+ FUSION:'Restructuration',APPORT:'Apport',VENTE_JUDICIAIRE:'Vente judiciaire',INDETERMINE:'À relire'};
 // The trade's key: the label, lower case, without accents — « Sécurité incendie » → « securite-incendie ».
 export const tradeKey=(label:string)=>label.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
 export type Lead={siren:string;name:string|null;naf:string|null;employee_band:string|null;department:string|null;commune:string|null;kind:string;event_on:string;
@@ -30,7 +30,7 @@ export type LeadDelivery={scope:string;header:{prepared_for:string;eyebrow:strin
 const SECTION:Record<string,DeliverySectionDoc&{fact:(activity:string)=>string;why:string;action:string}>={
  VENTE_FONDS:{key:'reprises',title:'Entreprises qui viennent de reprendre un fonds',subtitle:'achat de fonds de commerce publié au BODACC',source:'BODACC — annonces commerciales',color:'#f0a33a',badge:'BODACC',
   fact:a=>`Achat d’un fonds de commerce publié au BODACC${a?` : ${a}`:''}.`,why:'Un nouveau propriétaire revoit souvent ses contrats et ses prestataires dans les premiers mois.',action:'a repris un fonds'},
- TRANSFERT_SIEGE:{key:'demenagements',title:'Entreprises qui déménagent',subtitle:'transfert de siège publié au BODACC',source:'BODACC — annonces commerciales',color:'#5b8def',badge:'BODACC',
+ TRANSFERT_SIEGE:{key:'demenagements',title:'Entreprises qui transfèrent leur siège',subtitle:'transfert de siège publié au BODACC',source:'BODACC — annonces commerciales',color:'#5b8def',badge:'BODACC',
   fact:()=>'Transfert du siège social publié au BODACC.',why:'De nouveaux locaux à équiper, à mettre en conformité et à faire entretenir.',action:'a transféré son siège'},
  ETABLISSEMENT:{key:'etablissements',title:'Nouveaux établissements',subtitle:'ouverture d’établissement publiée au BODACC',source:'BODACC — annonces commerciales',color:'#3fb27f',badge:'BODACC',
   fact:a=>`Ouverture d’un établissement publiée au BODACC${a?` : ${a}`:''}.`,why:'Un nouveau site à équiper et à faire fonctionner dès son ouverture.',action:'a ouvert un établissement'},

@@ -7,6 +7,11 @@ export const EVENT_SOURCE:Record<EventKey,'BODACC'|'SIRENE'>={
  TRANSFERT:'BODACC',REPRISE:'BODACC',CEDANT:'BODACC',FUSION:'BODACC',CREATION:'BODACC',ETABLISSEMENT:'SIRENE',
 };
 export const ACTIVE_SOURCES:ReadonlySet<string>=new Set(['BODACC']);
+// Owner decision (22 Dec. 2026): a merger is never shown to the user — not on « Votre cible », not on a record, a card,
+// the recap or a demo. The BODACC merger notices are still collected: the group rule and the exclusion of absorbed
+// companies need them. A saved profile that still lists FUSION is filtered at read.
+export const HIDDEN_EVENTS:ReadonlySet<string>=new Set(['FUSION']);
+export function eventShown(key:string):boolean{return eventHasSource(key)&&!HIDDEN_EVENTS.has(key)}
 export function eventHasSource(key:string):boolean{
  const s=(EVENT_SOURCE as Record<string,string|undefined>)[key];
  return !!s&&ACTIVE_SOURCES.has(s);

@@ -16,7 +16,7 @@ import {BETA_OFFER} from '../../../domain/pricing.ts';
 import {HOME_COPY} from './copy.ts';
 import {HOME_FONT_CSS} from './fonts.ts';
 import {homePaletteCss} from './palette.ts';
-import {DEFAULT_TRADE,HOME_TRADES,whyNow} from './trades.ts';
+import {DEFAULT_TRADE,HOME_TRADES,tradeOrder,whyNow} from './trades.ts';
 import {HOME_TRADE_PARAM,homeTradeFrom,withHomeTrade} from '../../../onboarding/home-trade.ts';
 import {useNotices,zoneCounts} from './use-notices.ts';
 import {count,euros,homePlans,period,plural} from './words.ts';
@@ -60,7 +60,7 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
  const week=notices.data?{n:zoneCounts(notices.data,zone,notices.data.days-7,notices.data.days-1),when:period(dayBefore(notices.data.to,6),notices.data.to,locale)}:null;
  const kindNow=([0,1,2] as const).find(k=>whyNow(trade,k,locale))??0;
  const reason=whyNow(trade,kindNow,locale)??'';const plans=homePlans(locale);
- const trades=(id:string)=><select id={id} value={tradeAt} onChange={e=>chooseTrade(Number(e.target.value))}>{HOME_TRADES.map((t,i)=><option key={t.key} value={i}>{t.label[locale]}</option>)}</select>;
+ const trades=(id:string)=><select id={id} value={tradeAt} onChange={e=>chooseTrade(Number(e.target.value))}>{tradeOrder(locale).map(i=><option key={HOME_TRADES[i]!.key} value={i}>{HOME_TRADES[i]!.label[locale]}</option>)}</select>;
  const demo=<a className="pos-home__textlink" href={demoHref(zone)} data-testid="home-demo-cta">{copy.hero.demo}</a>;
  const header=<PublicHeader labels={{...copy.nav,login:loginLabel,creations:locale==='en'?'New businesses (FR)':'Créations d’entreprises'}} locale={localeSwitch}
   login={<button type="button" className="pos-pbtn pos-pbtn--secondary pos-pbtn--sm" onClick={login}>{loginLabel}</button>}/>;

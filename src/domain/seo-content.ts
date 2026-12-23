@@ -469,13 +469,13 @@ export const seoPages:SeoPage[]=[
   {
     slug:'veille-entreprises',
     navLabel:'Veille entreprises : chaque lundi',
-    updated:'2026-11-19',
-    keywords:{primary:'veille entreprises',secondary:['liste des entreprises nouvellement créées','veille BODACC','entreprises qui déménagent','fichier de prospection B2B']},
+    updated:'2026-12-23',
+    keywords:{primary:'veille entreprises',secondary:['liste des entreprises nouvellement créées','veille BODACC','entreprises qui transfèrent leur siège','fichier de prospection B2B']},
     title:'Veille entreprises : nouvelles sociétés et reprises | ProspectOS',
-    description:'Veille entreprises dédiée : chaque lundi, les sociétés qui viennent de s’installer, de déménager ou d’être reprises dans vos zones, vérifiées et sourcées au BODACC.',
+    description:'Veille entreprises : chaque lundi, les sociétés qui viennent de s’installer, de transférer leur siège ou d’être reprises dans vos zones, vérifiées et sourcées au BODACC.',
     eyebrow:'SERVICE · VEILLE DÉDIÉE',
     h1:'Veille entreprises : les sociétés à appeler cette semaine, livrées chaque lundi',
-    intro:'Une entreprise qui vient d’être créée, de transférer son siège ou d’être reprise revoit ses prestataires : locaux à équiper, contrats à renégocier, vérifications à programmer. Ces événements sont publics, datés et publiés chaque jour. La veille dédiée de ProspectOS les repère pour vous, les vérifie et vous livre chaque lundi la liste des entreprises à appeler dans vos zones, avec la raison de l’appel et le lien vers la source officielle.',
+    intro:'Une entreprise qui vient d’être créée, reprise ou de transférer son siège revoit souvent ses prestataires : contrats à renégocier, matériel à choisir, vérifications à programmer. Ces événements sont publics, datés et publiés chaque jour. La veille dédiée de ProspectOS les repère pour vous, les vérifie et vous livre chaque lundi la liste des entreprises à appeler dans vos zones, avec la raison de l’appel et le lien vers la source officielle.',
     sections:[
       {h2:'Ce que vous recevez chaque lundi',blocks:[
         {type:'ul',items:[
@@ -487,7 +487,7 @@ export const seoPages:SeoPage[]=[
       ]},
       {h2:'Les événements qui déclenchent un appel',blocks:[
         {type:'h3',text:'Créations de sociétés'},
-        {type:'p',text:'Une société qui s’immatricule doit équiper ses locaux et choisir ses premiers fournisseurs. L’annonce indique l’activité déclarée et la commune.'},
+        {type:'p',text:'Une société qui s’immatricule équipe souvent ses locaux et choisit ses premiers fournisseurs. L’annonce indique l’activité déclarée et la commune.'},
         {type:'h3',text:'Transferts de siège'},
         {type:'p',text:'Une nouvelle adresse signifie souvent de nouveaux locaux : aménagement, sécurité, maintenance, télécoms. C’est le signal le plus utile pour les métiers qui interviennent sur place.'},
         {type:'h3',text:'Reprises de fonds de commerce'},
@@ -585,7 +585,7 @@ export const seoPages:SeoPage[]=[
           'Reprise d’un fonds de commerce (BODACC) : un repreneur revoit ses outils et son organisation dans les premiers mois. Recherche « Reprises de commerces » sur 90 jours, par zone et activité.',
           'Création de société : tout est à mettre en place, du site au logiciel de gestion. Repérée dans la veille dédiée et dans le suivi des entreprises.',
           'Transfert du siège social : de nouveaux locaux et une organisation à revoir. Veille dédiée et suivi.',
-          'Augmentation de capital : l’entreprise se donne des moyens et doit les employer vite. Repérée sur les entreprises que vous suivez.',
+          'Augmentation de capital : l’entreprise se donne des moyens, qu’elle emploie souvent dans les mois qui suivent. Repérée sur les entreprises que vous suivez.',
           'Changement de dirigeant : un nouveau responsable remet à plat les priorités et les prestataires. Repéré sur les entreprises que vous suivez.',
         ]},
         {type:'p',text:'Une procédure collective n’est jamais présentée comme un moment d’achat : ProspectOS l’écarte et le signale.'},

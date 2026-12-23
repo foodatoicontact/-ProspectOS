@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {tradeByKey,EVENT_KEYS,EVENT_LABEL,type EventKey} from '../onboarding/target-table.ts';
-import {eventHasSource} from '../onboarding/event-sources.ts';
+import {eventShown} from '../onboarding/event-sources.ts';
 import {proposalSentence} from '../onboarding/proposal.ts';
 import type {DemoCompany} from './view.ts';
 import {CREATIONS_REGIONS} from '../domain/company-creations.ts';
@@ -45,7 +45,7 @@ export function demoTargetView(raw:unknown,o:{projectName?:string|null;shown?:re
  const chosen=new Set(t.targets);const targets=trade.targets.filter(x=>chosen.has(x.key));
  if(!targets.length)return null;
  // Only the events whose source is connected are named and counted (src/onboarding/event-sources.ts), in the trade's order.
- let events=trade.events.map(e=>e.key).filter(k=>t.events.includes(k)&&eventHasSource(k));
+ let events=trade.events.map(e=>e.key).filter(k=>t.events.includes(k)&&eventShown(k));
  const shown=o.shown?Object.fromEntries(SHOWN_EVENTS.map(k=>[k,o.shown!.filter(c=>c.event===k).length])) as Record<typeof SHOWN_EVENTS[number],number>:null;
  // Owner decision (20 Dec. 2026): in the trade's own order (takeovers first for a beverage supplier), zero rows hidden.
  if(shown)events=trade.events.map(e=>e.key).filter((k):k is typeof SHOWN_EVENTS[number]=>(SHOWN_EVENTS as readonly string[]).includes(k)&&shown[k as typeof SHOWN_EVENTS[number]]>0);

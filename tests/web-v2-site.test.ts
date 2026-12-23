@@ -112,7 +112,13 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // it says « vient d’être créée, de transférer son siège ou d’être reprise ». Guarded by geo-no-establishment-claims.
   // Owner decision (19 Dec. 2026, SEO PR 1): the « Alerte BODACC » page (weekly, creations/takeovers/transfers only;
   // price only for covered regions, guarded by company-creations).
-  'src/domain/seo-content.ts':'d8a7f0528ec774ff436efdee67cd98ccbc3bc8238ddac069ad93077521e493e9',
+  // Owner decision (22 Dec. 2026, table v8 wording): two sentences no longer say a company « doit » do something
+  // (« équipe souvent ses locaux… », « …qu’elle emploie souvent dans les mois qui suivent »). Guarded by need-wording.
+  // Owner decision (22 Dec. 2026): /veille-entreprises says « transférer leur siège », never « déménager » (description and
+  // one keyword); « dédiée » dropped from that description to stay within 175 characters. Guarded by geo-no-establishment-claims.
+  // Owner decision (23 Dec. 2026): the /veille-entreprises introduction says a company « revoit souvent ses prestataires :
+  // contrats à renégocier, matériel à choisir, vérifications à programmer » (validated text), and its date is that day.
+  'src/domain/seo-content.ts':'34b566d9ded934432117358dbf4e0a8eec7c82a6e46dd9d0a8828c47cc81777b',
   // Owner decision (11 nov. 2026, SEO): prospectos.fr as the default site address, robots closing the connected and
   // technical routes, the LinkedIn pages of ProspectOS and of its founder as sameAs.
   // Owner request (13 nov. 2026, demo links, migration 042): robots also closes /d/ (private demo pages) — that one entry only.
@@ -133,7 +139,8 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   'src/domain/plans.ts':'cf5e701c415bb9cfbadf4caf1d60e3e9b6d80822de5d30ed3648b7d1c2e60a02',
   // Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon in the interface (« votre cible », « vos critères »), the
   // « Information de contexte… » sentence withdrawn, and the phone card titled « Numéro de téléphone publié sur le site ».
-  'src/i18n/fr.ts':'925736c29cb637733d0d04714561f7442d8802b9f8d7bf77708f1ba1360965b6',
+  // Owner decision (22 Dec. 2026, v9): no « fusion » in the interface — « Aucun regroupement automatique », « Rachat ou cession ».
+  'src/i18n/fr.ts':'f941728e80ed8013e9859e8f67cb7e1f2ec3a414fcc0e23f8c10e8e27bf097d5',
   'src/i18n/en.ts':'25cb0d20853b231f45923fb052a868859af81acedec70b60aebf033cb2b33ca1',
   'src/domain/demo.ts':'70a67774e17b28d664f696846572febeac3c64ecaa320e7a85d8ecc9235e84ee',
  };

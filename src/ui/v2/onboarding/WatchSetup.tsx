@@ -11,7 +11,7 @@
 // screen tells its host where the person is (onPhase) so the old manual form and the morning recap follow.
 import {markTargetConfirmed} from '../today/recap-offer.ts';
 import {useEffect,useRef,useState} from 'react';
-import {eventHasSource} from '../../../onboarding/event-sources.ts';
+import {eventShown} from '../../../onboarding/event-sources.ts';
 import {CORPS} from '../../../tenders/table.ts';
 import {homeTradeFrom,withHomeTrade,HOME_TRADE_PARAM} from '../../../onboarding/home-trade.ts';
 
@@ -131,7 +131,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
   await call(`projects/${projectId}/watch-profile`,{method:'PUT',body:JSON.stringify({source,client_siren:answer?.client?.siren??savedSiren,trade_key:pick!.trade_key,targets,
    departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events,radius_km:z.radius_km,centre_label:z.centre_label,...(pick!.trade_key===BTP?{boamp_corps:corps}:{})})});if(homeTrade!=='none'){inAddress(null);setHomeTrade('none')}markTargetConfirmed(projectId);setSaved(true);setEditing(false);onConfirmed?.()});
  const toggle=(list:string[],set:(v:string[])=>void,k:string)=>set(list.includes(k)?list.filter(x=>x!==k):[...list,k]);
- const ordered=pick?pick.events.filter(e=>events.includes(e.key)&&eventHasSource(e.key)):[];
+ const ordered=pick?pick.events.filter(e=>events.includes(e.key)&&eventShown(e.key)):[];
  const total=typeof counts?.total==='number'?counts.total:null;
 
  return <section className="watch" aria-label="Votre cible"><style>{CSS}</style>
@@ -182,7 +182,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
     <span className="why">{e.why}</span>{c&&c.opposed_hidden>0&&<span className="note">{c.opposed_hidden>1?`${c.opposed_hidden} autres écartées : elles refusent la prospection.`:'1 autre écartée : elle refuse la prospection.'}</span>}</li>})}</ul>}
    <p className="note">Nous ne vous proposons que des sociétés actives qui acceptent d’être contactées, jamais une entreprise individuelle.</p>
    {editing&&<><h3>Les entreprises proposées</h3>{[...pick.targets].sort((a,b)=>(a.priority??1)-(b.priority??1)).map(t=><label className="check" key={t.key}><input type="checkbox" checked={targets.includes(t.key)} onChange={()=>toggle(targets,setTargets,t.key)}/>{t.label}{t.priority===2&&t.by_default&&<span className="tag">ensuite</span>}{!t.by_default&&<span className="tag">en option</span>}</label>)}
-    <h3>Ce qui vient de leur arriver</h3>{pick.events.filter(e=>eventHasSource(e.key)).map(e=><label className="check" key={e.key}><input type="checkbox" checked={events.includes(e.key)} onChange={()=>toggle(events,setEvents,e.key)}/>{e.label}</label>)}</>}
+    <h3>Ce qui vient de leur arriver</h3>{pick.events.filter(e=>eventShown(e.key)).map(e=><label className="check" key={e.key}><input type="checkbox" checked={events.includes(e.key)} onChange={()=>toggle(events,setEvents,e.key)}/>{e.label}</label>)}</>}
    {pick.trade_key===BTP&&<div className="corps" data-testid="boamp-corps"><h3>Marchés publics : vos corps d’état</h3>
     <p className="note">{corps.length?(corpsFrom==='saved'?'Vous recevez les appels d’offres publics de ces corps d’état.':'Cochés d’après votre activité'+(corpsFrom==='site'||corpsFrom==='code+site'?' et votre site':'')+' : modifiez si besoin.')
      :'Cochez vos corps d’état pour recevoir les appels d’offres publics de votre zone.'}</p>

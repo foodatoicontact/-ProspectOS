@@ -87,7 +87,7 @@ test('demo target: counts = the companies shown, three events only, the project 
  // Without the project's own sentence, the trade's sentence stays.
  assert.match(dtv(raw,{projectName:'Autre',shown})!.sentence,/^Vous êtes /);
  // Elision, wherever the sentence is built.
- assert.equal(elide('être créées'),'d’être créées');assert.equal(elide('déménager leur siège'),'de déménager leur siège');
+ assert.equal(elide('être créées'),'d’être créées');assert.equal(elide('transférer leur siège'),'de transférer leur siège'); // Owner decision (22 Dec. 2026): never « déménager ».
  const t=tbk('agence-ia')!;
  assert.match(ps({trade:t,city:null,targets:t.targets.slice(0,1),zone:{departments:['14'],radius_km:0,centre_label:null,communes:[],postal_codes:[]},events:['CREATION']}),/qui viennent d’être créées\.$/);
  assert.doesNotMatch(ps({trade:t,city:null,targets:t.targets.slice(0,1),zone:{departments:['14'],radius_km:0,centre_label:null,communes:[],postal_codes:[]},events:['CREATION']}),/de être/);
@@ -127,7 +127,7 @@ test('demo « Votre cible »: « ou » in the trade order, zero rows hidden, reg
   zone:{departments:['14','27','50','61','76'],radius_km:0,centre_label:null},days:30,total:120,counts:{}};
  const shown=(r:number,t:number,c:number)=>[...Array(r)].map(()=>({event:'REPRISE' as const})).concat([...Array(t)].map(()=>({event:'TRANSFERT' as const})),[...Array(c)].map(()=>({event:'CREATION' as const})));
  const n=dtv(norm,{projectName:'Démo, Outils internes et applis web, Normandie',shown:shown(12,8,1)})!;
- assert.match(n.sentence,/ en Normandie, 5 départements, qui viennent d’être créées, de reprendre un fonds de commerce ou de déménager leur siège\.$/);
+ assert.match(n.sentence,/ en Normandie, 5 départements, qui viennent d’être créées, de reprendre un fonds de commerce ou de transférer leur siège\.$/); // Owner decision (22 Dec. 2026)
  assert.doesNotMatch(n.sentence,/les départements 14/);
  // The agency demo (Paris and the inner suburbs): a partial selection keeps the codes; no transfer shown → no transfer row.
  const ia={...norm,zone:{departments:['75','92','93','94'],radius_km:0,centre_label:null}};
@@ -195,4 +195,42 @@ test('Axians demo: its own target sentence, the network integrator trade, transf
  const v=dtv(raw,{projectName:'Démo, Réseau, télécoms et sécurité, Île-de-France',shown:[{event:'TRANSFERT'},{event:'TRANSFERT'}]})!;
  assert.ok(v.sentence.startsWith('Vous équipez les entreprises en réseau, téléphonie et sécurité informatique.'),v.sentence);
  assert.equal(v.total,2);
+});
+
+// Owner decision (22 Dec. 2026): the words that promise what a notice does not say — fusion, absorber/absorption,
+// déménager, établissement — never appear in what a /d/ demo shows: « Votre cible » (sentence and counts) and the cards
+// (« pourquoi maintenant »), for every trade of the table, every demo project's own sentence, every event the profile
+// may hold, and the three kinds of card a demo shows.
+import {TABLE as DEMO_TABLE,EVENT_KEYS as DEMO_EVENTS} from '../src/onboarding/target-table.ts';
+test('demo /d/: none of the forbidden words, whatever the trade, the project or the events',()=>{
+ const FORBIDDEN=/fusion|absorb|déménag|établissement/i;
+ const cards=[
+  {signal_type:'acquisition',title:'Reprise de fonds de commerce publiée au BODACC'},
+  {signal_type:'new_site',title:'Création d’entreprise publiée au BODACC'},
+  {signal_type:'new_site',title:'Transfert de siège publié au BODACC'}];
+ const projects=[...Object.keys(PROJECT_WHO),'Démo, Autre'];
+ let checked=0;
+ for(const t of DEMO_TABLE)for(const name of projects){
+  const raw={trade_key:t.key,targets:t.targets.map(x=>x.key),events:[...DEMO_EVENTS],
+   zone:{departments:['14','27','50','61','76'],radius_km:30,centre_label:'Caen'},days:30,total:3,counts:{}};
+  const v=dtv(raw,{projectName:name,shown:[{event:'REPRISE'},{event:'CREATION'},{event:'TRANSFERT'}]})!;
+  assert.doesNotMatch(v.sentence,FORBIDDEN,`${t.key} / ${name}: ${v.sentence}`);
+  const target=rdt(v);
+  assert.doesNotMatch(target.replace(/<[^>]+>/g,' '),FORBIDDEN,`${t.key} / ${name}: « Votre cible »`);
+  const view=DVS.parse({project:{name},prospects:cards.map((c,i)=>({name:'X'+i,city:'Caen',signals:[{...c,excerpt:'conseil',source_url:'https://www.bodacc.fr/x'+i,event_date:'2026-12-10',demo:{department:'14',activity:'conseil'}}]}))});
+  const page=rdp(view,{token:'x'.repeat(43),nonce:'n',target:{...v,tradeKey:t.key}});
+  const text=page.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g,' ').replace(/<[^>]+>/g,' ');
+  assert.doesNotMatch(text,FORBIDDEN,`${t.key} / ${name}: the page`);
+  checked++;
+ }
+ assert.ok(checked>=DEMO_TABLE.length*4);
+ // Owner decision (22 Dec. 2026): the guard is on OUR words only. The official quote of a notice is shown as published,
+ // even when its activity is « Services de déménagement » or a transport activity that names moving.
+ const quote=DVS.parse({project:{name:'Démo, Autre'},prospects:[{name:'Y',city:'Caen',signals:[{signal_type:'new_site',title:'Transfert de siège publié au BODACC',
+  excerpt:'Services de déménagement',source_url:'https://www.bodacc.fr/z',event_date:'2026-12-10',demo:{department:'14',activity:'Transport routier, logistique, déménagement'}}]}]});
+ const v=dtv({trade_key:'nettoyage',targets:tbk('nettoyage')!.targets.map(x=>x.key),events:['TRANSFERT'],zone:{departments:['14'],radius_km:0,centre_label:null},days:30,total:1,counts:{}},{projectName:'Démo, Autre',shown:[{event:'TRANSFERT'}]})!;
+ const html=rdp(quote,{token:'x'.repeat(43),nonce:'n',target:{...v,tradeKey:'nettoyage'}});
+ assert.match(html,/Services de déménagement/,'the official quote is shown untouched');
+ const ours=html.replace(/Services de déménagement|Transport routier, logistique, déménagement/g,'').replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g,' ').replace(/<[^>]+>/g,' ');
+ assert.doesNotMatch(ours,FORBIDDEN,'our own words around it stay clean');
 });

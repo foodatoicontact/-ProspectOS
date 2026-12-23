@@ -9,6 +9,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {resolveCompany,PublicRecordsError,type SireneCompany} from '../discovery/public-records.ts';
 import {consentOf} from '../domain/prospecting-consent.ts';
 import {parseCompany} from '../collect/enrich.ts';
+import {dayNumber,parisDay} from '../domain/paris-day.ts';
 import {REGISTRY_OPPOSITION} from '../outreach/workflow.ts';
 import {lookupSitePhone,type FoundPhone,type PageFetcher} from './phone.ts';
 import {lookupGooglePhone,type GoogleDeps} from './google-places.ts';
@@ -72,7 +73,7 @@ export async function handlePhone(request:Request,path:string[],db:SupabaseClien
   if(g.status==='FOUND')return show('google',[g.phone]);
   if(g.status==='CAPPED'){log('GOOGLE_CAPPED');await event('phone_not_found');return json({status:'GOOGLE_CAPPED',address} satisfies PhoneAnswer)}
  }
- const created=company.date_creation&&/^\d{4}-\d{2}-\d{2}$/.test(company.date_creation)?Math.floor(((deps.now?.()??new Date()).getTime()-Date.parse(`${company.date_creation}T00:00:00Z`))/86400000):null;
+ const created=company.date_creation&&/^\d{4}-\d{2}-\d{2}$/.test(company.date_creation)?dayNumber(parisDay(deps.now?.()??new Date()))-dayNumber(company.date_creation):null;
  log(`NOT_FOUND_${site.reason}`);await event('phone_not_found');
  return json({status:'NOT_FOUND',reason:site.reason,created_days:created!==null&&created>=0?created:null,address} satisfies PhoneAnswer);
 }

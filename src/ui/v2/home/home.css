@@ -58,12 +58,8 @@
 .pos-ui .pos-home__zoom{position:absolute;right:var(--pos-home-gutter);top:0;display:grid;gap:3px}
 .pos-ui .pos-home__find{display:block;margin:0}
 .pos-ui .pos-home__zoom button{width:44px;padding:0;font-size:22px;line-height:1}
-.pos-ui .pos-home__tip,.pos-ui .pos-home__mark span{position:absolute;pointer-events:none;padding:6px 11px;border-radius:var(--pos-radius-md);background:var(--pos-text-1);color:var(--pos-bg);font-size:var(--pos-text-sm);font-weight:600;white-space:nowrap}
-.pos-ui .pos-home__tip{transform:translate(-50%,-150%)}
-.pos-ui .pos-home__tip[hidden]{display:none}
+.pos-ui .pos-home__hint{margin:0;font-size:var(--pos-text-sm);line-height:1.35;color:var(--pos-text-2)}
 .pos-ui .pos-home__mark{position:absolute;width:0;height:0;pointer-events:none}
-/* Owner decision (22 Dec. 2026): the hint sits under the ring, never over the town name drawn at its centre. */
-.pos-ui .pos-home__mark span{transform:translate(-50%,34px)}
 .pos-ui .pos-home__mark i{position:absolute;left:-24px;top:-24px;width:48px;height:48px;border:2px solid var(--pos-text-1);border-radius:50%}
 .pos-ui .pos-home__days{padding:10px var(--pos-home-gutter) 16px;background:var(--pos-bg);min-height:150px}
 .pos-ui .pos-home__days-bar{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;margin-bottom:6px;font-size:var(--pos-text-sm)}
@@ -194,14 +190,23 @@
  .pos-ui .pos-home__pitch{padding:clamp(14px,4vh,48px) 34px 34px max(var(--pos-home-gutter),calc((100vw - 1440px)/2 + var(--pos-home-gutter)))}
  .pos-ui.pos-home .pos-home__title{font-size:clamp(50px,5.3vw,80px);margin-bottom:22px}
  .pos-ui .pos-home__week{min-height:3em}
- .pos-ui .pos-home__map{min-height:640px}
- .pos-ui .pos-home__stage{position:absolute;inset:0;display:block;overflow:hidden}
- .pos-ui .pos-home__tools{position:absolute;left:20px;top:0;z-index:2;padding:0;width:258px}
- .pos-ui .pos-home__kinds{flex-direction:column;align-items:flex-start}
- .pos-ui .pos-home__view{position:absolute;inset:0;height:auto}
+ /* Owner decision (23 Dec. 2026): as on a phone, nothing covers the map — the filters and the hint above it, the days and the
+    card under it. The map takes the height that is left. */
+ .pos-ui .pos-home__map{display:flex;min-height:790px}
+ .pos-ui .pos-home__stage{flex:1;min-width:0}
+ .pos-ui .pos-home__tools{grid-template-columns:minmax(0,1fr) 220px;gap:8px 12px;padding:4px 24px 10px 0}
+ .pos-ui .pos-home__kinds button{padding:0 8px}
+ .pos-ui .pos-home__find input{min-height:44px}
+ .pos-ui .pos-home__hint{grid-column:1/-1}
+ .pos-ui .pos-home__view{flex:1;height:auto;min-height:340px}
  .pos-ui .pos-home__zoom{right:24px}
- .pos-ui .pos-home__days{position:absolute;left:0;right:0;bottom:0;padding:8px 24px 14px 20px;min-height:0}
- .pos-ui .pos-home__card{position:absolute;right:24px;bottom:142px;width:340px;margin:0;min-height:0}
+ .pos-ui .pos-home__days{padding:12px 24px 14px 0;min-height:0}
+ .pos-ui .pos-home__card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:0 28px;align-items:center;margin:0 24px 20px 0;padding:16px 22px 18px;min-height:172px}
+ .pos-ui.pos-home .pos-home__card h3{align-self:end;font-size:32px}
+ .pos-ui .pos-home__card h3+.pos-home__small{align-self:start}
+ .pos-ui .pos-home__card dl{grid-column:2;grid-row:1/3;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:0 0 12px}
+ .pos-ui .pos-home__card dl div{flex-direction:column-reverse;justify-content:flex-end;align-items:flex-start;padding:6px 0 0}
+ .pos-ui .pos-home__card-why{margin:0}
  .pos-ui .pos-home__split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  .pos-ui .pos-home__signup{grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:80px}
 }

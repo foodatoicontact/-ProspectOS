@@ -106,3 +106,7 @@ export const HOME_TRADES:readonly HomeTrade[]=[
 export const WHY_EN=['A new owner often reviews suppliers in the first months.','A new company often picks its first suppliers in its first months.','When a company changes premises, it often reviews its suppliers.'] as const;
 export const DEFAULT_TRADE=HOME_TRADES.findIndex(t=>t.key==='nettoyage');
 export function whyNow(t:HomeTrade,kind:number,locale:Locale):string|null{return t.why[kind]?(locale==='en'?WHY_EN[kind]!:t.why[kind]!):null}
+
+// Owner decision (23 Dec. 2026): the home page lists the trades in alphabetical order (accents ignored, per language).
+// HOME_TRADES itself keeps the table's order (the guard test compares them one by one); only the display order changes.
+export const tradeOrder=(locale:Locale):number[]=>HOME_TRADES.map((_,i)=>i).sort((a,b)=>HOME_TRADES[a]!.label[locale].localeCompare(HOME_TRADES[b]!.label[locale],locale));

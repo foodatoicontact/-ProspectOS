@@ -293,6 +293,9 @@ function asV9(table:typeof TABLE):typeof TABLE{
  const t=(JSON.parse(JSON.stringify(table)) as {key:string;recognise:{keywords:string[]}}[]).filter(x=>!V10_TRADES.includes(x.key));
  for(const [trade,words] of Object.entries(V10_WORDS)){const tr=t.find(x=>x.key===trade)!;
   assert.deepEqual(tr.recognise.keywords.slice(-words.length),words,`${trade}: v10 words at the end`);tr.recognise.keywords.splice(-words.length)}
+ // The one renamed earlier trade: only its displayed name changed.
+ const drinks=t.find(x=>x.key==='fournisseurs-boissons')! as unknown as {label:string};
+ assert.equal(drinks.label,'Bières et boissons');drinks.label='Brasseurs et fournisseurs de boissons';
  // The target group added for « Logiciel pour commerces de bouche » is used by no earlier trade.
  return t as unknown as typeof TABLE;
 }
@@ -310,7 +313,8 @@ function asV7(table:typeof TABLE):unknown{
 }
 test('table v6: the beverage trade as validated, and every other trade unchanged since v5',async()=>{
  const b=tradeByKey('fournisseurs-boissons')!;
- assert.equal(b.label,'Brasseurs et fournisseurs de boissons');assert.equal(b.status,'VALIDE');
+ // Owner decision (23 Dec. 2026): shown « Bières et boissons »; the name only (asV9 restores the former one for the fingerprints).
+ assert.equal(b.label,'Bières et boissons');assert.equal(b.status,'VALIDE');
  assert.deepEqual(b.events.map(e=>[e.key,e.why]),[
   ['REPRISE','Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent ses fournisseurs et sa carte des boissons.'],
   ['CREATION','Elle vient d’être créée : ses fournisseurs et sa carte des boissons se choisissent souvent avant l’ouverture.']]);
@@ -376,4 +380,10 @@ test('table v10: ten trades as validated, everyday words, mutual insurance order
  assert.deepEqual(tradeByKey('protection-sociale')!.targets.map(t=>t.key),['toutes']);
  assert.deepEqual(tradeByKey('logiciel-bouche')!.targets.map(t=>[t.key,t.naf]),[['commerces-bouche',['10.13B','10.71B','10.71C','10.71D','10.72Z','47.2']]]);
  assert.equal(TABLE.length,24);
+ // Owner decision (23 Dec. 2026): the three names as given; what each trade recognises, targets and says is unchanged.
+ const named=(k:string)=>[tradeByKey(k)!.label,tradeByKey(k)!.who];
+ assert.deepEqual(named('controle-reglementaire'),['Vérifications réglementaires des bâtiments','dans les vérifications réglementaires des bâtiments']);
+ assert.deepEqual(named('travaux-amenagement'),['Aménagement de bureaux et commerces','dans l’aménagement de bureaux et commerces']);
+ assert.deepEqual(named('fournisseurs-boissons'),['Bières et boissons','brasseur ou fournisseur de boissons']);
+ assert.deepEqual(found('brasserie artisanale'),['fournisseurs-boissons']);
 });

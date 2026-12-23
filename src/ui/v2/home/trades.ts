@@ -88,7 +88,7 @@ export const HOME_TRADES:readonly HomeTrade[]=[
  {key:'alarme-videoprotection',label:{fr:'Alarme et vidéoprotection',en:'Alarms and video protection'},ask:{fr:'de votre alarme',en:'your alarm'},
   why:['Un repreneur revoit souvent l’alarme et les accès.',
    'La protection de ses locaux est souvent à installer.',
-   'Quand une entreprise change de locaux, elle fait souvent installer une alarme et des accès.']},
+   'Quand une entreprise change de locaux, elle fait souvent installer une alarme et un contrôle d’accès.']},
  {key:'logiciel-gestion-pme',label:{fr:'Logiciel de gestion pour PME',en:'Management software for SMEs'},ask:{fr:'de vos outils de gestion',en:'your management tools'},
   why:['Un repreneur revoit souvent les outils de gestion.',
    'Ses outils de devis et de facturation sont souvent à choisir.',

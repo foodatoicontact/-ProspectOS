@@ -295,7 +295,7 @@ export const TABLE:readonly Trade[]=Object.freeze([
   targets:[t(T.commerces),t(T.restaurants),t(T.boulangeries),t(T.artisans),t(T.medical)],
   events:[
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent l’alarme et les accès.'},
-   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle fait souvent installer une alarme et des accès.'},
+   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle fait souvent installer une alarme et un contrôle d’accès.'},
    {key:'CREATION',why:'Elle vient d’être créée : la protection de ses locaux est souvent à installer.'},
   ]},
  {key:'logiciel-gestion-pme',label:'Logiciel de gestion pour PME',who:'éditeur ou intégrateur de logiciels de gestion',status:'VALIDE',

@@ -7,6 +7,7 @@
 //  - only one source speaks → that one is proposed, to be confirmed.
 // Deterministic and pure: no AI, no network.
 import {TABLE,type Trade} from './target-table.ts';
+import {isNeighbour,tooBroad} from './neighbours.ts';
 
 export const fold=(s:string)=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’'`]/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
 const has=(text:string,word:string)=>(' '+text+' ').includes(' '+fold(word)+' ');
@@ -40,9 +41,15 @@ export type TradeVerdict=
 // only (« nettoyage » on a stone-treatment site) does not make it that trade: one word counts only when the register code
 // says the same; otherwise at least MIN_SITE_HITS distinct words of the dictionary are needed.
 export const MIN_SITE_HITS=2;
+// Owner decision (23 Dec. 2026): a trade the register or the site shows to be the business next to it is withdrawn first
+// (src/onboarding/neighbours.ts) — a guarding company is never announced as « Sécurité incendie ». Nothing left → UNKNOWN:
+// the screen asks the person.
 export function decideTrade(naf:string|null|undefined,words:string):TradeVerdict{
- const byCode=tradesByCode(naf);
- const byWords=tradesByWords(words).filter(x=>x.hits>=MIN_SITE_HITS||byCode.includes(x.trade));
+ const text=fold(words),named=tradesByWords(words);const own=(t:Trade)=>named.some(x=>x.trade===t);
+ const kept=(t:Trade)=>!isNeighbour(t,naf,text,own(t));
+ const coded=tradesByCode(naf).filter(kept);
+ const byCode=!text&&coded.length>1?coded:coded.filter(t=>!tooBroad(t,text,own(t)));
+ const byWords=named.filter(x=>kept(x.trade)&&(x.hits>=MIN_SITE_HITS||byCode.includes(x.trade)));
  const top=byWords.filter(x=>x.hits===byWords[0]?.hits).map(x=>x.trade);
  // The words name one trade the code also allows → agreed (this is how 46.69B + « incendie » gives Sécurité incendie).
  if(top.length===1&&byCode.includes(top[0]!))return {kind:'AGREED',trade:top[0]!};

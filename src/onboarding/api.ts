@@ -14,6 +14,7 @@ import {TABLE,TABLE_VERSION,EVENT_KEYS,EVENT_LABEL,tradeByKey,type Trade} from '
 import {eventShown} from './event-sources.ts';
 import {previewNaf} from './preview-naf.ts';
 import {decideTrade,tradesByWords,fold,type TradeVerdict} from './trade.ts';
+import {isNeighbour} from './neighbours.ts';
 import {proposalSentence,defaultProposal,zoneLabel,type Zone} from './proposal.ts';
 import {identifyClient,identityBySiren,type ClientIdentity,type IdentifyDeps} from './identify.ts';
 import {communesWithin,ZONE_RADIUS_KM,type Commune} from './zone.ts';
@@ -94,7 +95,9 @@ async function answer(client:ClientIdentity|null,words:string,deps:OnboardingDep
 export function readPhrase(text:string){
  const f=fold(text);
  const [, what='', who='', where='']=/^(?:je\s+)?(?:vends|propose|fais|suis)?\s*(.*?)(?:\s+(?:a|aux|pour)\s+(?:des\s+|les\s+)?(.*?))?(?:\s+(?:dans|en|sur|a)\s+(?:le\s+|la\s+|les\s+)?([a-z0-9 ]+))?$/.exec(f)??[];
- const trades=tradesByWords(what||f).filter((x,_,a)=>x.hits===a[0]!.hits).map(x=>x.trade);
+ // The business next door is never announced from a phrase either (src/onboarding/neighbours.ts): only what the person SELLS
+ // counts, never the customers it names (« … à des sociétés de gardiennage »).
+ const trades=tradesByWords(what||f).filter(x=>!isNeighbour(x.trade,null,what||f,true)).filter((x,_,a)=>x.hits===a[0]!.hits).map(x=>x.trade);
  const place=where?placeNamed(where):null;
  const dep=place?.admin_area_level_2?.replace(/^FR-/,'')??(/^\d{2}$/.test(where.trim())?where.trim():null);
  const named=(trade:Trade)=>who?trade.targets.filter(t=>t.words.some(w=>(' '+who+' ').includes(' '+w+' '))).map(t=>t.key):[];

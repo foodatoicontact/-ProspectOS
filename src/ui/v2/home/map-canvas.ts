@@ -6,9 +6,8 @@ import {sumNotices,townKey,type MapKind} from '../../../home/notices-map.ts';
 
 export type RawTown=[code:string,name:string,x0:number,y0:number,x1:number,y1:number,path:string];
 export type Town={code:string;name:string;box:[number,number,number,number];mid:[number,number];shape:Path2D;big:boolean;wave:number;events:readonly number[];value:number;level:number;from:number;target:number};
-export type Over=[right:number,bottom:number,left:number,top:number];
 type View={k:number;x:number;y:number};
-export type MapOptions={onPick:(t:Town)=>void;onHover:(t:Town|null,x:number,y:number)=>void;onMove:(selected:{x:number;y:number}|null,w:number)=>void;font:string};
+export type MapOptions={onPick:(t:Town)=>void;onMove:(selected:{x:number;y:number}|null,w:number)=>void;font:string};
 
 const BIG=new Set(['Paris','Versailles','Meaux','Melun','Cergy','Créteil','Provins','Fontainebleau','Rambouillet','Mantes-la-Jolie','Étampes','Évry-Courcouronnes']);
 const rgb=(h:string)=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
@@ -34,8 +33,6 @@ export class NoticeMap{
  private towns:Town[]=[];private order:Town[]=[];private lines=new Path2D();private w=0;private h=0;private d=1;
  private v:View={k:.1,x:0,y:0};private home:View|null=null;private raf=0;private fly=0;private fade=0;private hover:Town|null=null;
  private zone='';private selected:Town|null=null;private calm:boolean;private stop:(()=>void)[]=[];
- // Room taken over the map on a wide screen: the card (right), the days (bottom), the filters (width and height, top left).
- private over:Over=[0,0,0,0];
  constructor(canvas:HTMLCanvasElement,options:MapOptions){
   this.cv=canvas;this.o=options;this.cx=canvas.getContext('2d')!;this.hit=document.createElement('canvas').getContext('2d')!;
   this.calm=matchMedia('(prefers-reduced-motion:reduce)').matches;this.listen();
@@ -44,27 +41,25 @@ export class NoticeMap{
  load(towns:Town[]){this.towns=towns;this.lines=new Path2D();for(const t of towns)this.lines.addPath(t.shape);
   this.order=[...towns].sort((a,b)=>+b.big-+a.big||(b.box[2]-b.box[0])-(a.box[2]-a.box[0]))}
  private inZone=(t:Town)=>!this.zone||t.code.startsWith(this.zone);
- resize(w:number,h:number,over:Over){
-  if(!w||!h||(w===this.w&&h===this.h&&over.every((v,i)=>v===this.over[i])))return;
-  const still=!this.home||this.v.k===this.home.k;this.w=w;this.h=h;this.over=over;this.d=Math.min(2,devicePixelRatio||1);
+ resize(w:number,h:number){
+  if(!w||!h||(w===this.w&&h===this.h))return;
+  const still=!this.home||this.v.k===this.home.k;this.w=w;this.h=h;this.d=Math.min(2,devicePixelRatio||1);
   this.cv.width=Math.round(w*this.d);this.cv.height=Math.round(h*this.d);this.home=this.start();
   if(this.zone)this.v=this.fit();else if(still)this.v={...this.home};this.draw();
  }
  private start():View{
-  const [r,b]=this.over;
-  if(!r){const k=Math.min(this.w/2350,(this.h-b)/2350);return {k,x:this.w/2-2300*k,y:(this.h-b)/2-1760*k}}
-  const k=Math.max(Math.min(this.w,1000)/3950,this.h/3600);return {k,x:Math.min(this.w*.4,(this.w-r)*.66)-2135*k,y:this.h*.34-1380*k};
+  const k=Math.min(this.w/2350,this.h/2350);return {k,x:this.w/2-2300*k,y:this.h/2-1760*k};
  }
  private fit():View{
   const z=this.towns.filter(this.inZone),b=[0,1,2,3].map(i=>z.reduce((n,t)=>i<2?Math.min(n,t.box[i]!):Math.max(n,t.box[i]!),i<2?1e9:-1e9)) as [number,number,number,number];
-  const pad=24,w=this.w-this.over[0]-pad*2,h=this.h-this.over[1]-pad*2,k=Math.min(w/(b[2]-b[0]),h/(b[3]-b[1]),1);
+  const pad=24,w=this.w-pad*2,h=this.h-pad*2,k=Math.min(w/(b[2]-b[0]),h/(b[3]-b[1]),1);
   return {k,x:pad+(w-(b[2]-b[0])*k)/2-b[0]*k,y:pad+(h-(b[3]-b[1])*k)/2-b[1]*k};
  }
  setZone(zone:string,ms=700){this.zone=zone;if(this.home)this.to(zone?this.fit():this.home,ms)}
  select(t:Town|null,centre=false){
   this.selected=t;if(!t||!centre||!this.home)return this.dirty();
   const k=this.v.k<this.home.k*1.9?this.home.k*2:this.v.k;
-  this.to({k,x:(this.w-this.over[0])*.52-t.mid[0]*k,y:(this.h-this.over[1])*.48-t.mid[1]*k},620);
+  this.to({k,x:this.w*.52-t.mid[0]*k,y:this.h*.48-t.mid[1]*k},620);
  }
  zoom(f:number,px=this.w/2,py=this.h/2){const k=this.limit(this.v.k*f),r=k/this.v.k;this.to({k,x:px-(px-this.v.x)*r,y:py-(py-this.v.y)*r},260)}
  private limit=(k:number)=>Math.min(1.2,Math.max((this.home?.k??.1)*.85,k));
@@ -99,12 +94,11 @@ export class NoticeMap{
  }
  private labels(seen:(t:Town)=>boolean){
   const {cx,v,w,h,d}=this;cx.setTransform(d,0,0,d,0,0);cx.textAlign='center';cx.textBaseline='middle';const put:[number,number,number][]=[];
-  const [r,b,tw,th]=this.over;
   for(const t of this.order){
    const sel=t===this.selected,strong=t.big||sel;if(!strong&&v.k<.22)continue;if(!seen(t))continue;
    cx.font=`${strong?650:550} ${strong?16:14}px ${this.o.font}`;const m=cx.measureText(t.name).width,room=(t.box[2]-t.box[0])*v.k;
    if(!strong&&m>room*.92)continue;
-   const x=t.mid[0]*v.k+v.x,y=t.mid[1]*v.k+v.y;if(x-m/2<6||x+m/2>w-6-r||y>h-b-10||y<12||(x-m/2<tw&&y<th))continue;
+   const x=t.mid[0]*v.k+v.x,y=t.mid[1]*v.k+v.y;if(x-m/2<6||x+m/2>w-6||y>h-10||y<12||(x+m/2>w-76&&y<106))continue;// never half under + and −
    if(put.some(p=>Math.abs(p[0]-x)<(p[2]+m)/2+6&&Math.abs(p[1]-y)<19))continue;put.push([x,y,m]);
    const on=m<room*.9&&t.level>3.4&&this.inZone(t);cx.fillStyle=on?HOT.on:NIGHT.ink;
    if(!on){cx.strokeStyle=NIGHT.bg;cx.lineWidth=3.5;cx.strokeText(t.name,x,y)}cx.fillText(t.name,x,y);
@@ -119,13 +113,13 @@ export class NoticeMap{
   on('pointerdown',e=>{cancelAnimationFrame(this.fly);pts.set(e.pointerId,at(e));moved=0;last=null;try{cv.setPointerCapture(e.pointerId)}catch{/* a pointer already released */}});
   on('pointermove',e=>{
    const p=at(e),q=pts.get(e.pointerId);
-   if(!q){const t=this.under(...p);if(t!==this.hover){this.hover=t;cv.style.cursor=t?'pointer':'grab';this.dirty()}this.o.onHover(e.pointerType==='touch'?null:t,...p);return}
-   if(pts.size===1){moved+=Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1]);if(moved>5){this.v={k:this.v.k,x:this.v.x+p[0]-q[0],y:this.v.y+p[1]-q[1]};cv.style.cursor='grabbing';this.o.onHover(null,0,0);this.dirty()}pts.set(e.pointerId,p);return}
+   if(!q){const t=this.under(...p);if(t!==this.hover){this.hover=t;cv.style.cursor=t?'pointer':'grab';this.dirty()}return}
+   if(pts.size===1){moved+=Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1]);if(moved>5){this.v={k:this.v.k,x:this.v.x+p[0]-q[0],y:this.v.y+p[1]-q[1]};cv.style.cursor='grabbing';this.dirty()}pts.set(e.pointerId,p);return}
    pts.set(e.pointerId,p);moved=99;const [a,b]=[...pts.values()] as [[number,number],[number,number]],m:[number,number]=[(a[0]+b[0])/2,(a[1]+b[1])/2],g=Math.hypot(a[0]-b[0],a[1]-b[1]);
    if(last){const k=this.limit(this.v.k*g/last.g),r=k/this.v.k;this.v={k,x:m[0]-(last.m[0]-this.v.x)*r,y:m[1]-(last.m[1]-this.v.y)*r};this.dirty()}last={m,g};
   });
   const up=(e:PointerEvent)=>{const tap=pts.size===1&&moved<=5&&e.type==='pointerup';pts.delete(e.pointerId);last=null;cv.style.cursor='grab';this.touch(this.v);if(tap){const t=this.under(...at(e));if(t)this.o.onPick(t)}};
-  on('pointerup',up);on('pointercancel',up);on('pointerleave',()=>{this.hover=null;this.o.onHover(null,0,0);this.dirty()});
+  on('pointerup',up);on('pointercancel',up);on('pointerleave',()=>{this.hover=null;this.dirty()});
   // The wheel scrolls the page; with Ctrl or Cmd (and the trackpad pinch) it zooms the map.
   on('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();cancelAnimationFrame(this.fly);const p=at(e),k=this.limit(this.v.k*Math.exp(-e.deltaY*.01)),r=k/this.v.k;this.v={k,x:p[0]-(p[0]-this.v.x)*r,y:p[1]-(p[1]-this.v.y)*r};this.dirty()},{passive:false});
   on('dblclick',e=>this.zoom(1.7,...at(e)));

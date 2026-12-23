@@ -18,9 +18,9 @@ export default function NoticesMap({locale,trade,zone,notices,demoHref}:{locale:
  const c=HOME_COPY[locale].map,data=notices.data,last=(data?.days??30)-1;
  const [towns,setTowns]=useState<Town[]|null>(null);const [failed,setFailed]=useState(false);
  const [kind,setKind]=useState<MapKind|null>(null);const [range,setRange]=useState<[number,number]>([last-6,last]);
- const [chosen,setChosen]=useState<Town|null>(null);const [touched,setTouched]=useState(false);const [playing,setPlaying]=useState(false);
- const stage=useRef<HTMLDivElement>(null),view=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null),tip=useRef<HTMLDivElement>(null),mark=useRef<HTMLDivElement>(null);
- const cardBox=useRef<HTMLElement>(null),daysBox=useRef<HTMLElement>(null),tools=useRef<HTMLDivElement>(null),map=useRef<NoticeMap|null>(null),drawn=useRef(false);
+ const [chosen,setChosen]=useState<Town|null>(null);const [playing,setPlaying]=useState(false);
+ const view=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null),mark=useRef<HTMLDivElement>(null);
+ const map=useRef<NoticeMap|null>(null),drawn=useRef(false);
  const [from,to]=range;const iso=(i:number)=>dayBefore(data!.to,last-i);
 
  // 1. The outlines, once the figures are known (an outline without its figures has nothing to say).
@@ -31,14 +31,12 @@ export default function NoticesMap({locale,trade,zone,notices,demoHref}:{locale:
 
  // 2. The drawing, and the size of its box.
  useEffect(()=>{if(!towns||!canvas.current||!view.current)return;
-  const box=view.current,near=(el:HTMLElement|null,x:number,y:number,w:number)=>{if(el){el.style.left=`${Math.min(w-84,Math.max(84,x))}px`;el.style.top=`${y}px`}};
+  const box=view.current;
   const m=new NoticeMap(canvas.current,{font:getComputedStyle(canvas.current).fontFamily,
-   onPick:t=>{setChosen(t);setTouched(true);m.select(t,true)},
-   onHover:(t,x,y)=>{const el=tip.current;if(!el)return;el.hidden=!t;if(t){el.textContent=`${t.name} : ${count(t.value,locale)}`;near(el,x,Math.max(48,y),box.clientWidth)}},
-   onMove:(p,w)=>{const el=mark.current;if(el&&p){el.style.left=`${Math.min(w-84,Math.max(84,p.x))}px`;el.style.top=`${p.y}px`}}});
+   onPick:t=>{setChosen(t);m.select(t,true)},
+   onMove:p=>{const el=mark.current;if(el&&p){el.style.left=`${p.x}px`;el.style.top=`${p.y}px`}}});
   m.load(towns);map.current=m;
-  const size=()=>{const wide=getComputedStyle(cardBox.current!).position==='absolute';
-   m.resize(box.clientWidth,box.clientHeight,wide?[cardBox.current!.offsetWidth+44,daysBox.current!.offsetHeight,tools.current!.offsetWidth+30,tools.current!.offsetHeight+16]:[0,0,0,0])};
+  const size=()=>m.resize(box.clientWidth,box.clientHeight);
   size();const ro=new ResizeObserver(size);ro.observe(box);
   void document.fonts?.ready.then(()=>m.dirty());
   return ()=>{ro.disconnect();m.destroy();map.current=null;drawn.current=false}},[towns,locale]);
@@ -58,26 +56,28 @@ export default function NoticesMap({locale,trade,zone,notices,demoHref}:{locale:
  const top=Math.max(1,...bars);
  const total=useMemo(()=>{if(!data)return 0;const n=zoneCounts(data,zone,from,to);return kind===null?n[0]+n[1]+n[2]:n[kind]},[data,zone,from,to,kind]);
  const days=(n:number)=>{setPlaying(false);setRange([last+1-n,last])};
- const find=(v:string)=>{const t=towns?.find(x=>label(x,twins).toLowerCase()===v.trim().toLowerCase());if(t){setChosen(t);setTouched(true);map.current?.select(t,true)}};
+ const find=(v:string)=>{const t=towns?.find(x=>label(x,twins).toLowerCase()===v.trim().toLowerCase());if(t){setChosen(t);map.current?.select(t,true)}};
 
  const got=chosen&&([0,1,2] as const).map(k=>sumNotices(chosen.events,from,to,k));
  const reason=got&&([0,2,1] as const).filter(k=>got[k]&&(kind===null||kind===k)).map(k=>whyNow(trade,k,locale)).find(Boolean);
  const any=!!got&&got.some(Boolean),lost=failed||notices.state==='failed';
- return <div className="pos-home__stage" ref={stage} data-testid="home-map" data-ready={towns?'':undefined}>
-  <div className="pos-home__tools" ref={tools}>
+ return <div className="pos-home__stage" data-testid="home-map" data-ready={towns?'':undefined}>
+  <div className="pos-home__tools">
    <div className="pos-home__kinds" role="group" aria-label={c.filter}>{c.kinds.map((k,i)=><button key={k} type="button" aria-pressed={kind===(i?i-1:null)} onClick={()=>{setPlaying(false);setKind(i?(i-1) as MapKind:null)}}>{k}</button>)}</div>
    <label className="pos-home__find"><span className="pos-public__sr">{c.town}</span>
     <input type="search" list="pos-home-towns" placeholder={c.town} autoComplete="off" disabled={!towns} onChange={e=>find(e.target.value)}/></label>
    <datalist id="pos-home-towns">{towns?.map(t=><option key={t.code} value={label(t,twins)}/>)}</datalist>
+   {/* Owner decision (23 Dec. 2026): the hint is a line of text above the map, never a bubble on it. */}
+   <p className="pos-home__hint">{c.tap}</p>
   </div>
+  {/* Nothing covers the map but the + and − buttons: the ring around the chosen commune is an outline, without a word. */}
   <div className="pos-home__view" ref={view}>
    <canvas ref={canvas} role="img" aria-label={c.aria}/>
    {!towns&&<p className="pos-home__wait" role="status">{lost?c.failed:c.loading}</p>}
-   {towns&&!touched&&chosen&&<div className="pos-home__mark" ref={mark} aria-hidden="true"><i/><i/><span>{c.tap}</span></div>}
-   <div className="pos-home__tip" ref={tip} hidden aria-hidden="true"/>
+   {towns&&chosen&&<div className="pos-home__mark" ref={mark} aria-hidden="true"><i/><i/></div>}
    {towns&&<div className="pos-home__zoom"><button type="button" aria-label={c.zoomIn} onClick={()=>map.current?.zoom(1.7)}>+</button><button type="button" aria-label={c.zoomOut} onClick={()=>map.current?.zoom(1/1.7)}>−</button></div>}
   </div>
-  <section className="pos-home__days" ref={daysBox}>
+  <section className="pos-home__days">
    {data&&<>
     <div className="pos-home__days-bar"><b>{count(total,locale)} {plural(total,locale==='en'?['notice','notices']:['annonce','annonces'],locale)} {inZone(zone,locale)}, {period(iso(from),iso(to),locale)}</b>
      <button type="button" aria-pressed={!playing&&from===last-6&&to===last} onClick={()=>days(7)}>{c.week}</button>
@@ -87,7 +87,7 @@ export default function NoticesMap({locale,trade,zone,notices,demoHref}:{locale:
     <div className="pos-home__ends"><span>{day(iso(0),locale)}</span><span>{c.source}</span><span>{day(iso(last),locale)}</span></div>
    </>}
   </section>
-  <article className="pos-home__card pos-home__light" ref={cardBox} aria-live={playing?'off':'polite'}>
+  <article className="pos-home__card pos-home__light" aria-live={playing?'off':'polite'}>
    {chosen&&got&&data&&<>
     <h3>{chosen.name}</h3><p className="pos-home__small">{zoneName(chosen.code.slice(0,2))} ({chosen.code.slice(0,2)}), {period(iso(from),iso(to),locale)}</p>
     <dl>{([0,1,2] as const).map(k=><div key={k}><dt>{plural(got[k]!,c.counts[k],locale)}</dt><dd>{count(got[k]!,locale)}</dd></div>)}</dl>

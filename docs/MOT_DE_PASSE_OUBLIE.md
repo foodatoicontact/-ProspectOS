@@ -21,6 +21,16 @@ Décision du propriétaire (23/12/2026). L'e-mail est un modèle Supabase : il s
 - **Limites.** 60 secondes entre deux demandes (écran, et Supabase par adresse), puis la limite horaire de Supabase, commune à tous les e-mails.
 - **Après le changement.** Les autres appareils sont déconnectés.
 
+## Lien de confirmation d'inscription expiré
+
+Le lien ne contient pas l'adresse et rien n'est gardé dans le navigateur (politique de confidentialité, section 7). La personne indique
+donc son e-mail, puis reçoit un nouveau lien en un clic, sans mot de passe. Le renvoi depuis « Vérifiez votre boîte mail » reste en un clic.
+
+## Limite horaire atteinte
+
+Aucun e-mail ne part, et l'écran ne peut pas le dire sans révéler que l'adresse a un compte. Il propose à tout le monde d'écrire à
+contact@prospectos.fr si rien n'arrive après une heure.
+
 ## Retour en arrière
 
 Annuler la PR retire le lien de l'écran. Le modèle Supabase peut rester : sans écran, personne ne le déclenche.

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {PASSWORD_TEXTS,NEW_PASSWORD_URL,PASSWORD_MIN_LENGTH,looksLikeEmail,tokenFromHash,requestOutcome,linkOutcome,saveOutcome} from '../src/domain/password-reset.ts';
+import {PASSWORD_TEXTS,CONFIRM_TEXTS,NO_MAIL_HELP,NEW_PASSWORD_URL,PASSWORD_MIN_LENGTH,looksLikeEmail,tokenFromHash,requestOutcome,linkOutcome,saveOutcome} from '../src/domain/password-reset.ts';
 import {RESEND_COOLDOWN_SECONDS} from '../src/domain/auth-ux.ts';
 import {sitemapEntries} from '../src/domain/seo.ts';
 const read=(p:string)=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
@@ -85,4 +85,17 @@ test('placed under the password of « Me connecter » only; the page is never in
  assert.match(page,/function switchAuthView\(view:AuthView\)\{[^}]*setForgot\(false\)\}/);
  assert.match(read('app/nouveau-mot-de-passe/page.tsx'),/robots:\{index:false,follow:false\}/);
  assert.ok(!sitemapEntries.some(e=>e.url.includes('nouveau-mot-de-passe')));
+});
+test('expired confirmation link — one field, one click, no password; the same rules, nothing kept in the browser (owner decision, 23 Dec. 2026)',()=>{
+ assert.match(request,/kind==='confirmation'\?auth\.auth\.resend\(\{type:'signup',email:email\.trim\(\),options:\{emailRedirectTo:confirmationRedirect\(window\.location\.origin\)\}\}\)/);
+ assert.doesNotMatch(request,/localStorage|sessionStorage|document\.cookie/,'privacy policy, section 7');
+ assert.equal((request.match(/type="password"/g)??[]).length,0);
+ assert.match(request,/if\(!sent&&kind!=='confirmation'\)return;title\.current\?\.focus\(\{preventScroll:true\}\);title\.current\?\.closest\('section'\)\?\.scrollIntoView\(\{block:'start'\}\)/,'the card is brought on screen');
+ for(const l of ['fr','en'] as const)for(const v of Object.values(CONFIRM_TEXTS[l]))assert.doesNotMatch(v,/supabase|token|jeton|OTP/i);
+ assert.match(CONFIRM_TEXTS.fr.sent,/^Si cette adresse attend sa confirmation, /,'never says whether the address has an account');
+});
+test('hourly limit reached — nothing leaves and the screen may not say so: everybody reads a way out',()=>{
+ assert.equal(NO_MAIL_HELP.fr,'Toujours rien après une heure ? Écrivez-nous :');
+ assert.match(request,/if\(sent\)return [\s\S]*?\{NO_MAIL_HELP\[locale\]\} <a href=\{CONTACT_MAILTO\}>\{CONTACT_EMAIL\}<\/a>/);
+ assert.equal(requestOutcome({status:429,message:'email rate limit exceeded'}),'sent');
 });

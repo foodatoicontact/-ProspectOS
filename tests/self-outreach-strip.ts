@@ -45,12 +45,14 @@ const PARTNER_FRAGMENTS=[
 const FORGOT_FRAGMENTS=[
  "import {ForgotPassword} from '../src/components/ForgotPassword';\nimport {PASSWORD_TEXTS} from '../src/domain/password-reset';\n",
  ";setForgot(false)",
- "\n // « Mot de passe oublié » (23 Dec. 2026): the request replaces the sign-in form in the same card (src/components/ForgotPassword.tsx).\n const [forgot,setForgot]=useState(false);",
- "forgot?<ForgotPassword locale={locale} initialEmail={email} onBack={()=>switchAuthView('login')}/>:",
- "{authView==='login'&&auth&&<p className=\"forgot-link\"><button type=\"button\" className=\"text-button\" onClick={()=>{setNotice('');setForgot(true)}}>{PASSWORD_TEXTS[locale].link}</button></p>}",
+ "\n // « Mot de passe oublié » (23 Dec. 2026): the request replaces the sign-in form in the same card (src/components/ForgotPassword.tsx).\n const [forgot,setForgot]=useState<false|'password'|'confirmation'>(false);",
+ "forgot?<ForgotPassword locale={locale} kind={forgot} initialEmail={email} onBack={()=>switchAuthView('login')}/>:",
+ "{authView==='login'&&auth&&<p className=\"forgot-link\"><button type=\"button\" className=\"text-button\" onClick={()=>{setNotice('');setForgot('password')}}>{PASSWORD_TEXTS[locale].link}</button></p>}",
 ];
 function withoutForgot(src:string):string{
- let out=src;for(const f of FORGOT_FRAGMENTS)out=out.split(f).join('');
+ // An expired confirmation link opens « Recevoir un nouveau lien » instead of a notice (owner decision, 23 Dec. 2026).
+ let out=src.split("setAuthView('login');setForgot('confirmation');try{").join("setAuthView('login');setNotice(tr('auth.linkInvalid'));try{");
+ for(const f of FORGOT_FRAGMENTS)out=out.split(f).join('');
  if(/ForgotPassword|setForgot|forgot-link|\bforgot\?|PASSWORD_TEXTS|password-reset/.test(out))throw Error('a « mot de passe oublié » fragment outside the known ones');
  return out;
 }

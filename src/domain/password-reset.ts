@@ -56,6 +56,19 @@ const EN:Record<PasswordText,string>={
  same:'Choose a password different from the old one.',
 };
 export const PASSWORD_TEXTS:Record<Locale,Record<PasswordText,string>>={fr:FR,en:EN};
+// Under « Regardez votre boîte mail », for everybody: when the hourly limit of e-mails is reached nothing leaves, and the screen
+// may not say so (only an address with an account can reach that limit). It gives a way out instead.
+export const NO_MAIL_HELP:Record<Locale,string>={fr:'Toujours rien après une heure ? Écrivez-nous :',en:'Still nothing after an hour? Write to us:'};
+// A confirmation link that has expired or was already used (owner decision, 23 Dec. 2026): one field, one click, no password.
+// The link does not carry the address, and nothing keeps it in the browser (privacy policy, section 7): the person types it.
+export const CONFIRM_TEXTS:Record<Locale,Record<'title'|'intro'|'send'|'sentTitle'|'sent'|'resend'|'back'|'badEmail',string>>={
+ fr:{title:'Ce lien n’est plus valable',intro:'Il a expiré ou il a déjà servi. Indiquez votre e-mail : nous vous envoyons un nouveau lien pour confirmer votre compte.',send:'Recevoir un nouveau lien',
+  sentTitle:FR.sentTitle,sent:'Si cette adresse attend sa confirmation, vous recevez un lien dans quelques minutes. Rien reçu ? Regardez dans les indésirables, puis redemandez un lien.',
+  resend:FR.resend,back:'Adresse déjà confirmée : me connecter',badEmail:FR.badEmail},
+ en:{title:'This link is no longer valid',intro:'It has expired or has already been used. Enter your email: we will send you a new link to confirm your account.',send:'Send me a new link',
+  sentTitle:EN.sentTitle,sent:'If this address is waiting to be confirmed, you will receive a link within a few minutes. Nothing received? Check your spam folder, then ask for a new link.',
+  resend:EN.resend,back:'Address already confirmed: sign in',badEmail:EN.badEmail},
+};
 
 // The form only: never whether the address has an account.
 export const looksLikeEmail=(value:string)=>/^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(value.trim());

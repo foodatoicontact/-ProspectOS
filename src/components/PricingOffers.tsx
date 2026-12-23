@@ -49,7 +49,7 @@ export function PricingOffers({trialHref}:{trialHref:string}){
    <p>Les entreprises de votre zone qui viennent de se créer, de transférer leur siège ou de reprendre un fonds, avec la raison de les appeler et la source officielle, livrées chaque lundi dans l’application, en PDF et en CSV.</p>
    <ul className="plan-points">
     <li><b>1 région : {euros(WATCH_PRICES.WATCH_REGION[i])}</b> {per}</li>
-    <li>Région supplémentaire : +{euros(WATCH_PRICES.WATCH_EXTRA[i])} {per}</li>
+    <li>Région supplémentaire, choisie à la souscription : +{euros(WATCH_PRICES.WATCH_EXTRA[i])} {per}</li>
     <li><b>France entière : {euros(WATCH_PRICES.WATCH_FRANCE[i])}</b> {per} (moins cher dès {WATCH_FRANCE_SUGGESTED_FROM} régions)</li>
    </ul>
    <p className="muted">Au plus {WATCH_WEEKLY_LIMIT} entreprises par région et par semaine ({WATCH_FRANCE_WEEKLY_LIMIT} pour la France entière), triées par priorité, sans exclusivité. Aucun volume minimum n’est promis.</p>

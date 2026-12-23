@@ -21,7 +21,7 @@ export default function Page(){return <PublicSeoPage page={page}>
  </figure>
  <section id="souscrire" className="pricing-team pricing-service" aria-labelledby="souscrire-veille">
   <h2 id="souscrire-veille">Souscrire la veille en ligne</h2>
-  <p>1 région : <b>{euros(WATCH_PRICES.WATCH_REGION.month)} / mois</b>, +{euros(WATCH_PRICES.WATCH_EXTRA.month)} / mois par région supplémentaire, France entière : <b>{euros(WATCH_PRICES.WATCH_FRANCE.month)} / mois</b>. En annuel, 2 mois offerts. {VAT_PRICE_NOTE}. Sans exclusivité ; aucun volume minimum promis.</p>
+  <p>1 région : <b>{euros(WATCH_PRICES.WATCH_REGION.month)} / mois</b>, +{euros(WATCH_PRICES.WATCH_EXTRA.month)} / mois par région supplémentaire choisie à la souscription, France entière : <b>{euros(WATCH_PRICES.WATCH_FRANCE.month)} / mois</b>. En annuel, 2 mois offerts. {VAT_PRICE_NOTE}. Sans exclusivité ; aucun volume minimum promis.</p>
   <p><Link href="/veille" className="button primary">Souscrire la veille</Link>{' '}<a href="/demande-veille">Demander un devis</a> <span className="muted">(formule au résultat ou exclusivité)</span></p>
  </section>
 </PublicSeoPage>}

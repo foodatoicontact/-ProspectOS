@@ -3,6 +3,7 @@
 // subscription (never a Solo/Pro plan), the partner commission on a watch invoice, monthly → annual, the Monday list.
 // The database side (membership, activation, RLS, exclusions 068) is proven in tests/watch-self-service-db.mjs.
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {billingConfig,checkoutAvailability,watchTestOpenRegions} from '../src/server/billing/config.ts';
@@ -571,4 +572,20 @@ test('new account — no organization yet: the zones and prices are shown, readi
  assert.match(ui,/const id=known\[0\]\?\.id\?\?await api\('organizations','POST'/,'an organization that exists is used, never doubled');
  // The server still decides: a checkout without an organization is refused.
  const {r}=await checkout({...body(),organization_id:null});assert.equal(r.status,400);assert.equal(r.body.code,'INVALID_WATCH_REQUEST');
+});
+
+test('owner decision, 23 Dec. 2026: no region can be added to a paid watch — no screen, price or e-mail promises it, and a subscriber reads whom to write to',async()=>{
+ const read=(p:string)=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
+ const app=read('src/ui/v2/watch/WatchApp.tsx');
+ const status=app.slice(app.indexOf('function WatchStatus('),app.indexOf('function WatchSubscribe('));
+ assert.match(status,/\{w\.scope==='REGIONS'&&<p [^>]*data-testid="watch-add-region">Pour ajouter une région, écrivez-nous\. <a href=\{CONTACT_MAILTO\}>\{CONTACT_EMAIL\}<\/a><\/p>\}/);
+ assert.equal((await import('../src/domain/contact.ts')).CONTACT_EMAIL,'contact@prospectos.fr');
+ // Every price of an extra region says when it is chosen.
+ for(const p of ['src/ui/v2/watch/WatchApp.tsx','src/components/PricingOffers.tsx','app/veille-entreprises/page.tsx'])
+  for(const m of read(p).matchAll(/[Rr]égion supplémentaire(.{0,30})/g))assert.match(m[1],/^,? choisie (à la souscription|maintenant)/,p);
+ const promise=/ajout(er|ez) (une|des|d’autres|vos) (autres? )?(région|zone)s?|changer de (région|zone)/i;
+ const mail=read('src/watch/model.ts');for(const text of [mail,read('app/veille-entreprises/page.tsx'),read('src/components/PricingOffers.tsx'),app.replace('Pour ajouter une région, écrivez-nous.','')])assert.doesNotMatch(text,promise);
+ // The same screen: no « nouvel établissement » (no source yet), and a readable main link (white on indigo, not the text-link colour).
+ assert.doesNotMatch(app,/établissement/i);
+ assert.match(read('src/ui/v2/dedicated/dedicated.css'),/\.pos-ui \.pos-ded a:hover\{[^}]*\}\n\.pos-ui \.pos-ded a\.pos-ded__btn--primary\{color:var\(--pos-on-accent\)\}/);
 });

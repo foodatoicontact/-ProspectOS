@@ -7,6 +7,7 @@ import {createClient} from '@supabase/supabase-js';
 import {WATCH_REGIONS,WATCH_PRICES,ANNUAL_BADGE,watchAmount,watchWeeklyLimit,euros,type BillingInterval} from '../../../domain/billing-catalog.ts';
 import {TABLE} from '../../../onboarding/target-table.ts';
 import {VAT_PRICE_NOTE} from '../../../domain/legal.ts';
+import {CONTACT_EMAIL,CONTACT_MAILTO} from '../../../domain/contact.ts';
 import '../dedicated/dedicated.css';
 const sbUrl=process.env.NEXT_PUBLIC_SUPABASE_URL,sbKey=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const auth=sbUrl&&sbKey?createClient(sbUrl,sbKey):null;
@@ -87,6 +88,8 @@ function WatchStatus({data,busy,onDownload,onAnnual,onManage}:{data:Data;busy:bo
   {w.status==='PAST_DUE'&&<p className="pos-ded__note pos-ded__note--error">Le dernier paiement n’a pas abouti : {w.payer?'mettez à jour votre moyen de paiement avec « Gérer mon abonnement », plus bas.':'la personne qui a souscrit doit mettre à jour son moyen de paiement.'}</p>}
   {w.cancel_at_period_end&&w.current_period_end&&<p className="pos-ded__muted">Résiliée : vos livraisons continuent jusqu’au {fr(w.current_period_end)}.</p>}
   <p className="pos-ded__muted">Chaque lundi, au plus {watchWeeklyLimit(w.scope==='FRANCE'?{scope:'FRANCE'}:{scope:'REGIONS',regions:w.regions})} entreprises, triées par priorité. Aucun volume minimum n’est promis.</p>
+  {/* No region can be added to a paid watch yet (owner decision, 23 Dec. 2026): we do it by hand, on request. */}
+  {w.scope==='REGIONS'&&<p className="pos-ded__muted" data-testid="watch-add-region">Pour ajouter une région, écrivez-nous. <a href={CONTACT_MAILTO}>{CONTACT_EMAIL}</a></p>}
   {w.payer&&w.billing_interval==='month'&&data.offers.year&&w.status==='ACTIVE'&&!w.cancel_at_period_end&&<div className="pos-ded__actions">
    <button type="button" className="pos-ded__btn" disabled={busy} onClick={onAnnual}>Passer à l’année ({ANNUAL_BADGE})</button></div>}
   <h3>Vos listes</h3>
@@ -114,7 +117,7 @@ function WatchSubscribe({data,busy,onSubmit}:{data:Data;busy:boolean;onSubmit:(c
  const suggestFrance=data.france_available&&!france&&regions.length>=data.france_suggested_from;
  const toggle=(code:string)=>setRegions(r=>r.includes(code)?r.filter(x=>x!==code):[...r,code].sort());
  return <form onSubmit={e=>{e.preventDefault();if(trade&&(france||regions.length))onSubmit({scope:scope.scope,regions:france?[]:regions,trade_key:trade,interval})}}>
-  <p className="pos-ded__muted">Chaque lundi, les entreprises de votre zone qui viennent de se créer, de transférer leur siège, de reprendre un fonds ou d’ouvrir un établissement, avec la raison de les appeler et la source officielle. Sans exclusivité ; aucun volume minimum promis.</p>
+  <p className="pos-ded__muted">Chaque lundi, les entreprises de votre zone qui viennent de transférer leur siège, de reprendre un fonds ou d’être créées, avec la raison de les appeler et la source officielle. Sans exclusivité ; aucun volume minimum promis.</p>
   {data.prefill&&<p className="pos-ded__muted">Prérempli depuis « Votre cible » : modifiez si besoin.</p>}
   <fieldset><legend>Facturation</legend>
    <label className="pos-ded__choice"><input type="radio" name="interval" checked={interval==='month'} onChange={()=>setInterval('month')}/> Mensuelle</label>{' '}
@@ -131,7 +134,7 @@ function WatchSubscribe({data,busy,onSubmit}:{data:Data;busy:boolean;onSubmit:(c
      ?<label key={r.code} className="pos-ded__choice"><input type="checkbox" checked={regions.includes(r.code)} onChange={()=>toggle(r.code)}/> {r.name}</label>
      :<label key={r.code} className="pos-ded__choice pos-ded__choice--off"><input type="checkbox" disabled checked={false} readOnly/> <span>{r.name} · <a href="/demande-veille">Bientôt disponible, demandez un devis</a></span></label>)}</div>}
    {!data.france_available&&<p className="pos-ded__muted">France entière : <a href="/demande-veille">sur devis</a>.</p>}
-   {!france&&<p className="pos-ded__muted">1 région : {euros(WATCH_PRICES.WATCH_REGION[interval])} {per(interval)}, puis {euros(WATCH_PRICES.WATCH_EXTRA[interval])} {per(interval)} par région supplémentaire.</p>}
+   {!france&&<p className="pos-ded__muted">1 région : {euros(WATCH_PRICES.WATCH_REGION[interval])} {per(interval)}, puis {euros(WATCH_PRICES.WATCH_EXTRA[interval])} {per(interval)} par région supplémentaire choisie maintenant.</p>}
    {suggestFrance&&<p className="pos-ded__note">À partir de {data.france_suggested_from} régions, la France entière ({euros(WATCH_PRICES.WATCH_FRANCE[interval])} {per(interval)}) vous coûte moins cher.</p>}
   </fieldset>
   {total!==null&&<p><b>Total : {euros(total)} {per(interval)}</b> — {VAT_PRICE_NOTE} · au plus {watchWeeklyLimit(scope)} entreprises par semaine.</p>}

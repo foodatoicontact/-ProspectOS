@@ -18,22 +18,37 @@ test('table v1: the version and the event order of every trade, as frozen',()=>{
  // Owner decision (19 Dec. 2026): v4 adds the trade « Agence digitale et IA »; nothing else changes.
  // Owner decision (20 Dec. 2026): v5 — sentences faithful to the notice; v6 adds « Brasseurs et fournisseurs de boissons ».
  // Owner decision (22 Dec. 2026): v7 adds « Intégrateurs réseau, télécoms et sécurité »; nothing else changes.
- assert.equal(TABLE_VERSION,'v7-2026-12-22');
+ // Owner decision (22 Dec. 2026): v8 — the « pourquoi maintenant » wording (no « cherche », « a besoin », « va », « doit ») and the
+ // ten « nouvel établissement » sentences removed (no source; the event stays in EVENT_KEYS for the future Sirene source).
+ // Owner decision (23 Dec. 2026): v10 adds ten trades and everyday words (see the v10 test below); nothing else changes.
+ // Owner decision (22 Dec. 2026): v9 — a merger is never shown; the ten « fusion » sentences removed (the event stays in
+ // EVENT_KEYS; the merger notices are still collected for the group rule).
+ assert.equal(TABLE_VERSION,'v10-2026-12-23');
  assert.deepEqual(Object.fromEntries(TABLE.map(t=>[t.key,t.events.map(e=>e.key)])),{
-  'securite-incendie':['TRANSFERT','ETABLISSEMENT','REPRISE','CREATION','FUSION'],
-  'agence-web-seo':['REPRISE','CREATION','TRANSFERT','ETABLISSEMENT','FUSION'],
-  'agence-ia':['CREATION','REPRISE','TRANSFERT','ETABLISSEMENT','FUSION'],
-  'nettoyage':['TRANSFERT','ETABLISSEMENT','REPRISE','CREATION','FUSION'],
-  'expert-comptable':['REPRISE','CREATION','CEDANT','FUSION','TRANSFERT','ETABLISSEMENT'],
-  'courtage-assurance':['CREATION','REPRISE','TRANSFERT','ETABLISSEMENT','FUSION'],
-  'btp-second-oeuvre':['REPRISE','TRANSFERT','ETABLISSEMENT','CREATION'],
-  'recrutement-interim':['ETABLISSEMENT','REPRISE','TRANSFERT','FUSION','CREATION'],
-  'immobilier-entreprise':['CREATION','TRANSFERT','ETABLISSEMENT','FUSION'],
-  'fournisseurs-restauration':['REPRISE','CREATION','ETABLISSEMENT'],
+  'securite-incendie':['TRANSFERT','REPRISE','CREATION'],
+  'agence-web-seo':['REPRISE','CREATION','TRANSFERT'],
+  'agence-ia':['CREATION','REPRISE','TRANSFERT'],
+  'nettoyage':['TRANSFERT','REPRISE','CREATION'],
+  'expert-comptable':['REPRISE','CREATION','CEDANT','TRANSFERT'],
+  'courtage-assurance':['CREATION','REPRISE','TRANSFERT'],
+  'btp-second-oeuvre':['REPRISE','TRANSFERT','CREATION'],
+  'recrutement-interim':['REPRISE','TRANSFERT','CREATION'],
+  'immobilier-entreprise':['CREATION','TRANSFERT'],
+  'fournisseurs-restauration':['REPRISE','CREATION'],
   'fournisseurs-boissons':['REPRISE','CREATION'],
   'integrateur-reseau':['TRANSFERT','CREATION','REPRISE'],
-  'gestion-patrimoine':['CEDANT','FUSION','REPRISE'],
-  'avocat-affaires':['FUSION','CEDANT','REPRISE','CREATION'],
+  'controle-reglementaire':['TRANSFERT','REPRISE','CREATION'],
+  'logiciel-bouche':['REPRISE','TRANSFERT','CREATION'],
+  'production-video':['TRANSFERT','REPRISE','CREATION'],
+  'formation-cyber':['TRANSFERT','CREATION','REPRISE'],
+  'protection-sociale':['REPRISE','TRANSFERT','CREATION'],
+  'travaux-amenagement':['TRANSFERT','REPRISE','CREATION'],
+  'mobilier-bureau':['TRANSFERT','CREATION','REPRISE'],
+  'signaletique-enseignes':['REPRISE','TRANSFERT','CREATION'],
+  'alarme-videoprotection':['REPRISE','TRANSFERT','CREATION'],
+  'logiciel-gestion-pme':['TRANSFERT','CREATION','REPRISE'],
+  'gestion-patrimoine':['CEDANT','REPRISE'],
+  'avocat-affaires':['CEDANT','REPRISE','CREATION'],
  });
  assert.deepEqual(TABLE.filter(t=>t.status==='A_VALIDER').map(t=>t.key),['gestion-patrimoine','avocat-affaires']);
  for(const t of TABLE){assert.equal(new Set(t.events.map(e=>e.key)).size,t.events.length);for(const e of t.events)assert.ok(EVENT_KEYS.includes(e.key)&&e.why.length>20)}
@@ -118,7 +133,7 @@ test('C1-bis: a trade that is not recognised gives no proposal (Protec Minéral:
 import {TABLE_RECLASS,TABLE_HISTORY} from '../src/onboarding/target-table.ts';
 import {activityTarget,categoryOf,type ProfileTarget} from '../src/autoverify/rules.ts';
 test('table v2: the two reclassifications, exactly, and the history',()=>{
- assert.deepEqual(TABLE_HISTORY.map(h=>h.version),['v1-2026-12-06','v2-2026-12-07','v3-2026-12-12','v4-2026-12-19','v5-2026-12-20','v6-2026-12-20','v7-2026-12-22']);
+ assert.deepEqual(TABLE_HISTORY.map(h=>h.version),['v1-2026-12-06','v2-2026-12-07','v3-2026-12-12','v4-2026-12-19','v5-2026-12-20','v6-2026-12-20','v7-2026-12-22','v8-2026-12-22','v9-2026-12-22','v10-2026-12-23']);
  assert.deepEqual([...TABLE_RECLASS.shop.naf],['10.71C','10.71D']);assert.deepEqual([...TABLE_RECLASS.shop.targets],['boulangeries','commerces']);
  assert.deepEqual([...TABLE_RECLASS.secondary.naf],['47.91A','47.91B']);assert.deepEqual([...TABLE_RECLASS.secondary.targets],['tertiaire']);
  assert.equal(TABLE_RECLASS.secondary.label,'bureaux / entrepôt (vente à distance)');
@@ -227,7 +242,7 @@ test('table v3 — needs said as frequent, never certain; a transfer never asser
  for(const k of ['securite-incendie','nettoyage','courtage-assurance','btp-second-oeuvre','recrutement-interim'])
   assert.match(transfers.find(x=>x.trade===k)!.why,/quand une entreprise change de locaux/,k);
  assert.equal(tradeByKey('securite-incendie')!.events.find(e=>e.key==='TRANSFERT')!.why,
-  'Elle a transféré son siège : quand une entreprise change de locaux, elle a souvent besoin de les équiper et de les faire vérifier (extincteurs, alarme, registre de sécurité).');
+  'Elle a transféré son siège : quand une entreprise change de locaux, elle fait souvent équiper et vérifier ses locaux (extincteurs, alarme, registre de sécurité).'); // Owner decision (22 Dec. 2026): v8 wording.
 });
 
 // Owner decision (19 Dec. 2026): the « Agence digitale et IA » trade — validated sentences, prudent (« souvent »), a
@@ -237,9 +252,7 @@ test('v4 agence-ia: validated sentences, no regulated targets, words only',()=>{
  assert.deepEqual(Object.fromEntries(ia.events.map(e=>[e.key,e.why])),{
   CREATION:'Elle vient d’être créée : une jeune entreprise met souvent en place ses outils, son site et sa présence en ligne dans les premiers mois.',
   REPRISE:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les outils, le site et les process dans les premiers mois.', // Owner decision (20 Dec. 2026): faithful to the notice.
-  TRANSFERT:'Elle a transféré son siège : si elle a changé de locaux, elle en profite souvent pour remettre à plat ses outils et ses supports.',
-  ETABLISSEMENT:'Elle a ouvert un nouvel établissement : un nouveau lieu demande souvent d’organiser ses outils et sa présence en ligne.',
-  FUSION:'Elle a absorbé une autre société : les outils et les process des deux structures sont souvent à rapprocher.'});
+  TRANSFERT:'Elle a transféré son siège : si elle a changé de locaux, elle en profite souvent pour remettre à plat ses outils et ses supports.'}); // Owner decision (22 Dec. 2026): v9, no merger sentence.
  for(const e of ia.events){assert.match(e.why,/souvent/);assert.doesNotMatch(e.why,/\bdoit\b|il faut|a déménagé/);}
  assert.deepEqual(ia.targets.map(x=>x.key),['commerces','services','artisans','restauration']);
  const codes=ia.targets.flatMap(x=>x.naf);
@@ -263,9 +276,45 @@ test('table v5: the event part of each sentence is faithful to the notice',()=>{
 // Owner decision (20 Dec. 2026): table v6 adds the trade « Brasseurs et fournisseurs de boissons » (La Deux Cinq demo).
 // Its sentences word for word; its targets by exact code (never 56.10C fast food); and every OTHER trade byte-identical
 // to table v5 (fingerprint of v5's TABLE taken before the change).
+
+// Owner decision (22 Dec. 2026): table v8 — exactly these 17 differences from v7 (7 sentences reworded, the 10 « nouvel
+// établissement » sentences removed). asV7 rebuilds table v7 from the current table and this list, so the v6 and v7
+// fingerprints below still pin every other byte of the table.
+const V8_DIFF:readonly (readonly [string,string,number|string,string,string?])[]=[["changed", "securite-incendie", "TRANSFERT", "Elle a transféré son siège : quand une entreprise change de locaux, elle a souvent besoin de les équiper et de les faire vérifier (extincteurs, alarme, registre de sécurité).", "Elle a transféré son siège : quand une entreprise change de locaux, elle fait souvent équiper et vérifier ses locaux (extincteurs, alarme, registre de sécurité)."], ["removed", "securite-incendie", 1, "ETABLISSEMENT", "Elle a ouvert un nouvel établissement : un nouveau site a souvent besoin d’être équipé et vérifié avant d’accueillir du public ou des salariés."], ["changed", "agence-web-seo", "CREATION", "Elle vient d’être créée : elle a souvent besoin d’un site et d’une fiche Google.", "Elle vient d’être créée : elle met souvent en place son site et sa fiche Google."], ["removed", "agence-web-seo", 3, "ETABLISSEMENT", "Elle a ouvert un nouvel établissement : il a souvent besoin d’une page et d’une fiche Google."], ["removed", "agence-ia", 3, "ETABLISSEMENT", "Elle a ouvert un nouvel établissement : un nouveau lieu demande souvent d’organiser ses outils et sa présence en ligne."], ["changed", "nettoyage", "TRANSFERT", "Elle a transféré son siège : quand une entreprise change de locaux, elle cherche souvent un prestataire de nettoyage.", "Elle a transféré son siège : quand une entreprise change de locaux, elle revoit souvent son nettoyage."], ["removed", "nettoyage", 1, "ETABLISSEMENT", "Elle a ouvert un nouveau site : il a souvent besoin d’un prestataire de nettoyage dès l’ouverture."], ["changed", "expert-comptable", "REPRISE", "Elle vient de reprendre un fonds de commerce : elle a souvent besoin d’un expert-comptable, ou d’en changer, avant son premier bilan.", "Elle vient de reprendre un fonds de commerce : elle choisit souvent un expert-comptable, ou en change, avant son premier bilan."], ["changed", "expert-comptable", "CREATION", "Elle vient d’être créée : elle a souvent besoin d’un expert-comptable avant son premier bilan.", "Elle vient d’être créée : elle choisit souvent son expert-comptable avant son premier bilan."], ["removed", "expert-comptable", 5, "ETABLISSEMENT", "Elle a ouvert un nouvel établissement : sa comptabilité s’alourdit souvent."], ["removed", "courtage-assurance", 3, "ETABLISSEMENT", "Elle a ouvert un nouveau site : il a souvent besoin d’être assuré."], ["removed", "btp-second-oeuvre", 2, "ETABLISSEMENT", "Elle a ouvert un nouveau site : des travaux d’aménagement se décident souvent dans les premières semaines."], ["removed", "recrutement-interim", 0, "ETABLISSEMENT", "Elle a ouvert un nouveau site : elle a souvent besoin de constituer une équipe rapidement."], ["changed", "recrutement-interim", "REPRISE", "Elle vient de reprendre un fonds de commerce : un repreneur a souvent besoin de renforcer l’équipe.", "Elle vient de reprendre un fonds de commerce : un repreneur renforce souvent l’équipe."], ["changed", "immobilier-entreprise", "CREATION", "Elle vient d’être créée : elle cherche souvent des locaux.", "Elle vient d’être créée : elle s’installe souvent dans ses premiers locaux."], ["removed", "immobilier-entreprise", 2, "ETABLISSEMENT", "Elle a ouvert un nouvel établissement : une entreprise qui s’agrandit a souvent d’autres besoins de locaux."], ["removed", "fournisseurs-restauration", 2, "ETABLISSEMENT", "Un nouvel établissement ouvre : il a souvent besoin d’être équipé (caisse, terminal de paiement, cuisine)."]];
+// Owner decision (22 Dec. 2026): table v9 — exactly these 10 differences from v8 (the « fusion » sentences removed: a merger is
+// never shown). asV8 rebuilds table v8 from the current table and this list, then asV7 rebuilds v7, so every other byte stays pinned.
+const V9_DIFF:readonly (readonly [string,string,number,string,string])[]=[["removed","securite-incendie",3,"FUSION","Elle a absorbé une autre société : les sites regroupés ont souvent besoin d’une remise à niveau."],["removed","agence-web-seo",3,"FUSION","Elle a absorbé une autre société : sa marque et son site sont souvent à refaire."],["removed","agence-ia",3,"FUSION","Elle a absorbé une autre société : les outils et les process des deux structures sont souvent à rapprocher."],["removed","nettoyage",3,"FUSION","Elle a absorbé une autre société : ses prestataires sont souvent renégociés."],["removed","expert-comptable",3,"FUSION","Elle a absorbé une autre société : une opération comptable souvent lourde."],["removed","courtage-assurance",3,"FUSION","Elle a absorbé une autre société : ses contrats sont souvent à regrouper."],["removed","recrutement-interim",2,"FUSION","Elle a absorbé une autre société : l’organisation et les équipes sont souvent revues."],["removed","immobilier-entreprise",2,"FUSION","Elle a absorbé une autre société : ses locaux sont souvent regroupés."],["removed","gestion-patrimoine",1,"FUSION","Elle a absorbé une autre société : le patrimoine de la société et de son dirigeant est souvent à réorganiser."],["removed","avocat-affaires",0,"FUSION","Elle a absorbé une autre société : contrats, baux et salariés sont souvent à reprendre."]];
+// Owner decision (23 Dec. 2026): table v10 — the ten new trades and the words added to two trades, undone so the
+// fingerprints below still pin the earlier trades byte for byte.
+const V10_TRADES=['controle-reglementaire','logiciel-bouche','production-video','formation-cyber','protection-sociale','travaux-amenagement','mobilier-bureau','signaletique-enseignes','alarme-videoprotection','logiciel-gestion-pme'];
+const V10_WORDS:Record<string,string[]>={nettoyage:['menage','entretien de bureaux','nettoyage de bureaux','agent d entretien','societe de nettoyage','menage de bureaux'],
+ 'integrateur-reseau':['telephonie','standard telephonique','ligne pro','lignes pro','voip','forfait mobile pro','operateur telecom']};
+function asV9(table:typeof TABLE):typeof TABLE{
+ const t=(JSON.parse(JSON.stringify(table)) as {key:string;recognise:{keywords:string[]}}[]).filter(x=>!V10_TRADES.includes(x.key));
+ for(const [trade,words] of Object.entries(V10_WORDS)){const tr=t.find(x=>x.key===trade)!;
+  assert.deepEqual(tr.recognise.keywords.slice(-words.length),words,`${trade}: v10 words at the end`);tr.recognise.keywords.splice(-words.length)}
+ // The one renamed earlier trade: only its displayed name changed.
+ const drinks=t.find(x=>x.key==='fournisseurs-boissons')! as unknown as {label:string};
+ assert.equal(drinks.label,'Bières et boissons');drinks.label='Brasseurs et fournisseurs de boissons';
+ // The target group added for « Logiciel pour commerces de bouche » is used by no earlier trade.
+ return t as unknown as typeof TABLE;
+}
+function asV8(table:typeof TABLE):typeof TABLE{
+ const t=JSON.parse(JSON.stringify(table)) as {key:string;events:{key:string;why:string}[]}[];
+ for(const [,trade,i,key,why] of V9_DIFF){const tr=t.find(x=>x.key===trade)!;assert.ok(!tr.events.some(x=>x.key===key),`${trade}: ${key} removed`);tr.events.splice(i,0,{key,why})}
+ return t as unknown as typeof TABLE;
+}
+function asV7(table:typeof TABLE):unknown{
+ const t=JSON.parse(JSON.stringify(table)) as {key:string;events:{key:string;why:string}[]}[];
+ for(const [kind,trade,a,b,c] of V8_DIFF){const tr=t.find(x=>x.key===trade)!;
+  if(kind==='changed'){const e=tr.events.find(x=>x.key===a)!;assert.equal(e.why,c,`${trade} ${a}: v8 sentence`);e.why=b}
+  else{assert.ok(!tr.events.some(x=>x.key===b),`${trade}: ${b} removed`);tr.events.splice(a as number,0,{key:b,why:c!})}}
+ return t;
+}
 test('table v6: the beverage trade as validated, and every other trade unchanged since v5',async()=>{
  const b=tradeByKey('fournisseurs-boissons')!;
- assert.equal(b.label,'Brasseurs et fournisseurs de boissons');assert.equal(b.status,'VALIDE');
+ // Owner decision (23 Dec. 2026): shown « Bières et boissons »; the name only (asV9 restores the former one for the fingerprints).
+ assert.equal(b.label,'Bières et boissons');assert.equal(b.status,'VALIDE');
  assert.deepEqual(b.events.map(e=>[e.key,e.why]),[
   ['REPRISE','Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent ses fournisseurs et sa carte des boissons.'],
   ['CREATION','Elle vient d’être créée : ses fournisseurs et sa carte des boissons se choisissent souvent avant l’ouverture.']]);
@@ -273,7 +322,7 @@ test('table v6: the beverage trade as validated, and every other trade unchanged
  assert.ok(!b.targets.flatMap(x=>x.naf).some(c=>'56.10C'.startsWith(c)),'never fast food');
  const {createHash}=await import('node:crypto');
  // Owner decision (22 Dec. 2026): the v7 trade is left out too, so this fingerprint still pins v5's trades.
- const others=TABLE.filter(t=>t.key!=='fournisseurs-boissons'&&t.key!=='integrateur-reseau');
+ const others=(asV7(asV8(asV9(TABLE))) as {key:string}[]).filter(t=>t.key!=='fournisseurs-boissons'&&t.key!=='integrateur-reseau');
  assert.equal(createHash('sha256').update(JSON.stringify(others)).digest('hex'),'4f69089629adfbd7de43096b4022bd9447ea735048275e22a07502a778c9ef63');
  // Its own activity codes are not claimed by another trade.
  for(const c of ['11.05Z','46.34Z'])assert.equal(TABLE.filter(t=>t.recognise.naf.includes(c)).map(t=>t.key).join(),'fournisseurs-boissons',c);
@@ -307,6 +356,34 @@ test('table v7: the network integrator trade as validated, and every other trade
  assert.deepEqual(n.targets.map(x=>x.key),['toutes']);
  assert.deepEqual(n.recognise.naf,[]);
  const {createHash}=await import('node:crypto');
- const others=TABLE.filter(t=>t.key!=='integrateur-reseau');
+ const others=(asV7(asV8(asV9(TABLE))) as {key:string}[]).filter(t=>t.key!=='integrateur-reseau');
  assert.equal(createHash('sha256').update(JSON.stringify(others)).digest('hex'),'e6b77c806709739181466bba9190eb0aa618f3c76a20ff3f757d95c445e1422b');
+});
+
+// Owner decision (23 Dec. 2026): table v10 — ten new trades, validated with their sentences; mutual insurance puts
+// takeovers and transfers before creations; « ménage » finds « Nettoyage et propreté »; the telephony words find the network
+// integrator; each new trade is found by one of its everyday words.
+test('table v10: ten trades as validated, everyday words, mutual insurance order',async()=>{
+ const {readPhrase}=await import('../src/onboarding/api.ts');
+ const found=(text:string)=>readPhrase(text).trades.map(t=>t.key);
+ assert.deepEqual(found('je fais du ménage'),['nettoyage']);
+ assert.deepEqual(found('Ménage de bureaux'),['nettoyage']);
+ assert.deepEqual(found('standard téléphonique'),['integrateur-reseau']);
+ const words:[string,string][]=[['bureau de contrôle','controle-reglementaire'],['logiciel de caisse','logiciel-bouche'],['vidéaste','production-video'],
+  ['formation cybersécurité','formation-cyber'],['mutuelle entreprise','protection-sociale'],['agencement','travaux-amenagement'],
+  ['mobilier de bureau','mobilier-bureau'],['enseignes','signaletique-enseignes'],['télésurveillance','alarme-videoprotection'],['logiciel de gestion','logiciel-gestion-pme']];
+ for(const [w,k] of words)assert.deepEqual(found(w),[k],w);
+ assert.deepEqual(TABLE.map(t=>t.key).filter(k=>V10_TRADES.includes(k)),V10_TRADES);
+ for(const k of V10_TRADES){const t=tradeByKey(k)!;assert.equal(t.status,'VALIDE',k);
+  assert.deepEqual(t.events.map(e=>e.key).sort(),['CREATION','REPRISE','TRANSFERT'],k);}
+ assert.deepEqual(tradeByKey('protection-sociale')!.events.map(e=>e.key),['REPRISE','TRANSFERT','CREATION']);
+ assert.deepEqual(tradeByKey('protection-sociale')!.targets.map(t=>t.key),['toutes']);
+ assert.deepEqual(tradeByKey('logiciel-bouche')!.targets.map(t=>[t.key,t.naf]),[['commerces-bouche',['10.13B','10.71B','10.71C','10.71D','10.72Z','47.2']]]);
+ assert.equal(TABLE.length,24);
+ // Owner decision (23 Dec. 2026): the three names as given; what each trade recognises, targets and says is unchanged.
+ const named=(k:string)=>[tradeByKey(k)!.label,tradeByKey(k)!.who];
+ assert.deepEqual(named('controle-reglementaire'),['Vérifications réglementaires des bâtiments','dans les vérifications réglementaires des bâtiments']);
+ assert.deepEqual(named('travaux-amenagement'),['Aménagement de bureaux et commerces','dans l’aménagement de bureaux et commerces']);
+ assert.deepEqual(named('fournisseurs-boissons'),['Bières et boissons','brasseur ou fournisseur de boissons']);
+ assert.deepEqual(found('brasserie artisanale'),['fournisseurs-boissons']);
 });

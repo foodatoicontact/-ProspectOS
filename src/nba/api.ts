@@ -11,6 +11,7 @@
 //
 // NEXT_BEST_ACTION_ENABLED absent or anything but "true"/"1": every route answers 404. Nothing here sends anything.
 import {withNoticeState,type NoticeReview} from '../notices/rules.ts';
+import {eventShown} from '../onboarding/event-sources.ts';
 import {z} from 'zod';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {checked} from '../discovery/repository.ts';
@@ -162,7 +163,7 @@ async function loadProject(db:SupabaseClient,projectId:string){
  // group's administrative move or a probable domiciliation. A failure leaves the recommendations as before.
  const addressFlags=watch?await readAddressFlags(db,signals):null;
  return {project,prospects,signals:withNoticeState(signals,reviews) as (NbaSignal&{prospect_id:string})[],content,profile:await intentProfileOf(db,projectId),
-  tradeEvents:Array.isArray(watch?.events)?watch!.events:null,profileZone:watch&&watch.zone&&typeof watch.zone==='object'?watch.zone:null,addressFlags};
+  tradeEvents:Array.isArray(watch?.events)?(watch!.events as string[]).filter(eventShown):null,profileZone:watch&&watch.zone&&typeof watch.zone==='object'?watch.zone:null,addressFlags};
 }
 
 export function computeProject(data:Awaited<ReturnType<typeof loadProject>>,now:Date):{opportunities:Opportunity[];items:Record<string,unknown>[]}{

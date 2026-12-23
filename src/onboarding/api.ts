@@ -11,9 +11,10 @@ import {trialAutofillEnabled} from '../trial/model.ts';
 import {z} from 'zod';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {TABLE,TABLE_VERSION,EVENT_KEYS,EVENT_LABEL,tradeByKey,type Trade} from './target-table.ts';
-import {eventHasSource} from './event-sources.ts';
+import {eventShown} from './event-sources.ts';
 import {previewNaf} from './preview-naf.ts';
 import {decideTrade,tradesByWords,fold,type TradeVerdict} from './trade.ts';
+import {isNeighbour} from './neighbours.ts';
 import {proposalSentence,defaultProposal,zoneLabel,type Zone} from './proposal.ts';
 import {identifyClient,identityBySiren,type ClientIdentity,type IdentifyDeps} from './identify.ts';
 import {communesWithin,ZONE_RADIUS_KM,type Commune} from './zone.ts';
@@ -26,8 +27,9 @@ import {preselectCorps,corpsOptions} from '../tenders/corps-naf.ts';
 
 type Json=(value:unknown,status?:number)=>Response;
 type Preview={days:number;total?:number;events:Record<string,{contactable:number;opposed_hidden:number;domiciliation?:number}>};
-// The events the empty « Aujourd'hui » counts: moved, taken over, merged (its subtitle says exactly these three).
-export const HOME_EVENTS=['TRANSFERT','REPRISE','FUSION'];
+// The events the empty « Aujourd'hui » counts: head-office transfers and takeovers (creations are not counted). Owner decision
+// (22 Dec. 2026): a merger is never counted nor shown.
+export const HOME_EVENTS=['TRANSFERT','REPRISE'];
 class Refusal extends Error{response:Response;constructor(r:Response){super('refused');this.response=r}}
 export type OnboardingDeps=IdentifyDeps&{readWords:(website:string)=>Promise<string>;communes:(departments:string[])=>Promise<Commune[]>;arrondissements?:()=>Promise<Commune[]>;
  // Anonymous product measurement (src/server/product-events.ts): « cible_confirmee » once the profile is saved. Best effort.
@@ -93,7 +95,9 @@ async function answer(client:ClientIdentity|null,words:string,deps:OnboardingDep
 export function readPhrase(text:string){
  const f=fold(text);
  const [, what='', who='', where='']=/^(?:je\s+)?(?:vends|propose|fais|suis)?\s*(.*?)(?:\s+(?:a|aux|pour)\s+(?:des\s+|les\s+)?(.*?))?(?:\s+(?:dans|en|sur|a)\s+(?:le\s+|la\s+|les\s+)?([a-z0-9 ]+))?$/.exec(f)??[];
- const trades=tradesByWords(what||f).filter((x,_,a)=>x.hits===a[0]!.hits).map(x=>x.trade);
+ // The business next door is never announced from a phrase either (src/onboarding/neighbours.ts): only what the person SELLS
+ // counts, never the customers it names (« … à des sociétés de gardiennage »).
+ const trades=tradesByWords(what||f).filter(x=>!isNeighbour(x.trade,null,what||f,true)).filter((x,_,a)=>x.hits===a[0]!.hits).map(x=>x.trade);
  const place=where?placeNamed(where):null;
  const dep=place?.admin_area_level_2?.replace(/^FR-/,'')??(/^\d{2}$/.test(where.trim())?where.trim():null);
  const named=(trade:Trade)=>who?trade.targets.filter(t=>t.words.some(w=>(' '+who+' ').includes(' '+w+' '))).map(t=>t.key):[];
@@ -148,7 +152,7 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   // C1-bis: priority targets before the secondary ones — the total, then the priority targets alone; secondary = the rest.
   // Owner decision (7 Dec. 2026): an event whose source is not connected yet (src/onboarding/event-sources.ts) is neither
   // shown nor counted. Nothing to count → no line at all.
-  const live=p.data.events.filter(eventHasSource);
+  const live=p.data.events.filter(eventShown);
   if(!live.length)return json({days:30,events:{}});
   const preview=async(naf:string[])=>{
    const {data,error}=await db.rpc('watch_preview',{p_project:b,p_naf:naf,p_departments:p.data.departments,p_communes:p.data.communes,p_postal_codes:p.data.postal_codes,p_events:live,p_days:30});
@@ -193,7 +197,7 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
    // (watch-preview above), never every activity of the zone (670 shown for 417 on the test account).
    const prof=wp as {trade_key?:string;targets?:unknown;events?:unknown}|null;const trade=prof?.trade_key?tradeByKey(prof.trade_key):null;
    const keys=Array.isArray(prof?.targets)?(prof!.targets as {key?:unknown}[]).map(t=>t?.key).filter((k):k is string=>typeof k==='string'):[];
-   const evs=Array.isArray(prof?.events)?(prof!.events as unknown[]).filter((e):e is (typeof EVENT_KEYS)[number]=>typeof e==='string'&&(EVENT_KEYS as readonly string[]).includes(e)).filter(eventHasSource):[];
+   const evs=Array.isArray(prof?.events)?(prof!.events as unknown[]).filter((e):e is (typeof EVENT_KEYS)[number]=>typeof e==='string'&&(EVENT_KEYS as readonly string[]).includes(e)).filter(eventShown):[];
    const naf=trade?previewNaf(trade,keys,'all'):[];
    const {data,error}=await db.rpc('watch_preview',{p_project:b,p_naf:naf,p_departments:zd,p_communes:zc,p_postal_codes:zp,p_events:trade&&evs.length?evs:HOME_EVENTS,p_days:30});
    if(error){if(/Project access required/.test(error.message))return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);throw Error('DATABASE_REQUEST_FAILED')}

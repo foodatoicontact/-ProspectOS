@@ -6,6 +6,7 @@ import {SIGNAL_TYPES,signalConfidence,type SignalType,type SignalStatus} from '.
 import {FixtureSignalProvider} from '../signals/providers/fixture';
 import {translate,type Locale,type TKey} from '../i18n';
 import {installMoment} from '../pwa/client';
+import {ageInParisDays} from '../domain/paris-day';
 // Signal Engine S6 — "INTENT — pourquoi maintenant ?" on the prospect card. Dated, sourced public facts that may make
 // the company relevant to contact NOW. A signal is never evidence: it never changes the FIT score. It counts for the
 // verified INTENT only once a person verified it; until then it only feeds the estimate. Nothing here decides a
@@ -13,7 +14,6 @@ import {installMoment} from '../pwa/client';
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
 type Row=IntentSignal&{source_type?:string;provider?:string;rejection_reason?:string|null};
 type Profile={types:Partial<Record<SignalType,number>>;terms:string[]};
-const DAY=86400000;
 const demoKey=(id:string)=>`prospectos-signals:${id}`;
 const domainOf=(url:string)=>{try{return new URL(url).hostname.replace(/^www\./,'')}catch{return null}};
 
@@ -71,7 +71,7 @@ export function SignalsPanel({prospect,mode,api,locale,disabled,onBusyChange,onI
  });
 
  const typeLabel=(t:SignalType)=>tr(`signals.type.${t}` as TKey);
- const ago=(iso:string)=>{const d=Math.max(0,Math.floor((now().getTime()-new Date(iso).getTime())/DAY));return d===0?tr('signals.today'):tr('signals.daysAgo').replace('{n}',String(d))};
+ const ago=(iso:string)=>{const d=ageInParisDays(iso,now())??0;return d===0?tr('signals.today'):tr('signals.daysAgo').replace('{n}',String(d))};
  const dateText=(r:Row)=>r.event_date?`${tr('signals.basis.event')} ${ago(`${r.event_date}T00:00:00Z`)}`:r.published_at?`${tr('signals.basis.published')} ${ago(r.published_at)}`:`${tr('signals.basis.observed')} ${ago(r.observed_at)}`;
  const lineOf=(id:string):IntentLine|undefined=>intent?.estimated.lines.find(l=>l.signal_id===id);
  const pending=rows.filter(r=>r.status==='PENDING_REVIEW'),verified=rows.filter(r=>r.status==='VERIFIED'),rejected=rows.filter(r=>r.status==='REJECTED');

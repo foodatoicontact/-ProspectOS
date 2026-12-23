@@ -8,6 +8,7 @@ import {noticeIdOf,type Move} from '../transfer-origin/format.ts';
 import {leadLines} from '../transfer-origin/lead.ts';
 import type {LeadFact} from '../transfer-origin/facts.ts';
 import {isAddressFlag} from '../nba/address-flags.ts';
+import {ageInParisDays} from '../domain/paris-day.ts';
 
 export type Rpc=(name:string,args:Record<string,unknown>)=>Promise<unknown>;
 // A (owner decision, 12 Dec. 2026, migration 086): a move to a group's or a domiciliation's address comes last in the
@@ -44,9 +45,7 @@ export async function withLeads(facts:DigestFacts|undefined,signals:DigestSignal
  let f:Record<string,LeadFact>={};try{f=await facts(items)}catch{return signals}
  return signals.map(s=>{
   if(!s.move||!s.signal_id)return s;const x=f[s.signal_id];
-  const pub=s.published_at?new Date(s.published_at):null;
-  const age=pub&&!Number.isNaN(pub.getTime())?Math.max(0,Math.floor((now.getTime()-pub.getTime())/86400000)):null;
-  return {...s,lead:leadLines({name:s.prospect_name,eventLabel:'Transfert de siège',naf:x?.naf??null,move:s.move,ageDays:age,
+  return {...s,lead:leadLines({name:s.prospect_name,eventLabel:'Transfert de siège',naf:x?.naf??null,move:s.move,ageDays:ageInParisDays(s.published_at,now),
    tradeKey:x?.trade_key??null,eventKey:'TRANSFERT',verifiedAt:x?.verified_at??null,addressFlag:s.address_flag??null})};
  });
 }

@@ -4,12 +4,13 @@ import type {TodayRow} from '../nba/today.ts';
 import {attachTransfers,attachLeadFacts,leadItemsOf} from '../nba/api.ts';
 import {leadFactsFrom} from '../transfer-origin/facts.ts';
 import type {Move} from '../transfer-origin/format.ts';
+import {rowsToday,type AgedRow} from '../nba/current-age.ts';
 import {presentFeed,type PresentedTender} from '../tenders/watch-api.ts';
 // The demo link « Aujourd'hui » (migration 087, owner decisions of 13 Dec. 2026): what read_demo_today returns, turned into
 // the SAME cards as the Today screen — the same model (todayV2), the same formatter of the lead (leadLines: « A transféré
 // son siège de X à Y », the activity, the « pourquoi maintenant », the date of the automatic verification) and the same
 // presentation of the public tenders (presentFeed). Nothing is recomputed and nothing is written: the rows are those the
-// project's Today shows, as stored.
+// project's Today shows; their age is the one of the day the link is opened (owner decision, 23 Dec. 2026).
 const Row=z.object({id:z.string(),project_id:z.string(),prospect_id:z.string()}).passthrough();
 const Evidence=z.object({prospect_id:z.string(),excerpt:z.string().nullable(),source_url:z.string().nullable(),created_at:z.string()});
 export const DemoTodaySchema=z.object({
@@ -23,12 +24,12 @@ export type DemoTodayView={projectName:string;expiresAt:string;tradeKey?:string|
  tenders:{notices:PresentedTender[];neighbours:PresentedTender[]}|null};
 
 const isMove=(m:unknown):m is Move=>!!m&&typeof m==='object'&&['FOUND','NOT_FOUND'].includes(String((m as {status?:unknown}).status));
-export function demoTodayView(raw:unknown):DemoTodayView|null{
+export function demoTodayView(raw:unknown,now:Date=new Date()):DemoTodayView|null{
  const p=DemoTodaySchema.safeParse(raw);if(!p.success)return null;
  const d=p.data;
  const moves=Object.fromEntries(Object.entries(d.transfers).filter(([,m])=>isMove(m))) as Record<string,Move>;
  const trade=new Map(d.trade_key?d.rows.map(r=>[r.project_id,d.trade_key!] as const):[]);
- let rows=attachTransfers(d.rows as unknown as (TodayRow&{project_id:string})[],moves);
+ let rows=attachTransfers(rowsToday(d.rows as unknown as AgedRow[],now,()=>!!d.trade_key) as unknown as (TodayRow&{project_id:string})[],moves);
  rows=attachLeadFacts(rows,leadFactsFrom(leadItemsOf(rows),d.evidence,trade));
  const m=todayV2(rows as TodayRow[],'fr');
  const byId=new Map(rows.map(r=>[r.id,r]));

@@ -5,6 +5,7 @@
 // Statuses are never upgraded: verified / to confirm / unknown, exactly as the data says.
 import type {IntentScore,IntentLine} from '../domain/intent.ts';
 import type {SignalType} from '../signals/types.ts';
+import {ageInParisDays} from '../domain/paris-day.ts';
 
 // Hero — why this prospect deserves attention now: the strongest VERIFIED signal that still counts, as it is.
 export type HeroView={state:'loading'}|{state:'none'}|{state:'to_confirm';count:number;title:string|null}
@@ -37,10 +38,9 @@ export type TimelineStatus='verified'|'to_confirm'|'unknown';
 export type TimelineItem={kind:'signal'|'evidence'|'content';id:string;title:string;detail:string|null;source:string|null;date:string|null;age_days:number;status:TimelineStatus};
 type EvidenceIn={id:string;criterion:string;value:boolean;status:string;source_url:string;excerpt:string;observed_at:string;verified_by:string|null};
 type ContentIn={id:string;source_url:string;source_domain:string|null;author:string|null;content:string;published_at:string|null;observed_at:string;status:'PENDING_REVIEW'|'VERIFIED'|'REJECTED'};
-const DAY=86_400_000;
 const hostOf=(url:string)=>{try{const u=new URL(url);return u.protocol==='https:'||u.protocol==='http:'?u.hostname:null}catch{return null}};
 const clip=(s:string,n=140)=>{const t=s.trim().replace(/\s+/g,' ');return t.length>n?`${t.slice(0,n-1)}…`:t};
-const ageOf=(iso:string,now:Date)=>{const t=Date.parse(iso);return Number.isFinite(t)?Math.max(0,Math.floor((now.getTime()-t)/DAY)):null};
+const ageOf=(iso:string,now:Date)=>ageInParisDays(iso,now);
 // Evidence: only what supports a criterion (value true); a contradicted proof is no proof. An inference stays "to confirm".
 const evidenceStatus=(s:string):TimelineStatus|null=>s==='VERIFIED'?'verified':s==='NOT_VERIFIED'||s==='INFERRED_UNCONFIRMED'?'to_confirm':s==='CONTRADICTED'?null:'unknown';
 export function timelineView(i:{now:Date;intent:IntentScore|null;criteria:{key:string;label:string}[];evidence:EvidenceIn[];content:ContentIn[]},limit=Number.POSITIVE_INFINITY):{items:TimelineItem[];more:number}{

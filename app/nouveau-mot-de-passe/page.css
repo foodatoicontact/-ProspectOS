@@ -1,0 +1,5 @@
+.pos-newpwd__main{padding:32px 16px 64px}
+.pos-newpwd .pos-home__auth{max-width:480px;margin:0 auto}
+.pos-ui.pos-home.pos-newpwd .pos-home__auth .login h2{margin-top:0}
+.pos-newpwd [data-testid="link-expired"]{margin-bottom:var(--pos-space-5)}
+.pos-ui.pos-newpwd .pos-home__auth a.primary{text-decoration:none}

@@ -17,7 +17,9 @@ test('llms.txt, llms-full.txt and the GEO summary never promise establishment op
 });
 test('the watch page promises only creations, takeovers and head-office transfers',()=>{
  const s=readFileSync('src/domain/seo-content.ts','utf8');
- assert.ok(s.includes('Une entreprise qui vient d’être créée, de transférer son siège ou d’être reprise revoit'));
+ // Owner decision (23 Dec. 2026): the introduction reworded (« créée, reprise ou de transférer son siège revoit souvent »); the
+ // same three events, nothing else.
+ assert.ok(s.includes('Une entreprise qui vient d’être créée, reprise ou de transférer son siège revoit souvent'));
  assert.ok(readFileSync('src/components/CompanyCreations.tsx','utf8').includes('annonces BODACC (création, reprise, transfert de siège)'));
 });
 

@@ -6,7 +6,7 @@ import {SITE_URL} from '../../src/domain/seo';
 
 export const metadata:Metadata={
  title:{absolute:'Conditions générales de vente | ProspectOS'},
- description:'Conditions générales de vente de ProspectOS : essai gratuit de 7 jours, abonnements mensuels Solo, Pro et Équipe, paiement, résiliation et accès.',
+ description:'Conditions générales de vente de ProspectOS : essai gratuit de 7 jours, abonnements mensuels ou annuels Solo, Pro, Équipe et veille, paiement, résiliation et accès.',
  alternates:{canonical:`${SITE_URL}/cgv`},
  robots:{index:true,follow:true},
 };
@@ -55,6 +55,8 @@ export default function Page(){
   <section>
    <h2>5. Durée, facturation et renouvellement</h2>
    <p>L’abonnement est mensuel et sans engagement de durée. Il est payable d’avance et se renouvelle automatiquement chaque mois, à la date anniversaire de la souscription, jusqu’à sa résiliation.</p>
+   {/* Owner decision (13-14 Dec. 2026): annual billing for every offer and the self-service watch — sentence validated by the owner, published with PR 2. */}
+   <p>L’abonnement annuel est payable d’avance pour douze mois. Il peut être résilié à tout moment depuis l’espace client ; la résiliation prend effet à la fin de la période annuelle en cours, jusqu’à laquelle l’accès et, pour la veille, les livraisons sont maintenus. Les sommes versées pour la période en cours ne sont pas remboursées, y compris au prorata. Le passage d’un abonnement mensuel à un abonnement annuel prend effet immédiatement, le montant non utilisé du mois en cours étant déduit ; le passage d’un abonnement annuel à un abonnement mensuel prend effet à l’échéance annuelle. Les volumes d’utilisation (quotas) sont calculés et renouvelés chaque mois, y compris pour un abonnement annuel.</p>
    <p>Les factures sont mises à disposition depuis l’espace de gestion de l’abonnement accessible dans le Compte. Elles sont émises sans TVA collectée, conformément au régime de franchise en base applicable à l’éditeur, et comportent la mention légale requise pour ce régime.</p>
   </section>
 

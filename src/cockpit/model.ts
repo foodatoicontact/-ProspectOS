@@ -47,7 +47,10 @@ export function eventSummary(e:FeedEvent):string{
   case 'TRIAL_ENDED':return `${org} — essai terminé`;
   case 'TRIAL_REACTIVATED':return `${org} — essai réactivé ${typeof e.detail.days==='number'?`${e.detail.days} jours`:''}`.trim();
   case 'INVOICE_PAID':return `${org} — offre ${plan(e.detail.plan)}`;
-  case 'PAYMENT_FAILED':return `${org} — offre ${plan(e.detail.plan)}, ${STRIPE_STATUS[String(e.detail.status)]??s(e.detail.status)??'statut inconnu'}`;
+  case 'PAYMENT_FAILED':
+   // Veille en libre-service (migration 095): Stripe bills a subscription that activated nothing.
+   if(e.detail.code==='WATCH_NOT_ACTIVATED')return `${e.organization??'Client à retrouver dans Stripe'} — veille payée mais NON activée : vérifier l’abonnement ${e.source_id} dans Stripe (activer ou rembourser)`;
+   return `${org} — offre ${plan(e.detail.plan)}, ${STRIPE_STATUS[String(e.detail.status)]??s(e.detail.status)??'statut inconnu'}`;
   case 'PLAN_CHANGED':return e.detail.from?`${org} — ${plan(e.detail.from)} → ${plan(e.detail.to)}`:`${org} — souscription ${plan(e.detail.to)}`;
   case 'CANCELLATION':return `${org} — ${plan(e.detail.plan)}, ${e.detail.at_period_end?'fin à l’échéance':'terminé'}`;
   case 'WATCH_REQUEST':case 'PROSPECT_REQUEST':
@@ -56,7 +59,13 @@ export function eventSummary(e:FeedEvent):string{
   case 'PARTNER_APPLIED':return src?`${s(src.company)??'—'}`:'Candidature supprimée (non retenue, 6 mois écoulés)';
   case 'PARTNER_CREATED':return src?`${s(src.company)??'—'} (code ${s(src.code)??'—'})`:'—';
   case 'COMMISSION_DUE':return src?`${s(src.company)??'—'} — solde ${euros(src.balance_cents)}${src.paid?' · payé':''}`:'—';
-  case 'COLLECT_FAILED':return `Tâche ${s(e.detail.job)??'—'} — ${s(e.detail.code)??'erreur'}`;
+  case 'COLLECT_FAILED':{
+   // Couverture mesurée de la veille (migration 091): said in plain words, the online sale may be blocked.
+   const code=s(e.detail.code);
+   if(code==='COVERAGE_FAILED')return 'Veille en ligne : la mesure de couverture a échoué — aucune région n’est proposée tant qu’elle n’est pas refaite';
+   if(code==='COVERAGE_STALE')return 'Veille en ligne : la mesure de couverture a plus de 26 heures — la vente en ligne est peut-être bloquée';
+   if(code==='WATCH_PREPARE_FAILED')return 'Veille en ligne : au moins une liste du lundi n’a pas pu être préparée — le client concerné n’a rien reçu';
+   return `Tâche ${s(e.detail.job)??'—'} — ${code??'erreur'}`;}
   case 'INSTALL_PROMPT_SHOWN':case 'INSTALL_PROMPT_REFUSED':case 'APP_INSTALLED':case 'PUSH_ENABLED':
    return `${org} — ${PLATFORM_LABEL[String(e.detail.platform)]??'appareil inconnu'}`;
  }

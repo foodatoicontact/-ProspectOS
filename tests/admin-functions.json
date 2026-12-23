@@ -19,6 +19,8 @@
  "admin_set_lead_profile",
  "admin_set_test_account",
  "admin_test_accounts",
+ "admin_validate_watch_delivery",
+ "admin_watch_deliveries",
  "attribute_presented_client",
  "beta_analytics",
  "create_dedicated_delivery",

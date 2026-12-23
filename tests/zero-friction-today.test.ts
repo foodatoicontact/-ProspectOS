@@ -225,7 +225,13 @@ test('11 — commercial copy is NOT changed by ZF1 (the trial stays as on main u
    <div><Link href="/demande-veille" className="primary large">Recevoir une démo de ma zone</Link>
    <p><Link href={TRIAL_SIGNUP_HREF}>Essai gratuit 7 jours</Link></p></div>`,'   <Link href={TRIAL_SIGNUP_HREF} className="primary large">Démarrer mon essai gratuit</Link>');
  const GEO_SUMMARY_MAIN=execSync('git show cca808c:src/domain/geo.ts',{cwd:new URL('..',import.meta.url),encoding:'utf8'}).split('\n').find(l=>l.startsWith('export const GEO_SUMMARY='))!;
- for(const f of ['src/components/PricingPage.tsx','src/domain/geo.ts','src/components/DemoModeBanner.tsx']){
+ // Owner decision (13-14 Dec. 2026): the offers of /tarifs moved to PricingOffers (Monthly / Annual, the self-service watch);
+ // the trial banner and its call to action stay exactly main's (the 20 Dec. 2026 demo button set aside as above).
+ {const main=execSync('git show cca808c:src/components/PricingPage.tsx',{cwd:new URL('..',import.meta.url),encoding:'utf8'});const now=withoutWatch(await read('src/components/PricingPage.tsx'));
+  const trial=(t:string)=>t.slice(t.indexOf('  <div className="pricing-trial">'),t.indexOf('  </div>\n',t.indexOf('<Link href={TRIAL_SIGNUP_HREF}'))+9);
+  assert.ok(trial(main).length>200);assert.equal(trial(now),trial(main),'the trial banner');
+  assert.match(now,/export const TRIAL_SIGNUP_HREF='\/#inscription';/);}
+ for(const f of ['src/domain/geo.ts','src/components/DemoModeBanner.tsx']){
   const main=execSync(`git show cca808c:${f}`,{cwd:new URL('..',import.meta.url),encoding:'utf8'});
   assert.equal(withoutWatch(await read(f)),main,f);
  }

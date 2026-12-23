@@ -67,8 +67,14 @@ import {createPolicyFetcher} from '../../../../src/discovery/website-analysis';
 import {dynamicAnalysisEnabled} from '../../../../src/discovery/analysis-authorization';
 import {safeFetch} from '../../../../src/discovery/safe-fetch';
 import {startCheckout,openPortal} from '../../../../src/server/billing/checkout';
-import {billingDeps,appOrigin} from '../../../../src/server/billing';
-import {billingConfig,checkoutAvailability} from '../../../../src/server/billing/config';
+import {billingDeps,appOrigin,supabaseWatchStore} from '../../../../src/server/billing';
+import {startWatchCheckout,switchWatchToAnnual} from '../../../../src/server/billing/watch';
+import {enrichDepartments} from '../../../../src/collect/config';
+import {handleWatch} from '../../../../src/watch/api';
+import {notifyWatchCustomer} from '../../../../src/watch/send';
+import {loadWatchCoverage} from '../../../../src/watch/coverage';
+import {sellableCoverage} from '../../../../src/domain/watch-coverage';
+import {billingConfig,checkoutAvailability,watchTestOpenRegions} from '../../../../src/server/billing/config';
 import {saveProviderCredential,listProviderCredentials,deleteProviderCredential,resolveProviderCredential,parseProviderCredentialSave} from '../../../../src/server/byok';
 import {DEFAULT_CRITERIA,OUTREACH_STATUSES,validateCriteria,generateOutreach,scoreProspect,csv,safeLink} from '../../../../src/domain/core';
 import {STATUSES} from '../../../../src/domain/statuses';
@@ -168,6 +174,17 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // (the database checks it); read-only, each notice with the DILA's mention and its official link.
  const boampResponse=await handleBoampWatch(request,path,db,json,{enabled:boampWatchEnabled(process.env)});
  if(boampResponse)return boampResponse;
+ // Veille en libre-service (migration 090, src/watch/api.ts): the customer's watch (members only, RLS), its Stripe
+ // checkout (the server builds the lines; WATCH_CHECKOUT_ENABLED required) and the administrator's « Valider l'envoi ».
+ // Owner decision (21 Dec. 2026): sold online = in the sale list AND measured open (src/domain/watch-coverage.ts).
+ const watchCoverage=()=>loadWatchCoverage(createAdminClient,enrichDepartments(process.env)).then(c=>sellableCoverage(c,{testOpen:watchTestOpenRegions(process.env)}));
+ const watchResponse=await handleWatch(request,path,db,json,{user:{id:user.id,email:user.email??null},
+  checkout:b=>{const d=billingDeps();return startWatchCheckout({userId:user.id,email:user.email??null,body:b,origin:appOrigin(request)},{...d,watch:supabaseWatchStore(db),coverage:watchCoverage})},
+  annual:b=>{const d=billingDeps();return switchWatchToAnnual({userId:user.id,body:b},{...d,watch:supabaseWatchStore(db)})},
+  availability:()=>checkoutAvailability(billingConfig()).watch,
+  coverage:watchCoverage,
+  notifyCustomer:async v=>{await notifyWatchCustomer(v)}});
+ if(watchResponse)return watchResponse;
  // Programme partenaires (migration 052, src/partners/api.ts): the partner space and the administrator's dashboard, behind
  // NEXT_PUBLIC_PARTNERS_ENABLED; the database checks the partner and the administrator.
  const partnersResponse=await handlePartners(request,path,db,json,{enabled:partnersEnabledIn(process.env),origin:appOrigin(request)});
@@ -600,6 +617,11 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  if(body.confirm!=='SUPPRIMER')return json({error:'Confirmation requise'},400);
  const {error:rpcError}=await db.rpc('delete_own_account');
  if(rpcError){
+  // The watch has its own words (owner decision, 23 Dec. 2026). RLS: the caller's organization; the payer's own watch only.
+  if(rpcError.message?.includes('active_subscription_blocked')){
+   const w=await db.from('watch_subscriptions').select('id').eq('owner_user_id',user.id).not('stripe_subscription_id','is',null).in('status',['PENDING','ACTIVE','PAST_DUE']).eq('cancel_at_period_end',false).limit(1);
+   if(w.data?.length)return json({error:'Votre veille se renouvelle encore. Résiliez-la depuis « Gérer mon abonnement », puis supprimez votre compte.',code:'ACTIVE_WATCH_BLOCKED'},409);
+  }
   if(rpcError.message?.includes('active_subscription_blocked'))return json({error:'Votre abonnement est toujours actif. Résiliez-le depuis « Gérer mon abonnement » avant de supprimer votre compte.',code:'ACTIVE_SUBSCRIPTION_BLOCKED'},409);
   if(rpcError.message?.includes('last_owner_blocked'))return json({error:'Vous êtes le dernier propriétaire d’une organisation encore active (membres ou données). Transférez la propriété ou supprimez l’organisation avant de supprimer votre compte.',code:'LAST_OWNER_BLOCKED'},409);
   throw Error('DATABASE_REQUEST_FAILED');

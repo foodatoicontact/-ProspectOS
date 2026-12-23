@@ -22,6 +22,9 @@ const {billingConfig,checkoutAvailability}=await import('../src/server/billing/c
 const read=(f:string)=>readFile(new URL(f,import.meta.url),'utf8');
 const page=await read('../app/page.tsx');
 const pricingPage=await read('../src/components/PricingPage.tsx');
+// Owner decision (13-14 Dec. 2026): the offers block (Monthly / Annual toggle, self-service watch) moved to PricingOffers.
+const pricingOffers=await read('../src/components/PricingOffers.tsx');
+const {ANNUAL_PRICES,TEAM_ANNUAL,ANNUAL_BADGE,WATCH_PRICES}=await import('../src/domain/billing-catalog.ts');
 const pricingPlans=await read('../src/components/PricingPlans.tsx');
 const billingSection=await read('../src/components/BillingSection.tsx');
 const tarifsRoute=await read('../app/tarifs/page.tsx');
@@ -37,20 +40,31 @@ test('pricing — /tarifs states Solo 49 € and Pro 99 € per month, the trial
  assert.doesNotMatch(t.title,/Entreprise/,'the Enterprise offer is not promoted in the title');
  assert.doesNotMatch(all,/Entreprise \/ White Label — sur devis/,'no Enterprise line in the offers list');
  // The offers block itself: amounts and quotas only from plans.ts, Solo then Pro, Team as a secondary line.
- assert.match(pricingPage,/import \{CHECKOUT_PRICES,PLAN_QUOTAS,TEAM_PRICING,type Quotas\} from '\.\.\/domain\/plans';/);
- assert.doesNotMatch(pricingPage.replace('cents/100',''),/\b(49|99|179|100|250|300|750)\b/,'no amount or quota typed in the offers block');
- assert.ok(pricingPage.indexOf('ProspectOS Solo')<pricingPage.indexOf('ProspectOS Pro')&&pricingPage.indexOf('ProspectOS Pro')<pricingPage.indexOf('ProspectOS Équipe'));
- assert.match(pricingPage,/className="pricing-team"/,'Team is a line under the two cards, not a card');
+ // Owner decision (13-14 Dec. 2026): the amounts come from plans.ts AND billing-catalog.ts (annual prices, the watch).
+ assert.match(pricingOffers,/import \{CHECKOUT_PRICES,PLAN_QUOTAS,TEAM_PRICING,type Quotas\} from '\.\.\/domain\/plans';/);
+ assert.match(pricingOffers,/from '\.\.\/domain\/billing-catalog';/);
+ assert.match(pricingPage,/<PricingOffers trialHref=\{TRIAL_SIGNUP_HREF\}\/>/);
+ for(const block of [pricingPage,pricingOffers])assert.doesNotMatch(block,/\b(49|99|179|100|250|300|750|490|990|1790|399|60)\b/,'no amount or quota typed in the offers block');
+ assert.ok(pricingOffers.indexOf('ProspectOS Solo')<pricingOffers.indexOf('ProspectOS Pro')&&pricingOffers.indexOf('ProspectOS Pro')<pricingOffers.indexOf('ProspectOS Équipe'));
+ assert.match(pricingOffers,/className="pricing-team"/,'Team is a line under the two cards, not a card');
+ assert.equal(ANNUAL_PRICES.BETA,49000);assert.equal(ANNUAL_PRICES.PRO,99000);assert.equal(TEAM_ANNUAL.baseAmount,179000);assert.equal(TEAM_ANNUAL.extraSeatAmount,60000);
+ assert.deepEqual(WATCH_PRICES,{WATCH_REGION:{month:17900,year:179000},WATCH_EXTRA:{month:6000,year:60000},WATCH_FRANCE:{month:39900,year:399000}});
  assert.match(tarifsRoute,/<PublicSeoPage page=\{page\}><PricingPage\/><\/PublicSeoPage>/);
  assert.equal(TEAM_PRICING.baseAmount,17900);
 });
 test('pricing — Solo vs Pro: who each plan is for is said plainly',()=>{
+ const pricingPage=pricingOffers;
  assert.match(pricingPage,/Pour une personne qui prospecte régulièrement : dirigeant, indépendant ou premier commercial\./);
  assert.match(pricingPage,/Pour une personne dont la prospection est une activité centrale : trois fois les volumes de Solo\./);
 });
-test('pricing — no annual price, no fake scarcity, no unsupported ranking or "for life" claim',async()=>{
- const sources=[pricingPage,JSON.stringify(getSeoPage('tarifs')),await read('../app/cgv/page.tsx'),...Object.values(fr),...Object.values(en)].join('\n');
- assert.doesNotMatch(sources,/annuel|par an\b|\/ ?an\b|yearly|annual|per year/i,'no annual billing');
+test('pricing — annual billing only as decided, no fake scarcity, no unsupported ranking or "for life" claim',async()=>{
+ const sources=[pricingPage,pricingOffers,JSON.stringify(getSeoPage('tarifs')),await read('../app/cgv/page.tsx'),...Object.values(fr),...Object.values(en)].join('\n');
+ // Owner decision (13 Dec. 2026): annual billing for every offer, shown with the « 2 mois offerts » badge, monthly by default;
+ // the CGV carry the validated annual sentence. Still none in the frozen texts (SEO page, i18n).
+ assert.equal(ANNUAL_BADGE,'2 mois offerts');
+ assert.match(pricingOffers,/useState<BillingInterval>\('month'\)/,'monthly by default');
+ assert.doesNotMatch([JSON.stringify(getSeoPage('tarifs')),...Object.values(fr),...Object.values(en)].join('\n'),/annuel|par an\b|\/ ?an\b|yearly|annual|per year/i,'no annual wording in the frozen texts');
+ assert.match(await read('../app/cgv/page.tsx'),/Les sommes versées pour la période en cours ne sont pas remboursées, y compris au prorata\./);
  assert.doesNotMatch(sources,/à vie|for life|garanti à vie|lifetime/i,'never "for life"');
  assert.doesNotMatch(sources,/premiers utilisateurs|early users|dans la limite des places|places limitées|plus que \d+ places|offre limitée/i,'no fake scarcity');
  assert.doesNotMatch(sources,/le plus populaire|meilleur choix|most popular|best value|best choice/i);
@@ -121,12 +135,18 @@ test('plan selection — a plan chosen before signing in never opens a payment p
 });
 
 // ---------------------------------------------------------------- /tarifs call to action
-test('/tarifs — every call to action leads to the free trial (sign-up), never to a payment page',()=>{
+test('/tarifs — every plan call to action leads to the free trial (sign-up), never to a payment page',()=>{
  const hrefs=[...pricingPage.matchAll(/href=\{([A-Z_]+)\}/g)].map(m=>m[1]);
- assert.ok(hrefs.filter(h=>h==='TRIAL_SIGNUP_HREF').length>=3,'trial banner + Solo + Pro');
+ assert.ok(hrefs.filter(h=>h==='TRIAL_SIGNUP_HREF').length>=1,'trial banner');
+ // Owner decision (13-14 Dec. 2026): Solo and Pro (in PricingOffers) still lead to the trial; the watch has « Souscrire la
+ // veille » (/veille: signed in, choices first, then the Stripe page) next to « Demander un devis ».
+ assert.equal([...pricingOffers.matchAll(/href=\{trialHref\}/g)].length,2,'Solo + Pro');
+ assert.match(pricingOffers,/<Link href="\/veille" className="button primary">Souscrire la veille<\/Link>\{' '\}<a href="\/demande-veille">Demander un devis<\/a>/);
  assert.match(pricingPage,/export const TRIAL_SIGNUP_HREF='\/#inscription';/);
  const code=pricingPage.replace(/^\s*\/\/.*$/gm,'');
  assert.doesNotMatch(code,/startCheckout|billing\/checkout|onClick|'use client'|fetch\(/,'a static page: no payment call, no script');
+ // The toggle is the only script: it never calls a payment.
+ assert.doesNotMatch(pricingOffers,/startCheckout|billing\/checkout|watch\/checkout|fetch\(/);
  const t=getSeoPage('tarifs');assert.equal(t.cta.href,'/#inscription');assert.equal(t.cta.label,'Démarrer mon essai gratuit — 7 jours');
  assert.match(welcome,/<section className="login card" id="inscription">/,'the anchor exists on the home page');
 });

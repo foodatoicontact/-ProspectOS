@@ -49,6 +49,10 @@ test('need wording: the public pages about creations, takeovers and transfers',(
   const p=seoPages.find(x=>x.slug===slug)!;assert.ok(p,slug);
   for(const s of texts(p))if(!ABOUT_OUR_CLIENT.has(s))assert.equal(pageHit(s),null,`${slug}: ${s}`);
  }
+ // Owner decision (23 Dec. 2026): the introduction of /veille-entreprises, validated word for word, and its real date.
+ const veille=seoPages.find(x=>x.slug==='veille-entreprises')!;
+ assert.ok(veille.intro.startsWith('Une entreprise qui vient d’être créée, reprise ou de transférer son siège revoit souvent ses prestataires : contrats à renégocier, matériel à choisir, vérifications à programmer. '));
+ assert.equal(veille.updated,'2026-12-23');
  assert.match(readFileSync('src/components/CompanyCreations.tsx','utf8'),/et revoit souvent ses contrats, ses fournisseurs et ses outils/);
  const cc=readFileSync('src/components/CompanyCreations.tsx','utf8').replace(/\/\/[^\n]*/g,' ');
  for(const m of cc.matchAll(/>([^<>{}]{20,})</g))assert.equal(pageHit(m[1]!),null,m[1]);

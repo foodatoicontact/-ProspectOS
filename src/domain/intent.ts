@@ -1,5 +1,6 @@
 import type {SignalType,SignalStatus} from '../signals/types.ts';
 import {SIGNAL_TYPES} from '../signals/types.ts';
+import {ageInParisDays} from './paris-day.ts';
 // INTENT score (Signal Engine S5, docs/SIGNAL_ENGINE_V1_PLAN.md §8–9): "is there a recent reason to contact this company
 // now?". A second dimension next to FIT (core.ts), never mixed with it: FIT reads the ICP criteria, INTENT reads
 // verified signals only. Deterministic and explainable, line by line:
@@ -53,9 +54,11 @@ export const strengthOf=(r:number):Strength=>r>=0.7?'strong':r>=0.35?'medium':r>
 const round1=(v:number)=>Math.round(v*10)/10;
 
 // The fact's own date first (event), then its publication, then the day it was read.
-function dated(s:IntentSignal,now:Date):{basis:IntentLine['date_basis'];age:number}{
+function dated(s:IntentSignal,now:Date):{basis:IntentLine['date_basis'];age:number;shown:number}{
  const [basis,iso]=s.event_date?['event' as const,`${s.event_date}T00:00:00Z`]:s.published_at?['published' as const,s.published_at]:['observed_only' as const,s.observed_at];
- return {basis,age:Math.floor((now.getTime()-new Date(iso).getTime())/DAY)};
+ // shown: the age in words on the fiche, in Paris days (owner decision, 23 Dec. 2026). The score keeps its own count.
+ const age=Math.floor((now.getTime()-new Date(iso).getTime())/DAY);
+ return {basis,age,shown:ageInParisDays(iso,now)??age};
 }
 function weightOf(type:SignalType,profile:IntentProfileInput):number{
  return profile?profile.types[type]??0:DEFAULT_INTENT_WEIGHTS[type];
@@ -67,9 +70,9 @@ function relevanceOf(s:IntentSignal,profile:IntentProfileInput):number{
  return terms.some(t=>text.includes(t))?1:0.6;
 }
 function line(s:IntentSignal,profile:IntentProfileInput,now:Date):IntentLine{
- const {basis,age}=dated(s,now);const r=recency(age,s.signal_type);
+ const {basis,age,shown}=dated(s,now);const r=recency(age,s.signal_type);
  const weight=weightOf(s.signal_type,profile),relevance=relevanceOf(s,profile);
- return {signal_id:s.id,signal_type:s.signal_type,title:s.title,source_url:s.source_url,source_domain:s.source_domain,date_basis:basis,age_days:age,
+ return {signal_id:s.id,signal_type:s.signal_type,title:s.title,source_url:s.source_url,source_domain:s.source_domain,date_basis:basis,age_days:shown,
   weight,confidence:s.confidence,recency:Math.round(r*1000)/1000,relevance,multiplier:1,points:weight*s.confidence*r*relevance,strength:strengthOf(r),verified:s.status==='VERIFIED'};
 }
 

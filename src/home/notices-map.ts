@@ -49,6 +49,16 @@ export function buildNotices(rows:readonly NoticeRow[],source:NoticesPayload['so
 export function sumNotices(e:readonly number[],from:number,to:number,kind:MapKind|null=null):number{
  let n=0;for(let i=0;i<e.length;i+=3)if(e[i]!>=from&&e[i]!<=to&&(kind===null||e[i+1]===kind))n+=e[i+2]!;return n;
 }
+// Owner decision (22 Dec. 2026): the home map is a shop window. The commune it opens on is drawn at random among those
+// with at least SHOWCASE_MIN notices over the period shown, so the example is representative. No figure is changed or
+// rounded: only the commune is chosen. A commune the visitor picks shows its own figures, however small. If none reaches
+// the threshold, the busiest commune of the period.
+export const SHOWCASE_MIN=10;
+export function showcaseTown<T extends {events:readonly number[]}>(towns:readonly T[],from:number,to:number,rnd:()=>number=Math.random):T|null{
+ const ok=towns.filter(t=>sumNotices(t.events,from,to)>=SHOWCASE_MIN);
+ if(ok.length)return ok[Math.min(ok.length-1,Math.floor(rnd()*ok.length))]!;
+ let best:T|null=null,n=-1;for(const t of towns){const v=sumNotices(t.events,from,to);if(v>n){best=t;n=v}}return best;
+}
 export const totalNotices=(p:NoticesPayload)=>Object.values(p.towns).reduce((n,e)=>n+sumNotices(e,0,p.days-1),0);
 
 const PAGE=1000,MAX_PAGES=30;

@@ -11,6 +11,7 @@
 //
 // NEXT_BEST_ACTION_ENABLED absent or anything but "true"/"1": every route answers 404. Nothing here sends anything.
 import {withNoticeState,type NoticeReview} from '../notices/rules.ts';
+import {eventShown} from '../onboarding/event-sources.ts';
 import {z} from 'zod';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {checked} from '../discovery/repository.ts';
@@ -28,6 +29,7 @@ import {noticeIdOf,type Move} from '../transfer-origin/format.ts';
 import {readLeadFacts,type LeadFact} from '../transfer-origin/facts.ts';
 import type {ProfileZone} from '../autoverify/rules.ts';
 import {isAddressFlag,type AddressFlag} from './address-flags.ts';
+import {rowToday,rowsToday,type AgedRow} from './current-age.ts';
 
 export function nextBestActionEnabled(env:Record<string,string|undefined>):boolean{
  const v=(env.NEXT_BEST_ACTION_ENABLED??'').trim().toLowerCase();
@@ -124,7 +126,7 @@ export async function withLeadFacts<T extends LeadRow>(db:SupabaseClient,rows:T[
  if(!items.length)return rows;
  return attachLeadFacts(rows,await readLeadFacts(db,items));
 }
-const QUEUE_COLUMNS='id,project_id,prospect_id,recommended_action,rule,state,opportunity_score,fit_score,fit_basis,intent_score,timing_score,freshness_score,evidence_quality_score,primary_kind,primary_signal_type,primary_evidence_status,signal_age_days,primary_detail,target,explanation,prepared_content,computed_at,expires_at,snoozed_until,human_action,outcome,prospects(name,city,website,status,siren)';
+const QUEUE_COLUMNS='id,project_id,prospect_id,recommended_action,rule,state,opportunity_score,fit_score,fit_basis,intent_score,timing_score,freshness_score,evidence_quality_score,primary_kind,primary_signal_type,primary_evidence_status,signal_age_days,primary_detail,target,explanation,prepared_content,computed_at,expires_at,config_version,snoozed_until,human_action,outcome,prospects(name,city,website,status,siren)';
 
 // A: the address flags of the signals' official notices (public.address_flags, member read), keyed by signal id.
 export async function readAddressFlags(db:SupabaseClient,signals:readonly {id:string;provider?:string|null;source_url:string|null}[]):Promise<Record<string,AddressFlag>|null>{
@@ -137,6 +139,9 @@ export async function readAddressFlags(db:SupabaseClient,signals:readonly {id:st
  }catch{return null}
  return Object.fromEntries(bySignal.flatMap(([sid,n])=>isAddressFlag(map[n])?[[sid,map[n] as AddressFlag]]:[]));
 }
+// Owner decision (23 Dec. 2026): every list says the age on the day it is opened (src/nba/current-age.ts). A row written by
+// another version than the general one belongs to a project with a watch profile (buildOpportunity).
+const openedToday=<T>(rows:unknown,now:Date)=>rowsToday((rows??[]) as (AgedRow&{config_version?:string|null})[],now,r=>!!r.config_version&&r.config_version!==NBA_DEFAULT_CONFIG.version) as unknown as T[];
 // Everything the engine needs for the project's prospects, read as the member (RLS).
 async function loadProject(db:SupabaseClient,projectId:string){
  const project=await checked(db.from('projects').select('id,offer,icps(*)').eq('id',projectId).single());
@@ -162,7 +167,7 @@ async function loadProject(db:SupabaseClient,projectId:string){
  // group's administrative move or a probable domiciliation. A failure leaves the recommendations as before.
  const addressFlags=watch?await readAddressFlags(db,signals):null;
  return {project,prospects,signals:withNoticeState(signals,reviews) as (NbaSignal&{prospect_id:string})[],content,profile:await intentProfileOf(db,projectId),
-  tradeEvents:Array.isArray(watch?.events)?watch!.events:null,profileZone:watch&&watch.zone&&typeof watch.zone==='object'?watch.zone:null,addressFlags};
+  tradeEvents:Array.isArray(watch?.events)?(watch!.events as string[]).filter(eventShown):null,profileZone:watch&&watch.zone&&typeof watch.zone==='object'?watch.zone:null,addressFlags};
 }
 
 export function computeProject(data:Awaited<ReturnType<typeof loadProject>>,now:Date):{opportunities:Opportunity[];items:Record<string,unknown>[]}{
@@ -235,7 +240,7 @@ export async function handleNextBestActions(request:Request,path:string[],body:u
     await rpc(db.rpc('refresh_nba_states',{p_project_id:project_id}));
     const rows=await checked(db.from('nba_actions').select(QUEUE_COLUMNS+HOME_COLUMNS_EXTRA).eq('project_id',project_id).eq('state','PENDING')
      .order('opportunity_score',{ascending:false}).limit(500));
-    return json({items:await withLeadFacts(db,await withTransferOrigins(db,(rows??[]) as LeadRow[]))});
+    return json({items:await withLeadFacts(db,await withTransferOrigins(db,openedToday<LeadRow>(rows,deps.now())))});
    }
    if(method==='GET'&&!sub){
     const url=new URL(request.url);const q=QueueQuery.parse(Object.fromEntries(url.searchParams));
@@ -246,7 +251,7 @@ export async function handleNextBestActions(request:Request,path:string[],body:u
     if(q.min_score!==undefined)query=query.gte('opportunity_score',q.min_score);
     if(q.min_freshness!==undefined)query=query.gte('freshness_score',q.min_freshness);
     const rows=await checked(query.order('opportunity_score',{ascending:false}).limit(q.limit));
-    return json([...(rows??[])].sort((a:any,b:any)=>byPriority(a as QueueItem,b as QueueItem)));
+    return json(openedToday<QueueItem>(rows,deps.now()).sort(byPriority));
    }
    if(method==='GET'&&sub==='today'){
     const url=new URL(request.url);
@@ -254,7 +259,7 @@ export async function handleNextBestActions(request:Request,path:string[],body:u
     await rpc(db.rpc('refresh_nba_states',{p_project_id:project_id}));
     const rows=await checked(db.from('nba_actions').select(QUEUE_COLUMNS).eq('project_id',project_id).eq('state','PENDING').in('recommended_action',['CONTACT','ENGAGE','WATCH'])
      .order('opportunity_score',{ascending:false}).limit(200));
-    return json({limit,items:todayOf((rows??[]) as unknown as QueueItem[],limit)});
+    return json({limit,items:todayOf(openedToday<QueueItem>(rows,deps.now()),limit)});
    }
    if(method==='GET'&&sub==='feedback'){
     const rows=await checked(db.from('nba_actions').select('recommended_action,human_action,state,outcome,primary_signal_type').eq('project_id',project_id).limit(5000));
@@ -278,7 +283,7 @@ export async function handleNextBestActions(request:Request,path:string[],body:u
     ids(a.evidence_ids).length?checked(db.from('evidence').select('id,criterion,value,status,source_url,excerpt,observed_at').in('id',ids(a.evidence_ids))):[],
     checked(db.from('nba_action_events').select('from_state,to_state,kind,human_action,outcome,reason,created_at').eq('action_id',action_id).order('created_at')),
    ]);
-   return json({...a,proof:{signals,public_content:content,evidence},history:events});
+   return json({...rowToday(a as AgedRow,deps.now()),proof:{signals,public_content:content,evidence},history:events});
   }
   if(method==='POST'&&action==='decision'){
    const b=DecisionSchema.parse(body??{});

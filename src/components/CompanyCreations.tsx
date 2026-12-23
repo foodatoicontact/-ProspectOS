@@ -49,7 +49,7 @@ const METHOD_BLOCKS:SeoPage['sections'][number]['blocks']=[
 ];
 
 const PROSPECTING_BLOCKS=(where:string):SeoPage['sections'][number]['blocks']=>[
- {type:'p',text:`Une entreprise qui vient de se créer ${where} a presque tout à mettre en place : site internet, comptabilité, assurance, banque, locaux, outils, fournisseurs. C’est le moment où elle choisit ses prestataires, avant que ses habitudes ne soient prises.`},
+ {type:'p',text:`Pour une entreprise qui vient de se créer ${where}, beaucoup reste souvent à mettre en place : site internet, comptabilité, assurance, banque, locaux, outils, fournisseurs. C’est le moment où, souvent, elle choisit ses prestataires, avant que ses habitudes ne soient prises.`},
  {type:'ul',items:[
   'Choisissez une activité plutôt que tout le volume : une agence web ne vise pas les mêmes créations qu’un expert-comptable ou un installateur de cuisines professionnelles.',
   'Vérifiez chaque entreprise sur sa fiche officielle (SIREN, adresse, activité) avant de la contacter : une annonce donne le point de départ, pas la preuve que l’entreprise correspond à votre cible.',

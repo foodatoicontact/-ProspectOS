@@ -47,7 +47,9 @@ test('need wording: the public pages about creations, takeovers and transfers',(
  const texts=(o:unknown):string[]=>typeof o==='string'?[o]:Array.isArray(o)?o.flatMap(texts):o&&typeof o==='object'?Object.values(o).flatMap(texts):[];
  for(const slug of ['veille-entreprises','alerte-bodacc','prospection-agences-consultants']){
   const p=seoPages.find(x=>x.slug===slug)!;assert.ok(p,slug);
-  for(const s of texts(p))if(!ABOUT_OUR_CLIENT.has(s))assert.equal(pageHit(s),null,`${slug}: ${s}`);
+  // Owner decision (23 Dec. 2026): ONE sentence of /alerte-bodacc says « cherche souvent », word for word. « cherche » stays
+  // refused everywhere else, and in this sentence without « souvent ».
+  for(const s of texts(p))if(!ABOUT_OUR_CLIENT.has(s))assert.equal(pageHit(slug==='alerte-bodacc'?s.replace('une société qui démarre cherche souvent ses premiers fournisseurs',''):s),null,`${slug}: ${s}`);
  }
  // Owner decision (23 Dec. 2026): the introduction of /veille-entreprises, validated word for word, and its real date.
  const veille=seoPages.find(x=>x.slug==='veille-entreprises')!;
@@ -57,4 +59,22 @@ test('need wording: the public pages about creations, takeovers and transfers',(
  const cc=readFileSync('src/components/CompanyCreations.tsx','utf8').replace(/\/\/[^\n]*/g,' ');
  for(const m of cc.matchAll(/>([^<>{}]{20,})</g))assert.equal(pageHit(m[1]!),null,m[1]);
  for(const m of cc.matchAll(/'([^'\n]{20,})'|`([^`\n]{20,})`/g)){const s=(m[1]??m[2])!;if(/\p{L}{3,}\s\p{L}{3,}/u.test(s))assert.equal(pageHit(s),null,s)}
+});
+// Owner decision (23 Dec. 2026): on every public page, a sentence about what a client does says « souvent »; the former
+// assertions never come back. A transfer is a new address, never « de nouveaux locaux » as a fact.
+test('need wording: what a client does is said with « souvent », on every public page',()=>{
+ const texts=(o:unknown):string[]=>typeof o==='string'?[o]:Array.isArray(o)?o.flatMap(texts):o&&typeof o==='object'?Object.values(o).flatMap(texts):[];
+ const creations=readFileSync('src/components/CompanyCreations.tsx','utf8').replace(/\/\/[^\n]*/g,' ');
+ const all=[...seoPages.flatMap(p=>texts(p).map(t=>[p.slug,t] as const)),['creations-entreprises',creations] as const];
+ const FORMER=/(?<!souvent, )elle choisit (?!souvent)|société qui démarre choisit|remet (?!souvent)(?:les contrats )?à plat|repreneur revoit (?!souvent)|tout est à mettre en place|presque tout à mettre en place|de nouveaux locaux et une organisation|où elles achètent|PME achète quand/;
+ for(const [slug,t] of all)assert.doesNotMatch(t,FORMER,`${slug}: ${t.slice(0,160)}`);
+ for(const bad of ['au moment précis où elle choisit ses prestataires','Un nouveau propriétaire remet les contrats à plat.','un nouveau responsable remet à plat les priorités','une société qui démarre choisit ses premiers fournisseurs','Une PME achète quand quelque chose change'])assert.match(bad,FORMER);
+ // Owner's final wording (23 Dec. 2026).
+ assert.equal(all.filter(([,t])=>t.includes('le moment où, souvent, elle choisit ses prestataires')||t.includes('au moment où, souvent, elle choisit ses prestataires')).length,3);
+ assert.ok(all.some(([slug,t])=>slug==='alerte-bodacc'&&t.includes('une société qui démarre cherche souvent ses premiers fournisseurs')));
+ assert.equal(pageHit('une société qui démarre cherche ses premiers fournisseurs'),'cherche');
+ // The table of trades: one « souvent » in the sentence that introduces it.
+ const section=seoPages.find(p=>p.slug==='prospection-agences-consultants')!.sections.find(x=>x.h2==='Quel signal suivre selon votre métier')!;
+ assert.deepEqual(section.blocks.map(b=>b.type).slice(0,2),['p','table']);
+ assert.match(texts(section.blocks[0]).join(' '),/entraînent souvent/);
 });

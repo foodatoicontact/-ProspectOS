@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 // company and can never run on production. These checks fail if a later edit breaks any of those promises.
 const seed=readFileSync(new URL('../scripts/staging-fixtures/watch-coverage-seed-phase1.sql',import.meta.url),'utf8');
 const cleanup=readFileSync(new URL('../scripts/staging-fixtures/watch-coverage-cleanup.sql',import.meta.url),'utf8');
+const list=readFileSync(new URL('../scripts/staging-fixtures/watch-list-to-validate.sql',import.meta.url),'utf8');
 const luhnValid=(s:string)=>[...s].reverse().reduce((t,c,i)=>{let d=Number(c);if(i%2===1){d*=2;if(d>9)d-=9}return t+d},0)%10===0;
 
 test('every fictitious SIREN starts with 000000 and fails the Luhn check (no real company can match)',()=>{
@@ -35,4 +36,15 @@ test('cleanup deletes only by the marker',()=>{
  assert.match(cleanup,/delete from public\.public_events where source_id like 'FICTIF-TEST-%' and siren like '000000%'/);
  assert.match(cleanup,/delete from public\.company_cache where name like 'FICTIF TEST %' and siren like '000000%'/);
  assert.equal((cleanup.match(/delete from public\./g)??[]).length,2);
+});
+
+// Owner request (23 Dec. 2026): a waiting list, so that « Valider l'envoi » can be tried on a canceled or unpaid watch.
+test('the waiting list: refused on production before writing, fictitious companies only, written by the application function',()=>{
+ const guard=list.indexOf('STAGING_FIXTURE_REFUSED');const write=list.indexOf('public.prepare_watch_delivery(');
+ assert.ok(guard>0&&write>guard);
+ assert.match(list,/published_on >= current_date - 14 and source_id not like 'FICTIF-TEST-%'/);
+ assert.match(list,/where source_id like 'FICTIF-TEST-%' and siren like '000000%'/);
+ const code=list.replace(/--.*$/gm,'');
+ assert.doesNotMatch(code,/\b(insert|update|delete|drop|alter|grant|create)\b/i,'never writes a table by itself');
+ assert.match(code,/items\.j,false\)/,'never sent: only to validate');
 });

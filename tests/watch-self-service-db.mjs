@@ -233,6 +233,28 @@ try{
   const b=await solo(16,'Choix non payé');await intent(b.u,b.org,'REGIONS',['11']);
   assert.deepEqual(await as(b.u,'select public.delete_own_account() r').then(r=>r.rows[0].r),{memberships_removed:true},'an unpaid choice blocks nothing');
  });
+ // The staging script of scenarios 4 and 8 (#177): a real waiting list, impossible to send once the watch is canceled or unpaid.
+ await check('STAGING LIST: refused beside real notices; one list to validate per watch in force, never sent after an end or a refusal',async()=>{
+  const read=f=>readFile(new URL(`../scripts/staging-fixtures/${f}.sql`,import.meta.url),'utf8');
+  const [seed,list]=[await read('watch-coverage-seed-phase1'),await read('watch-list-to-validate')];
+  await sql('reset role');await sql(`delete from public.watch_deliveries`);
+  await sql(`insert into public.public_events(source,source_id,kind,siren,name,published_on,department,source_url) values('bodacc','REAL-1','CREATION','552100554','Vraie annonce',current_date,'75','https://www.bodacc.fr/x')`);
+  await refused(()=>db.exec(list),/STAGING_FIXTURE_REFUSED: this database has real recent events/,'a database with real notices');
+  await db.exec('rollback').catch(()=>{});await sql(`delete from public.public_events where source_id not like 'FICTIF-TEST-%'`);
+  await refused(()=>db.exec(list),/run watch-coverage-seed-phase1/,'no fictitious notice');
+  await db.exec(seed);
+  const run=async()=>(await db.exec(list)).at(-1).rows[0];
+  const make=async(n,label)=>{const a=await solo(n,label);const w=(await intent(a.u,a.org,'REGIONS',['11'])).id;await apply(w,`evt_l${n}`,{sub:`sub_l${n}`,count:1});return w};
+  const paid=await make(30,'Payée'),ended=await make(31,'Annulée'),unpaid=await make(32,'Impayée'),before=await make(33,'Annulée avant');
+  await apply(before,'evt_l33b',{sub:'sub_l33',status:'canceled',count:1});
+  const first=await run();assert.ok(Number(first.lists_to_validate)>=3);assert.equal(Number((await run()).lists_to_validate),0,'run twice: nothing more');
+  const of=async w=>(await sql('select id,status,item_count n from public.watch_deliveries where subscription_id=$1',[w])).rows;
+  assert.deepEqual(await of(before),[],'canceled before the list: none');
+  for(const w of [paid,ended,unpaid]){const r=await of(w);assert.equal(r.length,1);assert.equal(r[0].status,'TO_VALIDATE');assert.equal(r[0].n,5)}
+  await apply(ended,'evt_l31b',{sub:'sub_l31',status:'canceled',count:1});await apply(unpaid,'evt_l32b',{sub:'sub_l32',status:'past_due',count:1});
+  for(const w of [ended,unpaid]){await refused(async()=>validate((await of(w))[0].id),/watch_not_in_force/,'« Valider l\'envoi »');assert.equal((await of(w))[0].status,'TO_VALIDATE')}
+  await validate((await of(paid))[0].id);assert.equal((await of(paid))[0].status,'SENT');
+ });
 }catch(e){results.push(['SETUP','FAIL',String(e?.message??e).split('\n')[0].slice(0,400)])}
 for(const [n,s,m] of results)console.log(`${s}  ${n}${m?` — ${m}`:''}`);
 const passed=results.filter(r=>r[1]==='PASS').length;

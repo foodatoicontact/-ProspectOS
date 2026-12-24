@@ -5,9 +5,9 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {createClient} from '@supabase/supabase-js';
 import {WATCH_REGIONS,WATCH_PRICES,ANNUAL_BADGE,watchAmount,watchWeeklyLimit,euros,type BillingInterval} from '../../../domain/billing-catalog.ts';
+import {WATCH_PAUSED_CODE,WATCH_PAUSED_TEXT,WATCH_PAUSED_ASK,WATCH_REQUEST_HREF} from '../../../watch/paused.ts';
 import {TABLE} from '../../../onboarding/target-table.ts';
 import {VAT_PRICE_NOTE} from '../../../domain/legal.ts';
-import {WATCH_PAUSED_CODE,WATCH_PAUSED_TEXT,WATCH_PAUSED_ASK,WATCH_REQUEST_HREF} from '../../../watch/paused.ts';
 import '../dedicated/dedicated.css';
 const sbUrl=process.env.NEXT_PUBLIC_SUPABASE_URL,sbKey=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const auth=sbUrl&&sbKey?createClient(sbUrl,sbKey):null;

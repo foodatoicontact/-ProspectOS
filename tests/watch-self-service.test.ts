@@ -543,39 +543,6 @@ test('sale list — the daily mail separates regions now sold online from those 
  assert.doesNotMatch(mails[1].text,/désormais proposée/,'a region outside the list is never announced as sold');
 });
 
-test('owner decision, 23 Dec. 2026: the refusals say what happens — a list that may not leave, an account whose watch still renews',async()=>{
- const {handleWatch}=await import('../src/watch/api.ts'),{localizeApiErrorMessage}=await import('../src/i18n/errors.ts');
- let mails=0;const id='11111111-1111-4111-8111-111111111111';
- const call=async(message:string)=>{const r=await handleWatch(new Request(`https://x/api/v1/watch/admin/deliveries/${id}/validate`,{method:'POST'}),['watch','admin','deliveries',id,'validate'],
-  {rpc:async()=>({data:null,error:{message}})} as never,(v,status=200)=>Response.json(v,{status}),{notifyCustomer:async()=>{mails++}} as never);return [r!.status,(await r!.json()).error]};
- assert.deepEqual(await call('watch_not_in_force'),[409,'Cette veille est impayée ou terminée : la liste n’est pas envoyée.']);
- assert.deepEqual(await call('delivery_not_to_validate'),[409,'Cette liste a déjà été envoyée.']);
- assert.equal(mails,0,'no e-mail to the customer');
- const text='Votre veille se renouvelle encore. Résiliez-la depuis « Gérer mon abonnement », puis supprimez votre compte.';
- assert.equal(localizeApiErrorMessage(text,'ACTIVE_WATCH_BLOCKED','fr'),text);
- assert.match(localizeApiErrorMessage(text,'ACTIVE_WATCH_BLOCKED','en'),/^Your weekly watch still renews\./);
- const route=await read('../app/api/v1/[...path]/route.ts');
- assert.ok(route.includes(`error:'${text}',code:'ACTIVE_WATCH_BLOCKED'`));
-});
-
-// Found while preparing the Stripe scenarios (23 Dec. 2026): an account has no organization until its first project. Someone
-// who signs up from /veille and comes straight back read « Aucune organisation. » and could not pay.
-test('new account — no organization yet: the zones and prices are shown, reading creates nothing, « Payer » creates the first one once',async()=>{
- const {handleWatch}=await import('../src/watch/api.ts');
- const writes:string[]=[];const from=(table:string)=>({select:async()=>{assert.equal(table,'memberships');return {data:[],error:null}},insert:()=>{writes.push(table)}});
- const deps={user:{id:'u',email:null},availability:()=>({month:true,year:true}),coverage:async()=>({regions:['11'],france:false})};
- const get=async(d:unknown)=>{const r=await handleWatch(new Request('https://x/api/v1/watch'),['watch'],{from,rpc:async(n:string)=>{writes.push(n);return {data:null,error:null}}} as never,(v,status=200)=>Response.json(v,{status}),d as never);return [r!.status,await r!.json()]};
- assert.deepEqual(await get(deps),[200,{organization_id:null,watch:null,deliveries:[],prefill:null,offers:{month:true,year:true},france_suggested_from:WATCH_FRANCE_SUGGESTED_FROM,covered_regions:['11'],france_available:false,paused_regions:[]}]);
- const closed=await get({...deps,coverage:async()=>{throw Error('x')}});
- assert.deepEqual((closed as any)[1].covered_regions,[],'a failed measure still opens nothing');
- assert.deepEqual(writes,[],'reading the page writes nothing');
- const ui=await read('../src/ui/v2/watch/WatchApp.tsx');
- assert.match(ui,/organization_id:data\.organization_id\?\?await firstOrganization\(\)/,'created with the click on « Payer », never before');
- assert.match(ui,/const id=known\[0\]\?\.id\?\?await api\('organizations','POST'/,'an organization that exists is used, never doubled');
- // The server still decides: a checkout without an organization is refused.
- const {r}=await checkout({...body(),organization_id:null});assert.equal(r.status,400);assert.equal(r.body.code,'INVALID_WATCH_REQUEST');
-});
-
 // ---------------------------------------------------------------- the automatic pause of the sale (owner decision, 24 Dec. 2026)
 // A region is added to the sale at 75 % per department, the administrator is alerted under 75 %, and new purchases stop under
 // 70 % (a department) or 80 % (the region). Four guarantees, one test each, then the alert under 75 %.
@@ -676,4 +643,37 @@ test('alert under 75 % — the sale goes on between 70 and 75 %, the administrat
  // A region outside the sale list (Occitanie on this branch) that falls back is no news: nothing is sold there.
  if(!saleOpenCodes().includes('76')){const r=await run({'32':rate(40)});assert.deepEqual([r.closed,r.alerted],[['76'],false])}
  assert.equal(mails.length,2);
+});
+
+test('owner decision, 23 Dec. 2026: the refusals say what happens — a list that may not leave, an account whose watch still renews',async()=>{
+ const {handleWatch}=await import('../src/watch/api.ts'),{localizeApiErrorMessage}=await import('../src/i18n/errors.ts');
+ let mails=0;const id='11111111-1111-4111-8111-111111111111';
+ const call=async(message:string)=>{const r=await handleWatch(new Request(`https://x/api/v1/watch/admin/deliveries/${id}/validate`,{method:'POST'}),['watch','admin','deliveries',id,'validate'],
+  {rpc:async()=>({data:null,error:{message}})} as never,(v,status=200)=>Response.json(v,{status}),{notifyCustomer:async()=>{mails++}} as never);return [r!.status,(await r!.json()).error]};
+ assert.deepEqual(await call('watch_not_in_force'),[409,'Cette veille est impayée ou terminée : la liste n’est pas envoyée.']);
+ assert.deepEqual(await call('delivery_not_to_validate'),[409,'Cette liste a déjà été envoyée.']);
+ assert.equal(mails,0,'no e-mail to the customer');
+ const text='Votre veille se renouvelle encore. Résiliez-la depuis « Gérer mon abonnement », puis supprimez votre compte.';
+ assert.equal(localizeApiErrorMessage(text,'ACTIVE_WATCH_BLOCKED','fr'),text);
+ assert.match(localizeApiErrorMessage(text,'ACTIVE_WATCH_BLOCKED','en'),/^Your weekly watch still renews\./);
+ const route=await read('../app/api/v1/[...path]/route.ts');
+ assert.ok(route.includes(`error:'${text}',code:'ACTIVE_WATCH_BLOCKED'`));
+});
+
+// Found while preparing the Stripe scenarios (23 Dec. 2026): an account has no organization until its first project. Someone
+// who signs up from /veille and comes straight back read « Aucune organisation. » and could not pay.
+test('new account — no organization yet: the zones and prices are shown, reading creates nothing, « Payer » creates the first one once',async()=>{
+ const {handleWatch}=await import('../src/watch/api.ts');
+ const writes:string[]=[];const from=(table:string)=>({select:async()=>{assert.equal(table,'memberships');return {data:[],error:null}},insert:()=>{writes.push(table)}});
+ const deps={user:{id:'u',email:null},availability:()=>({month:true,year:true}),coverage:async()=>({regions:['11'],france:false})};
+ const get=async(d:unknown)=>{const r=await handleWatch(new Request('https://x/api/v1/watch'),['watch'],{from,rpc:async(n:string)=>{writes.push(n);return {data:null,error:null}}} as never,(v,status=200)=>Response.json(v,{status}),d as never);return [r!.status,await r!.json()]};
+ assert.deepEqual(await get(deps),[200,{organization_id:null,watch:null,deliveries:[],prefill:null,offers:{month:true,year:true},france_suggested_from:WATCH_FRANCE_SUGGESTED_FROM,covered_regions:['11'],france_available:false,paused_regions:[]}]);
+ const closed=await get({...deps,coverage:async()=>{throw Error('x')}});
+ assert.deepEqual((closed as any)[1].covered_regions,[],'a failed measure still opens nothing');
+ assert.deepEqual(writes,[],'reading the page writes nothing');
+ const ui=await read('../src/ui/v2/watch/WatchApp.tsx');
+ assert.match(ui,/organization_id:data\.organization_id\?\?await firstOrganization\(\)/,'created with the click on « Payer », never before');
+ assert.match(ui,/const id=known\[0\]\?\.id\?\?await api\('organizations','POST'/,'an organization that exists is used, never doubled');
+ // The server still decides: a checkout without an organization is refused.
+ const {r}=await checkout({...body(),organization_id:null});assert.equal(r.status,400);assert.equal(r.body.code,'INVALID_WATCH_REQUEST');
 });

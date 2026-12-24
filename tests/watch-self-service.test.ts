@@ -12,7 +12,7 @@ import {signPayload} from '../src/server/billing/signature.ts';
 import {StripeRequestError,type StripeApi,type StripePrice,type StripeSubscription} from '../src/server/billing/stripe-client.ts';
 import type {BillingStore} from '../src/server/billing/store.ts';
 import {WATCH_PRICES,watchLines,watchAmount,watchWeeklyLimit,WATCH_FRANCE_SUGGESTED_FROM,WATCH_REGIONS,ANNUAL_BADGE,planUnitAmount,teamTiers,ALL_DEPARTMENTS,coveredRegions,franceCovered,scopeCovered} from '../src/domain/billing-catalog.ts';
-import {openCoverage,regionOpen,scopeOpen,ratesFrom,NO_COVERAGE,type Rates,sellableCoverage,saleOpenCodes} from '../src/domain/watch-coverage.ts';
+import {openCoverage,regionOpen,scopeOpen,scopePaused,ratesFrom,NO_COVERAGE,type Rates,sellableCoverage,saleOpenCodes,REGION_MIN_RATE,DEPARTMENT_MIN_RATE,DEPARTMENT_ALERT_RATE} from '../src/domain/watch-coverage.ts';
 import {loadWatchCoverage,runCoverageCheck,COVERAGE_MAX_AGE_MINUTES,coverageStaleness,runCoverageFreshnessCheck,COVERAGE_STALE_HOURS} from '../src/watch/coverage.ts';
 import {eventSummary} from '../src/cockpit/model.ts';
 import {watchQuery,toItem,deliveryCsv,deliveryPdf,mondayOf} from '../src/watch/model.ts';
@@ -220,11 +220,12 @@ test('measured coverage — the server refuses a listed region below the thresho
  const failed=await checkout(body({regions:['11']}),{coverageFails:true});
  assert.equal(failed.r.status,400,'a failed measure never sells a zone');assert.equal(failed.stripe.calls.length,0);
 });
-test('measured coverage — computed by the database at most once an hour; any failure opens nothing',async()=>{
+// Owner decision (24 Dec. 2026): the sale follows the decision of the day; the measure itself is only the fallback.
+test('measured coverage — without a decision of the day, computed by the database at most once an hour; any failure opens nothing',async()=>{
  const calls:unknown[][]=[];
- const admin=()=>({rpc:async(name:string,args:Record<string,unknown>)=>{calls.push([name,args]);return {data:{rates:fullRates(IDF)},error:null}}});
+ const admin=()=>({rpc:async(name:string,args:Record<string,unknown>)=>{calls.push([name,args]);return {data:name==='watch_coverage_status'?{open_checked_at:null,open_regions:[]}:{rates:fullRates(IDF)},error:null}}});
  assert.deepEqual(await loadWatchCoverage(admin,IDF),{regions:['11'],france:false});
- assert.deepEqual(calls,[['watch_department_rates',{p_max_age_minutes:60}]]);assert.equal(COVERAGE_MAX_AGE_MINUTES,60);
+ assert.deepEqual(calls,[['watch_coverage_status',{}],['watch_department_rates',{p_max_age_minutes:60}]]);assert.equal(COVERAGE_MAX_AGE_MINUTES,60);
  assert.deepEqual(await loadWatchCoverage(()=>{throw Error('no service key')},IDF),NO_COVERAGE);
  assert.deepEqual(await loadWatchCoverage(()=>({rpc:async()=>({data:null,error:{message:'x'}})}),IDF),NO_COVERAGE);
  const sql=await read('../db/migrations/096_watch_coverage.sql');
@@ -243,13 +244,14 @@ test('measured coverage — the daily check warns the administrator when a regio
  assert.match(mails[0].text,/Normandie/);assert.match(mails[0].text,/les abonnements en cours ne changent pas/);
  assert.deepEqual(calls[0],['watch_department_rates',{p_max_age_minutes:0}],'the daily check takes a fresh measure');
  assert.deepEqual(calls[1],['watch_record_open_regions',{p_regions:['11']}]);
- assert.ok(calls.every(c=>/^watch_(department_rates|record_open_regions)$/.test(String(c[0]))),'no other call: subscriptions untouched');
+ // Owner decision (24 Dec. 2026): a paused region on sale is also written in the cockpit feed, the same day.
+ assert.deepEqual(calls[2],['record_collect_failure',{p_job:'watch-coverage',p_code:'REGION_SALE_PAUSED'}]);assert.equal(calls.length,3,'no other call: subscriptions untouched');
  const opened=await run(fullRates(listed),['11']);assert.deepEqual(opened.opened,['28']);assert.match(mails[1].subject,/ouverte/);
  const same=await run(fullRates(listed),['11','28']);assert.equal(same.alerted,false);assert.equal(mails.length,2,'no mail when nothing changed');
  const cron=await read('../app/api/cron/watch/[step]/route.ts');
  assert.match(cron,/runCoverageCheck\(\{rpc,listed:enrichDepartments\(process\.env\),notifyAdmin\}\)/);
  const vercel=JSON.parse(await read('../vercel.json'));
- assert.deepEqual(vercel.crons.filter((c:{path:string})=>c.path==='/api/cron/watch/coverage'),[{path:'/api/cron/watch/coverage',schedule:'37 6 * * *'}],'daily, after enrich/3 (6:07 UTC)');
+ assert.deepEqual(vercel.crons.filter((c:{path:string})=>c.path==='/api/cron/watch/coverage'),[{path:'/api/cron/watch/coverage',schedule:'17 7 * * *'}],'daily, in the hour after enrich/3 (6:07 UTC): on Vercel Hobby a task starts anywhere within its hour');
 });
 
 // ---------------------------------------------------------------- webhook
@@ -471,7 +473,7 @@ test('coverage freshness — a check missing or older than 26 hours warns the ad
  assert.match(cockpit,/runCoverageFreshnessCheck\(\{rpc,now:new Date\(\),notifyAdmin\}\)/);
  assert.match(cockpit,/to:dedicatedNotifyEmail\(process\.env,EDITOR\.legalEmail\)/,'the administrator only');
 });
-test('coverage check — a failed daily check warns the administrator (e-mail and cockpit); the 7:37 task only warns',async()=>{
+test('coverage check — a failed daily check warns the administrator (e-mail and cockpit); the daily task only warns',async()=>{
  const cron=await read('../app/api/cron/watch/[step]/route.ts');
  const branch=cron.slice(cron.indexOf("if(step==='coverage')"),cron.indexOf("if(step==='remind'||step==='noon')"));
  assert.match(branch,/rpc\('record_collect_failure',\{p_job:'watch-coverage',p_code:'COVERAGE_FAILED'\}\)/);
@@ -501,6 +503,7 @@ test('sale list — a region needs both conditions: listed AND at the measured t
  const low={...fullRates(listed),'75':rate(50)};
  const under=await checkout(body({regions:['11']}),{covered:listed,rates:low,sale});
  assert.equal(under.r.status,400,'listed but under the threshold: refused');assert.equal(under.stripe.calls.length,0);
+ assert.equal(under.r.body.code,'WATCH_REGION_PAUSED','owner decision, 24 Dec. 2026: on sale but paused, said in its own words');
  const back=await checkout(body({regions:['11']}),{covered:listed,rates:fullRates(listed),sale});
  assert.equal(back.r.status,200,'accepted again once the measure is back above the threshold');
  const fr=await checkout(body({scope:'FRANCE',regions:[]}),{sale});
@@ -562,7 +565,7 @@ test('new account — no organization yet: the zones and prices are shown, readi
  const writes:string[]=[];const from=(table:string)=>({select:async()=>{assert.equal(table,'memberships');return {data:[],error:null}},insert:()=>{writes.push(table)}});
  const deps={user:{id:'u',email:null},availability:()=>({month:true,year:true}),coverage:async()=>({regions:['11'],france:false})};
  const get=async(d:unknown)=>{const r=await handleWatch(new Request('https://x/api/v1/watch'),['watch'],{from,rpc:async(n:string)=>{writes.push(n);return {data:null,error:null}}} as never,(v,status=200)=>Response.json(v,{status}),d as never);return [r!.status,await r!.json()]};
- assert.deepEqual(await get(deps),[200,{organization_id:null,watch:null,deliveries:[],prefill:null,offers:{month:true,year:true},france_suggested_from:WATCH_FRANCE_SUGGESTED_FROM,covered_regions:['11'],france_available:false}]);
+ assert.deepEqual(await get(deps),[200,{organization_id:null,watch:null,deliveries:[],prefill:null,offers:{month:true,year:true},france_suggested_from:WATCH_FRANCE_SUGGESTED_FROM,covered_regions:['11'],france_available:false,paused_regions:[]}]);
  const closed=await get({...deps,coverage:async()=>{throw Error('x')}});
  assert.deepEqual((closed as any)[1].covered_regions,[],'a failed measure still opens nothing');
  assert.deepEqual(writes,[],'reading the page writes nothing');
@@ -571,4 +574,106 @@ test('new account — no organization yet: the zones and prices are shown, readi
  assert.match(ui,/const id=known\[0\]\?\.id\?\?await api\('organizations','POST'/,'an organization that exists is used, never doubled');
  // The server still decides: a checkout without an organization is refused.
  const {r}=await checkout({...body(),organization_id:null});assert.equal(r.status,400);assert.equal(r.body.code,'INVALID_WATCH_REQUEST');
+});
+
+// ---------------------------------------------------------------- the automatic pause of the sale (owner decision, 24 Dec. 2026)
+// A region is added to the sale at 75 % per department, the administrator is alerted under 75 %, and new purchases stop under
+// 70 % (a department) or 80 % (the region). Four guarantees, one test each, then the alert under 75 %.
+test('pause 1 — only new purchases stop: a customer keeps their subscription, their lists, their renewal and the annual switch',async()=>{
+ const {handleWatch}=await import('../src/watch/api.ts');
+ const listed=[...IDF,...NORMANDIE],low:Rates={...fullRates(listed),'61':rate(50)};
+ const c=sellableCoverage(openCoverage(listed,low),{saleOpen:['Île-de-France','Normandie']});
+ assert.deepEqual([c.regions,c.paused],[['11'],['28']]);
+ const buy=await checkout(body({regions:['28']}),{covered:listed,rates:low,sale:{saleOpen:['Île-de-France','Normandie']}});
+ assert.equal(buy.r.body.code,'WATCH_REGION_PAUSED');assert.equal(buy.stripe.calls.length,0,'no Stripe call');assert.equal(buy.watch.intents.length,0,'nothing stored');
+ // The subscriber of the paused region: the screen shows their watch and their lists.
+ const W={id:WATCH_ID,owner_user_id:USER,scope:'REGIONS',regions:['28'],trade_key:'securite-incendie',billing_interval:'month',status:'ACTIVE',current_period_end:null,cancel_at_period_end:false,first_delivery_on:null,activated_at:null};
+ const rows:Record<string,unknown[]>={memberships:[{organization_id:ORG,role:'member'}],watch_subscriptions:[W],watch_deliveries:[{id:'d1',week_start:'2026-12-21',item_count:12,sent_at:'2026-12-21T09:00:00Z'}],watch_profiles:[]};
+ const from=(t:string)=>{const q:any={then:(ok:any,ko:any)=>Promise.resolve({data:rows[t]??[],error:null}).then(ok,ko)};for(const m of ['select','eq','in','order','limit'])q[m]=()=>q;return q};
+ const res=await handleWatch(new Request('https://x/api/v1/watch'),['watch'],{from} as never,(v,status=200)=>Response.json(v,{status}),
+  {user:{id:USER,email:null},availability:()=>({month:true,year:true}),coverage:async()=>c} as never);
+ const seen=await res!.json();
+ assert.deepEqual([seen.watch.status,seen.watch.regions,seen.deliveries.length,seen.paused_regions],['ACTIVE',['28'],1,['28']]);
+ // Monday's list of the paused region is still prepared; no measure is read on the way.
+ const calls:string[]=[];
+ const run=await runWatchPrepare({week:'2026-12-28',direct:false,siteUrl:'https://x',notifyAdmin:async()=>true,rpc:async name=>{calls.push(name);
+  if(name==='watches_to_deliver')return [{id:WATCH_ID,owner_user_id:USER,scope:'REGIONS',regions:['28'],trade_key:'securite-incendie'}];
+  if(name==='watch_candidates')return [];if(name==='prepare_watch_delivery')return {outcome:'prepared',id:'d2',count:3};throw Error(name)}});
+ assert.equal(run.prepared,1);assert.ok(calls.every(n=>!/coverage|rates|regions/.test(n)),calls.join());
+ // Renewals, payments and the annual switch never read the measure either.
+ const billing=await read('../src/server/billing/watch.ts');
+ const after=billing.slice(billing.indexOf('export function watchSubscriptionShape'));
+ assert.doesNotMatch(after,/scopeOpen|scopePaused|deps\.coverage|NO_COVERAGE/,'webhook and annual switch: no coverage check');
+ for(const f of ['../src/watch/run.ts','../src/server/billing/webhook.ts'])assert.doesNotMatch(await read(f),/overage/,f);
+});
+test('pause 2 — the visitor reads no error but « momentanément complétée », with the link to the watch request',async()=>{
+ const {WATCH_PAUSED_TEXT,WATCH_PAUSED_ASK,WATCH_REQUEST_HREF}=await import('../src/watch/paused.ts');
+ assert.equal(`${WATCH_PAUSED_TEXT} ${WATCH_PAUSED_ASK}`,'Cette région est momentanément complétée. Laissez-nous votre demande, on vous prévient.');
+ assert.equal(WATCH_REQUEST_HREF,'/demande-veille');
+ const listed=[...IDF,...NORMANDIE],sale={saleOpen:['Île-de-France','Normandie']};
+ const {r}=await checkout(body({regions:['11','28']}),{covered:listed,rates:{...fullRates(listed),'61':rate(50)},sale});
+ assert.equal(r.body.error,`${WATCH_PAUSED_TEXT} ${WATCH_PAUSED_ASK}`,'one paused region among two');
+ // Never on sale, or a mix with a region never on sale: still « pas encore disponible ».
+ for(const regions of [['76'],['28','76']])
+  assert.equal((await checkout(body({regions}),{covered:listed,rates:{...fullRates(listed),'61':rate(50)},sale})).r.body.code,'WATCH_ZONE_NOT_COVERED');
+ assert.equal(scopePaused({scope:'FRANCE'},{regions:['11'],france:false,paused:['28']}),false);
+ const ui=await read('../src/ui/v2/watch/WatchApp.tsx');
+ assert.match(ui,/code===WATCH_PAUSED_CODE\)\{setJustPaused\(true\);await load\(\)\}else setError/,'refused at the click: a note and the offer read again, not an error');
+ assert.match(ui,/<p className="pos-ded__note" role="status" data-testid="watch-just-paused">/);
+ assert.match(ui,/ticked\.filter\(r=>covered\.has\(r\)\)/,'the paused region leaves the choice and the total');
+});
+test('pause 3 — decided once a day after the night’s re-reads: a large morning arrival never stops the sale',async()=>{
+ const listed=[...IDF,...NORMANDIE];const now=new Date('2026-12-24T03:45:00Z');
+ // The figures of 24 Dec. 2026 at 4:45 (Paris): the notices of the day before have arrived, none is re-read yet.
+ const arrival:Rates={...fullRates(listed),'14':rate(80),'27':rate(82),'50':rate(57),'61':rate(79),'76':rate(80)};
+ assert.equal(regionOpen('28',arrival),false,'measured at that moment, Normandie would be paused');
+ const calls:string[]=[];
+ const admin=(status:unknown)=>()=>({rpc:async(name:string)=>{calls.push(name);return {data:name==='watch_coverage_status'?status:{rates:arrival},error:null}}});
+ const decided={open_checked_at:'2026-12-23T07:20:00Z',open_regions:['11','28']};
+ assert.deepEqual(await loadWatchCoverage(admin(decided),listed,now),{regions:['11','28'],france:false},'the decision of the day before holds until the next one');
+ assert.deepEqual(calls,['watch_coverage_status'],'no measure taken during the arrival');
+ // A region whose departments are no longer all read is refused at once; so is a region the decision did not open.
+ assert.deepEqual((await loadWatchCoverage(admin(decided),IDF,now)).regions,['11']);
+ assert.deepEqual((await loadWatchCoverage(admin({...decided,open_regions:['11']}),listed,now)).regions,['11']);
+ assert.deepEqual((await loadWatchCoverage(admin({...decided,open_regions:null}),listed,now)).regions,[],'an unreadable decision opens nothing');
+ // Without a decision of the last 26 hours, the measure itself is used.
+ assert.deepEqual((await loadWatchCoverage(admin({...decided,open_checked_at:'2026-12-22T00:00:00Z'}),listed,now)).regions,['11']);
+ // The check runs in a later hour than every re-read: on Vercel Hobby a task starts anywhere within its hour.
+ const crons=JSON.parse(await read('../vercel.json')).crons as {path:string;schedule:string}[];
+ const hour=(p:string)=>Number(crons.find(c=>c.path===p)!.schedule.split(' ')[1]);
+ for(const p of ['/api/cron/collect','/api/cron/enrich/1','/api/cron/enrich/2','/api/cron/enrich/3'])assert.ok(hour('/api/cron/watch/coverage')>hour(p),p);
+});
+test('pause 4 — alerted the same day (e-mail and cockpit), and the sale starts again by itself once the measure is back',async()=>{
+ const listed=[...IDF,...NORMANDIE];let stored:string[]=['11','28'],checkedAt='';let now=new Date('2026-12-24T07:20:00Z');
+ let rates:Rates={...fullRates(listed),'61':rate(60)};const mails:{subject:string;text:string}[]=[],feed:unknown[]=[];
+ const rpc=async(name:string,args:Record<string,unknown>)=>{
+  if(name==='watch_department_rates')return {rates};
+  if(name==='watch_record_open_regions'){const b=stored;stored=args.p_regions as string[];checkedAt=now.toISOString();return b}
+  if(name==='watch_coverage_status')return {open_checked_at:checkedAt,open_regions:stored};
+  if(name==='record_collect_failure'){feed.push(args.p_code);return {recorded:true}}
+  throw Error(name)};
+ const sold=async()=>sellableCoverage(await loadWatchCoverage(()=>({rpc:async(n:string,a:Record<string,unknown>)=>({data:await rpc(n,a),error:null})}),listed,now),{saleOpen:['Île-de-France','Normandie']});
+ const check=(sent=true)=>runCoverageCheck({rpc,listed,notifyAdmin:async m=>{mails.push(m);return sent}});
+ assert.equal((await check()).alerted,true);
+ assert.match(mails[0].subject,/1 région\(s\) fermée\(s\) à la souscription en ligne/);assert.match(mails[0].text,/La vente reprendra seule/);assert.match(mails[0].text,/- Normandie : 71 % relues sur 14 jours, département le plus bas 60 %/);
+ assert.deepEqual(feed,['REGION_SALE_PAUSED']);assert.match(eventSummary({kind:'COLLECT_FAILED',detail:{job:'watch-coverage',code:'REGION_SALE_PAUSED'}} as never),/vente suspendue.*les clients abonnés ne sont pas touchés/);
+ assert.deepEqual((await sold()).paused,['28']);
+ // The next morning, still under: no second e-mail. Then back above: sold again, without anyone doing anything.
+ now=new Date('2026-12-25T07:20:00Z');await check();assert.equal(mails.length,1);
+ now=new Date('2026-12-26T07:20:00Z');rates=fullRates(listed);await check();
+ assert.match(mails[1].subject,/1 région\(s\) ouverte\(s\)/);assert.match(mails[1].text,/prévenez-les/);
+ assert.deepEqual([(await sold()).regions,(await sold()).paused],[['11','28'],[]]);
+ // The e-mail cannot leave: the cockpit line is written all the same.
+ rates={...fullRates(listed),'61':rate(60)};feed.length=0;assert.equal((await check(false)).alerted,false);assert.deepEqual(feed,['REGION_SALE_PAUSED']);
+});
+test('alert under 75 % — the sale goes on between 70 and 75 %, the administrator is told every day; nothing at 75 %',async()=>{
+ assert.deepEqual([REGION_MIN_RATE,DEPARTMENT_MIN_RATE,DEPARTMENT_ALERT_RATE],[0.8,0.7,0.75]);
+ const listed=[...IDF,...NORMANDIE,...OCCITANIE];const mails:{subject:string;text:string}[]=[];
+ const run=(over:Rates,before=['11','28','76'])=>runCoverageCheck({listed,notifyAdmin:async m=>{mails.push(m);return true},rpc:async n=>n==='watch_department_rates'?{rates:{...fullRates(listed),...over}}:before});
+ for(const day of [1,2]){const r=await run({'61':rate(72)});assert.deepEqual([r.open.includes('28'),r.low,r.closed],[true,['28'],[]],`day ${day}`)}
+ assert.equal(mails.length,2);assert.match(mails[0].subject,/1 région\(s\) en vente à surveiller, un département sous 75 %/);assert.match(mails[0].text,/La vente continue/);
+ assert.equal((await run({'61':rate(75)})).alerted,false,'75 % exactly: no alert');
+ // A region outside the sale list (Occitanie on this branch) that falls back is no news: nothing is sold there.
+ if(!saleOpenCodes().includes('76')){const r=await run({'32':rate(40)});assert.deepEqual([r.closed,r.alerted],[['76'],false])}
+ assert.equal(mails.length,2);
 });

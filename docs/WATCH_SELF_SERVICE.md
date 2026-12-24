@@ -56,10 +56,14 @@ formule au résultat et l'exclusivité.
 2. sur les 14 derniers jours (aujourd'hui exclu), au moins 80 % des annonces BODACC de la région ont été relues au registre ;
 3. aucun département de la région n'est sous 70 % (un département sans annonce sur la période ne bloque pas).
 
-- La mesure est calculée par la base (`watch_department_rates`) au plus une fois par heure : l'écran « Votre veille » et le paiement lisent la valeur en cache, jamais un recomptage à chaque affichage.
-- Le serveur refuse une région fermée même si la requête est forgée (400 `WATCH_ZONE_NOT_COVERED`, aucun appel Stripe). Si la mesure échoue, rien n'est proposé.
-- Une région fermée reste affichée « Bientôt disponible, demandez un devis ». « France entière » n'est proposée en ligne que si toutes les régions sont ouvertes ; sinon, sur devis.
-- Chaque jour à 7 h 37 (heure de Paris, 6 h 37 UTC) (après la dernière relecture de la nuit), `/api/cron/watch/coverage` refait la mesure et prévient l'administrateur par e-mail quand une région ferme (les nouvelles souscriptions s'arrêtent, les abonnements en cours ne changent pas) ou ouvre. Aucun e-mail si rien ne change.
+**Trois niveaux (décision du 24 déc. 2026).** Une région entre dans la liste des régions en vente à partir de 75 % par département (par une PR). Sous 75 %, l'administrateur est alerté chaque jour. Sous 70 % pour un département, ou 80 % pour la région, la vente en ligne s'arrête seule, puis reprend seule quand les seuils sont repassés.
+
+- **Une décision par jour, après la relecture de la nuit** : `/api/cron/watch/coverage` (7 h 17 UTC ; sur Vercel Hobby, n'importe quand entre 7 h et 8 h UTC, donc toujours après la dernière relecture de 6 h) refait la mesure et enregistre les régions ouvertes. L'écran « Votre veille » et le paiement lisent cette décision (`watch_coverage_status`) : un gros arrivage du matin, pas encore relu, ne coupe jamais la vente.
+- Sans décision de moins de 26 heures (tâche non passée, ou Preview, où aucune tâche planifiée ne tourne), la mesure directe est utilisée, calculée par la base au plus une fois par heure (`watch_department_rates`).
+- **Seuls les nouveaux achats sont bloqués.** Un client abonné garde son abonnement, ses listes, son renouvellement et le passage à l'année. Une page Stripe déjà ouverte reste payable pendant une heure.
+- **Le visiteur ne voit pas d'erreur** : « Cette région est momentanément complétée. Laissez-nous votre demande, on vous prévient. », avec le lien vers `/demande-veille` (400 `WATCH_REGION_PAUSED` si la requête est envoyée quand même, aucun appel Stripe).
+- Une région jamais mise en vente reste affichée « Bientôt disponible, demandez un devis » (400 `WATCH_ZONE_NOT_COVERED`). « France entière » n'est proposée en ligne que si toutes les régions sont ouvertes ; sinon, sur devis. Si la mesure échoue, rien n'est vendu.
+- **Alerte le jour même** : e-mail et ligne dans le cockpit quand la vente s'arrête dans une région ; e-mail quand elle reprend, avec le rappel de prévenir les personnes qui ont laissé une demande. Aucun e-mail si rien ne change et qu'aucun département en vente n'est sous 75 %.
 - Si cette vérification échoue, ou si elle n'a pas eu lieu depuis plus de 26 heures (contrôlé par la tâche du cockpit à 8 h 37, heure de Paris), l'administrateur reçoit le même type d'e-mail et une ligne apparaît dans le fil du cockpit : la vente en ligne est peut-être bloquée, Île-de-France comprise.
 - Ces tâches ne font que prévenir l'administrateur : elles n'écrivent à aucun client, ne publient rien et ne changent aucun abonnement.
 

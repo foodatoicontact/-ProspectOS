@@ -59,6 +59,17 @@ try{
   const st=(await asService('select public.watch_coverage_status() r')).rows[0].r;
   assert.ok(st.computed_at,'measured');assert.ok(st.open_checked_at,'checked');assert.deepEqual(st.open_regions,['11']);
  });
+ // Owner decision (24 Dec. 2026): the sale follows the decision of the day, which a morning arrival never changes.
+ await check('ARRIVAL: unread notices change the measure, never the stored decision of the day',async()=>{
+  const status=async()=>(await asService('select public.watch_coverage_status() r')).rows[0].r;
+  await asService(`select public.watch_record_open_regions('{11,28}'::text[])`);const before=await status();
+  for(let i=0;i<20;i++)await event('14',1,String(400000000+i));
+  assert.deepEqual((await rates(0)).rates['14'],{events:25,read:3},'the measure falls');
+  const after=await status();assert.deepEqual([after.open_regions,after.open_checked_at],[['11','28'],before.open_checked_at],'the decision does not move');
+ });
+ await check('COCKPIT: the pause of a region is written in the administrator’s feed',async()=>{
+  const r=(await asService(`select public.record_collect_failure('watch-coverage','REGION_SALE_PAUSED') r`)).rows[0].r;assert.equal(r.recorded,true);
+ });
  await check('RIGHTS: neither a visitor nor a signed-in user can run the functions or read the table',async()=>{
   for(const who of [undefined,USER]){
    await refused(()=>as(who,'select public.watch_department_rates(60)'),/permission denied/,'rates from a browser');

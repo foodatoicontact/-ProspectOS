@@ -83,7 +83,7 @@
     },
     {
       "path": "/api/cron/watch/coverage",
-      "schedule": "37 6 * * *"
+      "schedule": "17 7 * * *"
     },
     {
       "path": "/api/cron/watch/remind",

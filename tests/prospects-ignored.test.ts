@@ -24,7 +24,7 @@ test('the status is the one the domain defines, and nothing is removed from the 
 });
 test('wiring: the list reads workingList, offers to show the ignored ones, and is never "no match" because of them', () => {
  const v2=readFileSync(new URL('../src/ui/v2/prospects/ProspectsV2.tsx',import.meta.url),'utf8');
- assert.match(v2,/const working=workingList\(p\.visible,p\.filter\);/);
+ assert.match(v2,/const working=workingList\(setApart\(p\.visible\)\.listed,p\.filter\);/);
  assert.match(v2,/const rows=prospectRows\(working\.shown,/);
  assert.match(v2,/onClick=\{\(\)=>p\.onFilter\(IGNORED_STATUS\)\}/);
  assert.match(v2,/const filtered=p\.total>0&&!rows\.length&&!working\.hiddenIgnored;/);

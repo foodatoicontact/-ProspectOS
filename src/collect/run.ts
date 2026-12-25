@@ -3,7 +3,7 @@
 import {exportUrl,parseBodacc,FAMILIES,type EventKind} from './bodacc.ts';
 import {parseCompany,RECHERCHE,type CompanyRow} from './enrich.ts';
 export type Fetcher=(url:string,timeoutMs:number)=>Promise<unknown>;
-type Rpc=(name:string,args:Record<string,unknown>)=>Promise<unknown>;
+export type Rpc=(name:string,args:Record<string,unknown>)=>Promise<unknown>;
 export type CollectConfig={days:string[];enrich:{departments:string[];kinds:EventKind[];since:string;limit:number}|null;deadline:number;now:()=>number;
  sleep:(ms:number)=>Promise<void>};
 export type CollectReport={days:{day:string;family:string;fetched:number;inserted:number;skippedPersons:number;error?:string}[];enriched:number;enrichFailed:number};
@@ -47,6 +47,13 @@ export async function enrichCompanies(rpc:Rpc,fetchJson:Fetcher,c:EnrichConfig,r
    for(const s of sirens??[]){if(list.length>=c.enrich.limit)break;const siren=typeof s==='string'?s:s.sirens_to_enrich;if(!seen.has(siren)){seen.add(siren);list.push(siren)}}
   }
  }
+ await readCompanies(rpc,fetchJson,list,c,report);
+}
+
+// The register read for these SIRENs, at the common pace, into the cache. Also used for the companies already on a list
+// (src/collect/listed.ts) and before a sending (src/server/opposition.ts).
+export type ReadPace=Pick<EnrichConfig,'deadline'|'now'|'sleep'>;
+export async function readCompanies(rpc:Rpc,fetchJson:Fetcher,list:readonly string[],c:ReadPace,report:{enriched:number;enrichFailed:number;rateLimited?:number}):Promise<void>{
  // Up to 6 requests run at once, but one gate spaces their starts by 170 ms at least (≈ 6 per second, under the API's 7):
  // the API answers in ~0.7 s, so one request at a time only enriched ~70 companies in the 55 s budget (first night,
  // 16 nov. 2026).

@@ -27,7 +27,9 @@ test('the record says which exclusion: opposition, sole trader, ceased, unknown 
  assert.equal(registryExclusionOf(p('SOLE_TRADER'),'fr')?.label,'Entreprise individuelle');
  assert.equal(registryExclusionOf(p('CEASED'),'en')?.label,'Ceased trading');
  assert.equal(registryExclusionOf(p('UNKNOWN_STATUS'),'fr')?.label,'Statut inconnu au registre');
- for(const r of ['OPPOSED','SOLE_TRADER','CEASED','UNKNOWN_STATUS'])assert.match(registryExclusionOf(p(r),'fr')!.note,/ne prépare aucun message et ne la surveille pas/);
+ // Owner request (25 Dec. 2026): one simple sentence each; the record has no contact tool in every case (tests/opposed-never-listed.test.ts).
+ assert.equal(registryExclusionOf(p('OPPOSED'),'fr')!.note,'Cette entreprise ne souhaite pas être prospectée.');
+ for(const r of ['OPPOSED','SOLE_TRADER','CEASED','UNKNOWN_STATUS'])for(const l of ['fr','en'] as const)assert.ok(registryExclusionOf(p(r),l)!.note.length>20,`${r} ${l}`);
 });
 
 test('demo page: the opposed companies are counted, never named; nothing when there are none',()=>{

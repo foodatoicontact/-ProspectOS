@@ -125,11 +125,11 @@ test('unidentified company — « Entreprise non identifiée : opposition à la 
  // (executive, letter, phone) not rendered.
  const ui=read('../src/ui/v2/prospects/ProspectsV2.tsx');
  assert.ok(ui.includes("unidentifiedNote:'Entreprise non identifiée : opposition à la prospection non vérifiée."));
- assert.match(ui,/ const unidentified=!opposed&&isUnidentified\(pr\);/);
+ assert.match(ui,/ const unidentified=isUnidentified\(pr\);/);
  assert.match(ui,/ if\(unidentified\)return <Section id="pos-prec-message" title=\{t\.message\}><p className="pos-psec__muted" role="note" data-testid="record-outreach-unidentified">\{t\.unidentifiedNote\}<\/p><\/Section>;/);
  const outreach=ui.slice(ui.indexOf('function Outreach('),ui.indexOf('function Record('));
  assert.ok(outreach.indexOf('if(unidentified)return')<outreach.indexOf('onClick={o.onGenerate}'),'no « Préparer le message » button');
- assert.match(ui,/\{!opposed&&!unidentified&&r\.contact\}/);
+ assert.match(ui,/\{!unidentified&&r\.contact\}/);
  assert.match(ui,/\{unidentified&&<p className="pos-psec__muted" role="note" data-testid="record-unidentified-note"><b>\{t\.unidentifiedNote\}<\/b><\/p>\}/);
  // The API: nothing generated for an unidentified company, and none of its messages approved or copied.
  const route=read('../app/api/v1/[...path]/route.ts');

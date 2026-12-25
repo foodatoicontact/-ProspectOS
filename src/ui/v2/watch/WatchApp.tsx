@@ -5,6 +5,7 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {createClient} from '@supabase/supabase-js';
 import {WATCH_REGIONS,WATCH_PRICES,ANNUAL_BADGE,watchAmount,watchWeeklyLimit,euros,type BillingInterval} from '../../../domain/billing-catalog.ts';
+import {WATCH_PAUSED_CODE,WATCH_PAUSED_TEXT,WATCH_PAUSED_ASK,WATCH_REQUEST_HREF} from '../../../watch/paused.ts';
 import {TABLE} from '../../../onboarding/target-table.ts';
 import {VAT_PRICE_NOTE} from '../../../domain/legal.ts';
 import '../dedicated/dedicated.css';
@@ -16,7 +17,7 @@ type Watch={id:string;scope:'REGIONS'|'FRANCE';regions:string[];trade_key:string
  current_period_end:string|null;cancel_at_period_end:boolean;first_delivery_on:string|null;scope_label:string;payer:boolean};
 type Data={organization_id:string|null;watch:Watch|null;deliveries:{id:string;week_start:string;item_count:number}[];
  prefill:{trade_key:string|null;regions:string[]}|null;offers:{month:boolean;year:boolean};france_suggested_from:number;
- covered_regions:string[];france_available:boolean};
+ covered_regions:string[];france_available:boolean;paused_regions:string[]};
 const fr=(iso:string)=>new Date(`${iso.slice(0,10)}T12:00:00Z`).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
 const per=(i:BillingInterval)=>i==='year'?'/ an':'/ mois';
 
@@ -26,10 +27,12 @@ export function WatchApp(){
  useEffect(()=>{if(!auth){setToken(null);return}auth.auth.getSession().then(({data})=>setToken(data.session?.access_token??null)).catch(()=>setToken(null))},[]);
  const api=useCallback(async(path:string,method='GET',body?:unknown)=>{
   const res=await fetch(`/api/v1/${path}`,{method,headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
-  const d=await res.json().catch(()=>({}));if(!res.ok)throw Error(typeof d?.error==='string'?d.error:'Action impossible pour le moment.');return d;
+  const d=await res.json().catch(()=>({}));if(!res.ok)throw Object.assign(Error(typeof d?.error==='string'?d.error:'Action impossible pour le moment.'),{code:d?.code});return d;
  },[token]);
  const load=useCallback(async()=>{try{setData(await api('watch'));setError('')}catch(e){setError(message(e))}},[api]);
  useEffect(()=>{if(token)load()},[token,load]);
+ // The region was paused between the display and the click: no error, the offer is read again and says so by the button.
+ const [justPaused,setJustPaused]=useState(false);
  // Back from the Stripe page: until the webhook has activated the watch, never show the payment form again (a second
  // payment would be a second subscription). Re-read every 3 seconds, for one minute at most.
  const [paid,setPaid]=useState(false);const [reads,setReads]=useState(0);
@@ -73,10 +76,10 @@ export function WatchApp(){
     onAnnual={async()=>{
      if(!window.confirm(`Passer votre veille à la facturation annuelle ? Votre carte est débitée aujourd’hui de ${euros(watchAmount(data.watch!.scope==='FRANCE'?{scope:'FRANCE'}:{scope:'REGIONS',regions:data.watch!.regions},'year'))}, moins le montant non utilisé du mois en cours.`))return;
      setBusy(true);setError('');setNotice('');try{await api('watch/annual','POST',{organization_id:data.organization_id});setNotice('C’est fait : votre veille passe à l’année. L’affichage se met à jour dans quelques instants.');await load()}catch(e){setError(message(e))}finally{setBusy(false)}}}/>
-   :<WatchSubscribe data={data} busy={busy} onSubmit={async choice=>{
-     setBusy(true);setError('');
+   :<WatchSubscribe data={data} busy={busy} justPaused={justPaused} onSubmit={async choice=>{
+     setBusy(true);setError('');setJustPaused(false);
      try{const r=await api('watch/checkout','POST',{organization_id:data.organization_id??await firstOrganization(),...choice});if(typeof r.url==='string'&&r.url.startsWith('https://checkout.stripe.com/'))window.location.assign(r.url)}
-     catch(e){setError(message(e))}finally{setBusy(false)}}}/>)}
+     catch(e){if((e as {code?:unknown}).code===WATCH_PAUSED_CODE){setJustPaused(true);await load()}else setError(message(e))}finally{setBusy(false)}}}/>)}
  </div>;
 }
 
@@ -101,12 +104,18 @@ function WatchStatus({data,busy,onDownload,onAnnual,onManage}:{data:Data;busy:bo
  </>;
 }
 
-function WatchSubscribe({data,busy,onSubmit}:{data:Data;busy:boolean;onSubmit:(c:{scope:'REGIONS'|'FRANCE';regions:string[];trade_key:string;interval:BillingInterval})=>void}){
+const Paused=({names}:{names?:string})=><>{names&&<><b>{names}</b> · </>}{WATCH_PAUSED_TEXT} <a href={WATCH_REQUEST_HREF}>{WATCH_PAUSED_ASK}</a></>;
+function WatchSubscribe({data,busy,justPaused,onSubmit}:{data:Data;busy:boolean;justPaused:boolean;onSubmit:(c:{scope:'REGIONS'|'FRANCE';regions:string[];trade_key:string;interval:BillingInterval})=>void}){
  const [interval,setInterval]=useState<BillingInterval>('month');
- const [france,setFrance]=useState(false);
+ const [franceTicked,setFrance]=useState(false);const france=franceTicked&&data.france_available;
  // Only the regions read today can be chosen (owner decision, 14 Dec. 2026): a prefilled region outside them is dropped.
  const covered=useMemo(()=>new Set(data.covered_regions??[]),[data.covered_regions]);
- const [regions,setRegions]=useState<string[]>((data.prefill?.regions??[]).filter(r=>covered.has(r)));
+ // On sale, but paused today (owner decision, 24 Dec. 2026): shown with its own sentence, never as an error.
+ const paused=useMemo(()=>new Set(data.paused_regions??[]),[data.paused_regions]);
+ const [ticked,setRegions]=useState<string[]>((data.prefill?.regions??[]).filter(r=>covered.has(r)));
+ // A ticked region that has just been paused is no longer chosen, nor counted in the total.
+ const regions=useMemo(()=>ticked.filter(r=>covered.has(r)),[ticked,covered]);
+ const dropped=WATCH_REGIONS.filter(r=>ticked.includes(r.code)&&paused.has(r.code)).map(r=>r.name).join(', ');
  const [trade,setTrade]=useState(data.prefill?.trade_key??'');
  const scope=useMemo(()=>france?{scope:'FRANCE' as const}:{scope:'REGIONS' as const,regions},[france,regions]);
  const total=france||regions.length?watchAmount(scope,interval):null;
@@ -129,6 +138,8 @@ function WatchSubscribe({data,busy,onSubmit}:{data:Data;busy:boolean;onSubmit:(c
    {!france&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(210px,1fr))',gap:4,marginTop:8}}>
     {WATCH_REGIONS.map(r=>covered.has(r.code)
      ?<label key={r.code} className="pos-ded__choice"><input type="checkbox" checked={regions.includes(r.code)} onChange={()=>toggle(r.code)}/> {r.name}</label>
+     :paused.has(r.code)
+     ?<label key={r.code} className="pos-ded__choice pos-ded__choice--off" style={{gridColumn:'1/-1'}} data-testid="watch-paused-region"><input type="checkbox" disabled checked={false} readOnly/> <span><Paused names={r.name}/></span></label>
      :<label key={r.code} className="pos-ded__choice pos-ded__choice--off"><input type="checkbox" disabled checked={false} readOnly/> <span>{r.name} · <a href="/demande-veille">Bientôt disponible, demandez un devis</a></span></label>)}</div>}
    {!data.france_available&&<p className="pos-ded__muted">France entière : <a href="/demande-veille">sur devis</a>.</p>}
    {!france&&<p className="pos-ded__muted">1 région : {euros(WATCH_PRICES.WATCH_REGION[interval])} {per(interval)}, puis {euros(WATCH_PRICES.WATCH_EXTRA[interval])} {per(interval)} par région supplémentaire.</p>}
@@ -136,6 +147,7 @@ function WatchSubscribe({data,busy,onSubmit}:{data:Data;busy:boolean;onSubmit:(c
   </fieldset>
   {total!==null&&<p><b>Total : {euros(total)} {per(interval)}</b> — {VAT_PRICE_NOTE} · au plus {watchWeeklyLimit(scope)} entreprises par semaine.</p>}
   {!open&&<p className="pos-ded__note">La souscription en ligne n’est pas encore ouverte. <a href="/demande-veille">Demandez la veille</a> : nous revenons vers vous.</p>}
+  {justPaused&&<p className="pos-ded__note" role="status" data-testid="watch-just-paused"><Paused names={dropped}/></p>}
   <div className="pos-ded__actions"><button type="submit" className="pos-ded__btn pos-ded__btn--primary" disabled={busy||!open||!trade||(!france&&!regions.length)}>Payer et activer ma veille</button></div>
   <p className="pos-ded__muted">Paiement sécurisé sur la page Stripe. Votre première liste arrive le lundi suivant. Sans engagement en mensuel ; résiliable depuis votre compte.</p>
  </form>;

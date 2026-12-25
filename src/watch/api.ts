@@ -40,10 +40,10 @@ async function prefill(db:SupabaseClient,organizationId:string){
  return {trade_key:w.trade_key&&tradeByKey(w.trade_key)?w.trade_key:null,regions};
 }
 
-// What can be bought today: the open prices and the open regions, the same for every account.
+// What can be bought today: the open prices, the open regions and those paused for the moment, the same for every account.
 async function offer(deps:WatchApiDeps){
  const c=await deps.coverage().catch(()=>NO_COVERAGE);
- return {offers:deps.availability(),france_suggested_from:WATCH_FRANCE_SUGGESTED_FROM,covered_regions:c.regions,france_available:c.france};
+ return {offers:deps.availability(),france_suggested_from:WATCH_FRANCE_SUGGESTED_FROM,covered_regions:c.regions,france_available:c.france,paused_regions:c.paused??[]};
 }
 
 export async function handleWatch(request:Request,path:string[],db:SupabaseClient,json:Json,deps:WatchApiDeps):Promise<Response|null>{

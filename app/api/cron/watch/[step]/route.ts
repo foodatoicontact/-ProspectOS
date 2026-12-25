@@ -12,7 +12,8 @@ import {runCoverageCheck,MAIL_COVERAGE_FAILED} from '../../../../../src/watch/co
 import {runWatchPrepare,runWatchRemind,watchDeliveryDirect} from '../../../../../src/watch/run';
 // Veille en libre-service (migration 090, src/watch): « prepare » on Monday morning, « remind » around noon (Paris).
 // The reminder runs from two UTC slots, « remind » and « noon » (summer/winter time) and only acts from 12:00 Paris; each list is reminded once
-// (claim_watch_reminders). « coverage » runs every day after the night's re-reads (migration 091). Nothing is ever sent to a customer here while VEILLE_DELIVERY_DIRECT is absent.
+// (claim_watch_reminders). « coverage » runs every day in the hour AFTER the last night re-read (enrich/3 is in the 6 h UTC hour:
+// on Vercel Hobby a task starts anywhere within its hour): it decides which regions are sold until the next day (migration 096). Nothing is ever sent to a customer here while VEILLE_DELIVERY_DIRECT is absent.
 export const runtime='nodejs';
 export const maxDuration=60;
 export const dynamic='force-dynamic';

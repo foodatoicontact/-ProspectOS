@@ -62,8 +62,9 @@ export function eventSummary(e:FeedEvent):string{
   case 'COLLECT_FAILED':{
    // Couverture mesurée de la veille (migration 091): said in plain words, the online sale may be blocked.
    const code=s(e.detail.code);
-   if(code==='COVERAGE_FAILED')return 'Veille en ligne : la mesure de couverture a échoué — aucune région n’est proposée tant qu’elle n’est pas refaite';
+   if(code==='COVERAGE_FAILED')return 'Veille en ligne : la mesure de couverture a échoué — au bout de 26 heures sans mesure, aucune région n’est proposée en ligne';
    if(code==='COVERAGE_STALE')return 'Veille en ligne : la mesure de couverture a plus de 26 heures — la vente en ligne est peut-être bloquée';
+   if(code==='REGION_SALE_PAUSED')return 'Veille en ligne : vente suspendue dans au moins une région (relecture trop basse) — les clients abonnés ne sont pas touchés, la vente reprend seule';
    if(code==='WATCH_PREPARE_FAILED')return 'Veille en ligne : au moins une liste du lundi n’a pas pu être préparée — le client concerné n’a rien reçu';
    return `Tâche ${s(e.detail.job)??'—'} — ${code??'erreur'}`;}
   case 'INSTALL_PROMPT_SHOWN':case 'INSTALL_PROMPT_REFUSED':case 'APP_INSTALLED':case 'PUSH_ENABLED':

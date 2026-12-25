@@ -9,9 +9,14 @@ import {SALE_OPEN_REGIONS} from './company-creations.ts';
 // read and every region is open. Closed regions stay « Bientôt disponible, demandez un devis ».
 export const REGION_MIN_RATE=0.8;
 export const DEPARTMENT_MIN_RATE=0.7;
+// Owner decision (24 Dec. 2026), three levels: a region is added to the sale list at 75 % per department (a pull request);
+// under 75 % the administrator is alerted; under 70 % (or 80 % for the region) new purchases stop, and start again by
+// themselves once the measure is back above. Only new purchases: a customer keeps their subscription and their lists.
+export const DEPARTMENT_ALERT_RATE=0.75;
 export type DepartmentRate={events:number;read:number};
 export type Rates=Record<string,DepartmentRate>;
-export type Coverage={regions:string[];france:boolean};
+// paused: regions of the sale list that cannot be bought today (sellableCoverage below).
+export type Coverage={regions:string[];france:boolean;paused?:string[]};
 export const NO_COVERAGE:Coverage={regions:[],france:false};
 
 const n=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)&&v>=0?Math.floor(v):0;
@@ -36,10 +41,12 @@ export function regionOpen(code:string,rates:Rates):boolean{
  const m=regionMeasure(code,rates);
  return m.events>0&&m.rate>=REGION_MIN_RATE&&m.lowest>=DEPARTMENT_MIN_RATE;
 }
-export function openCoverage(listed:readonly string[],rates:Rates):Coverage{
- const regions=coveredRegions(listed).filter(r=>regionOpen(r,rates));
+// The regions open among those whose departments are all read: by a measure (openCoverage) or by the stored decision of the day.
+export function coverageOf(listed:readonly string[],isOpen:(code:string)=>boolean):Coverage{
+ const regions=coveredRegions(listed).filter(isOpen);
  return {regions,france:franceCovered(listed)&&WATCH_REGIONS.every(r=>regions.includes(r.code))};
 }
+export const openCoverage=(listed:readonly string[],rates:Rates):Coverage=>coverageOf(listed,r=>regionOpen(r,rates));
 export function scopeOpen(s:WatchScope,c:Coverage):boolean{
  if(s.scope==='FRANCE')return c.france;
  return s.regions.length>0&&s.regions.every(r=>c.regions.includes(r));
@@ -57,5 +64,12 @@ export const saleOpenCodes=(names:readonly string[]=SALE_OPEN_REGIONS):string[]=
 export function sellableCoverage(c:Coverage,o:{saleOpen?:readonly string[];testOpen?:readonly string[]}={}):Coverage{
  const allowed=new Set([...saleOpenCodes(o.saleOpen),...(o.testOpen??[])]);
  const regions=c.regions.filter(r=>allowed.has(r));
- return {regions,france:c.france&&WATCH_REGIONS.every(r=>allowed.has(r.code))};
+ return {regions,france:c.france&&WATCH_REGIONS.every(r=>allowed.has(r.code)),
+  paused:WATCH_REGIONS.map(r=>r.code).filter(r=>allowed.has(r)&&!regions.includes(r))};
+}
+// The refused zone holds only regions of the sale list, at least one of them paused: « Nous mettons cette région à jour », not « pas
+// encore disponible ».
+export function scopePaused(s:WatchScope,c:Coverage):boolean{
+ const paused=c.paused??[];const wanted=s.scope==='FRANCE'?WATCH_REGIONS.map(r=>r.code):s.regions;
+ return wanted.some(r=>paused.includes(r))&&wanted.every(r=>paused.includes(r)||c.regions.includes(r));
 }

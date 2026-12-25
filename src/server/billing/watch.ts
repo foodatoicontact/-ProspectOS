@@ -1,5 +1,6 @@
 import {z} from 'zod';
-import {scopeOpen,NO_COVERAGE,type Coverage} from '../../domain/watch-coverage.ts';
+import {scopeOpen,scopePaused,NO_COVERAGE,type Coverage} from '../../domain/watch-coverage.ts';
+import {WATCH_PAUSED_CODE,WATCH_PAUSED_TEXT,WATCH_PAUSED_ASK} from '../../watch/paused.ts';
 import {WATCH_PRICES,isWatchRegion,watchLines,type BillingInterval,type WatchPriceKey,type WatchScope} from '../../domain/billing-catalog.ts';
 import {tradeByKey} from '../../onboarding/target-table.ts';
 import {watchPriceFor,type BillingConfig} from './config.ts';
@@ -67,7 +68,11 @@ export async function startWatchCheckout(input:{userId:string;email:string|null;
  if(!config||!config.checkoutEnabled||!config.watchCheckoutEnabled)return UNAVAILABLE();
  const scope:WatchScope=b.scope==='FRANCE'?{scope:'FRANCE'}:{scope:'REGIONS',regions};
  // Never sell a zone that is not read — even when the request is forged (owner decision, 14 Dec. 2026).
- if(!scopeOpen(scope,await (deps.coverage?deps.coverage().catch(()=>NO_COVERAGE):Promise.resolve(NO_COVERAGE))))return fail(400,'WATCH_ZONE_NOT_COVERED','Cette zone n’est pas encore disponible en ligne : demandez un devis.');
+ const coverage=await (deps.coverage?deps.coverage().catch(()=>NO_COVERAGE):Promise.resolve(NO_COVERAGE));
+ if(!scopeOpen(scope,coverage))return scopePaused(scope,coverage)
+  // Owner decision (24 Dec. 2026): on sale, but paused today (the region was open when the page was displayed).
+  ?fail(400,WATCH_PAUSED_CODE,`${WATCH_PAUSED_TEXT} ${WATCH_PAUSED_ASK}`)
+  :fail(400,'WATCH_ZONE_NOT_COVERED','Cette zone n’est pas encore disponible en ligne : demandez un devis.');
  const lines=watchLines(scope);
  // Every configured price is re-read and checked before anything is stored or created.
  const priced:{price:string;quantity:number}[]=[];

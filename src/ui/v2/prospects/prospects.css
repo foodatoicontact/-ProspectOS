@@ -54,7 +54,7 @@
 .pos-ui .pos-plist__footer{margin-top:var(--pos-space-5)}
 /* Companies set apart (owner request, 25 Dec. 2026): closed by default, out of every list. */
 .pos-ui .pos-plist__apart{margin-top:var(--pos-space-5)}
-.pos-ui .pos-papart{list-style:none;margin:0;padding:0;display:grid;gap:var(--pos-space-2)}
+.pos-ui .pos-papart{list-style:none;margin:var(--pos-space-3) 0 0;padding:0;display:grid;gap:var(--pos-space-2)}
 .pos-ui .pos-papart__row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:var(--pos-size-target);padding:var(--pos-space-2) var(--pos-space-3);
  text-align:left;font:inherit;font-size:var(--pos-text-sm);color:var(--pos-text-1);background:var(--pos-surface-muted);border:1px solid var(--pos-border);border-radius:var(--pos-radius-lg);cursor:pointer;overflow-wrap:anywhere}
 .pos-ui .pos-papart__row span{color:var(--pos-text-2)}

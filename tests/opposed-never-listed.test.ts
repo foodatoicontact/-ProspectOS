@@ -80,7 +80,7 @@ test('Prospects — the record apart: the sentence, the history kept, nothing to
  const node=(s:string)=>createElement('p',null,s);
  const render=(prospect:Prospect)=>renderToStaticMarkup(createElement(ProspectsV2,{locale:'fr',busy:false,visible:all,total:5,apart:[pr],criteria:BENCH_CRITERIA,statuses:STATUSES,query:'',onQuery(){},filter:'Tous',onFilter(){},onOpen(){},
   focusId:null,hasProject:true,onAdd(){},onExport(){},activation:null,top:null,notice:'',onDismissNotice(){},paywall:null,listFooter:null,
-  record:{prospect,criteria:BENCH_CRITERIA,scored,estimate,fit:fitDisplay(estimate),summary:{criteria:{},linkedEvidenceIds:[],contextEvidenceIds:[],ready:true,prospectId:pr.id} as never,intent:null,back:{label:'Retour',onBack(){}},badge:null,note:null,statuses:STATUSES,
+  record:{prospect,criteria:BENCH_CRITERIA,scored,estimate,fit:fitDisplay(estimate),summary:{criteria:{},linkedEvidenceIds:[],contextEvidenceIds:[]} as never,/* as the app has it: the review blocks that fill it are not on this record */intent:null,back:{label:'Retour',onBack(){}},badge:null,note:null,statuses:STATUSES,
    onStatus(){},onAddEvidence(){},onAnalyze(){},onAddChannel(){},onVerify(){},onReview(){},observations:node('OBSERVATIONS'),signals:node('SIGNAUX'),publicContent:node('CONTENU'),contact:node('FICHE CONTACT'),whyCall:node('TROUVER LE NUMERO'),notices:null,
    outreach:{draft:'Bonjour, mon ancien message.',status:'APPROVED',description:'',angle:null,hint:null,note:null,error:'',ai:null,canSave:true,linkedin:'https://www.linkedin.com/company/x',style:null,onChange(){},onGenerate(){},onSave(){},onApprove(){},onCopy(){}},
    history:[{text:'Statut : Réponse',at:'12/12'}]}}));

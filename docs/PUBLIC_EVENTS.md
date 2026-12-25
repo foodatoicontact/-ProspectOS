@@ -36,6 +36,13 @@ Il y a trois tâches distinctes parce que l'offre Vercel n'autorise qu'une exéc
 
 **Ordre de traitement** : ventes de fonds, puis transferts de siège, puis nouveaux établissements, puis créations. Une entreprise reprise ou qui déménage est déjà en activité et ne s'oppose presque jamais à la prospection. Au contraire, la plupart des sociétés nouvellement créées s'y opposent : environ 87 % en Île-de-France, constaté entre le 16 et le 18 novembre 2026. Si une nuit ne suffit pas, ce sont les créations qui attendent la nuit suivante.
 
+**Créations pas encore au registre** (décision du 25 décembre 2026, `src/collect/absent.ts`). En Île-de-France, 90 % des créations sont au registre le lendemain de l'annonce. Sur les 243 qui n'y étaient pas (annonces du 25 novembre au 11 décembre), 2 % y sont entrées avant le 7ᵉ jour, 30 % avant le 10ᵉ, 40 % avant le 14ᵉ, 72 % avant le 21ᵉ et 97 % avant le 28ᵉ. Dans les régions en vente, on ne les redemande donc plus à chaque passage :
+- les deux premiers jours : à chaque passage ;
+- ensuite, au premier passage, les jours 3, 8 à 11, 14, 18, 21, 25 et 29 ;
+- toutes celles qui restent : une fois par nuit, au dernier passage, après toutes les autres régions.
+
+Après 30 jours, l'annonce sort des listes et l'entreprise n'est plus redemandée.
+
 ## Protection des données
 
 - **Personnes physiques** : seules les personnes morales sont enregistrées. Une annonce qui concerne une personne physique n'est jamais écrite ; elle est seulement comptée (`skipped_persons`).

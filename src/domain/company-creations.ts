@@ -421,7 +421,9 @@ export const watchCtaHref=(dep:{code:string})=>`/demande-veille?departement=${en
 // ≥ 80 %, no department under 70 %, over 14 days) on three consecutive measures (20, 21, 22 Dec.).
 // Owner decision (24 Dec. 2026): Auvergne-Rhône-Alpes and Occitanie, on condition that the measures of 24, 25 and 26 Dec.
 // hold the rule in force since 23 Dec. (region ≥ 80 %, no department under 75 %, three days in a row).
-export const SALE_OPEN_REGIONS:readonly string[]=['Île-de-France','Normandie','Nouvelle-Aquitaine','Bourgogne-Franche-Comté','Auvergne-Rhône-Alpes','Occitanie'];
+// Owner decision (25 Dec. 2026): Grand Est and Provence-Alpes-Côte d’Azur, on condition that the measures of 25, 26 and 27 Dec.
+// hold the same rule.
+export const SALE_OPEN_REGIONS:readonly string[]=['Île-de-France','Normandie','Nouvelle-Aquitaine','Bourgogne-Franche-Comté','Auvergne-Rhône-Alpes','Occitanie','Grand Est','Provence-Alpes-Côte d’Azur'];
 export type RegionSaleState='OPEN'|'OPENING'|'SOON';
 export const WATCH_EXAMPLE_HREF='/veille-entreprises#exemple';
 export function regionCovered(region:Pick<CreationsRegion,'departments'>,read:readonly string[]):boolean{

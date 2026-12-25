@@ -246,3 +246,15 @@ test('the folded evidence says how many proposals wait for a check, for this pro
  assert.equal(pendingChecks({...summary,ready:false},'p1'),0);
  assert.match(read('../src/ui/v2/prospects/ProspectsV2.tsx'),/\{t\.evidence\}\{pending>0&&<b data-testid="record-evidence-pending">\{t\.toCheck\(pending\)\}<\/b>\}/);
 });
+
+// Owner request (25 Dec. 2026): « deux étiquettes ne se chevauchent jamais, elles passent à la ligne ». Measured in a browser
+// at 320, 375 and 430 px with the longest texts; what made them overlap (a line that could not wrap) must not come back.
+test('labels: they wrap onto the next line, never over one another, whatever the width',()=>{
+ const css=read('../src/ui/v2/prospects/prospects.css').replace(/\/\*[^]*?\*\//g,'');
+ assert.match(css,/\.pos-ui \.pos-prec__tags\{[^}]*display:flex;flex-wrap:wrap;gap:/);
+ const rules=[...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(r=>/pos-(pstatus|prec__tags|prow__(main|name|meta|next|facts)|fit)\b/.test(r[1]!));
+ assert.ok(rules.length>=6);
+ for(const [,selector,body] of rules)assert.doesNotMatch(body!,/nowrap|text-overflow|flex:none|position:absolute|margin[^:]*:-|;height:/,selector!.trim());
+ const ui=read('../src/ui/v2/prospects/ProspectsV2.tsx');const row=ui.slice(ui.indexOf('className="pos-prow"'),ui.indexOf('pos-prow__chevron'));
+ assert.doesNotMatch(row,/pos-pstatus/,'a row says one sentence: no label to line up');
+});

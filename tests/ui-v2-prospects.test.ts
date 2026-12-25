@@ -9,9 +9,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execSync} from 'node:child_process';
 import {withoutSelfOutreach} from './self-outreach-strip.ts';
-import {prospectRows,fitBadge,criteriaView,situationOf,advancedOf,criterionStateLabel,outreachDescriptionKey} from '../src/ui/v2/prospects/model.ts';
+import {prospectRows,matchOf,enoughContacts,fitBadge,criteriaView,situationOf,advancedOf,criterionStateLabel,outreachDescriptionKey,pendingChecks} from '../src/ui/v2/prospects/model.ts';
 import {BENCH_CRITERIA,benchProspects} from '../src/ui/v2/prospects/fixture.ts';
 import {scoreProspect,type Prospect} from '../src/domain/core.ts';
+import {MIN_SAMPLE} from '../src/domain/feedback.ts';
 import {estimateFit} from '../src/domain/fit-estimate.ts';
 import {fitDisplay} from '../src/domain/score-display.ts';
 import type {ReviewSummary} from '../src/components/evidence-presentation.ts';
@@ -99,10 +100,12 @@ test('record — situation in one sentence; scores only in the advanced details'
  assert.doesNotMatch(hero,/score|\/100|coverage|fit\.main/i,'no score in the hero');
  assert.ok(ui.indexOf('advancedOf(')>ui.indexOf('data-testid="record-advanced"'),'the numbers live in "Détails avancés"');
 });
-test('record — hierarchy: company, situation, signals & context, evidence, human action, details on demand',()=>{
+// Owner decision (22 Dec. 2026): the order of a call. Why now, how to reach the person, the message, what came out of it, then
+// why the company matches with its evidence, then the context, the history and the figures on demand.
+test('record — hierarchy: company, why now, contact, message, after the call, match and evidence, details on demand',()=>{
  const ui=read('../src/ui/v2/prospects/ProspectsV2.tsx');
  const at=(n:string)=>{const i=ui.indexOf(n,ui.indexOf('function Record('));assert.ok(i>0,n);return i};
- const order=[at('className="pos-prec__hero"'),at('id="pos-prec-situation"'),at('id="pos-prec-context"'),at('id="pos-prec-evidence"'),at('<Outreach '),at('id="pos-prec-decision"'),at('data-testid="record-history"'),at('data-testid="record-advanced"')];
+ const order=[at('className="pos-prec__hero"'),at('{r.whyCall}'),at('{!opposed&&!unidentified&&r.contact}'),at('<Outreach '),at('id="pos-prec-decision"'),at('id="pos-prec-situation"'),at('id="pos-prec-evidence"'),at('id="pos-prec-context"'),at('data-testid="record-history"'),at('data-testid="record-advanced"')];
  assert.deepEqual(order,[...order].sort((a,b)=>a-b));
 });
 test('colours — declared never borrows the verified green; the commercial status is neutral',()=>{
@@ -111,7 +114,9 @@ test('colours — declared never borrows the verified green; the commercial stat
  assert.match(css,/\.pos-pcrit__icon--declared\{color:var\(--pos-status-declared-fg\)\}/);
  for(const [,sel,body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g))if(/declared/.test(sel!))assert.doesNotMatch(body!,/verified/,`no verified colour on ${sel!.trim()}`);
  assert.match(css,/\.pos-pstatus\{[^}]*background:var\(--pos-surface-muted\)/);
- assert.doesNotMatch(css,/action-contact/,'the CONTACT green is not used on this screen');
+ // 22 Dec. 2026: one place, the number to call (a link drawn as the action button takes the text made for it).
+ assert.deepEqual([...css.matchAll(/([^{}\n]+)\{[^{}]*action-contact[^{}]*\}/g)].map(m=>m[1]!.trim()),['.pos-ui .pos-prec a.pos-btn--contact'],'the action colour marks the call only');
+ assert.equal((read('../src/ui/v2/prospects/ProspectsV2.tsx').match(/variant="contact"/g)??[]).length,0);assert.equal((read('../src/ui/v2/prospects/PhoneBlock.tsx').match(/variant="contact"/g)??[]).length,1);
  const ui=read('../src/ui/v2/prospects/ProspectsV2.tsx');
  assert.match(ui,/const BASIS_STATUS=\{verified:'verified',declared:'declared',to_verify:'verify'\} as const;/);
 });
@@ -179,9 +184,40 @@ test('mobile polish — export quieter than add, unknown place quieter, compact 
  assert.match(css,/@media \(max-width:640px\)\{[^]*\.pos-ui \.pos-btn\.pos-plist__export\{order:1;background:transparent;border-color:transparent;/);
  assert.match(ui,/className=\{`pos-prow__meta\$\{row\.place\?'':' pos-prow__meta--unknown'\}`\}/);
  assert.match(css,/\.pos-ui \.pos-prow__meta--unknown\{color:var\(--pos-text-3\);font-size:var\(--pos-text-xs\)\}/);
- assert.match(css,/\.pos-ui \.pos-prow \.pos-fit__hint\{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap\}/);
- assert.match(css,/@media \(max-width:359px\)\{\.pos-ui \.pos-prow \.pos-fit__hint\{display:none\}\}/);
- assert.match(ui,/<small className="pos-fit__hint" title=\{hint\}>/,'the full hint stays available');
+ // Owner decision (22 Dec. 2026): one sentence and one action per row; nothing is cut any more (« Aucune inf… »).
+ assert.match(ui,/aria-label=\{t\.open\(row\.name\)\} aria-describedby=\{next\}/);assert.match(ui,/id=\{next\}/);
+ assert.doesNotMatch(css.slice(css.indexOf('.pos-prow__next{'),css.indexOf('.pos-prow__action{')),/ellipsis|nowrap|line-clamp/,'the sentence is never cut');
+});
+test('list — one sentence and one action, true to what is known (owner decision, 22 Dec. 2026)',()=>{
+ const rows=prospectRows(ALL,BENCH_CRITERIA,'fr',NOW);const next=Object.fromEntries(rows.map(r=>[r.id,[r.next.kind,r.next.text,r.next.action]]));
+ assert.deepEqual(next.kantina,['call','Semble correspondre à votre cible.','Préparer l’appel'],'an estimate only seems to match');
+ assert.deepEqual(next.pausa!.slice(0,2),['done','Intéressée : rendez-vous à proposer.'],'what the person did comes before the match');
+ assert.deepEqual(next.brasserie,['identify','À confirmer au registre avant d’appeler.','Confirmer l’entreprise'],'no SIREN: no call');
+ const one=(over:Partial<Prospect>)=>prospectRows([{...by('mojo'),status:'À analyser',...over} as Prospect],BENCH_CRITERIA,'fr',NOW)[0]!.next;
+ const title=one({name:'Commande en ligne : solution click & collect | Resto Fictif',siren:null} as Partial<Prospect>);
+ assert.deepEqual([title.kind,title.text],['identify','Titre d’une page web : l’entreprise reste à confirmer.'],'a page title is said as such, the stored name is not rewritten');
+ assert.doesNotMatch(JSON.stringify(rows.map(r=>r.next)),/À analyser|À documenter|Aucune information|FIT|\/\s*100|score/i);
+ const en=prospectRows(ALL,BENCH_CRITERIA,'en',NOW).map(r=>r.next.text).join(' ');assert.doesNotMatch(en,/[éèà]/);
+});
+test('list — « Correspond » needs verified facts: full, so far, partial, off, unknown',()=>{
+ const m=(states:string[],kind:'verified'|'estimated',estimated=0)=>matchOf({kind} as never,{verified:{breakdown:states.map(state=>({state}))},estimated:{score:estimated}} as never,'fr');
+ assert.equal(m(['TRUE','TRUE'],'verified').text,'Correspond à votre cible.');
+ assert.equal(m(['TRUE','UNKNOWN'],'verified').text,'Correspond à votre cible sur ce qui est vérifié.');
+ assert.equal(m(['TRUE','FALSE'],'verified').kind,'partial');assert.equal(m(['TRUE','CONFLICT'],'verified').kind,'partial');
+ assert.equal(m(['FALSE','UNKNOWN'],'verified').kind,'off');assert.equal(m(['UNKNOWN'],'verified').kind,'unknown');
+ assert.equal(m(['TRUE','UNKNOWN'],'estimated',40).kind,'seems');assert.equal(m(['UNKNOWN'],'estimated',0).kind,'unknown');
+});
+test('« Ce qui produit des réponses » — shown once there are enough contacts to say something (owner decision, 22 Dec. 2026)',()=>{
+ const n=(k:number,status:string)=>Array.from({length:k},()=>({status}) as Prospect);
+ assert.equal(enoughContacts(n(MIN_SAMPLE-1,'Contacté')),false);assert.equal(enoughContacts(n(MIN_SAMPLE,'Contacté')),true);
+ assert.equal(enoughContacts(n(40,'À analyser')),false,'a prospect not contacted says nothing about answers');
+ const page=read('../app/page.tsx'),v2=page.slice(page.indexOf(' if(v2){'));
+ assert.match(v2,/\{v2\.enoughContacts\(all\)&&<FeedbackPanel /);
+});
+test('record without a SIREN — the register’s companies are offered at the top, with the control the app already has',()=>{
+ const ui=read('../src/ui/v2/prospects/ProspectsV2.tsx'),page=read('../app/page.tsx');
+ assert.match(ui,/\{unidentified&&r\.identify&&<Section id="pos-prec-identify" title=\{t\.identify\}>/);
+ assert.match(page,/identify:mode==='live'&&!\(current as \{siren\?:string\|null\}\)\.siren\?<div className="pos-pidentify"><v2\.PublicRecordsControl /);
 });
 test('evidence excerpt — the quoted source takes its background AND its text from the theme (readable in dark mode)',()=>{
  const css=read('../src/ui/v2/prospects/prospects.css');
@@ -199,4 +235,26 @@ test('a draft built on a verified angle is never described as generic', () => {
  assert.equal(outreachDescriptionKey('Bonjour',[],'generic'),'outreach.genericDesc');
  assert.equal(outreachDescriptionKey('Bonjour',[],null),'outreach.genericDesc');
  assert.match(readFileSync(new URL('../app/page.tsx',import.meta.url),'utf8'),/description:tr\(v2\.outreachDescriptionKey\(draft,draftEvidenceIds,draftAngle\?\.type\)\)/);
+});
+
+// The evidence is folded since 22 Dec. 2026: its heading must say when something waits for a person.
+test('the folded evidence says how many proposals wait for a check, for this prospect only',()=>{
+ const line=(pending:number)=>({anchorId:'a',pending,total:3,tone:'neutral' as any,statusLabel:'',excerpts:[]});
+ const summary={criteria:{a:line(2),b:line(1),c:line(0)},linkedEvidenceIds:[],contextEvidenceIds:[],ready:true,prospectId:'p1'};
+ assert.equal(pendingChecks(summary,'p1'),3);
+ assert.equal(pendingChecks(summary,'p2'),0);
+ assert.equal(pendingChecks({...summary,ready:false},'p1'),0);
+ assert.match(read('../src/ui/v2/prospects/ProspectsV2.tsx'),/\{t\.evidence\}\{pending>0&&<b data-testid="record-evidence-pending">\{t\.toCheck\(pending\)\}<\/b>\}/);
+});
+
+// Owner request (25 Dec. 2026): « deux étiquettes ne se chevauchent jamais, elles passent à la ligne ». Measured in a browser
+// at 320, 375 and 430 px with the longest texts; what made them overlap (a line that could not wrap) must not come back.
+test('labels: they wrap onto the next line, never over one another, whatever the width',()=>{
+ const css=read('../src/ui/v2/prospects/prospects.css').replace(/\/\*[^]*?\*\//g,'');
+ assert.match(css,/\.pos-ui \.pos-prec__tags\{[^}]*display:flex;flex-wrap:wrap;gap:/);
+ const rules=[...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(r=>/pos-(pstatus|prec__tags|prow__(main|name|meta|next|facts)|fit)\b/.test(r[1]!));
+ assert.ok(rules.length>=6);
+ for(const [,selector,body] of rules)assert.doesNotMatch(body!,/nowrap|text-overflow|flex:none|position:absolute|margin[^:]*:-|;height:/,selector!.trim());
+ const ui=read('../src/ui/v2/prospects/ProspectsV2.tsx');const row=ui.slice(ui.indexOf('className="pos-prow"'),ui.indexOf('pos-prow__chevron'));
+ assert.doesNotMatch(row,/pos-pstatus/,'a row says one sentence: no label to line up');
 });

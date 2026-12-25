@@ -5,22 +5,26 @@
 .pos-ui .pos-today{display:flex;align-items:flex-start;min-width:0}
 .pos-ui .pos-today__main{flex:1;min-width:0;padding:var(--pos-space-4) var(--pos-space-4) var(--pos-space-7)}
 .pos-ui .pos-today__head{display:flex;flex-direction:column;align-items:flex-start;gap:var(--pos-space-3);margin-bottom:var(--pos-space-4)}
-.pos-ui .pos-today__title{margin:0;font-size:var(--pos-text-3xl);font-weight:var(--pos-weight-heavy);letter-spacing:-.04em}
+.pos-ui .pos-today__title{margin:0;font-size:var(--pos-text-4xl)}
 .pos-ui .pos-today__document{margin:0;font-size:var(--pos-text-sm);color:var(--pos-text-2)}
-.pos-ui .pos-today__list{list-style:none;margin:0;padding:0;display:grid;gap:var(--pos-space-3)}
+/* 22 Dec. 2026: a queue, not a stack of cards — rows on one white sheet, separated by lines. The first one is the call to
+   make now: the pink edge and the only pink button of the screen; the next ones wait with an outlined button. */
+.pos-ui .pos-today__list{list-style:none;margin:0;padding:0;display:grid;background:var(--pos-surface-card);border:1px solid var(--pos-border);border-radius:var(--pos-radius-lg);overflow:hidden}
+.pos-ui .pos-today__list>li+li{border-top:1px solid var(--pos-hairline)}
+.pos-ui .pos-today__list>li:first-child{box-shadow:inset 5px 0 0 var(--pos-action-contact)}
+.pos-ui .pos-today__list>li:not(:first-child) .pos-btn--contact{background:transparent;border-color:var(--pos-border-strong);color:var(--pos-text-1)}
+.pos-ui .pos-today__list>li:not(:first-child) .pos-btn--contact:hover{background:var(--pos-accent-soft)}
 
 /* ── RecommendationCard ─────────────────────────────────────────────────────────────────────────────── */
-.pos-ui .pos-tcard{display:flex;flex-direction:column;align-items:flex-start;gap:var(--pos-space-2);padding:var(--pos-space-4);
- background:var(--pos-surface-card);border:1px solid var(--pos-border);border-radius:var(--pos-radius-xl);box-shadow:var(--pos-shadow-card)}
+.pos-ui .pos-tcard{display:flex;flex-direction:column;align-items:flex-start;gap:var(--pos-space-2);padding:var(--pos-space-5) var(--pos-space-4)}
 .pos-ui .pos-tcard__head{display:flex;align-items:center;gap:var(--pos-space-3);min-width:0;max-width:100%}
-.pos-ui .pos-tcard__initial{width:32px;height:32px;flex-shrink:0;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;
- background:var(--pos-surface-muted);color:var(--pos-text-2);font-family:var(--pos-font-display);font-weight:var(--pos-weight-heavy);font-size:var(--pos-text-base)}
-.pos-ui .pos-tcard__name{margin:0;min-width:0;font-size:var(--pos-text-xl);font-weight:var(--pos-weight-heavy);letter-spacing:-.025em;overflow-wrap:anywhere}
+.pos-ui .pos-tcard__name{margin:0;min-width:0;font-size:var(--pos-text-2xl);overflow-wrap:anywhere}
 .pos-ui .pos-tcard__status{margin-top:2px}
 .pos-ui .pos-tcard__why{margin:0;font-size:var(--pos-text-base);color:var(--pos-text-2);line-height:var(--pos-leading-snug)}
+.pos-ui .pos-lead .pos-tcard__why{max-width:52ch;font-size:var(--pos-text-md);line-height:1.4;color:var(--pos-text-1)}
 .pos-ui .pos-tcard__note{color:var(--pos-text-3)}
 .pos-ui .pos-lead{display:flex;flex-direction:column;gap:var(--pos-space-2);min-width:0}
-.pos-ui .pos-lead__activity{margin:0;font-size:var(--pos-text-md);font-weight:var(--pos-weight-semibold);color:var(--pos-text-1);overflow-wrap:anywhere}
+.pos-ui .pos-lead__activity{margin:0;font-size:var(--pos-text-base);color:var(--pos-text-2);overflow-wrap:anywhere}
 .pos-ui .pos-lead__move{margin:0;font-size:var(--pos-text-base);color:var(--pos-text-1);overflow-wrap:anywhere}
 .pos-ui .pos-lead__verified{margin:0;display:flex;align-items:center;gap:6px;font-size:var(--pos-text-sm);color:var(--pos-text-3)}
 .pos-ui .pos-tcard__actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--pos-space-1) var(--pos-space-2);margin-top:var(--pos-space-1)}
@@ -28,9 +32,9 @@
 
 /* Signal signature: cyan dot + TYPE, then place · age (no nested card). */
 .pos-ui .pos-signal{display:flex;flex-direction:column;gap:2px;min-width:0}
-.pos-ui .pos-signal__type{margin:0;display:flex;align-items:center;gap:9px;font-size:12.5px;font-weight:var(--pos-weight-heavy);letter-spacing:.09em;
- text-transform:uppercase;color:var(--pos-signal)}
-.pos-ui .pos-signal__meta{margin:0 0 0 18px;font-size:var(--pos-text-md);font-weight:var(--pos-weight-semibold);color:var(--pos-text-1)}
+.pos-ui .pos-signal__type{margin:0;display:flex;align-items:center;gap:9px;font-size:var(--pos-text-base);font-weight:var(--pos-weight-semibold);
+ color:var(--pos-signal)}
+.pos-ui .pos-signal__meta{margin:0 0 0 18px;font-size:var(--pos-text-base);color:var(--pos-text-2)}
 
 /* ── Banners, empty and loading states ─────────────────────────────────────────────────────────────── */
 .pos-ui .pos-banner{display:flex;align-items:center;gap:var(--pos-space-3);margin-bottom:var(--pos-space-3);padding:var(--pos-space-2) var(--pos-space-2) var(--pos-space-2) var(--pos-space-4);
@@ -50,7 +54,7 @@
 @keyframes pos-pulse{50%{opacity:.55}}
 
 /* ── Level 2 / Level 3 / completion (in the Sheet or the ContextDrawer) ───────────────────────────── */
-.pos-ui .pos-panel__name{margin:0 0 var(--pos-space-3);font-family:var(--pos-font-display);font-weight:var(--pos-weight-heavy);font-size:var(--pos-text-2xl);letter-spacing:-.03em}
+.pos-ui .pos-panel__name{margin:0 0 var(--pos-space-3);font-family:var(--pos-font-display);font-weight:var(--pos-weight-regular);font-size:var(--pos-text-2xl);line-height:1.05}
 .pos-ui .pos-facts{margin:var(--pos-space-4) 0 0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px var(--pos-space-3);font-size:var(--pos-text-base)}
 .pos-ui .pos-facts dt{color:var(--pos-text-3)}
 .pos-ui .pos-facts dd{margin:0;min-width:0;overflow-wrap:anywhere}
@@ -58,8 +62,8 @@
 .pos-ui .pos-facts a:hover{text-decoration:underline}
 .pos-ui .pos-facts__row{display:contents}
 .pos-ui .pos-facts--mono dd{font-family:var(--pos-font-mono);font-size:var(--pos-text-sm)}
-.pos-ui .pos-l2__h{margin:var(--pos-space-5) 0 var(--pos-space-2);font-family:var(--pos-font-ui);font-size:var(--pos-text-xs);font-weight:var(--pos-weight-bold);
- letter-spacing:.06em;text-transform:uppercase;color:var(--pos-text-3)}
+.pos-ui .pos-l2__h{margin:var(--pos-space-5) 0 var(--pos-space-2);font-family:var(--pos-font-ui);font-size:var(--pos-text-sm);font-weight:var(--pos-weight-semibold);
+ color:var(--pos-text-2)}
 .pos-ui .pos-l2__quote{margin:0;padding-left:var(--pos-space-3);border-left:2px solid var(--pos-signal-dot);color:var(--pos-text-2);font-size:var(--pos-text-sm)}
 .pos-ui .pos-l2__empty{margin:0;color:var(--pos-text-3);font-size:var(--pos-text-sm)}
 .pos-ui .pos-checks{list-style:none;margin:0;padding:0;display:grid;gap:var(--pos-space-2)}
@@ -79,7 +83,7 @@
 .pos-ui .pos-l3__note{margin:0;font-size:var(--pos-text-xs);color:var(--pos-text-3)}
 .pos-ui .pos-statements{list-style:none;margin:0;padding:0;display:grid;gap:var(--pos-space-2);font-size:var(--pos-text-sm);color:var(--pos-text-2)}
 .pos-ui .pos-statements a{color:var(--pos-signal)}
-.pos-ui .pos-statements__kind{font-size:var(--pos-text-xs);font-weight:var(--pos-weight-bold);color:var(--pos-text-3);text-transform:uppercase;letter-spacing:.04em}
+.pos-ui .pos-statements__kind{font-size:var(--pos-text-xs);font-weight:var(--pos-weight-semibold);color:var(--pos-text-2)}
 .pos-ui .pos-complete__intro{margin:var(--pos-space-3) 0 0;font-size:var(--pos-text-sm);color:var(--pos-text-2);line-height:var(--pos-leading-normal)}
 .pos-ui .pos-verify p a,.pos-ui .pos-complete p a{color:var(--pos-signal);font-weight:var(--pos-weight-semibold)}
 
@@ -98,16 +102,15 @@
 .pos-ui .pos-tender__note{margin:0;font-size:var(--pos-text-xs);color:var(--pos-status-declared-fg);justify-self:start}
 .pos-ui .pos-tender a{font-size:var(--pos-text-sm);min-height:var(--pos-size-target);display:inline-flex;align-items:center;color:var(--pos-accent)}
 
+/* On a phone the queue goes edge to edge. */
+@media (max-width:640px){.pos-ui .pos-today__list{margin:0 calc(-1 * var(--pos-space-4));border-inline:0;border-radius:0}}
 @media (min-width:641px){
  .pos-ui .pos-today__main{padding:var(--pos-space-6) var(--pos-space-6) var(--pos-space-8)}
  .pos-ui .pos-today__head{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
- .pos-ui .pos-tcard{padding:var(--pos-space-5)}
- .pos-ui .pos-tcard__why,.pos-ui .pos-tcard__actions{margin-left:44px}
- .pos-ui .pos-tcard .pos-signal,.pos-ui .pos-tcard__status{margin-left:44px}
+ .pos-ui .pos-tcard{padding:var(--pos-space-5) var(--pos-space-6)}
 }
 @media (min-width:1024px){
- .pos-ui .pos-today{min-height:calc(100dvh - 2 * var(--pos-shell-gap,12px));border-radius:26px;overflow:hidden;background:var(--pos-surface-shell);
-  border:1px solid var(--pos-glass-border);box-shadow:var(--pos-glass-highlight),var(--pos-shadow-float)}
+ .pos-ui .pos-today{min-height:calc(100dvh - 2 * var(--pos-shell-gap,12px));background:var(--pos-surface-shell)}
  .pos-ui .pos-today__main{max-width:calc(720px + 2 * var(--pos-space-8));margin:0 auto;padding:var(--pos-space-8)}
  .pos-ui .pos-today .pos-drawer{position:sticky;top:0;align-self:stretch;max-height:calc(100dvh - 2 * var(--pos-shell-gap,12px))}
 }

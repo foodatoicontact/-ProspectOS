@@ -5,28 +5,28 @@
 // person's name. When there is nothing to say, the block is absent (no empty frame).
 import {useEffect,useRef,useState} from 'react';
 import type {Locale} from '../../../i18n/locale.ts';
-import {FIND_PHONE_TEXT,mapsSearchUrl} from '../../../contact/maps.ts';
 
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
 export type WhyCall={event:string;date:string|null;source_url:string;why_now:string|null;activity:string|null;move:string|null;verified:string|null};
 
-export const WHY_CALL_TEXT={title:'Pourquoi l’appeler',source:'Voir l’annonce officielle (bodacc.fr)',published:'Publiée le'} as const;
+export const WHY_CALL_TEXT={title:'Pourquoi l’appeler',source:'Voir l’annonce officielle (bodacc.fr)',published:'publiée le'} as const;
 
-export function WhyCallView({w,maps}:{w:WhyCall;maps?:string|null}){
+// The event first (what has just changed), then the reason to call in larger text, then the facts and the official source.
+// The ways to reach the company are in the next block (« Joindre le décideur », owner decision of 22 Dec. 2026).
+export function WhyCallView({w}:{w:WhyCall}){
  const t=WHY_CALL_TEXT;
- return <section className="pos-psec pos-psec--lead" aria-labelledby="pos-prec-whycall" data-testid="record-why-call">
+ return <section className="pos-psec pos-pwhy" aria-labelledby="pos-prec-whycall" data-testid="record-why-call">
   <div className="pos-psec__head"><h3 id="pos-prec-whycall" className="pos-psec__title">{t.title}</h3></div>
-  <p className="pos-prec__situation"><b>{w.event}</b>{w.date&&<> · {t.published} {w.date}</>}</p>
-  {w.move&&<p>{w.move}</p>}
-  {w.why_now&&<p data-testid="record-why-now">{w.why_now}</p>}
-  {w.activity&&<p className="pos-psec__muted">{w.activity}</p>}
+  <p className="pos-pwhy__event"><span className="pos-sigdot" aria-hidden="true"/><span><b>{w.event}</b>{w.date&&<> <span className="pos-pwhy__date">{t.published} {w.date}</span></>}</span></p>
+  {w.why_now&&<p className="pos-pwhy__now" data-testid="record-why-now">{w.why_now}</p>}
+  {w.move&&<p className="pos-pwhy__fact">{w.move}</p>}
+  {w.activity&&<p className="pos-pwhy__fact">{w.activity}</p>}
   {w.verified&&<p className="pos-psec__muted">{w.verified}</p>}
-  {maps&&<p><a className="pos-btn pos-btn--secondary pos-btn--sm" href={maps} target="_blank" rel="noreferrer" title={FIND_PHONE_TEXT.fr.hint} data-testid="record-find-phone">{FIND_PHONE_TEXT.fr.label}</a></p>}
-  <p><a href={w.source_url} target="_blank" rel="noreferrer">{t.source}</a></p>
+  <p className="pos-pwhy__source"><a href={w.source_url} target="_blank" rel="noreferrer">{t.source}</a></p>
  </section>;
 }
 
-export function WhyCallBlock({prospectId,api,locale,company,city}:{prospectId:string;api:Api;locale:Locale;company?:string|null;city?:string|null}){
+export function WhyCallBlock({prospectId,api,locale}:{prospectId:string;api:Api;locale:Locale}){
  const [w,setW]=useState<WhyCall|null>(null);
  // The page recreates `api` on every render: depending on it reset the block and refetched endlessly (21 Dec. 2026 bug,
  // the record never showed « Pourquoi l'appeler »). Keep the latest api in a ref; refetch only when the record changes.
@@ -35,5 +35,5 @@ export function WhyCallBlock({prospectId,api,locale,company,city}:{prospectId:st
   if(locale!=='fr')return;
   apiRef.current(`prospects/${prospectId}/why-call`).then(r=>{if(live)setW(r?.why??null)}).catch(()=>{/* block absent */});
   return ()=>{live=false}},[prospectId,locale]);
- return w?<WhyCallView w={w} maps={mapsSearchUrl(company,city)}/>:null;
+ return w?<WhyCallView w={w}/>:null;
 }

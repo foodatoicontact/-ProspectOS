@@ -11,6 +11,8 @@ import {ThemeProvider} from '../ThemeProvider.tsx';
 import {Button,Icon} from '../primitives.tsx';
 import {Sheet,useIsDesktop} from '../panels.tsx';
 import {tokensCss} from '../tokens.ts';
+import {appPaletteCss} from './palette.ts';
+import {HOME_FONT_CSS} from '../home/fonts.ts';
 import {Popover} from './Popover.tsx';
 import {ProjectList,PROJECT_TEXT,type ProjectSwitcherProps} from './ProjectSwitcher.tsx';
 import {UserMenuContent,MENU_TEXT,type UserMenuProps} from './UserMenu.tsx';
@@ -124,6 +126,8 @@ export function AppShell({locale,current,onNavigate,project,account,title,action
  const t=SHELL_TEXT[locale];
  return <ThemeProvider className="pos-app">
   <style href="pos-ui-tokens" precedence="default">{tokensCss()}</style>
+  {/* Owner decision (22 Dec. 2026): the application wears the homepage's look (palette.ts). */}
+  <style href="pos-app-palette" precedence="default">{HOME_FONT_CSS+appPaletteCss()}</style>
   <a className="pos-skip" href="#pos-main">{t.skip}</a>
   <TopBar locale={locale} project={project} account={account} projectOpen={projectOpen&&!desktop} menuOpen={menuOpen&&!desktop}
    onProject={()=>{setMenuOpen(false);setProjectOpen(true)}} onMenu={()=>{setProjectOpen(false);setMenuOpen(true)}} projectRef={topProject} menuRef={topMenu} bell={bell?.('top')}/>
@@ -151,7 +155,9 @@ export function AppShell({locale,current,onNavigate,project,account,title,action
 export {TodayV2} from '../today/TodayV2.tsx';
 export {ProspectsV2} from '../prospects/ProspectsV2.tsx';
 export {ContactSheet} from '../prospects/ContactSheet.tsx';
-export {outreachDescriptionKey} from '../prospects/model.ts';
+export {outreachDescriptionKey,enoughContacts} from '../prospects/model.ts';
+// « Confirmer l'entreprise » on a record without a SIREN: the same control as Today's panel and the observations block.
+export {PublicRecordsControl} from '../../../components/PublicRecordsControl.tsx';
 export {SearchV2} from '../search/SearchV2.tsx';
 export {SearchNative} from '../search/SearchNative.tsx';
 // « Importer mon entreprise » (docs/ICP_IMPORT.md), shown at the top of « Offre et cible ».

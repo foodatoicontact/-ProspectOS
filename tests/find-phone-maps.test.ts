@@ -25,11 +25,14 @@ test('the module never fetches nor stores anything', ()=>{
  assert.doesNotMatch(src,/fetch\(|supabase|\.from\(|rpc\(|localStorage|import /);
 });
 
+// Owner decision (22 Dec. 2026): on the record the link left « Pourquoi l'appeler » for « Joindre le décideur », right under
+// it, beside the number and the person to ask for.
 test('the link is on the record block and on the Today card, opened by the person', ()=>{
- const b=read('../src/ui/v2/prospects/WhyCallBlock.tsx');
+ const b=read('../src/ui/v2/prospects/ContactSheet.tsx');
+ assert.doesNotMatch(read('../src/ui/v2/prospects/WhyCallBlock.tsx'),/mapsSearchUrl/,'one link, not two');
  assert.match(b,/data-testid="record-find-phone"/);
  assert.match(b,/mapsSearchUrl\(company,city\)/);
- assert.match(read('../app/page.tsx'),/WhyCallBlock key=\{`whycall:\$\{current\.id\}`\} prospectId=\{current\.id\} api=\{api\} locale=\{locale\} company=\{current\.name\} city=\{current\.city\}/);
+ assert.match(read('../app/page.tsx'),/<v2\.ContactSheet key=\{`contact:\$\{current\.id\}`\}[^>]*company=\{current\.name\} city=\{current\.city\}\/>/);
  const t=read('../src/ui/v2/today/TodayV2.tsx');
  assert.match(t,/data-testid="today-find-phone"/);
  assert.match(t,/target="_blank" rel="noreferrer"/);
@@ -39,7 +42,9 @@ test('the link is on the record block and on the Today card, opened by the perso
 });
 
 // 21 Dec. 2026: inside a record, `.pos-prec a.pos-btn` forces dark text — a filled green button became dark on green
-// (unreadable). The record uses the same light secondary button as the Today card.
-test('the record button is the readable secondary style', ()=>{
- assert.match(read('../src/ui/v2/prospects/WhyCallBlock.tsx'),/className="pos-btn pos-btn--secondary pos-btn--sm" href=\{maps\}/);
+// (unreadable). 22 Dec. 2026: the link is a quiet button (dark text on white is right); a filled link takes the colour made
+// for it, its contrast is computed in tests/ui-v2-app-palette.test.ts.
+test('the record button is readable: quiet for the map, the right text colour on a filled one', ()=>{
+ assert.match(read('../src/ui/v2/prospects/ContactSheet.tsx'),/className="pos-btn pos-btn--quiet pos-btn--md" href=\{maps\}/);
+ assert.match(read('../src/ui/v2/prospects/prospects.css'),/\.pos-ui \.pos-prec a\.pos-btn--contact\{color:var\(--pos-on-action-contact\)\}/);
 });

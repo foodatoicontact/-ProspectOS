@@ -138,6 +138,11 @@ export function criteriaView(breakdown:Breakdown[],estimate:FitEstimate,summary:
  });
 }
 
+// The proofs of a company set apart: every one kept on its record, read only. Not criteriaView: that one waits for the review
+// blocks of the full record, which this record does not show.
+export const keptEvidence=(prospect:Prospect,locale:Locale):EvidenceItem[]=>
+ prospect.evidence.filter(e=>!hasVerifiedCopy(e,prospect.evidence)).map(e=>({...itemOf(e,locale,prospect.evidence),verifiable:false}));
+
 // The situation in one sentence: how many criteria are verified, declared by the person, still to check or undocumented.
 export function situationOf(view:CriterionView[],locale:Locale):string{
  const n=(s:CriterionState[])=>view.filter(v=>s.includes(v.state)).length;

@@ -16,7 +16,7 @@ import type {FitDisplay} from '../../../domain/score-display.ts';
 import type {ReviewSummary} from '../../../components/evidence-presentation.ts';
 import {statusLabel,outreachStatusLabel} from '../../../i18n/labels.ts';
 import {Button,Icon,StatusBadge} from '../primitives.tsx';
-import {prospectRows,isRegistryOpposed,registryExclusionOf,setApart,apartStatuses,isUnidentified,workingList,IGNORED_STATUS,fitBadge,criteriaView,situationOf,advancedOf,type ProspectRow,type CriterionView,type EvidenceItem,type FitKind} from './model.ts';
+import {prospectRows,isRegistryOpposed,registryExclusionOf,setApart,apartStatuses,isUnidentified,workingList,IGNORED_STATUS,fitBadge,criteriaView,keptEvidence,situationOf,advancedOf,type ProspectRow,type CriterionView,type EvidenceItem,type FitKind} from './model.ts';
 
 export const PROSPECTS_TEXT:Record<Locale,{
  title:string;export:string;add:string;createProject:string;search:string;searchPlaceholder:string;filter:string;all:string;hiddenIgnored:(n:number)=>string;showIgnored:string;count:(n:number,total:number)=>string;
@@ -315,7 +315,7 @@ function ApartRecord({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolea
  const t=PROSPECTS_TEXT[locale];const pr=r.prospect;
  const heading=useRef<HTMLHeadingElement>(null);
  useEffect(()=>{heading.current?.focus({preventScroll:true});window.scrollTo?.({top:0})},[pr.id]);
- const known=criteriaView(r.scored.breakdown,r.estimate,r.summary,pr,locale).flatMap(c=>c.items);
+ const known=keptEvidence(pr,locale);
  return <article className="pos-prec" aria-labelledby="pos-prec-name" data-testid="prospect-record-apart">
   <Button variant="quiet" size="sm" iconStart="chevron-left" className="pos-prec__back" onClick={r.back.onBack}>{r.back.label}</Button>
   <header className="pos-prec__hero">
@@ -332,11 +332,10 @@ function ApartRecord({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolea
      {apartStatuses(r.statuses,pr.status).map(s=><option key={s} value={s}>{statusLabel(s,locale)}</option>)}</select><Icon name="chevron-down" size={16}/></label>
   </Section>
   {known.length>0&&<Section id="pos-prec-evidence" title={t.apartEvidence}>
-   <ul className="pos-pev__list">{known.map(i=><EvidenceRow key={i.id} item={{...i,verifiable:false}} locale={locale} busy={busy} onVerify={()=>{}}/>)}</ul></Section>}
+   <ul className="pos-pev__list">{known.map(i=><EvidenceRow key={i.id} item={i} locale={locale} busy={busy} onVerify={()=>{}}/>)}</ul></Section>}
   {r.outreach.draft&&<Section id="pos-prec-message" title={t.apartMessage}><p className="pos-papart__message" data-testid="record-apart-message">{r.outreach.draft}</p></Section>}
-  <Section id="pos-prec-history" title={t.history}>
-   {r.history.length?<ul className="pos-phistory">{r.history.map((e,i)=><li key={i}>{e.text}<small> · {e.at}</small></li>)}</ul>:<p className="pos-psec__muted">{translate(locale,'outreach.noHistory')}</p>}
-  </Section>
+  {r.history.length>0&&<Section id="pos-prec-history" title={t.history}>
+   <ul className="pos-phistory">{r.history.map((e,i)=><li key={i}>{e.text}<small> · {e.at}</small></li>)}</ul></Section>}
  </article>;
 }
 

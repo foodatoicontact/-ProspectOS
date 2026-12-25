@@ -89,7 +89,9 @@ test('Today, the queue and the fiche of the recommendation: the API answers the 
  const calls:string[]=[];
  const db={rpc:async(n:string)=>{calls.push(n);return {data:{},error:null}},from:(t:string)=>{
   const one=()=>Promise.resolve({data:transfer,error:null});
-  const q:any={single:one,maybeSingle:one,then:(ok:any)=>Promise.resolve({data:t==='nba_actions'?[transfer,creation]:[],error:null}).then(ok)};
+  const q:any={single:one,maybeSingle:one,then:(ok:any)=>Promise.resolve({data:t==='nba_actions'?[transfer,creation]
+   // Owner request (25 Dec. 2026): every list reads its companies again and drops those that refused prospecting.
+   :t==='prospects'?[transfer,creation].map(x=>({id:x.prospect_id,siren:null,registry_exclusion:null})):[],error:null}).then(ok)};
   for(const m of ['select','eq','in','gte','order','limit'])q[m]=()=>q;
   for(const m of ['insert','update','upsert','delete'])q[m]=()=>{throw Error('no write')};
   return q}};

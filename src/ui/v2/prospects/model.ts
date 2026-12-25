@@ -21,9 +21,8 @@ import {isSystemVerifier} from '../../../autoverify/rules.ts';
 
 export type FitKind='verified'|'estimated'|'document';
 export type FitBadge={kind:FitKind;label:string;hint:string|null};
-// opposed: the register says the company refused prospecting (migration 063, prospects.registry_opposition_at) — the row
-// stays for the team that added it, marked; its contact tools are off.
-export type ProspectRow={id:string;name:string;initial:string;place:string|null;status:string;statusLabel:string;fit:FitBadge;opposed:boolean};
+// A company the register says refused prospecting (migration 063, prospects.registry_opposition_at) has no row: see setApart.
+export type ProspectRow={id:string;name:string;initial:string;place:string|null;status:string;statusLabel:string;fit:FitBadge};
 // PR D1 (owner decision, 5 Dec. 2026): a record without a SIREN is a company nobody identified in the registers — its
 // opposition to prospecting cannot be checked, so no message, letter or phone until it is identified (PR D2).
 export const isUnidentified=(p:Prospect)=>!/^\d{9}$/.test(String((p as Prospect&{siren?:string|null}).siren??''));
@@ -32,14 +31,24 @@ export const isRegistryOpposed=(p:Prospect)=>!!(p as Prospect&{registry_oppositi
 // it for every reason, so the contact tools stay off whatever the reason. The label says which one.
 export type RegistryExclusion='OPPOSED'|'SOLE_TRADER'|'CEASED'|'UNKNOWN_STATUS';
 const EXCLUSION_LABEL:Record<Locale,Record<RegistryExclusion,[string,string]>>={
- fr:{OPPOSED:['Opposition au registre','Le registre indique que cette entreprise a refusé la prospection commerciale. Sa fiche reste visible pour vous, mais ProspectOS ne prépare aucun message et ne la surveille pas.'],
-  SOLE_TRADER:['Entreprise individuelle','Le registre indique une entreprise individuelle : jamais un prospect. Sa fiche reste visible pour vous, mais ProspectOS ne prépare aucun message et ne la surveille pas.'],
-  CEASED:['Entreprise cessée','Le registre indique que cette entreprise a cessé son activité. Sa fiche reste visible pour vous, mais ProspectOS ne prépare aucun message et ne la surveille pas.'],
-  UNKNOWN_STATUS:['Statut inconnu au registre','Le registre ne confirme pas que cette entreprise est active. Sa fiche reste visible pour vous, mais ProspectOS ne prépare aucun message et ne la surveille pas.']},
- en:{OPPOSED:['Opposed to prospecting (register)','The register says this company refused commercial prospecting. Its record stays here for you, but ProspectOS prepares no message for it and does not monitor it.'],
-  SOLE_TRADER:['Sole trader','The register lists a sole trader: never a prospect. Its record stays here for you, but ProspectOS prepares no message for it and does not monitor it.'],
-  CEASED:['Ceased trading','The register says this company ceased trading. Its record stays here for you, but ProspectOS prepares no message for it and does not monitor it.'],
-  UNKNOWN_STATUS:['Status unknown (register)','The register does not confirm this company is active. Its record stays here for you, but ProspectOS prepares no message for it and does not monitor it.']}};
+ fr:{OPPOSED:['Opposition au registre','Cette entreprise ne souhaite pas être prospectée.'],
+  SOLE_TRADER:['Entreprise individuelle','C’est une entreprise individuelle : ProspectOS ne la propose pas.'],
+  CEASED:['Entreprise cessée','Cette entreprise a cessé son activité.'],
+  UNKNOWN_STATUS:['Statut inconnu au registre','Le registre ne confirme pas que cette entreprise est active.']},
+ en:{OPPOSED:['Opposed to prospecting (register)','This company does not wish to be contacted for sales.'],
+  SOLE_TRADER:['Sole trader','This is a sole trader: ProspectOS does not suggest it.'],
+  CEASED:['Ceased trading','This company has ceased trading.'],
+  UNKNOWN_STATUS:['Status unknown (register)','The register does not confirm this company is active.']}};
+// Owner request (25 Dec. 2026): a company that refused prospecting leaves every list. One the team had added or worked on
+// keeps its history, apart, with this one sentence and nothing to contact it with.
+export const setApart=<T extends Prospect>(all:readonly T[]):{listed:T[];apart:T[]}=>({listed:all.filter(p=>!isRegistryOpposed(p)),apart:all.filter(isRegistryOpposed)});
+// The statuses still offered for it: what follows the work already done, never a new contact.
+export const apartStatuses=(statuses:readonly string[],current:string):string[]=>statuses.filter(s=>s===current||!['À contacter','Contacté'].includes(s));
+// The CSV of the screen: the same columns as before, without the companies set apart.
+export function prospectsCsv(all:readonly Prospect[],criteria:Criterion[],locale:Locale,score:typeof scoreProspect,toCsv:(rows:unknown[][])=>string):string{
+ const head=locale==='fr'?['Nom','Ville','Statut','Score','Couverture','URL','Sources']:['Name','City','Status','Score','Coverage','URL','Sources'];
+ return toCsv([head,...setApart(all).listed.map(p=>{const s=score(criteria,p.evidence);return [p.name,p.city,statusLabel(p.status,locale),s.score,s.coverage,p.website,p.evidence.map(e=>e.source_url).join(' | ')]})]);
+}
 export function registryExclusionOf(p:Prospect,locale:Locale):{label:string;note:string}|null{
  if(!isRegistryOpposed(p))return null;
  const r=(p as Prospect&{registry_exclusion?:string|null}).registry_exclusion;
@@ -70,7 +79,7 @@ const initialOf=(name:string)=>(name.trim()[0]??'?').toUpperCase();
 
 // One row per prospect the legacy list shows (same `visible` array: same search, same status filter, same order).
 export function prospectRows(visible:readonly Prospect[],criteria:Criterion[],locale:Locale,now:Date):ProspectRow[]{
- return visible.map(p=>({id:p.id,name:p.name,initial:initialOf(p.name),place:p.city?.trim()||null,status:p.status,statusLabel:statusLabel(p.status,locale),opposed:isRegistryOpposed(p),
+ return visible.map(p=>({id:p.id,name:p.name,initial:initialOf(p.name),place:p.city?.trim()||null,status:p.status,statusLabel:statusLabel(p.status,locale),
   fit:(e=>fitBadge(fitDisplay(e),e,locale))(estimateFit(criteria,p.evidence,now))}));
 }
 
@@ -128,6 +137,11 @@ export function criteriaView(breakdown:Breakdown[],estimate:FitEstimate,summary:
    items:manual.map(e=>itemOf(e,locale,prospect.evidence)),contraryLabel:unreviewedContrary(b.state,b.key,prospect.evidence).length?CONTRARY_LABEL[locale]:null};
  });
 }
+
+// The proofs of a company set apart: every one kept on its record, read only. Not criteriaView: that one waits for the review
+// blocks of the full record, which this record does not show.
+export const keptEvidence=(prospect:Prospect,locale:Locale):EvidenceItem[]=>
+ prospect.evidence.filter(e=>!hasVerifiedCopy(e,prospect.evidence)).map(e=>({...itemOf(e,locale,prospect.evidence),verifiable:false}));
 
 // The situation in one sentence: how many criteria are verified, declared by the person, still to check or undocumented.
 export function situationOf(view:CriterionView[],locale:Locale):string{

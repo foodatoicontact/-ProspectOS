@@ -34,11 +34,12 @@ test('wiring — Activité 2.0 only inside the v2 shell, same panel element, sam
  assert.match(v2,/:view==='actions'&&mode==='live'&&\(nbaOn\|\|zfOn\)&&project\?<v2\.ActivityV2 locale=\{locale\} intro="actions"/);
  assert.match(v2,/<ActionsPanel key=\{projectId\} projectId=\{projectId\} api=\{api\} locale=\{locale\} disabled=\{busy\} onOpenProspect=\{id=>\{setSelected\(id\);setV2Record\(id\);setFromDiscovery\(false\);setFromList\(false\);setView\('prospects'\)\}\} view=\{m=><v2\.ActionsNative m=\{m\}\/>\}\/>/);
  assert.match(legacy,/\{view==='actions'&&mode==='live'&&\(nbaOn\|\|zfOn\)&&project&&<ActionsPanel key=\{projectId\} projectId=\{projectId\} api=\{api\} locale=\{locale\} disabled=\{busy\} onOpenProspect=\{id=>\{setSelected\(id\);setV2Record\(id\);setFromDiscovery\(false\);setFromList\(false\);setView\('prospects'\)\}\}\/>\}/,'legacy element unchanged');
- // The overview: the same figures and pipeline as the legacy dashboard; a status opens the filtered list.
+ // The overview: the same figures and pipeline as the legacy dashboard; a status opens the filtered list. Owner request (25 Dec. 2026):
+ // counted without the companies that refused prospecting.
  assert.match(v2,/:view==='dashboard'&&!showQuickStart\?<v2\.ActivityV2 locale=\{locale\} intro="overview"/);
  assert.match(v2,/onStatus=\{s=>\{setFilter\(s\);setFromList\(false\);setV2Record\(''\);setV2Focus\(null\);setView\('prospects'\)\}\}/);
  for(const k of ['metrics.prospectsInProject','metrics.toContact','metrics.avgScore','metrics.conversations','dashboard.pipelineNote'])assert.ok(v2.includes(`tr('${k}')`),k);
- assert.match(v2,/pipeline=\{STATUSES\.map\(s=>\(\{status:s,label:statusLabel\(s,locale\),count:all\.filter\(p=>p\.status===s\)\.length\}\)\)\}/);
+ assert.match(v2,/pipeline=\{STATUSES\.map\(s=>\(\{status:s,label:statusLabel\(s,locale\),count:kept\.listed\.filter\(p=>p\.status===s\)\.length\}\)\)\}/);
  assert.match(read('../src/ui/v2/shell/AppShell.tsx'),/export \{ActivityV2,ActionsNative,ActivityOverview\} from '\.\.\/activity\/ActivityV2\.tsx';/);
 });
 

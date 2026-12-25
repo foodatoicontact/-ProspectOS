@@ -21,7 +21,9 @@ export type Delivery={id:string;contract_id:string;number:number;delivered_on:st
 export type Item={id:string;delivery_id:string;contract_id:string;reference:string;siren:string;name:string;city:string|null;source_label:string;source_url:string;
  delivered_on:string;status:DedicatedStatus;status_changed_at:string|null;first_invoice_on:string|null;known_proof:{kind:string;dated_on:string;reference:string}|null;statement_id:string|null;
  position?:number;section_key?:string|null;badge?:string|null;event_date?:string|null;event_label?:string|null;department?:string|null;chips?:string[]|null;
- fact?:string|null;why_now?:string|null;hook?:string|null};
+ fact?:string|null;why_now?:string|null;hook?:string|null;
+ // Set by the server when the register says the company refuses prospecting since its delivery (owner request, 25 Dec. 2026).
+ refused?:'OPPOSED'|'SOLE_TRADER'|'CEASED'};
 
 export type Statement={id:string;contract_id:string;month:string;signed_count:number;minimum_ht_cents:number;commission_ht_cents:number;amount_ht_cents:number;
  items:{reference:string;name:string;siren:string;first_invoice_on:string}[];validated_at:string|null};

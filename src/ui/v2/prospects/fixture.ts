@@ -33,6 +33,10 @@ export function benchProspects(now:Date):Prospect[]{
    ev(now,{id:'p-1',criterion:'target_fit',status:'VERIFIED',verified_by:'u',source_url:'https://presse.example/pausa',excerpt:'La Pausa, pizzeria de Nîmes.'}),
    ev(now,{id:'p-2',criterion:'contactability',status:'VERIFIED',verified_by:'u',source_url:'https://lapausa.example/contact',excerpt:'Téléphone : 04 00 00 00 00.'}),
   ]}),
+  // Added and worked on, then opposed to prospecting: apart, with its history (owner request, 25 Dec. 2026).
+  P({id:'verger',name:'Le Verger des Halles',city:'Lyon',status:'Réponse',...({siren:'123456782',registry_exclusion:'OPPOSED',registry_excluded_at:now.toISOString(),registry_opposition_at:now.toISOString()} as Partial<Prospect>),evidence:[
+   ev(now,{id:'v-v',criterion:'target_fit',status:'VERIFIED',verified_by:'u',source_url:'https://presse.example/verger',excerpt:'Le Verger des Halles rouvre après travaux.'}),
+  ],channels:[{kind:'phone',value:'04 00 00 00 00',source_url:'https://verger.example',verified:true}]}),
   // An inference to check, and a long name for 320 px.
   P({id:'brasserie',name:'Brasserie du Grand Marché Couvert de Perpignan',city:'Perpignan',evidence:[
    ev(now,{id:'b-i',criterion:'need_fit',status:'INFERRED_UNCONFIRMED',source_url:'https://annuaire.example/brasserie',excerpt:'Livraison via plateformes uniquement.'}),

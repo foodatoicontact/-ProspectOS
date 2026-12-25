@@ -5,6 +5,7 @@
 import {useState} from 'react';
 import {AppShell} from '../shell/AppShell.tsx';
 import {ProspectsV2} from './ProspectsV2.tsx';
+import {setApart} from './model.ts';
 import {BENCH_CRITERIA,benchProspects} from './fixture.ts';
 import {scoreProspect} from '../../../domain/core.ts';
 import {estimateFit} from '../../../domain/fit-estimate.ts';
@@ -29,6 +30,7 @@ export function ProspectsBench(){
  const [log,setLog]=useState<string[]>([]);
  const did=(s:string)=>setLog(l=>[...l,s]);
  const all=projectId==='bench'?prospects:[];
+ const kept=setApart(all);
  const visible=all.filter(p=>p.name.toLowerCase().includes(query.toLowerCase())&&(filter==='Tous'||p.status===filter));
  const current=all.find(p=>p.id===open);
  const scored=current?scoreProspect(BENCH_CRITERIA,current.evidence,now):null;
@@ -37,7 +39,7 @@ export function ProspectsBench(){
   account={{mode:'demo',email:'',internal:false,busy:false,onLocale:()=>{},onAccount:()=>{},onTeam:()=>{},onOfferTarget:()=>{},onSources:()=>{},onPrivacy:()=>{},
    onBetaAnalytics:()=>{},onSignOut:()=>{},onResetDemo:()=>{}}}
   screen={<>
-   <ProspectsV2 locale="fr" busy={false} visible={visible} total={all.length} criteria={BENCH_CRITERIA} statuses={STATUSES}
+   <ProspectsV2 locale="fr" busy={false} visible={visible} total={kept.listed.length} apart={kept.apart} criteria={BENCH_CRITERIA} statuses={STATUSES}
     query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} focusId={focus} onOpen={id=>{if(id!==open){setDraft('');setDraftStatus('DRAFT')}setOpen(id)}}
     hasProject onAdd={()=>did('add')} onExport={()=>did('export')} activation={null} top={null} notice="" onDismissNotice={()=>{}} paywall={null} listFooter={null}
     record={current&&scored?{prospect:current,criteria:BENCH_CRITERIA,scored,estimate:estimateFit(BENCH_CRITERIA,current.evidence,now),

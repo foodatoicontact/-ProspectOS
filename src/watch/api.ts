@@ -12,6 +12,9 @@ import {regionOfDepartment,WATCH_FRANCE_SUGGESTED_FROM} from '../domain/billing-
 import {NO_COVERAGE,type Coverage} from '../domain/watch-coverage.ts';
 import {tradeByKey} from '../onboarding/target-table.ts';
 import {deliveryCsv,deliveryPdf,scopeLabel,type DeliveryItem} from './model.ts';
+import {exportable} from '../dedicated/prospectable.ts';
+import type {ReadFacts} from '../server/opposition.ts';
+import {countedNow,type WatchSendCheck} from './prospectable.ts';
 import type {BillingResult} from '../server/billing/checkout.ts';
 type Json=(value:unknown,status?:number)=>Response;
 export type WatchApiDeps={
@@ -20,6 +23,9 @@ export type WatchApiDeps={
  annual:(body:unknown)=>Promise<BillingResult>;
  availability:()=>{month:boolean;year:boolean};
  coverage:()=>Promise<Coverage>;
+ // Owner request (25 Dec. 2026): the refusal of prospecting, read again at each opening and before each sending.
+ registerFacts?:ReadFacts;
+ check?:WatchSendCheck;
  notifyCustomer:(validated:{owner_user_id:string;week_start:string;count:number;subscription_id:string})=>Promise<void>;
 };
 const uuid=z.string().uuid();
@@ -63,8 +69,9 @@ export async function handleWatch(request:Request,path:string[],db:SupabaseClien
   const watch=(subs??[])[0]??null;
   let deliveries:unknown[]=[];
   if(watch){
-   const d=await db.from('watch_deliveries').select('id,week_start,item_count,sent_at').eq('subscription_id',watch.id).eq('status','SENT').order('week_start',{ascending:false}).limit(12);
-   if(d.error)throw Error('DATABASE_REQUEST_FAILED');deliveries=d.data??[];
+   const d=await db.from('watch_deliveries').select('id,week_start,item_count,sent_at,items').eq('subscription_id',watch.id).eq('status','SENT').order('week_start',{ascending:false}).limit(12);
+   if(d.error)throw Error('DATABASE_REQUEST_FAILED');
+   deliveries=(await countedNow(d.data??[],'item_count',deps.registerFacts)).map(({items:_,...x})=>x);
   }
   // payer: may this person change the billing (annual, portal)? The payer's id itself is not sent.
   const view=watch?(({owner_user_id,...w})=>({...w,payer:owner_user_id===deps.user.id,scope_label:scopeLabel(w)}))(watch):null;
@@ -76,7 +83,7 @@ export async function handleWatch(request:Request,path:string[],db:SupabaseClien
   const {data,error}=await db.from('watch_deliveries').select('id,week_start,items,item_count,subscription_id').eq('id',b).eq('status','SENT').maybeSingle();
   if(error)throw Error('DATABASE_REQUEST_FAILED');
   if(!data)return json({error:'Livraison introuvable.'},404);
-  const items=data.items as DeliveryItem[];
+  const items=await exportable(data.items as DeliveryItem[],deps.registerFacts);
   const format=new URL(request.url).searchParams.get('format');
   const file=`veille-${data.week_start}`;
   if(format==='csv')return new Response(deliveryCsv(items),{headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="${file}.csv"`,'Cache-Control':'no-store'}});
@@ -92,10 +99,23 @@ export async function handleWatch(request:Request,path:string[],db:SupabaseClien
   if(method==='GET'&&!c){
    const {data,error}=await db.rpc('admin_watch_deliveries');
    if(error){if(/Admin access required/.test(error.message))return json({error:'Accès administrateur requis.',code:'ADMIN_ACCESS_REQUIRED'},403);throw Error('DATABASE_REQUEST_FAILED')}
-   return json({deliveries:data});
+   return json({deliveries:await countedNow((data??[]) as {items?:unknown}[],'count',deps.registerFacts)});
   }
   if(method==='POST'&&c&&path[4]==='validate'&&!path[5]){
    if(!uuid.safeParse(c).success)return json({error:'Livraison introuvable.'},404);
+   // The companies of the list, read again just before it leaves (RLS: the administrator reads every list). A refused one
+   // is shown nowhere; a list the register does not answer about waits.
+   let kept:number|null=null;
+   if(deps.check){
+    const list=await db.from('watch_deliveries').select('items').eq('id',c).maybeSingle();if(list.error)throw Error('DATABASE_REQUEST_FAILED');
+    const items=(list.data?.items??[]) as DeliveryItem[];
+    if(items.length){
+     const {refused,unknown}=await deps.check(items.map(i=>i.siren));
+     if(unknown.size)return json({error:`Liste non envoyée : ${unknown.size} entreprise${unknown.size>1?'s n’ont':' n’a'} pas encore pu être revérifiée${unknown.size>1?'s':''} au registre. Réessayez dans un instant.`,code:'DELIVERY_NOT_CHECKED'},503);
+     kept=items.filter(i=>!refused.has(i.siren)).length;
+     if(!kept)return json({error:'Liste non envoyée : plus aucune entreprise de cette liste ne peut être prospectée.',code:'DELIVERY_REFUSED_COMPANIES'},409);
+    }
+   }
    const {data,error}=await db.rpc('admin_validate_watch_delivery',{p_delivery_id:c});
    if(error){
     if(/Admin access required/.test(error.message))return json({error:'Accès administrateur requis.',code:'ADMIN_ACCESS_REQUIRED'},403);
@@ -105,7 +125,7 @@ export async function handleWatch(request:Request,path:string[],db:SupabaseClien
     throw Error('DATABASE_REQUEST_FAILED');
    }
    // The delivery is SENT (the customer sees it in the app); the e-mail is best effort.
-   await deps.notifyCustomer(data).catch(()=>console.warn('watch: customer e-mail not sent'));
+   await deps.notifyCustomer(kept===null?data:{...data,count:kept}).catch(()=>console.warn('watch: customer e-mail not sent'));
    return json({validated:true,id:data.id});
   }
  }

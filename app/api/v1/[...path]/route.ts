@@ -80,7 +80,7 @@ import {DEFAULT_CRITERIA,OUTREACH_STATUSES,validateCriteria,generateOutreach,sco
 import {STATUSES} from '../../../../src/domain/statuses';
 import {handleOutreachIntelligence,PUBLIC_CONTENT_COLUMNS} from '../../../../src/outreach/api';
 import {handleNextBestActions,nextBestActionEnabled} from '../../../../src/nba/api';
-import {registerFacts,markedNow,isRefused,keepProspectable,withoutRefusedResults} from '../../../../src/server/opposition';
+import {registerFacts,markedNow,isRefused,keepProspectable,withoutRefusedResults,checkBeforeSending} from '../../../../src/server/opposition';
 import {refreshNow} from '../../../../src/collect/refresh';
 import {composeRuleBased,withOptOut,withRegistrySource,registrySourceSentence} from '../../../../src/outreach/compose';
 import {latestBodaccDate} from '../../../../src/contact/contact-sheet';
@@ -189,6 +189,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
   annual:b=>{const d=billingDeps();return switchWatchToAnnual({userId:user.id,body:b},{...d,watch:supabaseWatchStore(db)})},
   availability:()=>checkoutAvailability(billingConfig()).watch,
   coverage:watchCoverage,
+  registerFacts:readRegisterFacts,check:sirens=>checkBeforeSending(sirens,{read:readRegisterFacts,refresh:refreshRegister,now:()=>new Date()}),
   notifyCustomer:async v=>{await notifyWatchCustomer(v)}});
  if(watchResponse)return watchResponse;
  // Programme partenaires (migration 052, src/partners/api.ts): the partner space and the administrator's dashboard, behind

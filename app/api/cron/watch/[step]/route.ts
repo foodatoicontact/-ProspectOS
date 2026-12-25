@@ -9,12 +9,15 @@ import {dedicatedNotifyEmail} from '../../../../../src/dedicated/flag';
 import {mondayOf,customerDeliveryEmail,scopeLabel} from '../../../../../src/watch/model';
 import {enrichDepartments} from '../../../../../src/collect/config';
 import {runCoverageCheck,MAIL_COVERAGE_FAILED} from '../../../../../src/watch/coverage';
+import {registerFacts,checkBeforeSending} from '../../../../../src/server/opposition';
+import {refreshNow} from '../../../../../src/collect/refresh';
 import {runWatchPrepare,runWatchRemind,watchDeliveryDirect} from '../../../../../src/watch/run';
 // Veille en libre-service (migration 090, src/watch): « prepare » on Monday morning, « remind » around noon (Paris).
 // The reminder runs from two UTC slots, « remind » and « noon » (summer/winter time) and only acts from 12:00 Paris; each list is reminded once
 // (claim_watch_reminders). « coverage » runs every day after the night's re-reads (migration 091). Nothing is ever sent to a customer here while VEILLE_DELIVERY_DIRECT is absent.
 export const runtime='nodejs';
-export const maxDuration=60;
+// 300 s: the companies of the lists are read again in the register, at the common limit of 6 a second.
+export const maxDuration=300;
 export const dynamic='force-dynamic';
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
 const parisHour=(d:Date)=>Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',hour:'2-digit',hour12:false}).format(d));
@@ -53,7 +56,9 @@ export async function GET(request:Request,{params}:{params:Promise<{step:string}
    const r=await runWatchRemind({rpc,week,notifyAdmin,siteUrl:SITE_URL});
    console.info(JSON.stringify({event:'watch_remind',...r}));return json(r);
   }
-  const r=await runWatchPrepare({rpc,week,direct:watchDeliveryDirect(process.env),notifyAdmin,siteUrl:SITE_URL,
+  const deadline=now.getTime()+240_000;
+  const check=(sirens:string[])=>checkBeforeSending(sirens,{read:registerFacts(()=>admin),refresh:refreshNow(()=>admin,()=>deadline),now:()=>new Date()});
+  const r=await runWatchPrepare({rpc,week,check,direct:watchDeliveryDirect(process.env),notifyAdmin,siteUrl:SITE_URL,
    notifyCustomers:async prepared=>{for(const p of prepared){
     const u=await admin.auth.admin.getUserById(p.watch.owner_user_id).catch(()=>null);const to=u?.data?.user?.email;
     if(to)await send(to,customerDeliveryEmail({week,count:p.count,scope:scopeLabel(p.watch),siteUrl:SITE_URL}));

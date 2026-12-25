@@ -25,6 +25,8 @@ export type DemoTargetView={sentence:string;days:number;total:number;shown?:bool
 // name (no migration). It replaces only « Vous êtes … »; the rest of the sentence is built as for any project.
 export const PROJECT_WHO:Readonly<Record<string,string>>=Object.freeze({
  'Démo, Outils internes et applis web, Normandie':'Vous développez des outils internes et des applications web pour les TPE et PME.',
+ // Owner decision (20 Dec. 2026): the same demo for Pays de la Loire and Bretagne, same target sentence.
+ 'Démo, Outils internes et applis web, Pays de la Loire et Bretagne':'Vous développez des outils internes et des applications web pour les TPE et PME.',
  // Owner decision (20 Dec. 2026): La Deux Cinq demo (beverage trade, table v6).
  'Démo, Bières légères, Auvergne-Rhône-Alpes':'Vous vendez vos bières aux bars, restaurants et cavistes.',
  // Owner decision (22 Dec. 2026): Axians demo (network, telecom and IT-security integrator, table v7).

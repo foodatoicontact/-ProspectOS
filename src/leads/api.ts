@@ -7,6 +7,7 @@
 //   GET  leads/companies/<siren>                       one company, its whole history
 //   POST leads/contracts/<id>/deliver                  {client_name} — the reserved leads become the client's next delivery
 //   GET  leads/review                                  the sale notices no rule could sort (INDETERMINE, migration 055), to read by hand
+import {deliveryCheck,deliveryRefusal,type RegisterDeps} from '../dedicated/prospectable.ts';
 import {z} from 'zod';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {LEAD_KINDS,tradeKey,buildLeadDelivery,type LeadPool} from './model.ts';
@@ -29,7 +30,7 @@ function refusal(error:{message?:string;code?:string},json:Json):Response{
  if(error.code==='22023'||error.code==='23514')return json({error:'Données invalides.',code:'INVALID'},422);
  throw Error('DATABASE_REQUEST_FAILED');
 }
-export async function handleLeads(request:Request,path:string[],db:SupabaseClient,json:Json,deps:{enabled:boolean;now?:()=>Date}):Promise<Response|null>{
+export async function handleLeads(request:Request,path:string[],db:SupabaseClient,json:Json,deps:{enabled:boolean;now?:()=>Date}&RegisterDeps):Promise<Response|null>{
  if(path[0]!=='leads')return null;
  if(!deps.enabled)return json({error:'Route ou action non disponible'},404);
  const [,a,b,c]=path;
@@ -52,6 +53,8 @@ export async function handleLeads(request:Request,path:string[],db:SupabaseClien
    const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(deps.now?.()??new Date());
    const doc=buildLeadDelivery({clientName:p.data.client_name,profile:(pool.data as LeadPool).profile,leads:(pool.data as LeadPool).leads,today});
    if(!doc.items.length)return json({error:'Aucun lead réservé à livrer pour ce client : réservez d’abord des entreprises dans son vivier.',code:'NOTHING_RESERVED'},409);
+   // Owner request (25 Dec. 2026): the register read again just before the delivery.
+   const no=deliveryRefusal(doc.items,await deliveryCheck(doc.items.map(i=>i.siren),{...deps,now:deps.now??(()=>new Date())}));if(no)return json(no.body,no.status);
    const {data,error}=await db.rpc('create_dedicated_delivery',{p_contract_id:b,p_scope:doc.scope,p_items:doc.items,p_header:doc.header,p_sections:doc.sections});
    if(error){const m=String(error.message??'');
     if(m.includes('dedicated_contract_not_active'))return json({error:'Ce contrat n’est pas actif.',code:'CONTRACT_NOT_ACTIVE'},409);

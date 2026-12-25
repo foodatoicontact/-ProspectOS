@@ -67,7 +67,7 @@ export function sellableCoverage(c:Coverage,o:{saleOpen?:readonly string[];testO
  return {regions,france:c.france&&WATCH_REGIONS.every(r=>allowed.has(r.code)),
   paused:WATCH_REGIONS.map(r=>r.code).filter(r=>allowed.has(r)&&!regions.includes(r))};
 }
-// The refused zone holds only regions of the sale list, at least one of them paused: « momentanément complétée », not « pas
+// The refused zone holds only regions of the sale list, at least one of them paused: « Nous mettons cette région à jour », not « pas
 // encore disponible ».
 export function scopePaused(s:WatchScope,c:Coverage):boolean{
  const paused=c.paused??[];const wanted=s.scope==='FRANCE'?WATCH_REGIONS.map(r=>r.code):s.regions;

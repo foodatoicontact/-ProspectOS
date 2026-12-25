@@ -573,9 +573,9 @@ test('pause 1 — only new purchases stop: a customer keeps their subscription, 
  assert.doesNotMatch(after,/scopeOpen|scopePaused|deps\.coverage|NO_COVERAGE/,'webhook and annual switch: no coverage check');
  for(const f of ['../src/watch/run.ts','../src/server/billing/webhook.ts'])assert.doesNotMatch(await read(f),/overage/,f);
 });
-test('pause 2 — the visitor reads no error but « momentanément complétée », with the link to the watch request',async()=>{
+test('pause 2 — the visitor reads no error but « Nous mettons cette région à jour », with the link to the watch request',async()=>{
  const {WATCH_PAUSED_TEXT,WATCH_PAUSED_ASK,WATCH_REQUEST_HREF}=await import('../src/watch/paused.ts');
- assert.equal(`${WATCH_PAUSED_TEXT} ${WATCH_PAUSED_ASK}`,'Cette région est momentanément complétée. Laissez-nous votre demande, on vous prévient.');
+ assert.equal(`${WATCH_PAUSED_TEXT} ${WATCH_PAUSED_ASK}`,'Nous mettons cette région à jour. Laissez-nous votre demande, on vous prévient.');
  assert.equal(WATCH_REQUEST_HREF,'/demande-veille');
  const listed=[...IDF,...NORMANDIE],sale={saleOpen:['Île-de-France','Normandie']};
  const {r}=await checkout(body({regions:['11','28']}),{covered:listed,rates:{...fullRates(listed),'61':rate(50)},sale});

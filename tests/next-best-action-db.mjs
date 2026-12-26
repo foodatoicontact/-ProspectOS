@@ -10,6 +10,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {buildOpportunity} from '../src/nba/engine.ts';
 import {prepareContent} from '../src/nba/content.ts';
 import {expiryToSave} from '../src/nba/current-age.ts';
+import {saveEach} from '../src/nba/api.ts';
 
 const db=new PGlite();const sql=(t,p=[])=>db.query(t,p);
 async function as(user,text,params=[]){await sql('reset role');await sql("select set_config('request.jwt.claim.sub',$1,false)",[user??'']);await sql(`set role ${user===undefined?'anon':'authenticated'}`);try{return await sql(text,params)}finally{await sql('reset role')}}
@@ -200,6 +201,23 @@ try{
   await decide(A,row.id,'SNOOZED',{until:new Date(end.getTime()-1000).toISOString()});
   await as(A,'select public.refresh_nba_states($1) r',[pa]);await save(A,pa,(await compute(A,pa)).map(x=>x.item));
   assert.deepEqual((await as(A,'select state from public.nba_actions where prospect_id=$1',[prE1])).rows,[{state:'SNOOZED'}]);
+ });
+ // Owner request (27 Dec. 2026): one refused row never blocks the others (src/nba/api.ts saveEach, the real function 031).
+ await check('ONE REFUSED ROW: the others are saved, the refused one is counted; a missing right refuses everything, as before',async()=>{
+  const names=['Un','Deux','Trois','Quatre','Cinq'],ids=[];for(const n of names)ids.push(await prospect(A,oa,pa,n));
+  const calls=[];
+  // What supabase-js answers: {data} or {error:{code}} — each call is its own transaction.
+  const rpcAs=u=>({rpc:async(fn,a)=>{calls.push(a.p_items.length);try{return {data:await save(u,a.p_project_id,a.p_items),error:null}}catch(e){return {data:null,error:{code:e.code,message:e.message}}}}});
+  const list=(await compute(A,pa)).map(x=>x.item).filter(i=>ids.includes(i.prospect_id));assert.equal(list.length,5);
+  const bad=list.map(i=>i.prospect_id===ids[2]?{...i,expires_at:i.computed_at}:i);
+  await refused(()=>save(A,pa,bad),/nba_actions_check3/,'in one call the whole list is refused');
+  assert.deepEqual(await saveEach(rpcAs(A),pa,bad),{created:4,unchanged:0,superseded:0,kept_approved:0,refused:1,codes:['23514']});
+  assert.ok(calls.length<=7,`${calls.length} calls for one refused row`);
+  for(const [i,id] of ids.entries())assert.equal(!!(await open(A,id)),i!==2,names[i]);
+  // Refused again the next time, the others unchanged; once the row is right it is saved.
+  assert.deepEqual(await saveEach(rpcAs(A),pa,bad),{created:0,unchanged:4,superseded:0,kept_approved:0,refused:1,codes:['23514']});
+  assert.deepEqual(await saveEach(rpcAs(A),pa,list),{created:1,unchanged:4,superseded:0,kept_approved:0,refused:0,codes:[]});
+  calls.length=0;await assert.rejects(()=>saveEach(rpcAs(B),pa,list),/DATABASE_REQUEST_FAILED|NOT_FOUND/,'another tenant');assert.equal(calls.length,1,'no other try');
  });
 }catch(e){results.push(['SETUP','FAIL',String(e?.message??e).split('\n')[0]])}
 for(const [n,s,m] of results)console.log(`${s.padEnd(4)}  ${n}${m?`  — ${m}`:''}`);

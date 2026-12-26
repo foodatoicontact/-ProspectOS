@@ -1,0 +1,47 @@
+// Owner request (27 Dec. 2026): the owner is told when a list « Aujourd'hui » could not be entirely saved
+// (src/nba/api.ts, saveEach). Three traces, from the surest to the quickest:
+//  1. a line in the append-only journal public.events (kind « ops.today_list_refused »), read by the daily report;
+//  2. an error line in the server's log;
+//  3. an e-mail to the owner's own address: OPS_ALERT_EMAIL, else the address that already receives the statements.
+// Counts, database codes and the project's id only: never a company, a person, an account or an e-mail address.
+// At most one alert an hour per project and one e-mail an hour in all, counted by the database (migration 047). Never throws.
+import {randomUUID} from 'node:crypto';
+import type {SupabaseClient} from '@supabase/supabase-js';
+import type {ListAlert} from '../nba/api.ts';
+import {EDITOR} from '../domain/legal.ts';
+import {dedicatedNotifyEmail} from '../dedicated/flag.ts';
+import {smtpConfig} from '../mail/config.ts';
+import {smtpTransportFrom,type MailTransport} from '../mail/transport.ts';
+import {hitForAddress} from './rate-limit.ts';
+
+export const LIST_ALERT_KIND='ops.today_list_refused';
+const EMAIL=/^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
+export function opsAddress(env:Record<string,string|undefined>):string{
+ const v=(env.OPS_ALERT_EMAIL??'').trim();return EMAIL.test(v)?v:dedicatedNotifyEmail(env,EDITOR.legalEmail);
+}
+export function listAlertMail(e:ListAlert):{subject:string;text:string}{
+ const what=e.saved===0?'La liste « Aujourd’hui » d’un projet n’a pas pu être enregistrée. Le client voit « Nous préparons votre liste, revenez dans quelques minutes. »'
+  :`${e.refused} fiche${e.refused>1?'s':''} n’${e.refused>1?'ont':'a'} pas pu être enregistrée${e.refused>1?'s':''} dans une liste « Aujourd’hui ». Les ${e.saved} autres sont affichées.`;
+ return {subject:e.saved===0?'ProspectOS : une liste n’a pas pu être préparée':'ProspectOS : des fiches n’ont pas pu être enregistrées',
+  text:`Bonjour,\n\n${what}\n\nProjet : ${e.project_id}\nMotif donné par la base : ${e.codes.join(', ')||'inconnu'}\n\nUn seul message par heure, même si cela se répète.\n`};
+}
+export type AlertDeps={admin:()=>SupabaseClient|null;env:Record<string,string|undefined>;log:(line:Record<string,unknown>)=>void;
+ transport?:()=>Promise<MailTransport|null>};
+export async function alertListRefused(e:ListAlert,d:AlertDeps):Promise<{traced:boolean;mailed:boolean}>{
+ const out={traced:false,mailed:false};
+ try{
+  d.log({component:'today-list',event:'refused',refused:e.refused,saved:e.saved,codes:e.codes});
+  const admin=d.admin();if(!admin)return out;
+  const once=async(bucket:string,key:string)=>(await hitForAddress((fn,args)=>admin.rpc(fn,args),{bucket,limit:1,windowSeconds:3600},key,d.log)).allowed;
+  if(!await once('today_list',e.project_id))return out;
+  const {data}=await admin.from('projects').select('organization_id').eq('id',e.project_id).maybeSingle();
+  const org=(data as {organization_id?:string}|null)?.organization_id;
+  if(org){const {error}=await admin.from('events').insert({organization_id:org,prospect_id:null,actor_id:null,kind:LIST_ALERT_KIND,payload:{schema:1,refused:e.refused,saved:e.saved,codes:e.codes}});out.traced=!error}
+  if(!await once('today_list_mail','owner'))return out;
+  const cfg=smtpConfig(d.env);
+  const transport=d.transport?await d.transport():cfg?smtpTransportFrom(cfg,await import('nodemailer')):null;if(!transport)return out;
+  try{const r=await transport.send({to:opsAddress(d.env),...listAlertMail(e),messageId:`<today-list-${randomUUID()}@${cfg?.fromEmail.split('@')[1]??'prospectos.fr'}>`});out.mailed=r.kind==='SENT'}
+  finally{await transport.close().catch(()=>{})}
+ }catch{d.log({component:'today-list',event:'alert_failed'})}
+ return out;
+}

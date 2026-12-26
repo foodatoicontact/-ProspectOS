@@ -292,7 +292,7 @@ All three use `PublicSiteShell`, `PublicHeader`, `PublicFooter`, `PublicHero`, `
 
 **Known and out of scope.**
 - **Demo.** "Voir une démonstration sans compte" opens the application in demo mode (the legacy app, or the UI-2 shell when
-  `UI_V2_ENABLED`). Its data names real restaurants; changing them is a product decision, not a restyle.
+  `UI_V2_ENABLED`). Since 26 Dec. 2026 its five restaurants are fictional examples (src/domain/demo.ts).
 - **Language.** The SEO and legal pages exist in French only.
 
 ## Notes for UI-2 / UI-3

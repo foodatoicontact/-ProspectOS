@@ -260,6 +260,7 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
  };
  // Owner decision (12 Dec. 2026): « Recalculer » on Aujourd'hui, on every screen size — the same action and rule as the
  // button of « À faire » (POST …/compute: entitlement checked by the server), then the same read as the screen.
+ const [trial,setTrial]=useState<boolean|null>(null);
  const [recomputing,setRecomputing]=useState(false);const [recomputeError,setRecomputeError]=useState(false);
  const recompute=async()=>{
   setRecomputing(true);setRecomputeError(false);
@@ -310,14 +311,15 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
     </ChipGroup>}
     {/* v1.3.x: accounts whose FIT is not documented yet — counted apart from the ones set aside; no card, so no filter. */}
     {model&&model.counts.document>0&&<p className="pos-today__document" data-testid="today-document">{t.toDocument} · {model.counts.document}</p>}
-    <Button size="sm" variant="secondary" className="pos-today__recompute" data-testid="today-recompute" loading={recomputing} onClick={()=>void recompute()}>{recomputing?t.recomputing:t.recompute}</Button>
+    {/* Owner decision (22 Dec. 2026): not during a trial (its companies are verified by themselves); shown once the server said there is none. */}
+    {trial===false&&<Button size="sm" variant="secondary" className="pos-today__recompute" data-testid="today-recompute" loading={recomputing} onClick={()=>void recompute()}>{recomputing?t.recomputing:t.recompute}</Button>}
    </header>
    {recomputeError&&<p className="pos-banner pos-banner--verify" role="status" data-testid="today-recompute-error">{t.recomputeFailed}</p>}
    {model&&<p className="pos-visually-hidden" role="status">{todaySummary(locale,{contact:model.counts.contact,verify:model.counts.verify,watched:model.counts.watched}).join(' ')}</p>}
    {paywall&&<div className="pos-banner pos-banner--verify" role="status"><p>{paywall.text}</p><Button size="sm" variant="primary" onClick={paywall.onAction}>{paywall.action}</Button>
     <button type="button" className="pos-iconbtn" aria-label={t.dismiss} onClick={paywall.onDismiss}><Icon name="close" size={18}/></button></div>}
    {/* Migration 093: the trial of the watch (title, the watch first, then Solo or Pro). Nothing outside a trial. */}
-   <TrialBanner projectId={projectId} api={api} onOffers={onOffers} onVerified={()=>{setVerifiedTick(n=>n+1);void load('data_changed')}}/>
+   <TrialBanner projectId={projectId} api={api} onOffers={onOffers} onTrial={setTrial} onVerified={()=>{setVerifiedTick(n=>n+1);void load('data_changed')}}/>
    {offer&&<RecapOffer api={api} locale={locale} onClose={()=>setOffer(false)}/>}
    {(note||(!offer&&notice))&&<div className="pos-banner" role="status"><p>{note||notice}</p><button type="button" className="pos-iconbtn" aria-label={t.dismiss} onClick={()=>{setNote('');onDismissNotice()}}><Icon name="close" size={18}/></button></div>}
    {status==='loading'&&!model&&<div className="pos-today__skeleton" role="status" aria-label={tr('today.loading')}><span/><span/></div>}

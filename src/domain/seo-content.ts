@@ -73,7 +73,7 @@ export const seoPages:SeoPage[]=[
       {q:'Faut-il beaucoup de critères pour qualifier un prospect ?',a:'Non. Quatre à six critères bien choisis suffisent souvent. L’important est que chacun soit observable dans une source publique et que son poids reflète son importance réelle pour votre offre.'},
       {q:'Peut-on prospecter sans preuve ?',a:'On peut contacter sans preuve, mais on ne peut alors pas expliquer pourquoi ce prospect plutôt qu’un autre. La méthode décrite ici vise justement à pouvoir répondre à cette question.'},
     ],
-    cta:{title:'Voir la méthode appliquée',text:'La démonstration publique montre, sans créer de compte, des recommandations expliquées : pourquoi maintenant, sur quelles preuves, avec leurs sources visibles, et toujours sous votre validation.'},
+    cta:{title:'Voir la méthode appliquée',text:'La démonstration publique montre, sans créer de compte, des recommandations expliquées : pourquoi maintenant, sur quelles preuves, et toujours sous votre validation.'},
     related:['logiciel-prospection-b2b','qualifier-un-prospect-b2b','lead-scoring','prospection-ia'],
   },
   {
@@ -187,13 +187,13 @@ export const seoPages:SeoPage[]=[
       {q:'Comment une observation non vérifiée est-elle comptée ?',a:'Dans le score estimé seulement, pondérée par la fiabilité de sa source : site officiel 90 %, annuaire 80 %, extrait de recherche 60 %, simple déduction 30 %. Le score vérifié ne compte que les preuves confirmées : c’est lui qui rend chaque point défendable, et la vérification prend quelques secondes.'},
       {q:'Pourquoi une limite de 90 jours ?',a:'Une information publique change : horaires, offre, organisation. Au-delà de 90 jours, une observation doit être revérifiée avant de compter à nouveau.'},
     ],
-    cta:{title:'Voir un score expliqué critère par critère',text:'Dans la démonstration publique, chaque point du score renvoie à sa preuve et à sa source.'},
+    cta:{title:'Voir un score expliqué critère par critère',text:'Dans la démonstration publique, chaque point du score renvoie à sa preuve.'},
     related:['prioriser-liste-prospects','qualifier-un-prospect-b2b','prospection-ia'],
   },
   {
     slug:'prospection-restaurants',
     navLabel:'Prospecter des restaurants',
-    updated:'2026-10-06',
+    updated:'2026-12-26',
     keywords:{primary:'prospection restaurants',secondary:['prospecter des restaurants','fournisseur restauration B2B','qualifier des restaurants']},
     title:'Prospecter des restaurants : signaux publics et qualification | ProspectOS',
     description:'Fournisseurs B2B de la restauration : chercher des restaurants, observer leurs signaux publics, documenter leurs modes de commande et préparer une approche sourcée.',
@@ -228,14 +228,14 @@ export const seoPages:SeoPage[]=[
         {type:'p',text:'La prospection de professionnels reste soumise aux règles applicables, notamment en matière de données personnelles et de démarchage. Voir les [conditions d’utilisation](/cgu).'},
       ]},
       {h2:'À propos de la démonstration publique',blocks:[
-        {type:'callout',title:'Démonstration, pas référence client',text:'La démonstration accessible depuis l’accueil utilise une verticale restauration pour illustrer la méthode. Les établissements qui y figurent sont des entreprises réelles dont les données publiques sont à vérifier : ce ne sont ni des clients, ni des partenaires de ProspectOS. Les exemples de cette page utilisent une entreprise TEST fictive.'},
+        {type:'callout',title:'Démonstration, pas référence client',text:'La démonstration accessible depuis l’accueil utilise une verticale restauration pour illustrer la méthode. Les établissements qui y figurent sont des exemples fictifs : ils n’existent pas, et personne n’est à contacter. Les exemples de cette page utilisent aussi une entreprise fictive.'},
       ]},
     ],
     faq:[
       {q:'Cette méthode ne fonctionne-t-elle que pour la restauration ?',a:'Non. Les critères sont propres à chaque projet. La restauration est un bon exemple car beaucoup de signaux utiles (modes de commande, livraison) sont visibles publiquement.'},
       {q:'Peut-on se fier à une information trouvée sur une plateforme ?',a:'Elle compte dans le score estimé selon la fiabilité de la plateforme, mais dans le score vérifié seulement après vérification, et tant qu’elle est récente. Une observation de plus de 90 jours ne compte plus dans aucun des deux.'},
     ],
-    cta:{title:'Explorer la démonstration restauration',text:'Des établissements, leurs sources publiques et un score expliqué, accessibles sans compte.'},
+    cta:{title:'Explorer la démonstration restauration',text:'Cinq exemples fictifs et leur analyse expliquée, accessibles sans compte.'},
     related:['qualifier-un-prospect-b2b','lead-scoring','prospection-b2b'],
   },
   {
@@ -291,7 +291,7 @@ export const seoPages:SeoPage[]=[
       {q:'Quelle différence entre qualifier et scorer ?',a:'Qualifier, c’est établir le statut de chaque critère à partir de preuves. Le score résume ensuite cette qualification en un chiffre ; il n’a de sens que si la qualification est lisible.'},
       {q:'Combien de temps faut-il pour qualifier un prospect ?',a:'Cela dépend du nombre de critères et de la disponibilité des sources. L’essentiel du temps se passe à vérifier des extraits, ce qui est rapide quand chaque observation arrive avec sa source.'},
     ],
-    cta:{title:'Voir une qualification complète',text:'La démonstration publique montre chaque critère avec son statut, sa preuve et sa source.'},
+    cta:{title:'Voir une qualification complète',text:'La démonstration publique montre chaque critère avec son statut et sa preuve.'},
     related:['lead-scoring','prioriser-liste-prospects','prospection-b2b'],
   },
   {
@@ -387,7 +387,7 @@ export const seoPages:SeoPage[]=[
       {h2:'Choisir entre Solo, Pro et Équipe',blocks:[
         {type:'p',text:'Les offres Solo et Pro concernent une seule personne qui prospecte : dirigeant, indépendant ou commercial unique ; Pro triple les volumes de Solo. L’offre Équipe sert aux équipes de 2 à 5 comptes qui prospectent les mêmes marchés ; le nombre de comptes se choisit sur la page de paiement : chacun voit les recherches des autres, les prospects sont partagés, et une même requête n’est pas payée deux fois.'},
         {type:'callout',title:'Comment fonctionne l’offre Équipe',text:'Le titulaire de l’abonnement Équipe invite ses coéquipiers par un lien personnel, valable 7 jours et utilisable une seule fois. L’invitation n’est acceptée que par le compte dont l’adresse e-mail confirmée correspond à celle invitée. Si l’abonnement Équipe prend fin, les membres gardent l’accès en lecture aux données de l’équipe.'},
-        {type:'p',text:'Avant de choisir, la démonstration publique permet de parcourir des prospects de test, leurs sources et un score expliqué, sans créer de compte. Pour comprendre la place exacte de l’IA dans le produit, voir la page sur la [prospection assistée par IA](/prospection-ia).'},
+        {type:'p',text:'Avant de choisir, la démonstration publique permet de parcourir des exemples fictifs et un score expliqué, sans créer de compte. Pour comprendre la place exacte de l’IA dans le produit, voir la page sur la [prospection assistée par IA](/prospection-ia).'},
       ]},
     ],
     faq:[
@@ -463,7 +463,7 @@ export const seoPages:SeoPage[]=[
       {q:'Quelle différence avec Sales Navigator ?',a:'Sales Navigator vous montre qui contacter, ProspectOS vous montre quand. Une entreprise qui vient d’être créée ou reprise apparaît au registre officiel dès la publication de son annonce, souvent bien avant d’avoir une page LinkedIn à jour, au moment où, souvent, elle choisit ses prestataires. Les deux outils se complètent.'},
       {q:'Quelles entreprises peut-on trouver ?',a:'Les entreprises françaises inscrites au registre, filtrables par activité, zone et effectif, celles qui apparaissent dans les annonces du BODACC (créations, reprises, changements de dirigeant), et les acheteurs publics qui publient des appels d’offres au BOAMP.'},
     ],
-    cta:{title:'Essayer le logiciel sur votre cible',text:'La démonstration publique montre, sans compte, des prospects de test avec leurs sources ; l’essai de 7 jours lance de vraies recherches sur vos critères.'},
+    cta:{title:'Essayer le logiciel sur votre cible',text:'La démonstration publique montre, sans compte, des exemples fictifs ; l’essai de 7 jours lance de vraies recherches sur vos critères.'},
     related:['prospection-b2b','tarifs','qualifier-un-prospect-b2b','a-propos'],
   },
   {
@@ -634,7 +634,7 @@ export const seoPages:SeoPage[]=[
   {
     slug:'a-propos',
     navLabel:'À propos de ProspectOS',
-    updated:'2026-11-11',
+    updated:'2026-12-26',
     keywords:{primary:'ProspectOS',secondary:['éditeur ProspectOS','logiciel de prospection français','ProspectOS avis']},
     title:'À propos de ProspectOS : prospection B2B fondée sur les sources officielles',
     description:'ProspectOS, logiciel français édité à Toulouse : des prospects B2B trouvés dans les registres officiels, chaque fait sourcé et vérifié avant contact.',
@@ -666,10 +666,10 @@ export const seoPages:SeoPage[]=[
           'L’export complet des données du compte et sa suppression se font en libre-service.',
           'Une clé API Anthropic personnelle peut être enregistrée pour vos propres analyses ; elle n’est jamais réaffichée.',
         ]},
-        {type:'callout',title:'Ce que ProspectOS ne publie pas',text:'Aucun client, aucun avis, aucune note et aucun résultat chiffré ne sont annoncés sur ce site tant qu’ils ne sont pas vérifiables. La démonstration publique montre le produit sur des exemples d’entreprises construits à partir de données publiques ; ces entreprises ne sont ni des clientes ni des partenaires de ProspectOS.'},
+        {type:'callout',title:'Ce que ProspectOS ne publie pas',text:'Aucun client, aucun avis, aucune note et aucun résultat chiffré ne sont annoncés sur ce site tant qu’ils ne sont pas vérifiables. La démonstration publique montre le produit sur des exemples fictifs : ces entreprises n’existent pas.'},
       ]},
       {h2:'Essayer ProspectOS et choisir une offre',blocks:[
-        {type:'p',text:`La démonstration publique se parcourt sans compte : elle montre une mission de prospection et des exemples d’entreprises issus de données publiques, avec pour chacune la recommandation expliquée, les preuves et leurs sources, et ce qui reste à vérifier. Pour lancer de vraies recherches, l’essai gratuit dure 7 jours, sans carte bancaire, dans la limite des places ouvertes.`},
+        {type:'p',text:`La démonstration publique se parcourt sans compte : elle montre une mission de prospection et des exemples d’entreprises fictifs, avec pour chacun la recommandation expliquée, les preuves, et ce qui reste à vérifier. Pour lancer de vraies recherches, l’essai gratuit dure 7 jours, sans carte bancaire, dans la limite des places ouvertes.`},
         {type:'p',text:`Ensuite, ProspectOS Solo coûte ${SOLO_EUR} € par mois et ProspectOS Pro ${PRO_EUR} € par mois pour une personne ; ProspectOS Équipe coûte ${TEAM_EUR} € par mois pour ${TEAM_INCL} comptes, + ${TEAM_EXTRA_EUR} € par compte supplémentaire, jusqu’à ${TEAM_MAX} comptes, avec une base de prospects et des quotas partagés. Le détail des volumes et des règles de décompte figure sur la page des [tarifs](/tarifs).`},
       ]},
     ],
@@ -678,7 +678,7 @@ export const seoPages:SeoPage[]=[
       {q:'Comment contacter ProspectOS ?',a:'Par e-mail à contact@prospectos.fr, y compris pour l’offre Entreprise / White Label.'},
       {q:'Où sont décrits les prix ?',a:'Sur la page des [tarifs](/tarifs) : essai gratuit de 7 jours, offres Solo, Pro et Équipe, offre Entreprise sur devis.'},
     ],
-    cta:{title:'Découvrir ProspectOS',text:'La démonstration publique est accessible sans compte, sur des exemples issus de données publiques.'},
+    cta:{title:'Découvrir ProspectOS',text:'La démonstration publique est accessible sans compte, sur des exemples fictifs.'},
     related:['logiciel-prospection-b2b','tarifs','prospection-b2b'],
   },
 ];

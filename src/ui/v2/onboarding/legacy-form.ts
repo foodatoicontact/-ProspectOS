@@ -6,7 +6,10 @@
 import {Children,isValidElement,type ReactElement,type ReactNode} from 'react';
 
 export const LEGACY_FORM_CLASS='icp-grid';
-export function withoutLegacyForm(workspace:ReactElement):ReactNode[]{
+// `hideNotice` (owner decision, 23 Dec. 2026): the green banner « Projet créé avec une cible générique … scoring » is not shown
+// either on « Votre cible »; every other notice (« Votre cible est enregistrée », an error) still is.
+export function withoutLegacyForm(workspace:ReactElement,hideNotice=false):ReactNode[]{
  const kids=Children.toArray((workspace.props as {children?:ReactNode}).children);
- return kids.filter(k=>!(isValidElement(k)&&k.type==='div'&&(k.props as {className?:unknown}).className===LEGACY_FORM_CLASS));
+ return kids.filter(k=>!(isValidElement(k)&&k.type==='div'&&(k.props as {className?:unknown}).className===LEGACY_FORM_CLASS)
+  &&!(hideNotice&&isValidElement(k)&&(k.props as {className?:unknown}).className==='notice'));
 }

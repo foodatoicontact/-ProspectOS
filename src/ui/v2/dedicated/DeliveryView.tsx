@@ -55,6 +55,10 @@ export function LivraisonStyle(){
  </>;
 }
 
+// Owner request (25 Dec. 2026): a delivered company that refuses prospecting since is apart, with one sentence and no pitch
+// nor source to contact it with; its status and journal stay (statements).
+export const REFUSED_NOTE:Record<NonNullable<Item['refused']>,string>={OPPOSED:'Cette entreprise ne souhaite pas être prospectée.',
+ SOLE_TRADER:'C’est une entreprise individuelle : ProspectOS ne la propose pas.',CEASED:'Cette entreprise a cessé son activité.'};
 function FicheCard({it,contract,today,busy,onOpen,onStatus}:{it:Item;contract:Contract;today:string;busy:boolean;onOpen:(id:string)=>Promise<HistoryEntry[]>;onStatus:(id:string,c:StatusChange)=>Promise<void>}){
  const [status,setStatus]=useState<DedicatedStatus>(it.status);const [invoice,setInvoice]=useState('');
  const [proofKind,setProofKind]=useState<typeof PROOF_KINDS[number]>('facture');const [proofDate,setProofDate]=useState('');const [proofRef,setProofRef]=useState('');
@@ -69,10 +73,11 @@ function FicheCard({it,contract,today,busy,onOpen,onStatus}:{it:Item;contract:Co
   <div className="ch"><div><div className="nm">{it.name}</div><div className="meta">
    <span className="chip">{it.department?`${it.department} · `:''}{it.city??''}</span>{(it.chips??[]).map((c,n)=><span key={n} className="chip ghost">{c}</span>)}</div></div>
    <div className="dt"><span>{it.badge??it.source_label}</span><b>{it.event_label??dateFr(it.event_date??it.delivered_on)}</b></div></div>
-  {it.fact&&<div className="fact"><span className="k">Le fait</span>{it.fact}</div>}
+  {it.refused&&<div className="fact" role="note" data-testid="fiche-refused">{REFUSED_NOTE[it.refused]}</div>}
+  {!it.refused&&<>{it.fact&&<div className="fact"><span className="k">Le fait</span>{it.fact}</div>}
   {it.why_now&&<div className="why"><span className="k">Pourquoi maintenant</span>{it.why_now}</div>}
   {it.hook&&<div className="hook"><span className="k">Votre accroche</span>« {it.hook} »</div>}
-  <a className="src" href={it.source_url} target="_blank" rel="noopener noreferrer" onClick={()=>{void open()}}>Voir la source officielle ↗</a>
+  <a className="src" href={it.source_url} target="_blank" rel="noopener noreferrer" onClick={()=>{void open()}}>Voir la source officielle ↗</a></>}
   <div className="fu">
    <div className="fu-row"><span className="fu-num">Fiche n° {ficheNumber(it.reference)} · {it.reference} · SIREN {it.siren}</span>
     {locked?<b className={`st-${it.status}`}>{STATUS_LABEL[it.status]} · compté dans un relevé</b>
@@ -99,10 +104,10 @@ function FicheCard({it,contract,today,busy,onOpen,onStatus}:{it:Item;contract:Co
 
 export function DeliveryDocument({d,items,contract,today,busy,open,onToggle,onOpen,onStatus,onExport}:{d:Delivery;items:Item[];contract:Contract;today:string;busy:boolean;open:boolean;
  onToggle:()=>void;onOpen:(id:string)=>Promise<HistoryEntry[]>;onStatus:(id:string,c:StatusChange)=>Promise<void>;onExport:(format:'csv'|'pdf')=>void}){
- const h=d.header??{};const count=items.length;
+ const h=d.header??{};const listed=items.filter(i=>!i.refused),apart=items.filter(i=>i.refused);const count=listed.length;
  // Sections in the document's order; a list pasted by hand has none: one band with its source.
  const sections=d.sections?.length?d.sections:[{key:'',title:'Entreprises livrées',subtitle:d.scope,source:items[0]?.source_label??'sources officielles',color:'#5b5bd6',badge:''}];
- const sorted=[...items].sort((a,b)=>ficheNumber(a.reference)-ficheNumber(b.reference));
+ const sorted=[...listed].sort((a,b)=>ficheNumber(a.reference)-ficheNumber(b.reference));
  return <div className="pos-livraison">
   <div className="dl-head"><div className="glow"/>
    <div className="cv-top"><div className="logo"><span>P.</span>ProspectOS</div>{h.prepared_for&&<div className="for">Préparé pour <b>{h.prepared_for}</b></div>}</div>
@@ -117,5 +122,7 @@ export function DeliveryDocument({d,items,contract,today,busy,open,onToggle,onOp
   {open&&sections.map(s=>{const its=sorted.filter(i=>(i.section_key??'')===s.key);if(!its.length)return null;
    return <section key={s.key||'all'} className="dl-sec"><div className="sh" style={{['--c' as string]:s.color}}><div className="sn">{its.length} entreprises</div><h2>{s.title}</h2><p>{s.subtitle} · source : {s.source}</p></div>
     <div className="grid">{its.map(i=><FicheCard key={`${i.id}:${i.status}`} it={i} contract={contract} today={today} busy={busy} onOpen={onOpen} onStatus={onStatus}/>)}</div></section>})}
+  {open&&apart.length>0&&<section className="dl-sec" data-testid="delivery-apart"><div className="sh" style={{['--c' as string]:'#7a8096'}}><div className="sn">{apart.length} {apart.length>1?'entreprises':'entreprise'}</div><h2>À part</h2><p>À ne plus contacter. Votre suivi est conservé.</p></div>
+   <div className="grid">{apart.map(i=><FicheCard key={`${i.id}:${i.status}`} it={i} contract={contract} today={today} busy={busy} onOpen={onOpen} onStatus={onStatus}/>)}</div></section>}
  </div>;
 }

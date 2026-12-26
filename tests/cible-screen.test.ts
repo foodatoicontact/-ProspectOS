@@ -2,7 +2,7 @@
 //  1. the old manual form is hidden under « Votre cible », reachable only through « Réglages avancés », with « Importance »;
 //     the anti-jargon guard (ICP, NAF, poids) covers THE WHOLE PAGE, not only the new screen;
 //  2. an event without a connected source is not shown at all; no « … » nor empty number on screen;
-//  3. the total in large type, « X entreprises à contacter autour de vous ce mois-ci », each company once;
+//  3. the total in large type, « X entreprises à contacter ce mois-ci », each company once;
 //  4. the morning recap card only after « C'est bon », with the words of the automatic verification;
 //  5. « Nom affiché » in the account settings, not on « Votre cible ».
 import test from 'node:test';
@@ -51,12 +51,17 @@ test('1. the old manual form is NOT RENDERED on « Votre cible » — not hidden
  // The frozen part still builds it inside the shared workspace…
  assert.match(page.slice(0,page.indexOf(' if(v2){')),/\{view==='icp'&&<div className="icp-grid">/,'the element removed is the legacy form');
  // …and the v2 shell renders the workspace without it on this view.
- assert.match(v2,/\{view==='icp'\?<>\{v2\.withoutLegacyForm\(workspace\)\}<\/>:workspace\}/);
+ // Owner decision (23 Dec. 2026): a new account coming with the trade it chose on the home page first sees that trade; without
+ // one, HomeTradeStart renders the same workspace, untouched.
+ assert.match(v2,/\{view==='icp'\?<>\{v2\.withoutLegacyForm\(workspace,notice===tr\('project\.createdNotice'\)\)\}<\/>:showQuickStart\?<v2\.HomeTradeStart api=\{api\} busy=\{busy\} onStart=\{[^]*?\}\}>\{workspace\}<\/v2\.HomeTradeStart>:workspace\}/);
  assert.doesNotMatch(read('../src/ui/v2/onboarding/TargetScreen.tsx'),/display:none|pos-cible-legacy/,'never a CSS mask');
  // Rendered for real: the form is absent from the markup, everything else of the workspace stays, in order.
  const form=createElement('div',{className:'icp-grid'},createElement('section',null,'Poids · Total 100/100 · Enregistrer l’offre et la cible'));
  const ws=createElement(Fragment,null,createElement('div',{className:'paywall-banner'},'bandeau'),false,createElement('div',{className:'notice'},'note'),form,null);
  const html=renderToStaticMarkup(createElement(Fragment,null,...withoutLegacyForm(ws)));
+ // Owner decision (23 Dec. 2026): the banner « Projet créé avec une cible générique … scoring » is not shown there either; only
+ // that notice (app/page.tsx compares it), never another one.
+ assert.equal(renderToStaticMarkup(createElement(Fragment,null,...withoutLegacyForm(ws,true))),'<div class="paywall-banner">bandeau</div>');
  assert.equal(html,'<div class="paywall-banner">bandeau</div><div class="notice">note</div>');
  assert.match(renderToStaticMarkup(ws),/icp-grid/,'other views keep the workspace as it is');
 });
@@ -108,13 +113,15 @@ test('2. no « … » nor empty number on screen',()=>{
  const w=read('../src/ui/v2/onboarding/WatchSetup.tsx');
  // The list waits for the counts (a sentence meanwhile); an event the database did not return shows 0, never a blank.
  assert.match(w,/\{!counts&&<p className="note">\{previewFailed\?'Les chiffres de votre zone ne sont pas disponibles pour le moment\.':'Nous comptons les entreprises de votre zone\.'\}<\/p>\}/);
- assert.match(w,/\{counts&&<ul>\{ordered\.map\(e=>\{const c=counts\.events\[e\.key\];const n=c\?\.contactable\?\?0;/);
+ // Owner decision (23 Dec. 2026): the split by event is folded under « Voir le détail ».
+ assert.match(w,/\{counts&&<details data-testid="cible-detail"><summary>Voir le détail<\/summary><ul>\{ordered\.map\(e=>\{const c=counts\.events\[e\.key\];const n=c\?\.contactable\?\?0;/);
  assert.match(w,/<span className="count">\{n\}<\/span>/);
- assert.match(w,/'1 autre écartée : elle refuse la prospection\.'/,'never « 1 autres écartées »');
+ // Owner decision (23 Dec. 2026): the lines « X autres écartées » are gone — one sentence at the bottom says it.
+ assert.doesNotMatch(w.split('\n').filter(l=>!l.trim().startsWith('//')).join('\n'),/écartée/);assert.match(w,/qui acceptent d’être contactées, jamais une entreprise individuelle/);
 });
 
 const json=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers:{'content-type':'application/json'}});
-const deps:OnboardingDeps={readPages:async()=>[],fetch:(async()=>json({results:[]})) as unknown as typeof fetch,readWords:async()=>'',communes:async()=>[]};
+const deps:OnboardingDeps={readPages:async()=>[],fetch:(async()=>json({results:[]})) as unknown as typeof fetch,communes:async()=>[]};
 async function run(body:object,db:unknown){
  const id='00000000-0000-4000-8000-000000000001';const path=`projects/${id}/watch-preview`;
  const r=await handleOnboarding(new Request(`https://x/api/v1/${path}`,{method:'POST',body:JSON.stringify({trade_key:'securite-incendie',targets:['restaurants'],departments:['77'],communes:[],...body})}),
@@ -131,10 +138,10 @@ test('3. the total: each company once, given by the database — never the sum o
  assert.equal('total' in await run({events:['TRANSFERT','REPRISE']},old),false);
  const w=read('../src/ui/v2/onboarding/WatchSetup.tsx');
  assert.match(w,/const total=typeof counts\?\.total==='number'\?counts\.total:null;/);
- assert.match(w,/\{total!==null&&<p className="total" data-testid="cible-total"><b>\{total\}<\/b> \{total>1\?'entreprises':'entreprise'\} à contacter autour de vous ce mois-ci<\/p>\}/);
+ assert.match(w,/\{total!==null&&<p className="total" data-testid="cible-total"><b>\{total\}<\/b> \{total>1\?'entreprises':'entreprise'\} à contacter <span className="nb">ce mois-ci<\/span><\/p>\}/); // Owner decision (23 Dec. 2026): « 428 entreprises à contacter ce mois-ci »
  // Right after the identification sentence.
  assert.ok(w.indexOf('data-testid="cible-total"')>w.indexOf('{pick.sentence&&!editing&&'));
- assert.ok(w.indexOf('data-testid="cible-total"')<w.indexOf('{counts&&<ul>'));
+ assert.ok(w.indexOf('data-testid="cible-total"')<w.indexOf('{counts&&<details'));
 });
 
 test('4. the morning recap card: only after « C’est bon », in the words of the automatic verification',()=>{

@@ -16,6 +16,8 @@ import {SECTIONS,typeLabel} from '../../../components/ActionsPanel.tsx';
 import {COMMERCIAL_SIGNAL_TYPES} from '../../../nba/registry.ts';
 import type {Statement} from '../../../nba/engine.ts';
 import {Button,Icon} from '../primitives.tsx';
+import {TO_IDENTIFY,hasSiren} from '../../../domain/to-identify.ts';
+import {IDENTIFY_TEXT} from '../today/model.ts';
 
 export const ACTIVITY_TEXT:Record<Locale,{title:string;introActions:string;introOverview:string;dismiss:string;details:string;filters:string;
  indicators:string;opportunity:string;open:string;more:(n:number)=>string;empty:string;pipeline:string;figures:string}>={
@@ -72,9 +74,12 @@ function ActionItem({row,m}:{row:ActionRow;m:ActionsView}){
  const what=!sourced?tr('nba.noSignal'):row.primary_kind==='conversation'?tr('nba.publicConversation'):typeLabel(row.primary_signal_type,locale)??tr('nba.noSignal');
  const age=row.signal_age_days===null?null:row.signal_age_days<=0?tr('nba.today'):tr('nba.daysAgo').replace('{n}',String(row.signal_age_days));
  const why=row.explanation.why_now[0];const p=row.prepared_content;
+ // Owner request (26 Dec. 2026): no SIREN, no contact — its label, one way to its record (where it is identified), no draft to copy.
+ const toIdentify=!!row.prospects&&'siren' in row.prospects&&!hasSiren(row.prospects);
  return <li className={`pos-aitem pos-aitem--${tone}`}>
   <div className="pos-aitem__top">
-   <span className={`pos-achip pos-achip--${tone}`}>{tr(`nba.action.${row.recommended_action}` as TKey)}</span>
+   {toIdentify?<span className="pos-achip pos-achip--verify" data-testid="action-to-identify">{TO_IDENTIFY[locale]}</span>
+    :<span className={`pos-achip pos-achip--${tone}`}>{tr(`nba.action.${row.recommended_action}` as TKey)}</span>}
    <span className="pos-aitem__when">{what}{age?` · ${age}`:''}</span>
    {row.primary_evidence_status==='INFERRED'&&<span className="pos-achip pos-achip--verify">{tr('nba.toVerify')}</span>}
   </div>
@@ -82,8 +87,9 @@ function ActionItem({row,m}:{row:ActionRow;m:ActionsView}){
    <span>{row.prospects?.name??'—'}</span><Icon name="chevron-right" size={16}/></button>
   {why&&<p className="pos-aitem__why">{why.kind!=='fact'&&<span className={`pos-akind pos-akind--${why.kind}`}>{tr(`nba.kind.${why.kind}` as TKey)}</span>}{why.text}</p>}
   <div className="pos-aitem__actions">
+   {toIdentify?<Button variant="primary" size="sm" disabled={m.busy} onClick={()=>m.onOpenProspect(row.prospect_id)}>{IDENTIFY_TEXT[locale].action}</Button>:<>
    <Button variant="primary" size="sm" disabled={m.busy} onClick={()=>m.decide(row.id,{decision:'APPROVED',human_action:row.recommended_action})}>{tr('nba.approve')}</Button>
-   <Button variant="secondary" size="sm" disabled={m.busy} onClick={()=>m.decide(row.id,{decision:'DONE',human_action:row.recommended_action})}>{tr('nba.done')}</Button>
+   <Button variant="secondary" size="sm" disabled={m.busy} onClick={()=>m.decide(row.id,{decision:'DONE',human_action:row.recommended_action})}>{tr('nba.done')}</Button></>}
    <Button variant="quiet" size="sm" disabled={m.busy} onClick={()=>m.decide(row.id,{decision:'SNOOZED',snooze_days:7})}>{tr('nba.snooze7')}</Button>
    <Button variant="quiet" size="sm" disabled={m.busy} onClick={()=>m.decide(row.id,{decision:'REJECTED'})}>{tr('nba.reject')}</Button>
   </div>
@@ -96,9 +102,9 @@ function ActionItem({row,m}:{row:ActionRow;m:ActionsView}){
    <h4>{tr('nba.whyAccount')}</h4><Statements items={row.explanation.why_this_account} locale={locale}/>
    {row.explanation.inferred.length>0&&<><h4>{tr('nba.inferred')}</h4><Statements items={row.explanation.inferred} locale={locale}/></>}
    {row.explanation.unknown.length>0&&<><h4>{tr('nba.unknown')}</h4><Statements items={row.explanation.unknown} locale={locale}/></>}
-   {p.kind==='contact_draft'&&p.text&&<><h4>{tr('nba.draft')}</h4><p className="pos-adraft">{p.text}</p>
+   {!toIdentify&&p.kind==='contact_draft'&&p.text&&<><h4>{tr('nba.draft')}</h4><p className="pos-adraft">{p.text}</p>
     <Button variant="quiet" size="sm" onClick={()=>copy(p.text!,'draft')}>{copied==='draft'?tr('nba.copied'):tr('nba.copy')}</Button></>}
-   {p.kind==='engage'&&<><h4>{tr('nba.engageContent')}</h4>
+   {!toIdentify&&p.kind==='engage'&&<><h4>{tr('nba.engageContent')}</h4>
     {p.suggested_comment&&<><p className="pos-adetails__muted">{tr('nba.suggestedComment')}</p><p className="pos-adraft">{p.suggested_comment}</p>
      <Button variant="quiet" size="sm" onClick={()=>copy(p.suggested_comment!,'comment')}>{copied==='comment'?tr('nba.copied'):tr('nba.copy')}</Button></>}
     {p.suggested_dm_after_engagement&&<><p className="pos-adetails__muted">{tr('nba.suggestedDm')}</p><p className="pos-adraft">{p.suggested_dm_after_engagement}</p>

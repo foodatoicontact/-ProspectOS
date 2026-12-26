@@ -36,6 +36,11 @@
 .pos-ui .pos-prow__meta{font-size:var(--pos-text-sm);color:var(--pos-text-2);overflow-wrap:anywhere}
 .pos-ui .pos-prow__facts{grid-area:facts;display:flex;flex-wrap:wrap;align-items:center;gap:var(--pos-space-1) var(--pos-space-2);min-width:0}
 .pos-ui .pos-prow__chevron{grid-area:chevron;color:var(--pos-text-3)}
+/* What happened and why to call, on the card itself; or the one action possible in the record. */
+.pos-ui .pos-prow__say{display:grid;gap:2px;margin-top:var(--pos-space-1);font-size:var(--pos-text-sm);line-height:var(--pos-leading-snug);overflow-wrap:anywhere}
+.pos-ui .pos-prow__say b{font-weight:var(--pos-weight-semibold)}
+.pos-ui .pos-prow__say span{color:var(--pos-text-2)}
+.pos-ui .pos-prow__say .pos-prow__todo{color:var(--pos-signal);font-weight:var(--pos-weight-semibold)}
 /* No known place: said, but quieter than a real one. */
 .pos-ui .pos-prow__meta--unknown{color:var(--pos-text-3);font-size:var(--pos-text-xs)}
 
@@ -52,6 +57,14 @@
 .pos-ui .pos-fit--document{color:var(--pos-status-verify-fg)}
 .pos-ui .pos-fit__hint{font-weight:var(--pos-weight-regular);color:var(--pos-text-3);font-size:var(--pos-text-xs)}
 .pos-ui .pos-plist__footer{margin-top:var(--pos-space-5)}
+/* Companies set apart (owner request, 25 Dec. 2026): closed by default, out of every list. */
+.pos-ui .pos-plist__apart{margin-top:var(--pos-space-5)}
+.pos-ui .pos-papart{list-style:none;margin:var(--pos-space-3) 0 0;padding:0;display:grid;gap:var(--pos-space-2)}
+.pos-ui .pos-papart__row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:var(--pos-size-target);padding:var(--pos-space-2) var(--pos-space-3);
+ text-align:left;font:inherit;font-size:var(--pos-text-sm);color:var(--pos-text-1);background:var(--pos-surface-muted);border:1px solid var(--pos-border);border-radius:var(--pos-radius-lg);cursor:pointer;overflow-wrap:anywhere}
+.pos-ui .pos-papart__row span{color:var(--pos-text-2)}
+.pos-ui .pos-papart__message{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--pos-text-2)}
+.pos-ui .pos-prec__refused{margin:0;padding:var(--pos-space-3) var(--pos-space-4);border:1px solid var(--pos-border-strong);border-radius:var(--pos-radius-lg);background:var(--pos-surface-muted);color:var(--pos-text-1)}
 
 /* ── Record ───────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .pos-ui .pos-prec{display:flex;flex-direction:column;gap:var(--pos-space-4);min-width:0}
@@ -67,10 +80,27 @@
 .pos-ui .pos-prec a{color:var(--pos-signal);font-weight:var(--pos-weight-semibold);text-decoration:none;display:inline-flex;align-items:center;gap:3px}
 .pos-ui .pos-prec a:hover{text-decoration:underline}
 .pos-ui .pos-prec a.pos-btn{color:var(--pos-text-1)}
+.pos-ui .pos-prec a.pos-btn--primary{color:var(--pos-on-accent);text-decoration:none}
 .pos-ui .pos-prec__tags{margin:var(--pos-space-2) 0 0;display:flex;flex-wrap:wrap;gap:var(--pos-space-2)}
 .pos-ui .pos-prec__situation{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--pos-space-2);font-size:var(--pos-text-base);color:var(--pos-text-1)}
 .pos-ui .pos-prec__situation .pos-fit{font-size:var(--pos-text-sm)}
 .pos-ui .pos-prec__grid{display:grid;gap:var(--pos-space-4);min-width:0}
+/* The three lines: the event with its proof, the reason to call, the action. */
+.pos-ui .pos-pwhy p{margin:0}
+.pos-ui .pos-pwhy__event{font-size:var(--pos-text-md);line-height:var(--pos-leading-snug);overflow-wrap:anywhere}
+.pos-ui .pos-pwhy .pos-pwhy__reason{margin-top:var(--pos-space-2);font-size:var(--pos-text-base);color:var(--pos-text-1)}
+.pos-ui .pos-pwhy .pos-pwhy__action{margin-top:var(--pos-space-3)}
+.pos-ui .pos-pwhy__action{margin:0}
+.pos-ui .pos-pwhy__event b{display:block;margin-bottom:2px}
+/* « Identifier l'entreprise » is then the one main action. */
+.pos-ui .pos-pwhy__identify .public-records>.actions button{min-height:var(--pos-size-target);padding:0 var(--pos-space-4);border-color:transparent;background:var(--pos-accent);color:var(--pos-on-accent);font-weight:var(--pos-weight-semibold)}
+.pos-ui .pos-pwhy__identify .public-records-choice button,.pos-ui .pos-pwhy__identify .public-records-choice input{min-height:var(--pos-size-target)}
+.pos-ui .pos-pwhy__identified{margin:0 0 var(--pos-space-2);font-weight:var(--pos-weight-semibold)}
+.pos-ui .pos-pwhy__more{margin-top:var(--pos-space-2);font-size:var(--pos-text-sm);color:var(--pos-text-2)}
+.pos-ui .pos-pwhy__more>summary{display:inline-flex;align-items:center;min-height:var(--pos-size-target);cursor:pointer;color:var(--pos-text-2);text-decoration:underline;text-underline-offset:3px}
+.pos-ui .pos-pwhy__more p+p{margin-top:var(--pos-space-1)}
+.pos-ui .pos-prec__fold>summary{font-size:var(--pos-text-base)}
+.pos-ui .pos-prec__fold>.pos-prec__col{padding-top:var(--pos-space-2)}
 .pos-ui .pos-prec__col,.pos-ui .pos-prec__side{display:grid;gap:var(--pos-space-4);align-content:start;min-width:0}
 
 .pos-ui .pos-psec{padding:var(--pos-space-4);background:var(--pos-surface-card);border:1px solid var(--pos-border);border-radius:var(--pos-radius-xl);box-shadow:var(--pos-shadow-card);min-width:0}
@@ -165,20 +195,15 @@
 
 /* ── Mobile polish (≤ 640 px) ──────────────────────────────────────────────────────────────────────────────────────
    "Ajouter un prospect" leads; "Exporter en CSV" stays one tap away as a quiet action after it. Cards stay compact:
-   status and FIT on one line, the FIT hint on one line (full text in its title). */
+   the labels wrap onto the next line, never over one another (owner request, 26 Dec. 2026). */
 @media (max-width:640px){
  .pos-ui .pos-plist__actions{align-items:center;gap:var(--pos-space-1) var(--pos-space-2)}
  .pos-ui .pos-btn.pos-plist__export{order:1;background:transparent;border-color:transparent;color:var(--pos-text-2);font-weight:var(--pos-weight-medium)}
  .pos-ui .pos-btn.pos-plist__export:hover{background:var(--pos-accent-soft);color:var(--pos-text-1)}
  .pos-ui .pos-prow{padding:var(--pos-space-2) var(--pos-space-2) var(--pos-space-2) var(--pos-space-3);gap:2px var(--pos-space-3)}
- .pos-ui .pos-prow__facts{flex-wrap:nowrap;min-width:0;overflow:hidden}
- .pos-ui .pos-prow__facts .pos-pstatus{flex:none}
- .pos-ui .pos-prow .pos-fit{flex-wrap:nowrap;min-width:0}
- .pos-ui .pos-prow .pos-fit>span{flex:none}
- .pos-ui .pos-prow .pos-fit__hint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .pos-ui .pos-prow__facts{flex-wrap:wrap;min-width:0}
+ .pos-ui .pos-prow__facts .pos-pstatus{flex:none;max-width:100%}
 }
-/* Below 360 px a truncated hint says nothing: the FIT word stays, its detail is in the title and in the record. */
-@media (max-width:359px){.pos-ui .pos-prow .pos-fit__hint{display:none}}
 
 /* ── Tablet / desktop ─────────────────────────────────────────────────────────────────────────────────────────────── */
 @media (min-width:641px){
@@ -197,7 +222,10 @@
  .pos-ui .pos-prospects{min-height:calc(100dvh - 2 * var(--pos-shell-gap,12px));border-radius:26px;overflow:hidden;background:var(--pos-surface-shell);
   border:1px solid var(--pos-glass-border);box-shadow:var(--pos-glass-highlight),var(--pos-shadow-float)}
  .pos-ui .pos-prospects__main{max-width:1120px;margin:0 auto;padding:var(--pos-space-8)}
- .pos-ui .pos-prec__grid{grid-template-columns:minmax(0,1fr) 300px;align-items:start}
+ .pos-ui .pos-prec__grid{grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto 1fr;grid-template-areas:"lead side" "more side";align-items:start}
+ .pos-ui .pos-prec__lead{grid-area:lead}
+ .pos-ui .pos-prec__more{grid-area:more}
+ .pos-ui .pos-prec__side{grid-area:side}
  .pos-ui .pos-prec__side{position:sticky;top:var(--pos-space-4)}
 }
 @media (prefers-reduced-motion:reduce){

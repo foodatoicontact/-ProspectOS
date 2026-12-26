@@ -189,6 +189,24 @@ try {
     assert.match(ex, /55\.10Z — Siège administratif transféré à Paris 8e \(activité principale exercée à Vauvenargues, 13\) — classée : bureaux \/ siège administratif\./);
   });
 
+  await check('« TOUTES » WITH ITS LIST (26 Dec. 2026): any activity is proved; a bakery and distance selling are verified without the activity proof', async () => {
+    const { storedTargets } = await import('../src/onboarding/preview-naf.ts');
+    const { tradeByKey } = await import('../src/onboarding/target-table.ts');
+    const { activityTarget } = await import('../src/autoverify/rules.ts');
+    const targets = storedTargets(tradeByKey('protection-sociale').targets);
+    const every = await newProject('Toutes', ['TRANSFERT', 'REPRISE', 'CREATION']);
+    await sql(`update public.watch_profiles set targets=$2::jsonb where project_id=$1`, [every, JSON.stringify(targets)]);
+    const label = 'toutes les sociétés';
+    for (const [siren, naf, proved] of [['370000001', '86.21Z', true], ['370000002', '43.22A', true], ['370000003', '10.71C', false], ['370000004', '47.91B', false]]) {
+      const r = await record(siren, { naf, project: every });
+      const target = activityTarget(naf, targets, { kind: naf === '47.91B' ? 'DISTANCE_SELLING' : 'ACTIVITY', label: 'x' });
+      assert.equal(target, proved ? 'toutes' : null, naf);
+      // Asking for the activity of the last two would refuse the whole notice (migration 080).
+      if (!proved) assert.deepEqual(await auto(r.s, { event: ['event'], zone: ['zone'], activity: ['activity'] }, { target: 'toutes', label, category: naf === '47.91B' ? 'DISTANCE_SELLING' : 'ACTIVITY' }), { ok: false, reason: 'ACTIVITY_INVALID' });
+      const out = await auto(r.s, { event: ['event'], zone: ['zone'], activity: target ? ['activity'] : [] }, target ? { target, label, category: 'ACTIVITY' } : null);
+      assert.equal(out.ok, true, `${naf} ${JSON.stringify(out)}`); assert.equal(out.evidence_ids.length, proved ? 3 : 2, naf);
+    }
+  });
   await check('CRITERIA: only the project\'s own keys, each once', async () => {
     const r = await record('370000001');
     assert.deepEqual(await auto(r.s, { event: ['event'], zone: ['inconnu'], activity: [] }), { ok: false, reason: 'CRITERIA_INVALID' });

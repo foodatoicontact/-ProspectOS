@@ -232,8 +232,11 @@ test('« toutes les sociétés » alone: the profile keeps real codes, the count
  for(const key of six){const trade=tradeByKey(key)!,saved=storedTargets(trade.targets);
   assert.deepEqual(saved,[{key:'toutes',naf:[...EVERY_ACTIVITY]}]);assert.deepEqual(previewNaf(trade,['toutes'],'all'),saved[0]!.naf);
   // The automatic verification answers as before: every activity of the list belongs to « toutes ».
-  for(const naf of ['56.10A','43.22A','62.01Z','86.21Z','68.31Z','70.22Z','10.71C','01.11Z','96.09Z'])assert.equal(activityTarget(naf,saved,cat(naf)),'toutes',naf);
-  for(const naf of ['47.91A','47.91B'])assert.equal(activityTarget(naf,saved,cat(naf)),'toutes',naf);
+  for(const naf of ['56.10A','43.22A','62.01Z','86.21Z','68.31Z','70.22Z','01.11Z','96.09Z'])assert.equal(activityTarget(naf,saved,cat(naf)),'toutes',naf);
+  // The database (migration 080) proves the activity of a bakery or of distance selling under « toutes » only when it has no
+  // code at all: no activity proof is asked for them — the event and the zone are verified (70 of 100, enough to call),
+  // where asking for it would refuse the whole notice (tests/auto-verification-db.mjs).
+  for(const naf of ['10.71C','10.71D','47.91A','47.91B'])assert.equal(activityTarget(naf,saved,cat(naf)),null,naf);
   // Never a holding, a fund manager, a property rental company nor a group head office.
   for(const naf of ['64.20Z','66.30Z','68.20A','68.20B','70.10Z']){assert.ok(!covers([...EVERY_ACTIVITY],naf),naf);assert.equal(activityTarget(naf,saved,cat(naf)),null,naf)}
  }

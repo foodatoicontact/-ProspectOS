@@ -158,7 +158,10 @@ test('Mobile — touch targets ≥ 44 px on the new controls; no new dependency'
   'web-push','@types/web-push'].includes(k)));
  // Owner decision (26 Dec. 2026): Next.js kept on a maintained release (16.3.5 → 16.5.3), nothing else changed.
  assert.equal(pkg.dependencies.next,'16.5.3');
- assert.deepEqual({...later(pkg.dependencies),next:before.dependencies.next},before.dependencies);assert.deepEqual(later(pkg.devDependencies),before.devDependencies);
+ // Owner decision (26 Dec. 2026): the other packages kept on maintained releases, none added: zod 4.3.6 → 4.6.7, and the two
+ // mail packages (left out of `later`) on their current major.
+ assert.equal(pkg.dependencies.zod,'4.6.7');assert.equal(pkg.dependencies.nodemailer,'^11.4.0');assert.equal(pkg.dependencies.mailparser,'^3.15.14');
+ assert.deepEqual({...later(pkg.dependencies),next:before.dependencies.next,zod:before.dependencies.zod},before.dependencies);assert.deepEqual(later(pkg.devDependencies),before.devDependencies);
 });
 
 // ---------------------------------------------------------------- desktop (P0-b desktop hardening)

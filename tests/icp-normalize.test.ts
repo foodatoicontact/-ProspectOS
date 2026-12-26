@@ -172,10 +172,15 @@ test('smoke script — --show-raw prints the raw answers on a failure, and only 
 });
 
 test('logs — the real number of issues (issues_total) beside the first 20 paths, and counts by category',async()=>{
- // The final validation reports at most 20 issues as text, but keeps the real total (30 unknown department codes here).
- const {parseIcpProfile:parse}=await import('../src/domain/icp/schema.ts');
- const bad:any={version:1,company:{name:E,activity:E,sites:[],interventionZones:Array.from({length:30},()=>({value:'99',source:'x',confidence:1}))},
-  offer:{services:[],promises:[],differentiators:[],proofs:[]},segments:[],personas:[],signals:[],exclusions:[]};
+ // The final validation reports at most 20 issues as text, but keeps the real total: four full lists of wrong values here.
+ // (zod 4.6 stops at « too long » before reading the items of an oversized list, which is refused all the same: the lists
+ // stay within their limits, so that every item is counted.)
+ const {parseIcpProfile:parse}=await import('../src/domain/icp/schema.ts');const L=ICP_LIMITS;
+ const wrong=(n:number,value:unknown)=>Array.from({length:n},()=>({value,source:'x',confidence:1}));
+ const profile=(zones:number,full=true):any=>({version:1,company:{name:E,activity:E,sites:full?wrong(L.sites,'99'):[],interventionZones:wrong(zones,'99')},
+  offer:{services:full?wrong(L.services,99):[],promises:full?wrong(L.promises,99):[],differentiators:[],proofs:[]},segments:[],personas:[],signals:[],exclusions:[]});
+ assert.equal(parse(profile(L.zones+1,false)).ok,false,'a list over its limit is still refused');
+ const bad=profile(L.zones);
  const r=parse(bad);assert.equal(r.ok,false);assert.ok(!r.ok&&r.issues.length===20&&r.total>20,'20 shown, the real total kept');
  const {countByCategory}=await import('../src/domain/icp/normalize.ts');
  const n=normalizeExtraction(smoke4Like());assert.ok(n.ok);

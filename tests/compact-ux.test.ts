@@ -156,7 +156,9 @@ test('Mobile — touch targets ≥ 44 px on the new controls; no new dependency'
  const later=(o:Record<string,string>)=>Object.fromEntries(Object.entries(o).filter(([k])=>!['nodemailer','imapflow','mailparser','@types/nodemailer','@types/mailparser','unpdf',
   // Owner decision (26 nov. 2026, PWA, docs/PWA.md): server-only Web Push encryption and VAPID signature.
   'web-push','@types/web-push'].includes(k)));
- assert.deepEqual(later(pkg.dependencies),before.dependencies);assert.deepEqual(later(pkg.devDependencies),before.devDependencies);
+ // Owner decision (26 Dec. 2026): Next.js kept on a maintained release (16.3.5 → 16.4.6), nothing else changed.
+ assert.equal(pkg.dependencies.next,'16.4.6');
+ assert.deepEqual({...later(pkg.dependencies),next:before.dependencies.next},before.dependencies);assert.deepEqual(later(pkg.devDependencies),before.devDependencies);
 });
 
 // ---------------------------------------------------------------- desktop (P0-b desktop hardening)

@@ -143,9 +143,10 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // « Information de contexte… » sentence withdrawn, and the phone card titled « Numéro de téléphone publié sur le site ».
   // Owner decision (22 Dec. 2026, v9): no « fusion » in the interface — « Aucun regroupement automatique », « Rachat ou cession ».
   // Owner request (26 Dec. 2026): one new text, auth.mailNotSent — said when no confirmation e-mail left.
-  'src/i18n/fr.ts':'9bc9611dcd2db076d9b06138fad535efd91e6b2ae039a1c64a6f51b41a74c0ab',
-  'src/i18n/en.ts':'b9e07978a21e82120349a8556f943420208a0aae6deb8716a9aa0dc9cefcf179',
-  'src/domain/demo.ts':'70a67774e17b28d664f696846572febeac3c64ecaa320e7a85d8ecc9235e84ee',
+  // Owner decision (26 Dec. 2026): the demo without an account shows fictional examples only (two sentences, and demo.ts below).
+  'src/i18n/fr.ts':'c32bb2c24eef8b4a63601cf655a30c5da7b6406ce33966909ee28af010bb73b2',
+  'src/i18n/en.ts':'4eaf49d2fd46aa14b6aec77831d297472c031af1043f366fd039f39da852fe5e',
+  'src/domain/demo.ts':'28c30042ebbc95826ef75cda7595f52c07001f3e45840985a370eb3d8343166a',
  };
  // Self-Outreach (035) adds its own i18n keys: the frozen texts are compared without them (tests/self-outreach-strip.ts).
  for(const [f,h] of Object.entries(FROZEN))assert.equal(sha(f.startsWith('src/i18n/')?withoutSelfOutreach(read(f)):read(f)),h,`${f} changed — WEB-2 must not touch it`);

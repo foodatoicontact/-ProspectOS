@@ -394,7 +394,7 @@ export const en={
 
  'discovery.eyebrow':'DISCOVERY → OBSERVATION → HUMAN REVIEW',
  'discovery.title':'Find prospects',
- 'discovery.demoNote':'Demo mode: this search only queries synthetic TEST businesses and never runs a real web search. The Foodatoi businesses already in your prospect list, however, are real businesses whose public data still needs verification.',
+ 'discovery.demoNote':'Demo mode: this search only queries synthetic TEST businesses and never runs a real web search. The restaurants already in your list are fictional examples too.',
  'discovery.activeProject':'Active project:',
  'discovery.offerUsed':'Offer used:',
  'discovery.noOffer':'No offer entered yet.',
@@ -830,7 +830,7 @@ export const en={
  'demoMission.step3':'Verify',
  'demoMission.step4':'Score',
  'demoMission.step5':'Prepare the outreach',
- 'demoMission.disclaimer':'Demo: real businesses, not customers, public data to verify. No live web search or site analysis, no message sent.',
+ 'demoMission.disclaimer':'Demo: fictional examples, no real business. No live web search or site analysis, no message sent.',
  'demoMission.cta':'Upgrade to ProspectOS',
  'demoMission.howTo':'How to read the demo',
  'demoBanner.title':'You are in demo mode',

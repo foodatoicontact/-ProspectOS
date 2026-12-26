@@ -26,16 +26,17 @@ export const RESTAURANT_FIXTURE_COMPANIES:FixtureCompany[]=[
 // is not restaurant-only. Content is generic business language, never tailored to a hardcoded
 // criterion key: ObservationService's generic matcher (candidate-only, never conclusive) and the
 // criterion-less contact signals are what pick up whatever the project's own ICP defines.
+// Owner decision (26 Dec. 2026): no name a real company could bear.
 export const GENERIC_FIXTURE_COMPANIES:FixtureCompany[]=[
- {name:'TEST — Alpha Services',website:'https://alpha.fixture.example/',city:'Toulouse',address:'10 rue fictive — TEST',phone:'05 00 00 00 11',
- homepage:'<html><head><title>TEST — Alpha Services</title></head><body><h1>Alpha Services</h1><p>Nous accompagnons les PME dans la gestion de leurs demandes clients.</p><p>Notre équipe traite les demandes reçues par téléphone au 05 00 00 00 11, par email et par formulaire de contact.</p><a href="/contact">Contact</a></body></html>',
- contact:'<html><head><title>TEST — Contact Alpha Services</title></head><body><p>Contactez Alpha Services au 05 00 00 00 11 ou via ce formulaire de contact.</p></body></html>'},
- {name:'TEST — Nova Assistance',website:'https://nova.fixture.example/',city:'Montpellier',address:'11 rue fictive — TEST',phone:'05 00 00 00 12',
- homepage:'<html><head><title>TEST — Nova Assistance</title></head><body><h1>Nova Assistance</h1><p>Nova Assistance accompagne les PME de services dans le traitement de leurs demandes entrantes.</p><p>Nova Assistance recrute actuellement plusieurs conseillers pour renforcer son équipe suite à une forte croissance de son activité.</p><p>Contactez notre équipe au 05 00 00 00 12 ou via notre formulaire de contact.</p><a href="/contact">Contact</a></body></html>',
- contact:'<html><head><title>TEST — Contact Nova Assistance</title></head><body><p>Contactez Nova Assistance au 05 00 00 00 12 ou via ce formulaire de contact.</p></body></html>'},
- {name:'TEST — Horizon Solutions',website:'https://horizon.fixture.example/',city:'Bordeaux',address:'12 rue fictive — TEST',phone:null,
- homepage:'<html><head><title>TEST — Horizon Solutions</title></head><body><h1>Horizon Solutions</h1><p>Horizon Solutions propose une automatisation du traitement des demandes entrantes pour les PME.</p><p>Signal commercial observable : plus de 50 PME accompagnées cette année.</p><a href="/contact">Contact</a></body></html>',
- contact:'<html><head><title>TEST — Contact Horizon Solutions</title></head><body><p>Contactez Horizon Solutions via ce formulaire de contact.</p></body></html>'}
+ {name:'TEST — Société fictive Alpha',website:'https://alpha.fixture.example/',city:'Toulouse',address:'10 rue fictive — TEST',phone:'05 00 00 00 11',
+ homepage:'<html><head><title>TEST — Société fictive Alpha</title></head><body><h1>Société fictive Alpha</h1><p>Nous accompagnons les PME dans la gestion de leurs demandes clients.</p><p>Notre équipe traite les demandes reçues par téléphone au 05 00 00 00 11, par email et par formulaire de contact.</p><a href="/contact">Contact</a></body></html>',
+ contact:'<html><head><title>TEST — Contact Société fictive Alpha</title></head><body><p>Contactez Société fictive Alpha au 05 00 00 00 11 ou via ce formulaire de contact.</p></body></html>'},
+ {name:'TEST — Société fictive Nova',website:'https://nova.fixture.example/',city:'Montpellier',address:'11 rue fictive — TEST',phone:'05 00 00 00 12',
+ homepage:'<html><head><title>TEST — Société fictive Nova</title></head><body><h1>Société fictive Nova</h1><p>Société fictive Nova accompagne les PME de services dans le traitement de leurs demandes entrantes.</p><p>Société fictive Nova recrute actuellement plusieurs conseillers pour renforcer son équipe suite à une forte croissance de son activité.</p><p>Contactez notre équipe au 05 00 00 00 12 ou via notre formulaire de contact.</p><a href="/contact">Contact</a></body></html>',
+ contact:'<html><head><title>TEST — Contact Société fictive Nova</title></head><body><p>Contactez Société fictive Nova au 05 00 00 00 12 ou via ce formulaire de contact.</p></body></html>'},
+ {name:'TEST — Société fictive Horizon',website:'https://horizon.fixture.example/',city:'Bordeaux',address:'12 rue fictive — TEST',phone:null,
+ homepage:'<html><head><title>TEST — Société fictive Horizon</title></head><body><h1>Société fictive Horizon</h1><p>Société fictive Horizon propose une automatisation du traitement des demandes entrantes pour les PME.</p><p>Signal commercial observable : plus de 50 PME accompagnées cette année.</p><a href="/contact">Contact</a></body></html>',
+ contact:'<html><head><title>TEST — Contact Société fictive Horizon</title></head><body><p>Contactez Société fictive Horizon via ce formulaire de contact.</p></body></html>'}
 ];
 export const FIXTURE_COMPANIES=RESTAURANT_FIXTURE_COMPANIES;
 export const FIXTURE_HTML=RESTAURANT_FIXTURE_COMPANIES[0].homepage;

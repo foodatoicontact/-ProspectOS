@@ -11,7 +11,7 @@ import {zoneProofPlace} from '../autoverify/rules.ts';
 // notice (notice_reviews.registry.event, written by auto_verify_official_notice) — a repreneur's « REPRISE », a « CREATION »…
 // Absent or revoked: null, and a non-move card keeps its generic text (an event is never guessed from a label).
 export type LeadFact={naf:string|null;trade_key:string|null;verified_at:string|null;place?:string|null;event?:string|null};
-export type LeadReview={prospect_id:string;action:string;seq:number;notice:{source_url?:string|null}|null;registry:{event?:string|null}|null};
+export type LeadReview={prospect_id:string;signal_id?:string|null;action:string;seq:number;notice:{source_url?:string|null}|null;registry:{event?:string|null}|null};
 type Q={data:unknown;error:unknown};
 // The smallest client surface used here (Supabase's query builder).
 type Db={from:(t:string)=>any};
@@ -34,7 +34,7 @@ export async function readLeadFacts(db:Db,items:{key:string;prospect_id:string;p
   const trade=new Map(((wp.error?[]:wp.data??[]) as {project_id:string;trade_key:string}[]).map(w=>[w.project_id,w.trade_key]));
   const reviews:LeadReview[]=[];
   for(const c of chunks(prospects)){
-   const r=await db.from('notice_reviews').select('prospect_id,action,seq,notice,registry').in('prospect_id',c) as Q;
+   const r=await db.from('notice_reviews').select('prospect_id,signal_id,action,seq,notice,registry').in('prospect_id',c) as Q;
    if(r.error)break;reviews.push(...((r.data??[]) as LeadReview[]));
   }
   return leadFactsFrom(items,ev,trade,reviews);
@@ -52,8 +52,11 @@ export function leadFactsFrom(items:{key:string;prospect_id:string;project_id:st
   const own=i.notice_id?mine.filter(e=>noticeIdOf(e.source_url)===i.notice_id):[];
   const verified=own.map(e=>e.created_at).sort()[0]??null;
   const place=own.map(e=>zoneProofPlace(e.excerpt)).find((x):x is string=>!!x)??null;
-  // The LATEST review of this notice decides: confirmed → its event; revoked (or none) → no event.
-  const last=i.notice_id?reviews.filter(r=>r.prospect_id===i.prospect_id&&noticeIdOf(r.notice?.source_url)===i.notice_id).sort((a,b)=>b.seq-a.seq)[0]:undefined;
+  // The LATEST review of this notice decides: confirmed → its event; revoked (or none) → no event. A revocation (075, 080) is
+  // written WITHOUT the notice, only its signal: every review of a signal that carries this notice counts.
+  const of=reviews.filter(r=>r.prospect_id===i.prospect_id),about=(r:LeadReview)=>noticeIdOf(r.notice?.source_url)===i.notice_id;
+  const signals=new Set(i.notice_id?of.filter(about).map(r=>r.signal_id).filter((x):x is string=>!!x):[]);
+  const last=i.notice_id?of.filter(r=>about(r)||signals.has(r.signal_id??'')).sort((a,b)=>b.seq-a.seq)[0]:undefined;
   const event=last?.action==='CONFIRMED'&&typeof last.registry?.event==='string'?last.registry.event:null;
   out[i.key]={naf,trade_key:trade.get(i.project_id)??null,verified_at:verified,place,...(event?{event}:{})};
  }

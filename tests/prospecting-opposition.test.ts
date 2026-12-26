@@ -112,11 +112,14 @@ test('record — an opposed company keeps its identity facts, never its address 
  assert.ok(!opposed.includes('REGISTRY_HEADQUARTERS')&&!opposed.includes('REGISTRY_EXECUTIVE'),String(opposed));
 });
 
-test('record and contact tools — marked « opposition au registre », no message, refused by the API and the database',()=>{
+test('record and contact tools — apart, no message, refused by the API and the database',()=>{
  const ui=read('src/ui/v2/prospects/ProspectsV2.tsx');
- assert.match(ui,/opposed:'Opposition au registre'/);
- assert.match(ui,/if\(opposed\)return <Section id="pos-prec-message"[^]*?data-testid="record-outreach-opposed"/,'no prepare / approve / copy / LinkedIn button');
- assert.match(ui,/data-testid="prospect-row-opposed"/,'the list row is marked');
+ // Owner request (25 Dec. 2026): it is in no list any more; its record is apart, with the history and nothing to contact it with
+ // (rendered in tests/opposed-never-listed.test.ts).
+ assert.match(ui,/isRegistryOpposed\(p\.record\.prospect\)\?<ApartRecord /);
+ const apart=ui.slice(ui.indexOf('function ApartRecord('),ui.indexOf('export function ProspectsV2('));
+ assert.doesNotMatch(apart,/onGenerate|onApprove|onCopy|onAddChannel|r\.contact|r\.whyCall|onStatus\('Contacté'\)|website/,'no prepare / approve / copy / phone / site / « Marquer contacté »');
+ assert.doesNotMatch(ui,/prospect-row-opposed/,'no marked row in the list: the company is not in it');
  const route=read('app/api/v1/[...path]/route.ts');
  assert.match(route,/if\(p\.registry_opposition_at\)return json\(\{error:REGISTRY_OPPOSITION\.error,code:REGISTRY_OPPOSITION\.code\},409\);/,'nothing is generated');
  assert.equal((route.match(/isRegistryOpposition\((insertError|updateError)\)/g)??[]).length,2,'create and approve/copy refusals are answered');

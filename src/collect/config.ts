@@ -28,13 +28,14 @@ export function enrichConfigFrom(env:Env,at:Date,rt:Pick<CollectConfig,'deadline
  return {enrich:{departments,kinds:ENRICH_KINDS,since:addDays(today,-30),limit:1800,tiers:enrichTiers(departments,today)},...rt};
 }
 // Owner decision (23 Dec. 2026): the night reads the regions open to sale first (notices of the last 14 days, then the
-// rest of the 30 days), then the next regions to open (Auvergne-Rhône-Alpes, Occitanie), then every other listed
-// department. Only listed departments are ever read; the regions come from the code (SALE_OPEN_REGIONS), never a copy.
-export const NEXT_TO_OPEN_REGIONS:readonly string[]=['Auvergne-Rhône-Alpes','Occitanie'];
-export function enrichTiers(departments:string[],today:string):EnrichTier[]{
+// rest of the 30 days), then the next regions to open, then every other listed department. Only listed departments are
+// ever read; the regions come from the code (SALE_OPEN_REGIONS), never a copy.
+// 24 Dec. 2026: Auvergne-Rhône-Alpes and Occitanie moved to SALE_OPEN_REGIONS; the owner names the next ones.
+export const NEXT_TO_OPEN_REGIONS:readonly string[]=[];
+export function enrichTiers(departments:string[],today:string,nextRegions:readonly string[]=NEXT_TO_OPEN_REGIONS):EnrichTier[]{
  const regionOf=new Map(DEPARTMENTS.map(d=>[d.code,d.region]));
  const pick=(regions:readonly string[])=>departments.filter(d=>regions.includes(regionOf.get(d)??''));
- const open=pick(SALE_OPEN_REGIONS),next=pick(NEXT_TO_OPEN_REGIONS);
+ const open=pick(SALE_OPEN_REGIONS),next=pick(nextRegions.filter(r=>!SALE_OPEN_REGIONS.includes(r)));
  const rest=departments.filter(d=>!open.includes(d)&&!next.includes(d));
  const since=addDays(today,-30);
  return [{departments:open,since:addDays(today,-14)},{departments:open,since},{departments:next,since},{departments:rest,since}].filter(t=>t.departments.length);

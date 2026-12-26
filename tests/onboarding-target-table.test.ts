@@ -207,7 +207,8 @@ test('guard: for every trade, distance selling is never a priority count; bakeri
     assert.ok(naf.length<=200,`${trade.key} ${keys} ${part}: ${naf.length} codes`);
     if(part==='priority')for(const c of ['47.91A','47.91B'])assert.ok(!covers(naf,c),`${trade.key} ${keys}: ${c} never priority`);
     for(const c of ['10.71C','10.71D']){
-     const owner=['boulangeries','commerces'].find(k=>keys.includes(k))??chosen.find(t=>!t.naf.length)?.key;
+     // Owner decision (26 Dec. 2026): the food shops' target names these codes, its bakeries are counted.
+     const owner=['boulangeries','commerces'].find(k=>keys.includes(k))??chosen.find(t=>!t.naf.length)?.key??chosen.find(t=>t.naf.includes(c))?.key;
      const counted=!!owner&&(part==='all'||chosen.find(t=>t.key===owner)!.priority===1);
      assert.equal(covers(naf,c),counted,`${trade.key} ${keys} ${part}: ${c}`);
     }
@@ -217,6 +218,43 @@ test('guard: for every trade, distance selling is never a priority count; bakeri
  }
  assert.deepEqual(previewNaf(tradeByKey('securite-incendie')!,['industrie'],'all').some(p=>'10.71C'.startsWith(p)),false);
  assert.equal(NO_CODE,'none');
+});
+
+// Owner decision (26 Dec. 2026): « Logiciel pour commerces de bouche » sells to bakeries; the trial already brought them, the
+// count of « Votre cible » left them out (Île-de-France: 12 companies counted instead of 22).
+test('food-shop software: the bakeries are counted like the trial brings them; no other trade changes',()=>{
+ const food=tradeByKey('logiciel-bouche')!,naf=previewNaf(food,food.targets.map(t=>t.key),'all');
+ for(const c of ['10.13B','10.71B','10.71C','10.71D','10.72Z','47.22Z'])assert.ok(covers(naf,c),c);
+ for(const c of ['10.71A','10.11Z','47.11F'])assert.ok(!covers(naf,c),c);
+ for(const [key,target] of [['securite-incendie','industrie'],['agence-web-seo','artisans']])for(const c of ['10.71C','10.71D'])assert.ok(!covers(previewNaf(tradeByKey(key!)!,[target!],'all'),c),`${key} ${target} ${c}`);
+});
+// Owner request (26 Dec. 2026): six trades propose « toutes les sociétés » only. Their profile was saved without any activity
+// code, and the trial (migration 093, which selects by the saved codes) brought no company. The profile now keeps the list
+// of every activity, without the companies that have none of their own (holdings, property rental companies…).
+import {EVERY_ACTIVITY,NO_OWN_ACTIVITY,storedTargets} from '../src/onboarding/preview-naf.ts';
+test('« toutes les sociétés » alone: the profile keeps real codes, the count and the trial read the same list',()=>{
+ const six=TABLE.filter(t=>t.targets.every(x=>!x.naf.length)).map(t=>t.key).sort();
+ assert.deepEqual(six,['avocat-affaires','expert-comptable','gestion-patrimoine','immobilier-entreprise','integrateur-reseau','protection-sociale']);
+ // No trade can be saved with an empty selection any more, whatever the targets kept.
+ for(const trade of TABLE)for(const chosen of [trade.targets,...trade.targets.map(t=>[t])])
+  assert.ok(storedTargets(chosen).some(t=>t.naf.length),`${trade.key} ${chosen.map(t=>t.key)}: an empty trial`);
+ for(const key of six){const trade=tradeByKey(key)!,saved=storedTargets(trade.targets);
+  assert.deepEqual(saved,[{key:'toutes',naf:[...EVERY_ACTIVITY]}]);assert.deepEqual(previewNaf(trade,['toutes'],'all'),saved[0]!.naf);
+  // The automatic verification answers as before: every activity of the list belongs to « toutes ».
+  for(const naf of ['56.10A','43.22A','62.01Z','86.21Z','68.31Z','70.22Z','01.11Z','96.09Z'])assert.equal(activityTarget(naf,saved,cat(naf)),'toutes',naf);
+  // The database (migration 080) proves the activity of a bakery or of distance selling under « toutes » only when it has no
+  // code at all: no activity proof is asked for them — the event and the zone are verified (70 of 100, enough to call),
+  // where asking for it would refuse the whole notice (tests/auto-verification-db.mjs).
+  for(const naf of ['10.71C','10.71D','47.91A','47.91B'])assert.equal(activityTarget(naf,saved,cat(naf)),null,naf);
+  // Never a holding, a fund manager, a property rental company nor a group head office.
+  for(const naf of ['64.20Z','66.30Z','68.20A','68.20B','70.10Z']){assert.ok(!covers([...EVERY_ACTIVITY],naf),naf);assert.equal(activityTarget(naf,saved,cat(naf)),null,naf)}
+ }
+ assert.deepEqual([...NO_OWN_ACTIVITY],['64.2','66.3','68.2','70.10']);
+ // Every existing division is covered, but the four codes above.
+ for(const c of ['01.1','35.1','49.4','64.1','64.9','66.2','68.1','68.3','70.2','85.5','99.0'])assert.ok(covers([...EVERY_ACTIVITY],c+'9Z'),c);
+ // With precise targets beside it, the profile is saved as before: the trial keeps the precise ones.
+ const web=tradeByKey('agence-web-seo')!;assert.deepEqual(storedTargets(web.targets),web.targets.map(t=>({key:t.key,naf:t.naf})));
+ assert.deepEqual(previewNaf(web,web.targets.map(t=>t.key),'all'),[],'and its count too');
 });
 
 // Owner decision (12 Dec. 2026, audit of the « Pourquoi cette recommandation ? » panel) — table v3:

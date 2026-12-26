@@ -62,6 +62,8 @@ test('commercial behaviour — CTA, sign-up card, demo link and footer come unch
  assert.ok(home.indexOf('data-testid="home-cta"')>0&&home.indexOf('data-testid="home-cta"')<home.indexOf('\n      {demo}</div>'),'the trial first');
  assert.match(home,/\{cta\.sub&&<p className="pos-home__cta-sub">\{cta\.sub\}<\/p>\}/);
  assert.doesNotMatch(home+copySrc,/fetch\(|\/api\/|stripe|checkout|supabase|localStorage/i,'presentation only: no call, no payment, no storage');
+ // Owner decision (26 Dec. 2026): one exception, on the visitor's device: the former demo's real restaurants are forgotten.
+ assert.equal((home.match(/forgetRealDemo\(\)/g)??[]).length,1);
 });
 // Owner decision (21 Dec. 2026, the mockup approved with « go »): the page says its prices. They are computed from the plans
 // the checkout itself uses, never typed in the copy; the sign-up card keeps the wording of src/i18n.

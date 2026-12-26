@@ -120,7 +120,8 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // contrats à renégocier, matériel à choisir, vérifications à programmer » (validated text), and its date is that day.
   // Owner decision (23 Dec. 2026): a sentence about what a client does says « souvent » (« souvent, elle choisit », « revoit
   // souvent », « remet souvent à plat »…); a transfer is no longer said to mean new premises. Guarded by need-wording.
-  'src/domain/seo-content.ts':'ec0ca45ecee494d8cc3adeab86bc4f6ff83b471333de735a48c3cc8cbb3578c6',
+  // Owner decision (26 Dec. 2026): the public demonstration shows fictional examples; the pages that describe it say so.
+  'src/domain/seo-content.ts':'f13b60d1fa9d57616cfd48eb757a9d40711b68e2043aa8d651699c326355aa8e',
   // Owner decision (11 nov. 2026, SEO): prospectos.fr as the default site address, robots closing the connected and
   // technical routes, the LinkedIn pages of ProspectOS and of its founder as sameAs.
   // Owner request (13 nov. 2026, demo links, migration 042): robots also closes /d/ (private demo pages) — that one entry only.
@@ -142,9 +143,11 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon in the interface (« votre cible », « vos critères »), the
   // « Information de contexte… » sentence withdrawn, and the phone card titled « Numéro de téléphone publié sur le site ».
   // Owner decision (22 Dec. 2026, v9): no « fusion » in the interface — « Aucun regroupement automatique », « Rachat ou cession ».
-  'src/i18n/fr.ts':'f941728e80ed8013e9859e8f67cb7e1f2ec3a414fcc0e23f8c10e8e27bf097d5',
-  'src/i18n/en.ts':'25cb0d20853b231f45923fb052a868859af81acedec70b60aebf033cb2b33ca1',
-  'src/domain/demo.ts':'70a67774e17b28d664f696846572febeac3c64ecaa320e7a85d8ecc9235e84ee',
+  // Owner request (26 Dec. 2026): one new text, auth.mailNotSent — said when no confirmation e-mail left.
+  // Owner decision (26 Dec. 2026): the demo without an account shows fictional examples only (two sentences, and demo.ts below).
+  'src/i18n/fr.ts':'c32bb2c24eef8b4a63601cf655a30c5da7b6406ce33966909ee28af010bb73b2',
+  'src/i18n/en.ts':'4eaf49d2fd46aa14b6aec77831d297472c031af1043f366fd039f39da852fe5e',
+  'src/domain/demo.ts':'28c30042ebbc95826ef75cda7595f52c07001f3e45840985a370eb3d8343166a',
  };
  // Self-Outreach (035) adds its own i18n keys: the frozen texts are compared without them (tests/self-outreach-strip.ts).
  for(const [f,h] of Object.entries(FROZEN))assert.equal(sha(f.startsWith('src/i18n/')?withoutSelfOutreach(read(f)):read(f)),h,`${f} changed — WEB-2 must not touch it`);

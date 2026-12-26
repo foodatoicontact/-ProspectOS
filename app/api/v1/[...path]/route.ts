@@ -20,7 +20,7 @@ import {notifyAcceptance} from '../../../../src/dedicated/send';
 import {handleNotifications} from '../../../../src/notifications/api';
 import {handleLeads} from '../../../../src/leads/api';
 import {handleNotices} from '../../../../src/notices/api';
-import {handleWhyCall} from '../../../../src/whycall/api';
+import {handleWhyCall,handleWhyCalls} from '../../../../src/whycall/api';
 import {handleTrial} from '../../../../src/trial/api';
 import {handleOnboarding} from '../../../../src/onboarding/api';
 import {onboardingDeps} from '../../../../src/onboarding/server';
@@ -74,6 +74,9 @@ import {DEFAULT_CRITERIA,OUTREACH_STATUSES,validateCriteria,generateOutreach,sco
 import {STATUSES} from '../../../../src/domain/statuses';
 import {handleOutreachIntelligence,PUBLIC_CONTENT_COLUMNS} from '../../../../src/outreach/api';
 import {handleNextBestActions,nextBestActionEnabled} from '../../../../src/nba/api';
+import {registerFacts,markedNow,shownNow,isRefused,keepProspectable,withoutRefusedResults,contactStatusRefusal} from '../../../../src/server/opposition';
+import {TO_IDENTIFY,hasSiren} from '../../../../src/domain/to-identify';
+import {refreshNow} from '../../../../src/collect/refresh';
 import {composeRuleBased,withOptOut,withRegistrySource,registrySourceSentence} from '../../../../src/outreach/compose';
 import {latestBodaccDate} from '../../../../src/contact/contact-sheet';
 import {handleContactSheet} from '../../../../src/contact/contact-api';
@@ -87,6 +90,10 @@ import {styleOf} from '../../../../src/outreach/style';
 import {OUTREACH_TRANSITIONS,isOutreachAction,allowedFrom,carriesContent,SOURCE_NOT_VERIFIED,isSourceNotVerified,REGISTRY_OPPOSITION,isRegistryOpposition,UNIDENTIFIED_COMPANY,isIdentifiedCompany} from '../../../../src/outreach/workflow';
 export const runtime='nodejs';
 export const maxDuration=60;
+// Owner request (25 Dec. 2026, src/server/opposition.ts): the register's latest reading, asked again by every list, export
+// and sending; before a delivery it is read now (40 s at most — the rest is said, never sent).
+const readRegisterFacts=registerFacts(createAdminClient);
+const refreshRegister=refreshNow(createAdminClient,()=>Date.now()+40_000);
 export const dynamic='force-dynamic';
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
 // Commercial plan refusals (migration 016): their own code, status and sentence (localized by the client).
@@ -149,12 +156,12 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // Veille dédiée (migration 043, src/dedicated/api.ts): reads its own body (a delivery or a proposal PDF exceeds the 20 kB
  // limit below), behind DEDICATED_TRACKING_ENABLED; independent of the subscription (no entitlement check).
  const dedicatedResponse=await handleDedicated(request,path,db,json,{enabled:dedicatedTrackingEnabled(process.env),now:()=>new Date(),userEmail:user.email??null,
-  notifyAccepted:notifyAcceptance});
+  notifyAccepted:notifyAcceptance,registerFacts:readRegisterFacts,refresh:refreshRegister});
  // A veille delivery just created queued a web push for the client's members (migration 057): sent now, best effort.
  if(dedicatedResponse&&request.method==='POST'&&dedicatedResponse.ok)await sendQueuedWebPush(createAdminClient());
  if(dedicatedResponse)return dedicatedResponse;
  // Base entreprises de la veille (migration 049, src/leads/api.ts): administrator only, checked by the database.
- const leadsResponse=await handleLeads(request,path,db,json,{enabled:dedicatedTrackingEnabled(process.env)});
+ const leadsResponse=await handleLeads(request,path,db,json,{enabled:dedicatedTrackingEnabled(process.env),registerFacts:readRegisterFacts,refresh:refreshRegister});
  if(leadsResponse&&request.method==='POST'&&leadsResponse.ok)await sendQueuedWebPush(createAdminClient());
  if(leadsResponse)return leadsResponse;
  // Entrée d'un nouveau client (PR C, C1, src/onboarding/api.ts): the client's site → its trade → the companies proposed;
@@ -188,7 +195,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  }
  let body:Record<string,any>={};
  if(!['GET','HEAD'].includes(request.method)){const raw=await request.text();if(raw.length>20000)return json({error:'Corps trop volumineux'},413);try{body=JSON.parse(raw||'{}')}catch{return json({error:'JSON invalide'},400)}if(!body||Array.isArray(body))return json({error:'Objet requis'},400)}
- const discoveryResponse=await handleDiscovery(request,path,body,db,user);if(discoveryResponse)return discoveryResponse;
+ const discoveryResponse=await handleDiscovery(request,path,body,db,user);if(discoveryResponse)return withoutRefusedResults(path,discoveryResponse,readRegisterFacts);
  // Public registers of one prospect (src/discovery/public-records-api.ts): company register + public procurement awards,
  // gated and metered like "Analyser le site"; its plan unit is released through the privileged client on failure.
  const publicRecordsResponse=await handlePublicRecords(request,path,body,db,json,{requireEntitlement:()=>requireActiveEntitlement(db,user.id),
@@ -201,8 +208,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // « Confirmer l'entreprise » (migration 075, src/notices/api.ts): the register read live, written to the cache by the server,
  // then the database confirms (or refuses with the reason) and audits; « Annuler » adds a journal row, nothing is deleted.
  // « Pourquoi l'appeler » (owner decision, 20 Dec. 2026, src/whycall/api.ts): read-only, as the member.
- const whyCallResponse=await handleWhyCall(request,path,db,json);if(whyCallResponse)return whyCallResponse;
- const noticesResponse=await handleNotices(request,path,body,db,json,{writeCompanyCache:async rows=>{const {error}=await createAdminClient().rpc('upsert_company_cache',{p_rows:rows});if(error)throw Error('COMPANY_CACHE_UNAVAILABLE')},
+ const whyCallResponse=await handleWhyCall(request,path,db,json)??await handleWhyCalls(request,path,db,json);if(whyCallResponse)return whyCallResponse;
+ const noticesResponse=await handleNotices(request,path,body,db,json,{registerFacts:readRegisterFacts,writeCompanyCache:async rows=>{const {error}=await createAdminClient().rpc('upsert_company_cache',{p_rows:rows});if(error)throw Error('COMPANY_CACHE_UNAVAILABLE')},
   log:event=>console.info(JSON.stringify(event))});if(noticesResponse)return noticesResponse;
  // The watch's trial banner on « Aujourd'hui » (migration 093, src/trial/api.ts): read as the member, nothing outside a trial.
  const trialResponse=await handleTrial(request,path,db,json);if(trialResponse)return trialResponse;
@@ -246,7 +253,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // O1/O2 (src/outreach/api.ts): the caller's own style profile, and public content (pasted by a person, reviewed by a person).
  const outreachResponse=await handleOutreachIntelligence(request,path,body,db,json,{requireEntitlement:()=>requireActiveEntitlement(db,user.id)});if(outreachResponse)return outreachResponse;
  // Next Best Action (src/nba/api.ts, migration 031): decisions and drafts only — nothing is sent. Flag off = 404.
- const nbaResponse=await handleNextBestActions(request,path,body,db,json,{enabled:nextBestActionEnabled(process.env)||zeroFrictionTodayGate(process.env),now:()=>new Date(),requireEntitlement:()=>requireActiveEntitlement(db,user.id)});if(nbaResponse)return nbaResponse;
+ const nbaResponse=await handleNextBestActions(request,path,body,db,json,{enabled:nextBestActionEnabled(process.env)||zeroFrictionTodayGate(process.env),now:()=>new Date(),requireEntitlement:()=>requireActiveEntitlement(db,user.id),registerFacts:readRegisterFacts});if(nbaResponse)return nbaResponse;
  // Morning recap (src/digest/api.ts, migration 040): the member's own choice — nothing is enabled without it.
  const morningDigestResponse=await handleMorningDigest(request,path,body,db,json,{env:process.env,userId:user.id});if(morningDigestResponse)return morningDigestResponse;
  // Demo links (src/demo-share/api.ts, migration 042): owner-only create / list / revoke, and the copy after sign-up.
@@ -280,7 +287,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // Q1 (audit): every prospect of the project, page by page (src/server/paged.ts) — never cut silently at 1 000 rows.
  if(request.method==='GET'){const pid=new URL(request.url).searchParams.get('project_id');if(!pid)return json({error:'Projet requis'},400);
   const all=await readAllPages((from,to)=>db.from('prospects').select('*,evidence(*),channels(*)').eq('project_id',pid).order('created_at',{ascending:false}).order('id').range(from,to));
-  return Response.json(await attachEvidenceSources(db,all.rows),{headers:{'Cache-Control':'no-store',...(all.truncated?{'X-ProspectOS-Truncated':String(all.rows.length)}:{})}})}
+  return Response.json(await attachEvidenceSources(db,await shownNow(all.rows,readRegisterFacts)),{headers:{'Cache-Control':'no-store',...(all.truncated?{'X-ProspectOS-Truncated':String(all.rows.length)}:{})}})}
  if(request.method==='POST'){
  if(typeof body.name!=='string'||!body.name.trim()||body.name.length>160||!safeLink(String(body.website??'')))return json({error:'Nom et URL HTTP(S) requis'},400);
  const project=await checked(db.from('projects').select('*').eq('id',body.project_id).single());
@@ -290,7 +297,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  const refusal=registryCreationRefusal(created.error);if(refusal)return json(refusal,409);
  return json(await checked(Promise.resolve(created)),201);
  }
- if(request.method==='PATCH'&&id){if(!STATUSES.includes(body.status))return json({error:'Statut invalide'},400);const updated=await checked(db.from('prospects').update({status:body.status}).eq('id',id).select().single());
+ if(request.method==='PATCH'&&id){if(!STATUSES.includes(body.status))return json({error:'Statut invalide'},400);const no=await contactStatusRefusal(db,id,body.status,readRegisterFacts);if(no)return json(no,409);const updated=await checked(db.from('prospects').update({status:body.status}).eq('id',id).select().single());
  // Signal Engine S8: moving a prospect to "Contacté" freezes why it was contacted (best-effort, never blocks the change).
  if(body.status==='Contacté')await recordContactSnapshot(db,id,null,'status_contacted');
  return json(updated)}
@@ -313,7 +320,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  }
  if(resource==='outreach'&&request.method==='POST'){
  await requireActiveEntitlement(db,user.id);
- const [p]=withSystemVerifier([await checked(db.from('prospects').select('*,evidence(*)').eq('id',body.prospect_id).single())]);
+ // Under the name of the screen: a message never greets « l'équipe » of a page title (src/domain/shown-name.ts).
+ const [p]=await shownNow(withSystemVerifier([await checked(db.from('prospects').select('*,evidence(*)').eq('id',body.prospect_id).single())]),readRegisterFacts);
  // Owner rule (5 Dec. 2026, migration 063): no message for a company that refused prospecting — nothing generated, no cost.
  if(p.registry_opposition_at)return json({error:REGISTRY_OPPOSITION.error,code:REGISTRY_OPPOSITION.code},409);
  // Owner decision (5 Dec. 2026, PR D1): no SIREN, the opposition is not checked — nothing generated, no cost.
@@ -415,6 +423,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  if(action==='SAVE'&&patch.content===undefined)return json({error:'Contenu de brouillon invalide'},400);
  // Owner decision (5 Dec. 2026, PR D1): a message of a company without a SIREN is never approved nor copied.
  if(action==='APPROVED'||action==='USED'){const target=await checked(db.from('outreach').select('prospect_id,prospects(siren)').eq('id',id).single());if(!isIdentifiedCompany(target?.prospects))return json({error:UNIDENTIFIED_COMPANY.error,code:UNIDENTIFIED_COMPANY.code},409)}
+ // Owner request (25 Dec. 2026): the refusal of prospecting is checked again before a message is approved or copied.
+ if(action==='APPROVED'||action==='USED'){const row=await checked(db.from('outreach').select('prospect_id').eq('id',id).single());if(!(await keepProspectable(db,[row],readRegisterFacts)).length)return json({error:REGISTRY_OPPOSITION.error,code:REGISTRY_OPPOSITION.code},409)}
  // A message not in an allowed status matches nothing (0 rows -> the same generic error as any not-found/wrong-tenant
  // case); USED/DISCARDED terminality and the APPROVED text lock are enforced again by the database (migrations 007, 027).
  // Migration 029: a cited public content or signal that is no longer VERIFIED blocks APPROVED and USED — answered plainly,
@@ -626,7 +636,9 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  }
  if(resource==='export'&&request.method==='GET'){
  const pid=new URL(request.url).searchParams.get('project_id');const project=await checked(db.from('projects').select('*,icps(*)').eq('id',pid??'').single());const rows=(await readAllPages((from,to)=>db.from('prospects').select('*,evidence(*)').eq('project_id',project.id).order('created_at').order('id').range(from,to))).rows.map((p:any)=>withSystemVerifier([p])[0]);
- return new Response(csv([['Nom','Ville','Statut','Score','Couverture','URL'],...rows.map((p:any)=>{const s=scoreProspect(projectCriteria(project.icps),p.evidence);return [p.name,p.city,p.status,s.score,s.coverage,p.website]})]),{headers:{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="prospectos.csv"','Cache-Control':'no-store'}});
+ // Owner request (25 Dec. 2026): a company that refused prospecting is never exported, checked again now.
+ const listed=(await shownNow(rows as any[],readRegisterFacts)).filter((p:any)=>!isRefused(p));
+ return new Response(csv([['Nom','Ville','Statut','Score','Couverture','URL','À savoir'],...listed.map((p:any)=>{const s=scoreProspect(projectCriteria(project.icps),p.evidence);return [p.name,p.city,p.status,s.score,s.coverage,p.website,hasSiren(p)?'':TO_IDENTIFY.fr]})]),{headers:{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="prospectos.csv"','Cache-Control':'no-store'}});
  }
  return json({error:'Route ou action non disponible'},404);
  }catch(error){const refusal=error instanceof Error?COMMERCIAL_REFUSALS[error.message]:undefined;if(refusal)return json({error:refusal[0],code:(error as Error).message},refusal[1]);if(error instanceof Error&&(error.message==='STRIPE_REQUEST_FAILED'||error.message==='INVALID_STRIPE_ID'))return json({error:'Le service de paiement est momentanément indisponible. Réessayez.',code:'BILLING_PROVIDER_ERROR'},502);const code=error instanceof Error?error.message:'';const status=code==='UNAUTHORIZED'?401:code==='CONFIGURATION_REQUIRED'||code==='AI_NOT_CONFIGURED'||code==='BYOK_CREDENTIAL_INVALID'?503:code==='QUOTA_EXCEEDED'?429:code==='BETA_ACCESS_EXPIRED'?402:code==='ENTITLEMENT_REQUIRED'?403:400;return json({error:code==='UNAUTHORIZED'?'Connexion requise':code==='CONFIGURATION_REQUIRED'?'Supabase reste à connecter':code==='AI_NOT_CONFIGURED'?'Fournisseur IA et modèle non configurés':code==='BYOK_CREDENTIAL_INVALID'?'Clé Anthropic personnalisée invalide ou illisible. Remplacez-la dans Compte.':code==='AI_UNAVAILABLE'?"Le fournisseur IA n'a pas pu traiter la demande.":code==='AI_TRUNCATED_RESULT'?"La réponse IA a été interrompue avant d'être complète.":code==='AI_INVALID_RESULT'?"La réponse du fournisseur IA n'a pas pu être exploitée.":code==='QUOTA_EXCEEDED'?'Quota horaire de votre organisation atteint.':code==='BETA_ACCESS_EXPIRED'?'Votre accès a expiré : vos données restent consultables. Choisissez une offre pour continuer.':code==='ENTITLEMENT_REQUIRED'?'Un accès actif est nécessaire : choisissez une offre pour continuer.':code==='INVALID_PROJECT_ID'?'Identifiant de projet invalide':code==='INVALID_CREDENTIAL_FORMAT'?'Clé refusée : uniquement des caractères ASCII visibles, sans espace ni caractère invisible. Recopiez-la depuis la console du fournisseur.':'Opération impossible. Vérifiez les données et vos droits.',code:code==='BETA_ACCESS_EXPIRED'?'BETA_ACCESS_EXPIRED':code==='BYOK_CREDENTIAL_INVALID'?'BYOK_CREDENTIAL_INVALID':code==='ENTITLEMENT_REQUIRED'?'ENTITLEMENT_REQUIRED':code==='INVALID_CREDENTIAL_FORMAT'?'INVALID_CREDENTIAL_FORMAT':undefined},status)}

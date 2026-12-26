@@ -43,12 +43,12 @@ export function usageView(raw:unknown,now=Date.now()):UsageView|null{
   discovery:{used:du,limit:dl,reached:du>=dl},analysis:{used:au,limit:al,reached:au>=al},aiOffer:{used:ou,limit:ol,reached:ou>=ol},aiOutreach:ru!==null&&rl!==null?{used:ru,limit:rl,reached:ru>=rl}:null,
  };
 }
-// Supabase Auth refuses a new confirmation e-mail sent too soon (per-address cooldown, or the project's
-// e-mail rate limit). That is not a failure of the user: the first e-mail is on its way.
+// Supabase Auth refuses a new confirmation e-mail sent too soon to the SAME address (« only request this after N seconds »).
+// That is not a failure of the user: the first e-mail is on its way. The project's hourly limit shares the same code but means
+// the opposite — nothing left (auth-ux.ts, mailNotSent) — so the code alone is never enough (Owner request (26 Dec. 2026)).
 export function isEmailRateLimitError(error:unknown):boolean{
  if(!error||typeof error!=='object')return false;
- const e=error as {code?:unknown;status?:unknown;message?:unknown};
- if(e.code==='over_email_send_rate_limit')return true;
+ const e=error as {message?:unknown};
  const message=typeof e.message==='string'?e.message:'';
- return /email rate limit|only request this after|over_email_send_rate_limit/i.test(message)||(e.status===429&&/e-?mail/i.test(message));
+ return /only request this after/i.test(message);
 }

@@ -144,7 +144,7 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner decision (22 Dec. 2026, v9): no « fusion » in the interface — « Aucun regroupement automatique », « Rachat ou cession ».
   // Owner request (26 Dec. 2026): one new text, auth.mailNotSent — said when no confirmation e-mail left.
   'src/i18n/fr.ts':'9bc9611dcd2db076d9b06138fad535efd91e6b2ae039a1c64a6f51b41a74c0ab',
-  'src/i18n/en.ts':'c1d28547e17053d63a0103ab535032b1ae79788d21f778d8ebcbdf7bdae01e0c',
+  'src/i18n/en.ts':'b9e07978a21e82120349a8556f943420208a0aae6deb8716a9aa0dc9cefcf179',
   'src/domain/demo.ts':'70a67774e17b28d664f696846572febeac3c64ecaa320e7a85d8ecc9235e84ee',
  };
  // Self-Outreach (035) adds its own i18n keys: the frozen texts are compared without them (tests/self-outreach-strip.ts).

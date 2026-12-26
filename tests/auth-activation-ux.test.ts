@@ -123,7 +123,9 @@ test('#11 E/F — unknown auth error → generic French message; network error �
  assert.equal(authUx.authErrorKey({code:'weak_password',status:422,message:'Password should contain…'}),'auth.unknownError');
  assert.equal(authUx.authErrorKey(null),'auth.unknownError');
  // Owner request (26 Dec. 2026): the e-mail did not leave — said as it is, with a delay and an address, in both languages.
- for(const e of [{code:'over_email_send_rate_limit',status:429,message:'email rate limit exceeded'},{status:429,message:'Email rate limit exceeded'},{code:'unexpected_failure',status:500,message:'Error sending confirmation email'},{code:'over_email_send_rate_limit',status:429}])
+ for(const e of [{code:'over_email_send_rate_limit',status:429,message:'email rate limit exceeded'},{status:429,message:'Email rate limit exceeded'},{code:'unexpected_failure',status:500,message:'Error sending confirmation email'},
+  // What the browser really receives when the mail service fails: a « retryable fetch » error, which must not read as a connection problem.
+  {name:'AuthRetryableFetchError',status:500,message:'Error sending confirmation email'},{code:'email_address_not_authorized',status:400,message:'Email address not authorized'},{code:'over_email_send_rate_limit',status:429}])
   assert.equal(authUx.authErrorKey(e),'auth.mailNotSent');
  assert.equal(authUx.authErrorKey({code:'over_email_send_rate_limit',status:429,message:'For security purposes, you can only request this after 42 seconds.'}),'auth.unknownError','a first e-mail left: the page says so before asking for these words');
  for(const other of [{code:'over_request_rate_limit',status:429,message:'Request rate limit reached'},{code:'unexpected_failure',status:500,message:'Database error saving new user'}])assert.equal(authUx.authErrorKey(other),'auth.unknownError');

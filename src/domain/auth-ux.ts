@@ -50,7 +50,7 @@ export function mailNotSent(error:unknown):boolean{
  if(!error||typeof error!=='object')return false;
  const e=error as AuthErrorLike;const message=typeof e.message==='string'?e.message:'';
  if(/only request this after/i.test(message))return false;
- return e.code==='over_email_send_rate_limit'||/email rate limit/i.test(message)||(e.status===429&&/e-?mail/i.test(message))||/error sending (confirmation )?e-?mail/i.test(message);
+ return e.code==='over_email_send_rate_limit'||e.code==='email_address_not_authorized'||/email rate limit/i.test(message)||(e.status===429&&/e-?mail/i.test(message))||/error sending (confirmation )?e-?mail/i.test(message);
 }
 // The words for an auth error no specific rule translated: a connection problem says so; anything else is a plain
 // French sentence — never Supabase's raw English message, code or stack.

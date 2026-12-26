@@ -4,7 +4,9 @@
 //   · an expired, revoked or unknown link: NULL; a revoked confirmation: the event disappears; confirmed again: it is back;
 //   · nothing of another project (same organization) nor of another organization, no company left out by the page;
 //   · no person's name, no reason, no actor, no register record — even when the review holds them;
-//   · still server-only; nothing is written; every other key of the answer is the one of 087;
+//   · a revoked confirmation takes the event off the page at once: the company is left out, its revoked proof is never quoted,
+//     two signals of the same notice follow its latest review (second review, 26 Dec. 2026);
+//   · still server-only; nothing is written; the rest of the function is 087's;
 //   · the rollback (db/rollbacks/098_…) gives back 087's function, exactly.
 // WITHOUT_098=1 runs the checks without the migration: they must fail.
 import { strict as assert } from 'node:assert';
@@ -74,9 +76,13 @@ try {
       action === 'CONFIRMED' ? JSON.stringify({ event, name: 'NOM-DU-REGISTRE', dirigeants: ['Jeanne DUPONT-SECRET'] }) : null, action === 'REVOKED' ? 'raison interne' : null, l.who])).rows[0].id;
   const created = await lead(orgA, demo, 'CREEE SAS', 'NEW_LOCATION'), bought = await lead(orgA, demo, 'REPRENEUR SARL', 'REPRISE_FONDS', { action: 'WATCH' });
   const bare = await lead(orgA, demo, 'SANS REVUE', 'NEW_LOCATION'), merged = await lead(orgA, demo, 'ABSORBANTE SA', 'FUSION');
+  const moved = await lead(orgA, demo, 'PARTIE SA', 'TRANSFERT_SIEGE');
   const done = await lead(orgA, demo, 'DEJA FAITE', 'NEW_LOCATION', { state: 'DONE' }), opposed = await lead(orgA, demo, 'OPPOSEE', 'NEW_LOCATION', { excluded: true });
   const elsewhere = await lead(orgA, other, 'AUTRE PROJET', 'NEW_LOCATION'), secret = await lead(orgB, foreign, 'SECRET DE B', 'NEW_LOCATION');
   const c1 = await review(created, 'CONFIRMED', 'CREATION');await review(bought, 'CONFIRMED', 'REPRISE');await review(merged, 'CONFIRMED', 'FUSION');
+  // The proof of a verification, as 076 writes it: listed by the review that made it.
+  const proof = async (l, reviewId) => { const id = (await sql(`insert into public.evidence(organization_id,prospect_id,criterion,value,status,source_url,excerpt,observed_at,verification_method,verification_rule) values($1,$2,'intent',true,'VERIFIED',$3,'PREUVE DE '||$4,now(),'AUTO_OFFICIAL','OFFICIAL_NOTICE_V2') returning id`, [l.o, l.pid, l.url, l.nid])).rows[0].id; await sql(`update public.notice_reviews set evidence_ids=array[$2::uuid] where id=$1`, [reviewId, id]); return id; };
+  const m1 = await review(moved, 'CONFIRMED', 'TRANSFERT');const mProof = await proof(moved, m1);
   for (const l of [done, opposed, elsewhere, secret]) await review(l, 'CONFIRMED', 'CREATION');
   await sql(`set session_replication_role=origin`);
 
@@ -93,22 +99,49 @@ try {
     assert.doesNotMatch(JSON.stringify(r), /DUPONT|NOM-DU-REGISTRE|raison interne|dirigeant|actor|SECRET DE B|AUTRE PROJET|OPPOSEE/);
     assert.deepEqual((await sql(COUNT)).rows[0], before, 'read-only');
   });
-  await check('every other key is the one 087 returned', async () => {
+  await check('every other key is the one 087 returned; the function is 087’s but for the four additions of 098', async () => {
     assert.deepEqual(Object.keys(await read('tok-1')).sort(), ['confirmations', 'evidence', 'expires_at', 'project', 'rows', 'tenders', 'trade_key', 'transfers']);
-    const now = (await sql(DEF)).rows[0].d, at = now.indexOf(',\n  -- 098:'), end = now.indexOf("'[]'::jsonb));", at);
-    assert.ok(at > 0 && end > at, 'the addition is one block');
-    assert.equal(now.slice(0, at) + ');' + now.slice(end + "'[]'::jsonb));".length), before098, 'the rest of the function is 087’s, to the letter');
+    let now = (await sql(DEF)).rows[0].d;
+    const cut = (from, to, put = '') => { const a = now.indexOf(from), b = now.indexOf(to, a); assert.ok(a > 0 && b > a, from); now = now.slice(0, a) + put + now.slice(b); };
+    cut(',\n  -- 098: the latest', 'end $function$', ');\n'); cut(' -- 098: the companies', " -- The recommendations"); cut('\n withdrawn uuid[]', '\nbegin');
+    now = now.replace(' and not (q.id=any(withdrawn))', '').replace(' and not (e.id=any(revoked_evidence))', '');
+    assert.equal(now, before098);
   });
   await check('a revoked confirmation: the event disappears; confirmed again: it is back', async () => {
     await sql(`set session_replication_role=replica`);
     await review(created, 'REVOKED', null, c1);
     await sql(`set session_replication_role=origin`);
-    assert.deepEqual((await read('tok-1')).confirmations.map(c => c.prospect_id), [bought.pid]);
+    const gone = await read('tok-1');
+    assert.deepEqual(gone.confirmations.map(c => c.prospect_id), [bought.pid]);
+    assert.ok(!JSON.stringify(gone).includes(created.pid), 'the company leaves the page: nothing is recomputed, nothing may say its event');
     await sql(`set session_replication_role=replica`);
     await review(created, 'CONFIRMED', 'CREATION');
     await sql(`set session_replication_role=origin`);
     const c = (await read('tok-1')).confirmations;
     assert.equal(c.filter(x => x.prospect_id === created.pid).length, 1, 'said once');
+  });
+  await check('a revoked move: neither its event nor its proof; verified again: only the new proof', async () => {
+    const of = r => r.evidence.filter(e => e.prospect_id === moved.pid).map(e => e.excerpt);
+    assert.equal(of(await read('tok-1')).length, 1);
+    await sql(`set session_replication_role=replica`);
+    const back = await review(moved, 'REVOKED', null, m1); await sql(`update public.notice_reviews set evidence_ids=array[$2::uuid] where id=$1`, [back, mProof]);
+    await sql(`set session_replication_role=origin`);
+    const gone = await read('tok-1'); assert.ok(!JSON.stringify(gone).includes(moved.pid)); assert.ok(gone.rows.some(x => x.prospect_id === bare.pid), 'the others stay');
+    await sql(`set session_replication_role=replica`);
+    const m2 = await review(moved, 'CONFIRMED', 'TRANSFERT'), p2 = await proof(moved, m2); await sql(`update public.evidence set excerpt='NOUVELLE PREUVE' where id=$1`, [p2]);
+    await sql(`set session_replication_role=origin`);
+    const again = await read('tok-1'); assert.ok(again.rows.some(x => x.prospect_id === moved.pid)); assert.deepEqual(of(again), ['NOUVELLE PREUVE'], 'the revoked proof is never quoted again');
+    assert.ok(!again.confirmations.some(c => c.prospect_id === moved.pid), 'a move already says its event');
+  });
+  await check('one notice carried by two signals: its latest review decides', async () => {
+    await sql(`set session_replication_role=replica`);
+    const twin = (await sql(`insert into public.signals(organization_id,project_id,prospect_id,provider,signal_type,title,excerpt,source_url,source_type,event_date,observed_at,confidence,content_hash,event_key,status,reviewed_by,reviewed_at)
+      select organization_id,project_id,prospect_id,provider,signal_type,title,excerpt,source_url,source_type,event_date,observed_at,confidence,$2,'bodacc:twin',status,reviewed_by,reviewed_at from public.signals where id=$1 returning id`, [bought.sid, 'f'.repeat(64)])).rows[0].id;
+    const t1 = await review({ ...bought, sid: twin }, 'CONFIRMED', 'REPRISE'), t2 = await review({ ...bought, sid: twin }, 'REVOKED', null, t1);
+    await sql(`set session_replication_role=origin`);
+    assert.ok(!JSON.stringify(await read('tok-1')).includes(bought.pid));
+    await sql(`set session_replication_role=replica`); await sql(`delete from public.notice_reviews where id=any($1)`, [[t2, t1]]); await sql(`delete from public.signals where id=$1`, [twin]); await sql(`set session_replication_role=origin`);
+    assert.equal((await read('tok-1')).confirmations.filter(c => c.prospect_id === bought.pid).length, 1);
   });
   await check('an expired, revoked, unknown or « list » link: NULL', async () => {
     assert.ok((await read('tok-1')).confirmations.length, 'the live link does answer them');

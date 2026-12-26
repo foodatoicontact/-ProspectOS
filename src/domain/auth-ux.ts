@@ -3,6 +3,7 @@
 // non-technical user knowing what happened and what to do next, without revealing whether an address already has
 // an account (Supabase's own anti-enumeration behaviour is kept: a sign-up for an existing confirmed address
 // answers like a new one, and the screen says "already have an account? sign in" to everybody).
+import {homeTradeQuery} from '../onboarding/home-trade.ts';
 export type AuthView='signup'|'login';
 // Seconds before the confirmation e-mail can be sent again from this screen. Supabase Auth applies its own
 // server-side limit on top of it (over_email_send_rate_limit), which stays the real authority.
@@ -26,8 +27,12 @@ export function authOutcome(error:unknown):AuthOutcome{
 // Where the confirmation link brings the user back: the very site they signed up on. Supabase only honours it
 // when it is in the project's allowed redirect URLs, and falls back to the configured Site URL otherwise — so a
 // production sign-up comes back to production, never to localhost or another Preview.
-export function confirmationRedirect(origin:string):string|undefined{
- try{const u=new URL(origin);return u.protocol==='https:'||u.hostname==='localhost'?`${u.origin}/`:undefined}catch{return undefined}
+// `search` (owner decision, 23 Dec. 2026): the trade chosen on the home page (?metier=…, in the address of the sign-up page)
+// comes back with the link, even when it is opened on another device. Nothing else of the address is ever carried
+// (src/onboarding/home-trade.ts).
+const addressSearch=()=>typeof window==='undefined'?'':window.location.search;
+export function confirmationRedirect(origin:string,search=addressSearch()):string|undefined{
+ try{const u=new URL(origin);return u.protocol==='https:'||u.hostname==='localhost'?`${u.origin}/${homeTradeQuery(search)}`:undefined}catch{return undefined}
 }
 export const resendSecondsLeft=(lastSentAt:number,now:number)=>Math.max(0,Math.ceil((lastSentAt+RESEND_COOLDOWN_SECONDS*1000-now)/1000));
 
@@ -44,10 +49,19 @@ export function authReturnFromUrl(href:string):AuthReturn{
  const type=params.get('type');
  return type==='signup'||type==='email'?'CONFIRMED':null;
 }
+// Owner request (26 Dec. 2026): no confirmation e-mail left — the project's hourly limit is reached (same code as the per-address wait, which
+// did send one: see isEmailRateLimitError), or the mail service refused it. Said as it is, with a way out: never « déjà envoyé ».
+export function mailNotSent(error:unknown):boolean{
+ if(!error||typeof error!=='object')return false;
+ const e=error as AuthErrorLike;const message=typeof e.message==='string'?e.message:'';
+ if(/only request this after/i.test(message))return false;
+ return e.code==='over_email_send_rate_limit'||e.code==='email_address_not_authorized'||/email rate limit/i.test(message)||(e.status===429&&/e-?mail/i.test(message))||/error sending (confirmation )?e-?mail/i.test(message);
+}
 // The words for an auth error no specific rule translated: a connection problem says so; anything else is a plain
 // French sentence — never Supabase's raw English message, code or stack.
-export function authErrorKey(error:unknown):'auth.networkError'|'auth.unknownError'{
+export function authErrorKey(error:unknown):'auth.networkError'|'auth.unknownError'|'auth.mailNotSent'{
  if(!error||typeof error!=='object')return 'auth.unknownError';
+ if(mailNotSent(error))return 'auth.mailNotSent';
  const e=error as {name?:unknown;status?:unknown;message?:unknown};
  const message=typeof e.message==='string'?e.message:'';
  if(e.name==='AuthRetryableFetchError'||e.status===0||/failed to fetch|networkerror|network request failed|load failed|fetch failed/i.test(message))return 'auth.networkError';

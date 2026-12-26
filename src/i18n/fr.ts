@@ -60,6 +60,8 @@ export const fr={
  'auth.emailConfirmed':'Adresse confirmée — bienvenue dans ProspectOS',
  'auth.linkInvalid':'Ce lien de confirmation n’est plus valide (expiré ou déjà utilisé). Connectez-vous : si votre adresse n’est pas encore confirmée, vous pourrez renvoyer l’e-mail de confirmation.',
  'auth.unknownError':'Une erreur est survenue. Réessayez dans quelques instants.',
+ // Owner request (26 Dec. 2026): said when NO confirmation e-mail left (hourly limit of the project, or the mail service refused it).
+ 'auth.mailNotSent':'L’e-mail de confirmation n’est pas parti. Réessayez dans une heure, ou écrivez-nous : contact@prospectos.fr.',
  'auth.networkError':'Problème de connexion : l’opération n’a pas pu aboutir. Vérifiez votre accès à Internet puis réessayez.',
  'landing.legalPrefix':'J’ai lu et j’accepte les ',
  'landing.legalCgu':'CGU',
@@ -393,7 +395,7 @@ export const fr={
 
  'discovery.eyebrow':'DÉCOUVERTE → OBSERVATION → REVUE HUMAINE',
  'discovery.title':'Trouver des prospects',
- 'discovery.demoNote':'Mode démonstration : cette recherche interroge uniquement des entreprises TEST synthétiques et ne lance aucune recherche web réelle. Les établissements Foodatoi déjà présents dans votre liste de prospects sont, eux, des entreprises réelles dont les données publiques restent à vérifier.',
+ 'discovery.demoNote':'Mode démonstration : cette recherche interroge uniquement des entreprises TEST synthétiques et ne lance aucune recherche web réelle. Les restaurants déjà présents dans votre liste sont eux aussi des exemples fictifs.',
  'discovery.activeProject':'Projet actif :',
  'discovery.offerUsed':'Offre utilisée :',
  'discovery.noOffer':'Aucune offre renseignée pour le moment.',
@@ -835,7 +837,7 @@ export const fr={
  'demoMission.step3':'Vérifier',
  'demoMission.step4':'Scorer',
  'demoMission.step5':'Préparer l’approche',
- 'demoMission.disclaimer':'Démonstration : entreprises réelles, non clientes, données publiques à vérifier. Aucune recherche web ni analyse de site en direct, aucun message envoyé.',
+ 'demoMission.disclaimer':'Démonstration : exemples fictifs, aucune entreprise réelle. Aucune recherche web ni analyse de site en direct, aucun message envoyé.',
  'demoMission.cta':'Passer à ProspectOS',
  'demoMission.howTo':'Comment lire la démo',
  'demoBanner.title':'Vous êtes en mode démo',

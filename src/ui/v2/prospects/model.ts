@@ -17,7 +17,7 @@ import type {ReviewSummary} from '../../../components/evidence-presentation.ts';
 import {statusLabel,evidenceStatusLabel,declaredValueLabel} from '../../../i18n/labels.ts';
 import type {Locale} from '../../../i18n/locale.ts';
 import {maskContacts} from '../../../domain/contact-mask.ts';
-import {TO_IDENTIFY} from '../../../domain/to-identify.ts';
+import {FICTIONAL,TO_IDENTIFY,isExampleUrl,isFictional} from '../../../domain/to-identify.ts';
 import {FIND_PHONE_TEXT} from '../../../contact/maps.ts';
 import {ANSWERED_STATUSES} from '../../../domain/feedback.ts';
 import {isSystemVerifier} from '../../../autoverify/rules.ts';
@@ -27,7 +27,7 @@ export type FitBadge={kind:FitKind;label:string;hint:string|null};
 // A company the register says refused prospecting (migration 063, prospects.registry_opposition_at) has no row: see setApart.
 // Owner decisions (22-23 Dec. 2026): a card says who, why and what to do — the confirmed event and its date, the reason to
 // call, or the one action really possible in the record. « À analyser » is only the value every record starts with: not shown.
-export type ProspectRow={id:string;name:string;initial:string;place:string|null;status:string;statusLabel:string|null;toIdentify:boolean;event:string|null;why:string|null;todo:string|null};
+export type ProspectRow={id:string;name:string;initial:string;place:string|null;status:string;statusLabel:string|null;toIdentify:boolean;fictional:boolean;event:string|null;why:string|null;todo:string|null};
 export type RowEvent={event:string;date:string|null;move:string|null;why_now:string|null};
 export type RowEvents=Record<string,RowEvent>;
 // « Ce qui produit des réponses » (owner decision, 23 Dec. 2026): hidden as long as no company of the list has answered.
@@ -63,7 +63,7 @@ export const apartStatuses=(statuses:readonly string[],current:string):string[]=
 // The CSV of the screen: the same columns as before, without the companies set apart.
 export function prospectsCsv(all:readonly Prospect[],criteria:Criterion[],locale:Locale,score:typeof scoreProspect,toCsv:(rows:unknown[][])=>string):string{
  const head=locale==='fr'?['Nom','Ville','Statut','Score','Couverture','URL','Sources','À savoir']:['Name','City','Status','Score','Coverage','URL','Sources','Note'];
- return toCsv([head,...setApart(all).listed.map(p=>{const s=score(criteria,p.evidence);return [nameOf(p,locale),p.city,statusLabel(p.status,locale),s.score,s.coverage,p.website,p.evidence.map(e=>e.source_url).join(' | '),isUnidentified(p)?TO_IDENTIFY[locale]:'']})]);
+ return toCsv([head,...setApart(all).listed.map(p=>{const s=score(criteria,p.evidence);return [nameOf(p,locale),p.city,statusLabel(p.status,locale),s.score,s.coverage,p.website,p.evidence.map(e=>e.source_url).join(' | '),isFictional(p)?FICTIONAL[locale]:isUnidentified(p)?TO_IDENTIFY[locale]:'']})]);
 }
 export function registryExclusionOf(p:Prospect,locale:Locale):{label:string;note:string}|null{
  if(!isRegistryOpposed(p))return null;
@@ -106,9 +106,9 @@ export const placeOf=(p:Prospect,locale:Locale):string|null=>[p.city?.trim(),fou
 // in the demo without an account and in English — the card then says nothing about them.
 export function prospectRows(visible:readonly Prospect[],locale:Locale,events:RowEvents|null):ProspectRow[]{
  return visible.map(p=>{
-  const e=events?.[p.id]??null,toIdentify=isUnidentified(p);
+  const e=events?.[p.id]??null,fictional=isFictional(p),toIdentify=isUnidentified(p)&&!fictional;
   const name=nameOf(p,locale);
-  return {id:p.id,name,initial:initialOf(name),place:placeOf(p,locale),status:p.status,statusLabel:chosenStatus(p.status,locale),toIdentify,
+  return {id:p.id,name,initial:initialOf(name),place:placeOf(p,locale),status:p.status,statusLabel:chosenStatus(p.status,locale),toIdentify,fictional,
    event:e?[e.move??e.event,e.date].filter(Boolean).join(' · '):null,why:e?.why_now??null,todo:events&&!e?(toIdentify?IDENTIFY[locale]:FIND_PHONE_TEXT[locale].label):null};
  });
 }
@@ -150,7 +150,7 @@ function itemOf(e:Evidence,locale:Locale,all:Evidence[]):EvidenceItem{
  const note=(e as Evidence&{note?:string|null}).note??null;
  const basis:EvidenceBasis=e.status==='VERIFIED'?'verified':e.status==='USER_DECLARED'?'declared':'to_verify';
  return {id:e.id,basis,text:basis==='declared'?declaredValueLabel(e.value,locale):maskContacts(e.excerpt),note:basis==='declared'&&note?note:null,
-  href:basis==='declared'?null:safeLink(e.source_url),date:e.observed_at.slice(0,10),statusLabel:isSystemVerifier(e.verified_by)&&e.status==='VERIFIED'?(locale==='fr'?'Vérifiée automatiquement':'Verified automatically'):evidenceStatusLabel(e.status,e.verified_by,locale),
+  href:basis==='declared'||isExampleUrl(e.source_url)?null:safeLink(e.source_url),date:e.observed_at.slice(0,10),statusLabel:isSystemVerifier(e.verified_by)&&e.status==='VERIFIED'?(locale==='fr'?'Vérifiée automatiquement':'Verified automatically'):evidenceStatusLabel(e.status,e.verified_by,locale),
   // Same rule as the legacy button: a source not verified yet, and not already verified elsewhere. A declaration has no source.
   verifiable:basis==='to_verify'&&!hasVerifiedCopy(e,all),evidence:e};
 }

@@ -30,7 +30,7 @@ import {noticeIdOf,type Move} from '../transfer-origin/format.ts';
 import {readLeadFacts,type LeadFact} from '../transfer-origin/facts.ts';
 import type {ProfileZone} from '../autoverify/rules.ts';
 import {isAddressFlag,type AddressFlag} from './address-flags.ts';
-import {rowToday,rowsToday,type AgedRow} from './current-age.ts';
+import {expiryToSave,rowToday,rowsToday,type AgedRow} from './current-age.ts';
 
 export function nextBestActionEnabled(env:Record<string,string|undefined>):boolean{
  const v=(env.NEXT_BEST_ACTION_ENABLED??'').trim().toLowerCase();
@@ -181,7 +181,7 @@ export function computeProject(data:Awaited<ReturnType<typeof loadProject>>,now:
   opportunities.push(o);
   items.push({prospect_id:o.prospect_id,recommended_action:o.recommended_action,rule:o.rule,scores:o.scores,primary:o.primary,signal_ids:o.signal_ids,
    public_content_ids:o.public_content_ids,evidence_ids:o.evidence_ids,target:o.target,explanation:o.explanation,prepared_content:prepared,
-   fingerprint:o.fingerprint,config_version:o.config_version,computed_at:o.computed_at,expires_at:o.expires_at});
+   fingerprint:o.fingerprint,config_version:o.config_version,computed_at:o.computed_at,expires_at:expiryToSave(o.expires_at)});
  }
  return {opportunities,items};
 }

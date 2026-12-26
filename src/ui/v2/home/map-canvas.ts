@@ -1,5 +1,5 @@
-// The drawing of the homepage map (src/ui/v2/home/NoticesMap.tsx): one canvas, no library. The 1 276 communes are Path2D
-// outlines in a 5 000-unit plane; the view is a scale and an offset. It only draws and reports what is pointed at or
+// The drawing of the homepage map (src/ui/v2/home/NoticesMap.tsx): one canvas, no library. The communes of the region are
+// Path2D outlines in a 5 000-unit plane (1 276 in Île-de-France, up to about 5 100 elsewhere); the view is a scale and an offset. It only draws and reports what is pointed at or
 // chosen: figures, dates and words belong to the component.
 import {MAP_RAMP,HOT,NIGHT} from './palette.ts';
 import {sumNotices,townKey,type MapKind} from '../../../home/notices-map.ts';
@@ -7,17 +7,32 @@ import {sumNotices,townKey,type MapKind} from '../../../home/notices-map.ts';
 export type RawTown=[code:string,name:string,x0:number,y0:number,x1:number,y1:number,path:string];
 export type Town={code:string;name:string;box:[number,number,number,number];mid:[number,number];shape:Path2D;big:boolean;wave:number;events:readonly number[];value:number;level:number;from:number;target:number};
 type View={k:number;x:number;y:number};
-export type MapOptions={onPick:(t:Town)=>void;onMove:(selected:{x:number;y:number}|null,w:number)=>void;font:string};
+// home: Île-de-France, drawn in its own frame around Paris; another region is shown whole.
+export type MapOptions={home:boolean;onPick:(t:Town)=>void;onMove:(selected:{x:number;y:number}|null,w:number)=>void;font:string};
 
 const BIG=new Set(['Paris','Versailles','Meaux','Melun','Cergy','Créteil','Provins','Fontainebleau','Rambouillet','Mantes-la-Jolie','Étampes','Évry-Courcouronnes']);
 const rgb=(h:string)=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const RAMP=MAP_RAMP.map(rgb);
 const colour=(l:number)=>{const i=Math.min(3,Math.floor(l)),f=l-i,a=RAMP[i]!,b=RAMP[i+1]!;return `rgb(${a.map((v,j)=>Math.round(v+(b[j]!-v)*f)).join()})`};
 
-export function readTowns(raw:readonly RawTown[],counts:Record<string,number[]>):Town[]{
- return raw.map(([code,name,x0,y0,x1,y1,path])=>{const mid:[number,number]=[(x0+x1)/2,(y0+y1)/2];
-  return {code,name,box:[x0,y0,x1,y1],mid,shape:new Path2D(path),big:BIG.has(name),wave:Math.hypot(mid[0]-2135,mid[1]-1380)/2500,
-   events:counts[townKey(code.slice(0,2),name)]??[],value:0,level:0,from:0,target:0}});
+const STRONG=10,FINGER=32;
+// A notice carries the department of its commercial court, not always that of the commune (Montbéliard is published in Belfort):
+// it goes to the commune of that name when the region has only one. Two communes in one name are left out, never guessed.
+export function noticesOf(raw:readonly RawTown[],counts:Record<string,number[]>):Map<string,number[]>{
+ const known=new Map<string,string[]>(),named=new Map<string,string[]>(),out=new Map<string,number[]>();
+ for(const [code,name] of raw){const key=townKey(code.slice(0,2),name),n=key.slice(3);known.set(key,[...known.get(key)??[],code]);named.set(n,[...named.get(n)??[],code])}
+ for(const [key,e] of Object.entries(counts)){const at=known.get(key)??named.get(key.slice(3))??[];if(known.has(key)||at.length===1)for(const code of at)out.set(code,[...out.get(code)??[],...e])}
+ return out;
+}
+// Always named on the map: a fixed list in Île-de-France, elsewhere the ten communes with the most notices of the month.
+export function readTowns(raw:readonly RawTown[],counts:Record<string,number[]>,home=true):Town[]{
+ const x=raw.reduce((n,t)=>[Math.min(n[0]!,t[2]),Math.max(n[1]!,t[4])],[1e9,-1e9]),y=raw.reduce((n,t)=>[Math.min(n[0]!,t[3]),Math.max(n[1]!,t[5])],[1e9,-1e9]);
+ const events=noticesOf(raw,counts),from=home?[2135,1380]:[(x[0]!+x[1]!)/2,(y[0]!+y[1]!)/2];// where the first drawing starts
+ const towns:Town[]=raw.map(([code,name,x0,y0,x1,y1,path])=>{const mid:[number,number]=[(x0+x1)/2,(y0+y1)/2];
+  return {code,name,box:[x0,y0,x1,y1],mid,shape:new Path2D(path),big:home&&BIG.has(name),wave:Math.hypot(mid[0]-from[0]!,mid[1]-from[1]!)/2500,
+   events:events.get(code)??[],value:0,level:0,from:0,target:0}});
+ if(!home)for(const t of [...towns].sort((a,b)=>sumNotices(b.events,0,99)-sumNotices(a.events,0,99)).slice(0,STRONG))t.big=true;
+ return towns;
 }
 // Four colours above « none »: the thresholds follow the distribution, so that a quiet week is still readable.
 export function setLevels(towns:Town[],from:number,to:number,kind:MapKind|null):void{
@@ -39,7 +54,9 @@ export class NoticeMap{
  }
  destroy(){for(const f of this.stop)f();cancelAnimationFrame(this.raf);cancelAnimationFrame(this.fly);cancelAnimationFrame(this.fade)}
  load(towns:Town[]){this.towns=towns;this.lines=new Path2D();for(const t of towns)this.lines.addPath(t.shape);
-  this.order=[...towns].sort((a,b)=>+b.big-+a.big||(b.box[2]-b.box[0])-(a.box[2]-a.box[0]))}
+  // Names are written in this order, each where there is room: outside Île-de-France the busiest first (Bordeaux before Mérignac).
+  const month=(t:Town)=>this.o.home||!t.big?0:sumNotices(t.events,0,99);
+  this.order=[...towns].sort((a,b)=>+b.big-+a.big||month(b)-month(a)||(b.box[2]-b.box[0])-(a.box[2]-a.box[0]))}
  private inZone=(t:Town)=>!this.zone||t.code.startsWith(this.zone);
  resize(w:number,h:number){
   if(!w||!h||(w===this.w&&h===this.h))return;
@@ -48,10 +65,11 @@ export class NoticeMap{
   if(this.zone)this.v=this.fit();else if(still)this.v={...this.home};this.draw();
  }
  private start():View{
+  if(!this.o.home)return this.fit(this.towns);
   const k=Math.min(this.w/2350,this.h/2350);return {k,x:this.w/2-2300*k,y:this.h/2-1760*k};
  }
- private fit():View{
-  const z=this.towns.filter(this.inZone),b=[0,1,2,3].map(i=>z.reduce((n,t)=>i<2?Math.min(n,t.box[i]!):Math.max(n,t.box[i]!),i<2?1e9:-1e9)) as [number,number,number,number];
+ private fit(z:readonly Town[]=this.towns.filter(this.inZone)):View{
+  const b=[0,1,2,3].map(i=>z.reduce((n,t)=>i<2?Math.min(n,t.box[i]!):Math.max(n,t.box[i]!),i<2?1e9:-1e9)) as [number,number,number,number];
   const pad=24,w=this.w-pad*2,h=this.h-pad*2,k=Math.min(w/(b[2]-b[0]),h/(b[3]-b[1]),1);
   return {k,x:pad+(w-(b[2]-b[0])*k)/2-b[0]*k,y:pad+(h-(b[3]-b[1])*k)/2-b[1]*k};
  }
@@ -106,6 +124,11 @@ export class NoticeMap{
  }
  private under(px:number,py:number):Town|null{const x=(px-this.v.x)/this.v.k,y=(py-this.v.y)/this.v.k;
   return this.towns.find(t=>x>=t.box[0]&&x<=t.box[2]&&y>=t.box[1]&&y<=t.box[3]&&this.hit.isPointInPath(t.shape,x,y))??null}
+ // Outside Île-de-France a commune can be drawn smaller than a fingertip: the tap then takes the busiest one under the finger.
+ private tapped(px:number,py:number):Town|null{
+  const t=this.under(px,py),wide=(x:Town)=>Math.max(x.box[2]-x.box[0],x.box[3]-x.box[1])*this.v.k;if(this.o.home||!t||wide(t)>=FINGER)return t;
+  return this.towns.reduce((best,x)=>x.value>best.value&&Math.hypot(x.mid[0]*this.v.k+this.v.x-px,x.mid[1]*this.v.k+this.v.y-py)<=FINGER/2?x:best,t);
+ }
  private listen(){
   const cv=this.cv,pts=new Map<number,[number,number]>();let moved=0,last:{m:[number,number];g:number}|null=null;
   const on=<K extends keyof HTMLElementEventMap>(k:K,f:(e:HTMLElementEventMap[K])=>void,o?:AddEventListenerOptions)=>{cv.addEventListener(k,f as EventListener,o);this.stop.push(()=>cv.removeEventListener(k,f as EventListener,o))};
@@ -118,7 +141,7 @@ export class NoticeMap{
    pts.set(e.pointerId,p);moved=99;const [a,b]=[...pts.values()] as [[number,number],[number,number]],m:[number,number]=[(a[0]+b[0])/2,(a[1]+b[1])/2],g=Math.hypot(a[0]-b[0],a[1]-b[1]);
    if(last){const k=this.limit(this.v.k*g/last.g),r=k/this.v.k;this.v={k,x:m[0]-(last.m[0]-this.v.x)*r,y:m[1]-(last.m[1]-this.v.y)*r};this.dirty()}last={m,g};
   });
-  const up=(e:PointerEvent)=>{const tap=pts.size===1&&moved<=5&&e.type==='pointerup';pts.delete(e.pointerId);last=null;cv.style.cursor='grab';this.touch(this.v);if(tap){const t=this.under(...at(e));if(t)this.o.onPick(t)}};
+  const up=(e:PointerEvent)=>{const tap=pts.size===1&&moved<=5&&e.type==='pointerup';pts.delete(e.pointerId);last=null;cv.style.cursor='grab';this.touch(this.v);if(tap){const t=this.tapped(...at(e));if(t)this.o.onPick(t)}};
   on('pointerup',up);on('pointercancel',up);on('pointerleave',()=>{this.hover=null;this.dirty()});
   // The wheel scrolls the page; with Ctrl or Cmd (and the trackpad pinch) it zooms the map.
   on('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();cancelAnimationFrame(this.fly);const p=at(e),k=this.limit(this.v.k*Math.exp(-e.deltaY*.01)),r=k/this.v.k;this.v={k,x:p[0]-(p[0]-this.v.x)*r,y:p[1]-(p[1]-this.v.y)*r};this.dirty()},{passive:false});

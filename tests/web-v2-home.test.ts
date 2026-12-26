@@ -11,7 +11,7 @@ import {gzipSync} from 'node:zlib';
 import {HOME_COPY} from '../src/ui/v2/home/copy.ts';
 import {HOT,MAP_RAMP,NIGHT,PAPER,homePaletteCss} from '../src/ui/v2/home/palette.ts';
 import {HOME_TRADES,DEFAULT_TRADE,whyNow} from '../src/ui/v2/home/trades.ts';
-import {HOME_ZONES} from '../src/ui/v2/home/zones.ts';
+import {HOME_REGION} from '../src/home/map-regions.ts';
 import {euros,homePlans,period,plural} from '../src/ui/v2/home/words.ts';
 import {TABLE} from '../src/onboarding/target-table.ts';
 import {CREATIONS_DEPARTMENTS} from '../src/domain/company-creations.ts';
@@ -116,8 +116,9 @@ test('trades and zones — the frozen table and the public pages, word for word'
    assert.match(t.why[k]!,/souvent/,'a need is frequent, never certain')}
  }
  assert.equal(HOME_TRADES[DEFAULT_TRADE]!.key,'nettoyage');
- assert.deepEqual(HOME_ZONES.map(z=>z.code),[...MAP_DEPARTMENTS]);
- for(const z of HOME_ZONES){const d=CREATIONS_DEPARTMENTS.find(d=>d.code===z.code)!;assert.equal(z.name,d.name);assert.equal(z.in,d.in)}
+ // The zones of every region: tests/home-map-regions.test.ts (owner decision, 26 Dec. 2026).
+ assert.deepEqual(HOME_REGION.departments.map(z=>z[0]),[...MAP_DEPARTMENTS]);
+ for(const [code,name,where] of HOME_REGION.departments){const d=CREATIONS_DEPARTMENTS.find(d=>d.code===code)!;assert.equal(name,d.name);assert.equal(where,d.in)}
 });
 // Owner decision (23 Dec. 2026): the visitor reads the trades in alphabetical order, in each language; none is lost.
 test('trades — listed in alphabetical order for the visitor, every one of them, the default choice unchanged',async()=>{
@@ -175,7 +176,7 @@ test('accessibility guards — reduced motion, forced colours, 44 px, labels, th
  assert.match(read('../src/ui/v2/public/styles.ts'),/\.locale-switch>\*\{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:44px/,'shared header: 44 px language targets');
  assert.match(css,/input\[type="password"\]\{display:block;width:100%;min-height:var\(--pos-size-target\)/);
  assert.match(read('../src/ui/v2/public/styles.ts'),/@media \(max-width:359px\)/,'320 px: the logo mark alone');
- assert.match(map,/<canvas ref=\{canvas\} role="img" aria-label=\{c\.aria\}\/>/);
+ assert.match(map,/<canvas ref=\{canvas\} role="img" aria-label=\{c\.aria\(inZone\(region,'',locale\)\)\}\/>/);// names the region on display (owner decision, 26 Dec. 2026)
  assert.match(map,/<input type="search" list="pos-home-towns"/,'any commune can be reached from the keyboard');
  assert.match(map,/aria-live=\{playing\?'off':'polite'\}/,'the commune chosen is announced, not each day of the replay');
  const canvas=read('../src/ui/v2/home/map-canvas.ts');
@@ -193,11 +194,11 @@ test('accessibility guards — reduced motion, forced colours, 44 px, labels, th
 // The page must stay quick: its text never waits for the map, whose code and outlines are fetched when it comes near.
 test('speed — the map is a separate file, loaded when near; the page itself reads one small route',()=>{
  assert.match(home,/const NoticesMap=dynamic\(\(\)=>import\('\.\/NoticesMap\.tsx'\),\{ssr:false\}\);/);
- assert.match(home,/new IntersectionObserver\(/);assert.match(home,/\{near&&<NoticesMap /);
+ assert.match(home,/new IntersectionObserver\(/);assert.match(home,/:near&&<NoticesMap key=\{region\.slug\} /);
  assert.doesNotMatch(home+copySrc,/map-canvas|communes-idf|target-table/,'neither the drawing, the outlines nor the whole trade table in the first load');
  assert.ok(gzipSync(readFileSync(new URL('../public/geo/communes-idf.json',import.meta.url))).length<72_000,'outlines under 72 kB compressed');
  const hook=read('../src/ui/v2/home/use-notices.ts');
- assert.deepEqual([...(hook+map).matchAll(/fetch\(([^)]*)\)/g)].map(m=>m[1]),["'/api/public/carte'",'OUTLINES'],'our own site only');
+ assert.deepEqual([...(hook+map).matchAll(/fetch\(([^)]*)\)/g)].map(m=>m[1]),["slug===HOME_REGION.slug?'/api/public/carte':`/api/public/carte/${slug}`",'region.outlines'],'our own site only');
 });
 // Owner decision (30 nov. 2026): the presentation video (and its poster) is withdrawn from every page and not replaced. Its
 // file, its poster, its player and its transcript are gone; the public demo link of app/page.tsx stays, in the hero.
@@ -252,7 +253,7 @@ test('map: nothing covers it but the + and − buttons; the hint is a line of te
 test('map card: the subtitle names the department of the commune counted, never the region',()=>{
  const map=readFileSync(new URL('../src/ui/v2/home/NoticesMap.tsx',import.meta.url),'utf8');
  const card=map.slice(map.indexOf('<h3>{chosen.name}</h3>'),map.indexOf('<dl>',map.indexOf('<h3>{chosen.name}</h3>')));
- assert.match(card,/\{zoneName\(chosen\.code\.slice\(0,2\)\)\} \(\{chosen\.code\.slice\(0,2\)\}\), /);
+ assert.match(card,/\{zoneName\(region,chosen\.code\.slice\(0,2\)\)\} \(\{chosen\.code\.slice\(0,2\)\}\), /);
  assert.doesNotMatch(card,/Île-de-France/);
  assert.match(map,/const got=chosen&&\(\[0,1,2\] as const\)\.map\(k=>sumNotices\(chosen\.events,/,'the figures are the commune’s own');
 });

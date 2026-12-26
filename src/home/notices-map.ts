@@ -1,8 +1,7 @@
-// The live map of the public homepage (owner decision, 21 Dec. 2026): how many official notices each commune of
-// Île-de-France had, day by day, over the last 30 days. Counts only — never a company, a SIREN, a person or an address.
+// The live map of the public homepage (owner decision, 21 Dec. 2026; one region at a time since 26 Dec., see map-regions.ts):
+// how many official notices each commune of the region had, day by day, over the last 30 days. Counts only — never a company, a SIREN, a person or an address.
 // Pure functions, shared by the server route (app/api/public/carte), the browser (matching an outline to its counts) and
 // the script that builds the committed files (scripts/build-home-map.ts).
-export const MAP_REGION='Île-de-France';
 export const MAP_DEPARTMENTS=['75','77','78','91','92','93','94','95'] as const;
 export type MapDepartment=typeof MAP_DEPARTMENTS[number];
 // The three events the homepage speaks of, in this order: a number of the payload is an index of this list.
@@ -10,8 +9,10 @@ export const MAP_KINDS=['VENTE_FONDS','CREATION','TRANSFERT_SIEGE'] as const;
 export type MapKind=0|1|2;
 export const MAP_DAYS=30;
 // Under this many notices in 30 days the database is not a real collection (a preview, an incident): the recorded figures
-// are shown instead, with their own dates. A normal month is about 7 000.
+// are shown instead, with their own dates. A normal month is about 7 000 in Île-de-France; elsewhere, the same share (one
+// seventh) of the month recorded for the region.
 export const MIN_LIVE_NOTICES=1000;
+export const minLive=(recorded:NoticesPayload)=>Math.min(MIN_LIVE_NOTICES,Math.round(totalNotices(recorded)/7));
 
 export type NoticeRow={department:string|null;commune:string|null;kind:string;published_on:string};
 // towns: « 77|meaux » → [day, kind, count, day, kind, count…], day 0 being the oldest of the window; `to` is its last day.
@@ -22,6 +23,10 @@ const fold=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLower
 const RENAMED:Record<string,string>={'evry courcouronnes':'evry','saint ouen sur seine':'saint ouen'};
 export function townKey(department:string,commune:string):string{
  if(department==='75')return '75|paris';
+ // « Lyon 3e Arrondissement » is Lyon; Lomme and Hellemmes are parts of Lille. The whole name, never its first word: a notice of
+ // transfer may give two communes in one name, the old one then the new one.
+ if(department==='69'||department==='13'){const city=/^(lyon|marseille)(?: e| er)?(?: arrondissement)?$/.exec(fold(commune));if(city)return `${department}|${city[1]}`}
+ if(department==='59'&&/^(lille|lomme|hellemmes)(?: lille)?$/.test(fold(commune)))return '59|lille';
  const n=fold(commune).replace(/\s*\bcedex\b.*$/,'').replace(/^st /,'saint ').replace(/^ste /,'sainte ').replace(/^(le|la|les|l) /,'');
  return `${department}|${RENAMED[n]??n}`;
 }
@@ -30,8 +35,8 @@ const DAY=86400000;
 export const dayBefore=(iso:string,n:number)=>new Date(Date.parse(`${iso}T00:00:00Z`)-n*DAY).toISOString().slice(0,10);
 
 // The last 30 published days, ending on the most recent notice read (not on today: nothing is published at weekends).
-export function buildNotices(rows:readonly NoticeRow[],source:NoticesPayload['source']):NoticesPayload|null{
- const kept=rows.filter(r=>r.department&&r.commune&&(MAP_DEPARTMENTS as readonly string[]).includes(r.department)&&(MAP_KINDS as readonly string[]).includes(r.kind)&&/^\d{4}-\d{2}-\d{2}$/.test(r.published_on));
+export function buildNotices(rows:readonly NoticeRow[],source:NoticesPayload['source'],departments:readonly string[]=MAP_DEPARTMENTS):NoticesPayload|null{
+ const kept=rows.filter(r=>r.department&&r.commune&&departments.includes(r.department)&&(MAP_KINDS as readonly string[]).includes(r.kind)&&/^\d{4}-\d{2}-\d{2}$/.test(r.published_on));
  if(!kept.length)return null;
  const to=kept.reduce((m,r)=>r.published_on>m?r.published_on:m,'');
  const start=Date.parse(`${dayBefore(to,MAP_DAYS-1)}T00:00:00Z`);
@@ -63,9 +68,9 @@ export const totalNotices=(p:NoticesPayload)=>Object.values(p.towns).reduce((n,e
 
 const PAGE=1000,MAX_PAGES=30;
 // Reads the table page by page. A few days more than the window: it ends on the last published day, not always today.
-export async function collectNotices(read:(since:string,from:number,to:number)=>Promise<NoticeRow[]>,today:string):Promise<NoticesPayload|null>{
+export async function collectNotices(read:(since:string,from:number,to:number)=>Promise<NoticeRow[]>,today:string,departments:readonly string[]=MAP_DEPARTMENTS):Promise<NoticesPayload|null>{
  const rows:NoticeRow[]=[];const since=dayBefore(today,MAP_DAYS+4);
  for(let i=0;i<MAX_PAGES;i++){const page=await read(since,i*PAGE,(i+1)*PAGE-1);rows.push(...page);if(page.length<PAGE)break}
- return buildNotices(rows,'live');
+ return buildNotices(rows,'live',departments);
 }
-export const isLive=(p:NoticesPayload|null):p is NoticesPayload=>p!==null&&totalNotices(p)>=MIN_LIVE_NOTICES;
+export const isLive=(p:NoticesPayload|null,min=MIN_LIVE_NOTICES):p is NoticesPayload=>p!==null&&totalNotices(p)>=min;

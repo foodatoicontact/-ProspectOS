@@ -1,8 +1,9 @@
 'use client';
-// The homepage map: official notices per commune of Île-de-France, over the last 30 published days. Loaded on its own, once
+// The homepage map: official notices per commune of the region chosen, over the last 30 published days. Loaded on its own, once
 // the visitor is close to it (HomeV2.tsx), so the text of the page never waits for it. The drawing is map-canvas.ts.
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import type {Locale} from '../../../i18n/locale.ts';
+import {HOME_REGION,type MapRegion} from '../../../home/map-regions.ts';
 import {dayBefore,showcaseTown,sumNotices,type MapKind} from '../../../home/notices-map.ts';
 import {HOME_COPY} from './copy.ts';
 import {NoticeMap,readTowns,setLevels,type RawTown,type Town} from './map-canvas.ts';
@@ -11,10 +12,10 @@ import {count,day,period,plural} from './words.ts';
 import {zoneCounts,type Notices} from './use-notices.ts';
 import {inZone,zoneName} from './zones.ts';
 
-const OUTLINES='/geo/communes-idf.json';
 const label=(t:Town,twins:Set<string>)=>twins.has(t.name)?`${t.name} (${t.code.slice(0,2)})`:t.name;
 
-export default function NoticesMap({locale,trade,zone,notices,demoHref}:{locale:Locale;trade:HomeTrade;zone:string;notices:Notices;demoHref:(zone:string)=>string}){
+// `zones`: the list of regions and departments, the same as in the first screen (HomeV2.tsx).
+export default function NoticesMap({locale,trade,region,zone,zones,notices,demoHref}:{locale:Locale;trade:HomeTrade;region:MapRegion;zone:string;zones:ReactNode;notices:Notices;demoHref:(zone:string)=>string}){
  const c=HOME_COPY[locale].map,data=notices.data,last=(data?.days??30)-1;
  const [towns,setTowns]=useState<Town[]|null>(null);const [failed,setFailed]=useState(false);
  const [kind,setKind]=useState<MapKind|null>(null);const [range,setRange]=useState<[number,number]>([last-6,last]);
@@ -25,21 +26,21 @@ export default function NoticesMap({locale,trade,zone,notices,demoHref}:{locale:
 
  // 1. The outlines, once the figures are known (an outline without its figures has nothing to say).
  useEffect(()=>{if(!data)return;let on=true;
-  fetch(OUTLINES).then(r=>r.ok?r.json() as Promise<{towns:RawTown[]}>:Promise.reject(Error(String(r.status))))
-   .then(o=>{if(!on)return;const t=readTowns(o.towns,data.towns);setTowns(t);setChosen(showcaseTown(t,last-6,last))},()=>{if(on)setFailed(true)});
-  return ()=>{on=false}},[data]);
+  fetch(region.outlines).then(r=>r.ok?r.json() as Promise<{towns:RawTown[]}>:Promise.reject(Error(String(r.status))))
+   .then(o=>{if(!on)return;const t=readTowns(o.towns,data.towns,region===HOME_REGION);setTowns(t);setChosen(showcaseTown(t,last-6,last))},()=>{if(on)setFailed(true)});
+  return ()=>{on=false}},[data,region]);
 
  // 2. The drawing, and the size of its box.
  useEffect(()=>{if(!towns||!canvas.current||!view.current)return;
   const box=view.current;
-  const m=new NoticeMap(canvas.current,{font:getComputedStyle(canvas.current).fontFamily,
+  const m=new NoticeMap(canvas.current,{home:region===HOME_REGION,font:getComputedStyle(canvas.current).fontFamily,
    onPick:t=>{setChosen(t);m.select(t,true)},
    onMove:p=>{const el=mark.current;if(el&&p){el.style.left=`${p.x}px`;el.style.top=`${p.y}px`}}});
   m.load(towns);map.current=m;
   const size=()=>m.resize(box.clientWidth,box.clientHeight);
   size();const ro=new ResizeObserver(size);ro.observe(box);
   void document.fonts?.ready.then(()=>m.dirty());
-  return ()=>{ro.disconnect();m.destroy();map.current=null;drawn.current=false}},[towns,locale]);
+  return ()=>{ro.disconnect();m.destroy();map.current=null;drawn.current=false}},[towns,region,locale]);
 
  // 3. What is asked: a zone, a kind, some days.
  useEffect(()=>{if(!towns||!map.current)return;setLevels(towns,from,to,kind);map.current.recolour(playing?180:drawn.current?420:700,drawn.current?0:900);drawn.current=true},[towns,from,to,kind,playing,locale]);
@@ -63,6 +64,7 @@ export default function NoticesMap({locale,trade,zone,notices,demoHref}:{locale:
  const any=!!got&&got.some(Boolean),lost=failed||notices.state==='failed';
  return <div className="pos-home__stage" data-testid="home-map" data-ready={towns?'':undefined}>
   <div className="pos-home__tools">
+   {zones}
    <div className="pos-home__kinds" role="group" aria-label={c.filter}>{c.kinds.map((k,i)=><button key={k} type="button" aria-pressed={kind===(i?i-1:null)} onClick={()=>{setPlaying(false);setKind(i?(i-1) as MapKind:null)}}>{k}</button>)}</div>
    <label className="pos-home__find"><span className="pos-public__sr">{c.town}</span>
     <input type="search" list="pos-home-towns" placeholder={c.town} autoComplete="off" disabled={!towns} onChange={e=>find(e.target.value)}/></label>
@@ -72,14 +74,14 @@ export default function NoticesMap({locale,trade,zone,notices,demoHref}:{locale:
   </div>
   {/* Nothing covers the map but the + and − buttons: the ring around the chosen commune is an outline, without a word. */}
   <div className="pos-home__view" ref={view}>
-   <canvas ref={canvas} role="img" aria-label={c.aria}/>
+   <canvas ref={canvas} role="img" aria-label={c.aria(inZone(region,'',locale))}/>
    {!towns&&<p className="pos-home__wait" role="status">{lost?c.failed:c.loading}</p>}
    {towns&&chosen&&<div className="pos-home__mark" ref={mark} aria-hidden="true"><i/><i/></div>}
    {towns&&<div className="pos-home__zoom"><button type="button" aria-label={c.zoomIn} onClick={()=>map.current?.zoom(1.7)}>+</button><button type="button" aria-label={c.zoomOut} onClick={()=>map.current?.zoom(1/1.7)}>−</button></div>}
   </div>
   <section className="pos-home__days">
    {data&&<>
-    <div className="pos-home__days-bar"><b>{count(total,locale)} {plural(total,locale==='en'?['notice','notices']:['annonce','annonces'],locale)} {inZone(zone,locale)}, {period(iso(from),iso(to),locale)}</b>
+    <div className="pos-home__days-bar"><b>{count(total,locale)} {plural(total,locale==='en'?['notice','notices']:['annonce','annonces'],locale)} {inZone(region,zone,locale)}, {period(iso(from),iso(to),locale)}</b>
      <button type="button" aria-pressed={!playing&&from===last-6&&to===last} onClick={()=>days(7)}>{c.week}</button>
      <button type="button" aria-pressed={!playing&&from===0&&to===last} onClick={()=>days(30)}>{c.month}</button>
      <button type="button" onClick={()=>playing?days(7):setPlaying(true)}>{playing?c.stop:c.replay}</button></div>
@@ -89,7 +91,7 @@ export default function NoticesMap({locale,trade,zone,notices,demoHref}:{locale:
   </section>
   <article className="pos-home__card pos-home__light" aria-live={playing?'off':'polite'}>
    {chosen&&got&&data&&<>
-    <h3>{chosen.name}</h3><p className="pos-home__small">{zoneName(chosen.code.slice(0,2))} ({chosen.code.slice(0,2)}), {period(iso(from),iso(to),locale)}</p>
+    <h3>{chosen.name}</h3><p className="pos-home__small">{zoneName(region,chosen.code.slice(0,2))} ({chosen.code.slice(0,2)}), {period(iso(from),iso(to),locale)}</p>
     <dl>{([0,1,2] as const).map(k=><div key={k}><dt>{plural(got[k]!,c.counts[k],locale)}</dt><dd>{count(got[k]!,locale)}</dd></div>)}</dl>
     <p className="pos-home__card-why">{reason??(any?c.other:c.none)}</p>
     {reason||from===0?<a className="pos-btn pos-btn--primary pos-btn--full" href={demoHref(chosen.code.slice(0,2))}>{HOME_COPY[locale].hero.demo}</a>

@@ -95,6 +95,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: prospectos-data
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Validate inputs (before anything is fetched)
         env:
@@ -121,6 +124,16 @@ jobs:
           path: target
           fetch-depth: 1
           persist-credentials: false
+      - name: A dry run of this script at this commit in the last 24 hours (apply only; again, the approval may come much later)
+        if: inputs.mode == 'apply'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          DATA_SCRIPT: ${{ inputs.script }}
+        run: |
+          set -o pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/production-data.yml/runs?event=workflow_dispatch&status=success&branch=main&per_page=100" \
+            | node tool/scripts/data-dry-run-check.mjs "$DATA_SCRIPT" "$EXPECTED_SHA"
       - name: PostgreSQL client
         run: psql --version || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
       - name: Run the script on production (guarded, role data_runner)

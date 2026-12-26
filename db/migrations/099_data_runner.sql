@@ -101,7 +101,8 @@ begin
  perform set_config('request.jwt.claims',json_build_object('sub',who,'role','authenticated')::text,true);
  perform set_config('request.jwt.claim.sub',who::text,true);
 end $$;
-create or replace function data_runner.actor() returns uuid language sql stable security definer set search_path='' as $$ select auth.uid() $$;
+-- The author of everything a run writes: always the owner of that organization, whatever the session says.
+create or replace function data_runner.actor() returns uuid language sql stable security definer set search_path='' as $$ select o.owner_id from public.organizations o where o.id=data_runner.org() $$;
 
 create or replace function data_runner.demo_project(p_project uuid) returns uuid
 language plpgsql stable security definer set search_path='' as $$
@@ -132,7 +133,7 @@ begin
    raise exception 'not_an_official_notice' using errcode='22023';
   end if;
  end loop;
- return prospectos_private.save_signals_core(data_runner.org(),q.project_id,q.id,null,p_signals,auth.uid());
+ return prospectos_private.save_signals_core(data_runner.org(),q.project_id,q.id,null,p_signals,data_runner.actor());
 end $$;
 
 -- A demo never sends the morning recap: this one way only.
@@ -142,7 +143,7 @@ declare pj uuid:=data_runner.demo_project(p_project);
 begin
  perform prospectos_private.require_member(data_runner.org());
  update public.projects set digest_excluded_at=coalesce(digest_excluded_at,now()) where id=pj;
- insert into public.events(organization_id,prospect_id,actor_id,kind,payload) values(data_runner.org(),null,auth.uid(),'project.digest_excluded',jsonb_build_object('project_id',pj));
+ insert into public.events(organization_id,prospect_id,actor_id,kind,payload) values(data_runner.org(),null,data_runner.actor(),'project.digest_excluded',jsonb_build_object('project_id',pj));
 end $$;
 
 -- What a run shows in the journal: numbers, project by project. No name, no company.
@@ -157,15 +158,18 @@ language sql stable security definer set search_path='' as $$
    where s.project_id=d.id and s.provider='bodacc' and v.kind=e.kind) from d cross join (values('creation','CREATION'),('vente','VENTE_FONDS'),('transfert','TRANSFERT_SIEGE')) e(k,kind)
 $$;
 
--- One line per run in the audit trail, next to the owner's name: which script, which commit, which numbers, which role.
+-- One line per run in the audit trail, next to the owner's name: which script, which commit, which numbers, which role. ONE:
+-- a script that writes a line of its own makes the runner's line fail, and the whole run with it.
 create or replace function data_runner.log_run(p_script text,p_sha text,p_mode text,p_counts jsonb) returns void
 language plpgsql security definer set search_path='' as $$
 begin
  perform prospectos_private.require_member(data_runner.org());
  if p_script is null or p_script !~ '^scripts/(demo|data)/[a-z0-9-]{1,80}\.sql$' or p_sha is null or p_sha !~ '^[0-9a-f]{40}$' or p_mode is null or p_mode not in ('dry-run','apply')
   or jsonb_typeof(p_counts) is distinct from 'array' or length(p_counts::text)>20000 then raise exception 'invalid_run' using errcode='22023'; end if;
+ if exists(select 1 from public.events e where e.organization_id=data_runner.org() and e.prospect_id is null and e.kind='data_script.run' and e.created_at=now()) then
+  raise exception 'data_run_already_logged' using errcode='42501'; end if;
  insert into public.events(organization_id,prospect_id,actor_id,kind,payload)
- values(data_runner.org(),null,auth.uid(),'data_script.run',jsonb_build_object('script',p_script,'sha',p_sha,'mode',p_mode,'counts',p_counts,'role',session_user));
+ values(data_runner.org(),null,data_runner.actor(),'data_script.run',jsonb_build_object('script',p_script,'sha',p_sha,'mode',p_mode,'counts',p_counts,'role',session_user));
 end $$;
 
 revoke all on all functions in schema data_runner from public,anon,authenticated,service_role;

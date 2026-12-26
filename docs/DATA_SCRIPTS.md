@@ -48,6 +48,7 @@ Après la migration 099, passée en staging puis en production par les runners d
    `alter role data_runner with login password '…';`
 3. Supabase → **Connect → Session pooler** : copier la chaîne, port **5432**, puis remplacer l'utilisateur par
    `data_runner.vptqxhlxwiljfbkybqej`, mettre ce mot de passe et finir par `?sslmode=require`.
+   Avant l’étape 4, revérifiez les réglages de l’étape 1 : GitHub crée tout seul un environnement qui n'existe pas, sans aucune protection.
 4. GitHub → `prospectos-data` → **Environment secrets** → `SUPABASE_DATA_RUNNER_DB_URL`. Jamais dans Vercel, jamais dans les
    secrets du dépôt, jamais dans une conversation.
 

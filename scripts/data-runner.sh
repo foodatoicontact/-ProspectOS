@@ -57,7 +57,7 @@ SCRIPT="${DATA_SCRIPT:-}"
 [[ "$SCRIPT" =~ ^scripts/(demo|data)/[a-z0-9-]{1,80}\.sql$ ]] || fail "DATA_SCRIPT must be a .sql file of scripts/demo or scripts/data"
 FILE="$TARGET/$SCRIPT"
 [ -f "$FILE" ] && [ ! -L "$FILE" ] || fail "$SCRIPT is not a file of this commit"
-[ "$(git -C "$TARGET" rev-parse "HEAD:$SCRIPT" 2>/dev/null)" = "$(git -C "$TARGET" hash-object "$FILE")" ] || fail "$SCRIPT differs from the commit"
+[ "$(git -C "$TARGET" rev-parse "HEAD:$SCRIPT" 2>/dev/null)" = "$(git -C "$TARGET" hash-object --no-filters "$FILE")" ] || fail "$SCRIPT differs from the commit"
 
 # ——— 2. the text of the script ———
 node "$ROOT/scripts/data-script-filter.mjs" "$FILE"
@@ -83,6 +83,8 @@ cp "$FILE" "$WORK/script.sql"
   echo "\\set data_script \`cat '$WORK/script.sql'\`"
   echo "select set_config('data_runner.script',:'data_script',true) \\g /dev/null"
   echo "do \$run\$ begin execute current_setting('data_runner.script'); end \$run\$;"
+  # Nothing may wait for the commit: what is left to run runs now, before the figures.
+  echo "close all; set constraints all immediate;"
   echo "\\o $WORK/after"; echo "$COUNTS"; echo "\\o /dev/null"
   if [ "$MODE" = "apply" ]; then
     echo "select data_runner.log_run('$SCRIPT','$HEAD_SHA','apply',coalesce((select jsonb_agg(jsonb_build_object('project_id',c.project_id,'what',c.what,'n',c.n) order by c.project_id,c.what) from data_runner.counts() c),'[]'::jsonb));"
@@ -92,12 +94,13 @@ cp "$FILE" "$WORK/script.sql"
 
 rc=0; "${PSQL[@]}" -f "$WORK/run.sql" >/dev/null 2>"$WORK/err" || rc=$?
 if [ "$rc" != 0 ]; then
-  # Only the code, and the message when it is one of ours or names a table: any other message may quote a value.
+  # Only the code, and the message when it is one of ours or names a table refused: any other message may quote a value
+  # (« relation "…" does not exist » would show a company, and the journal of a public repository is public).
   line="$(grep -m1 -oE '(ERROR|FATAL): +[0-9A-Z]{5}: .*' "$WORK/err" || true)"
   if [ -z "$line" ]; then echo "No answer from the database (connection refused, lost, or wrong password)." >&2
   else
     code="$(sed -E 's/^[A-Z]+: +([0-9A-Z]{5}): .*/\1/' <<<"$line")"; msg="$(sed -E 's/^[A-Z]+: +[0-9A-Z]{5}: //' <<<"$line")"
-    if [[ "$msg" =~ ^[a-z0-9_]{1,60}$ || "$msg" =~ ^permission\ denied\ for\ (table|schema|function|sequence|view)\ [a-z0-9_]+$ || "$msg" =~ ^(new\ row\ violates\ row-level\ security\ policy\ for\ table|column|relation|function)\ [\"a-z0-9_.]+(\ does\ not\ exist)?$ ]]; then echo "Error $code: $msg" >&2
+    if [[ "$msg" =~ ^[a-z0-9_]{1,60}$ || "$msg" =~ ^permission\ denied\ for\ (table|schema|function|sequence|view)\ [a-z0-9_]+$ || "$msg" =~ ^new\ row\ violates\ row-level\ security\ policy\ for\ table\ \"[a-z0-9_]+\"$ ]]; then echo "Error $code: $msg" >&2
     else echo "Error $code (message hidden: it could quote a company)." >&2; fi
   fi
   if [ "$MODE" = "apply" ] && [ -z "$line" ]; then fail "$SCRIPT: the answer was lost. Do not run it again: read the audit trail (data_script.run) first"; fi

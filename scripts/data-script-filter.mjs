@@ -46,9 +46,12 @@ const WORDS={
 };
 const PATTERNS=[
  ['schéma interdit',/\b(auth|storage|vault|cron|net|extensions|graphql|graphql_public|realtime|supabase_migrations|supabase_functions|pgsodium|prospectos_private|pg_catalog|information_schema|pg_temp|pg_toast)\s*\./],
- ['réglages de session',/\bset\s+(local|session|role|transaction|constraints)\b/],
+ // SET as a statement, whatever it sets; « update … set » and « do update set » are not statements of their own.
+ ['réglages de session',/(?:^|;|>>|\b(?:begin|then|else|loop))\s*set\b/],
+ // A name turned into an object (a company would be quoted in the error), a counter that survives a rollback.
+ ['conversion ou compteur interdit',/\b(reg[a-z]+|nextval|currval|setval|lastval)\b/],
  ['bloc imbriqué',/\bdo\s*(''|language\b)/],
- ['fonction interdite',/\b(dblink\w*|lo_\w+|pg_\w+|\w+_to_xml\w*|xmlquery)\s*\(/],
+ ['fonction interdite',/\b(dblink\w*|lo_\w+|pg_\w+|[a-z_]*_to_xml\w*|xmlquery|ts_stat|ts_rewrite)\s*\(/],
  ['message qui pourrait contenir un nom',/\braise\s+(?!exception\s+''\s*;)/],
 ];
 // The one message a script may give: a code, like demo_fill_already_exists.
@@ -59,7 +62,7 @@ export function reasons(sql){
  const no=[];
  if(Buffer.byteLength(sql)>100_000)return ['script trop long (100 Ko au plus)'];
  // Invisible or direction-changing characters: what is reviewed must be what runs.
- if(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/.test(sql))no.push('caractère invisible');
+ if(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]|[\p{Cf}\p{Zl}\p{Zp}]/u.test(sql))no.push('caractère invisible');
  if(sql.includes('\\'))no.push('barre oblique inverse (commande psql ou échappement)');
  const block=BLOCK.exec(sql.replace(HEAD,''));if(!block)return [...no,ONE_BLOCK];
  const read=codeOf(block[1]);if(!read)return [...no,'commentaire ou texte non fermé'];

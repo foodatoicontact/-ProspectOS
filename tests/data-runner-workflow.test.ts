@@ -31,7 +31,8 @@ test('workflow: the check holds no secret; the run waits for it behind prospecto
  assert.doesNotMatch(c,/environment:|secrets\./);assert.match(r,/needs: check/);assert.match(r,/environment: prospectos-data/);
  assert.deepEqual([...wf.matchAll(/secrets\.[A-Z_]+/g)].map(m=>m[0]),['secrets.SUPABASE_DATA_RUNNER_DB_URL']);assert.match(r,/echo "::add-mask::\$SUPABASE_DATA_RUNNER_DB_URL"/);
  assert.match(wf,/^permissions:\n  contents: read\n/m);assert.match(c,/permissions:\n      contents: read\n      actions: read/);assert.doesNotMatch(wf,/: write/);
- assert.match(c,/if: inputs\.mode == 'apply'[\s\S]*data-dry-run-check\.mjs/);assert.match(c,/data-script-filter\.mjs/);
+ // Checked before the approval, and again after it, before the only step that receives the connection string.
+ for(const j of [c,r])assert.match(j,/if: inputs\.mode == 'apply'[\s\S]*data-dry-run-check\.mjs/);assert.ok(r.indexOf('data-dry-run-check.mjs')<r.indexOf('secrets.SUPABASE_DATA_RUNNER_DB_URL'));assert.match(r,/permissions:\n      contents: read\n      actions: read/);assert.match(c,/data-script-filter\.mjs/);
  for(const j of [c,r]){
   assert.equal([...j.matchAll(/persist-credentials: false/g)].length,2);assert.ok(j.indexOf('Validate inputs')<j.indexOf('actions/checkout'),'inputs validated before any checkout');
   const tool=j.slice(j.indexOf('Checkout the runner'),j.indexOf('Checkout the script'));assert.match(tool,/path: tool/);assert.doesNotMatch(tool,/ref:/);assert.doesNotMatch(j,/(node|bash) target\//,'nothing of the branch is executed');
@@ -42,11 +43,12 @@ test('workflow: the check holds no secret; the run waits for it behind prospecto
 test('apply: the same script at the same commit passed a dry run in the last 24 hours, from main',()=>{
  const S='scripts/demo/x.sql',H='a'.repeat(40),now=Date.parse('2026-12-28T12:00:00Z');
  const ok={display_title:titleOf('dry-run',S,H),event:'workflow_dispatch',head_branch:'main',path:'.github/workflows/production-data.yml',status:'completed',conclusion:'success',updated_at:'2026-12-27T12:00:01Z',run_number:3};
- const found=(over:object)=>dryRunOf({workflow_runs:[{...ok,...over}]},S,H,now);
+ const MAIN='c'.repeat(40);const found=(over:object,main:string|undefined=MAIN)=>dryRunOf({workflow_runs:[{...ok,head_sha:MAIN,...over}]},S,H,main,now);
  assert.equal(found({}).run_number,3);
- for(const over of [{updated_at:'2026-12-27T11:59:59Z'},{updated_at:'2026-12-29T00:00:00Z'},{updated_at:'?'},{conclusion:'failure'},{conclusion:'cancelled'},{status:'in_progress'},{head_branch:'demo/x'},{event:'push'},
+ assert.equal(found({},'d'.repeat(40)),null,'another version of the runner');assert.equal(dryRunOf({workflow_runs:[{...ok}]},S,H,undefined,now),null);
+ for(const over of [{head_sha:'d'.repeat(40)},{head_sha:undefined},{updated_at:'2026-12-27T11:59:59Z'},{updated_at:'2026-12-29T00:00:00Z'},{updated_at:'?'},{conclusion:'failure'},{conclusion:'cancelled'},{status:'in_progress'},{head_branch:'demo/x'},{event:'push'},
   {path:'.github/workflows/ci.yml'},{display_title:titleOf('apply',S,H)},{display_title:titleOf('dry-run',S,'b'.repeat(40))},{display_title:titleOf('dry-run','scripts/demo/y.sql',H)}])assert.equal(found(over),null,JSON.stringify(over));
- for(const x of [null,{},{workflow_runs:null},{message:'Not Found'}])assert.equal(dryRunOf(x,S,H,now),null);
+ for(const x of [null,{},{workflow_runs:null},{message:'Not Found'}])assert.equal(dryRunOf(x,S,H,MAIN,now),null);
 });
 const wrap=(body:string,head='')=>`${head}do $script$\ndeclare n int;\nbegin\n ${body}\nend $script$;\n`;
 test('the text of a script: one block that can neither end the transaction nor hide anything',()=>{
@@ -66,6 +68,9 @@ test('the text of a script: one block that can neither end the transaction nor h
   [wrap('delete from public.prospects;'),/suppression/],[wrap('truncate public.prospects;'),/structure/],
   [wrap("execute 'dro'||'p table x';"),/SQL construit/],[wrap("perform query_to_xml('select 1',true,true,'');"),/fonction interdite/],[wrap("do 'begin null; end';"),/bloc imbriqué/],[wrap("n:=length($a$x$a$);"),/un seul bloc/],
   [wrap('select count(*) into n from auth.users;'),/schéma interdit/],[wrap('select count(*) into n from storage . objects;'),/schéma interdit/],[wrap('select count(*) into n from "auth"."users";'),/guillemets/],[wrap('perform prospectos_private.save_signals_core(n);'),/schéma interdit/],
+  // Third review (26 Dec. 2026): SQL hidden in a text, any SET, a company turned into the name of a table, a counter.
+  [wrap("perform 1 from ts_stat('select 1');"),/fonction interdite/],[wrap("set request.jwt.claim.sub='x';"),/réglages/],[wrap("if n=1 then set statement_timeout=0; end if;"),/réglages/],[wrap("null; set search_path=x;"),/réglages/],
+  [wrap("select count(('s'||x.siren)::regclass) into n from public.company_cache x;"),/conversion/],[wrap("n:=nextval('s');"),/conversion/],[wrap('null; \u2028'),/invisible/],[wrap('null; \u00ad'),/invisible/],
   [wrap('set local role postgres;'),/réglages/],[wrap("perform set_config('role','postgres',true);"),/réglages/],[wrap('reset role;'),/réglages/],[wrap('commit;'),/transaction/],
   [wrap("perform data_runner.log_run('a','b','apply','[]');"),/journal/],[wrap("raise notice '%',n;"),/un nom/],[wrap("raise exception 'refus %',n;"),/un nom/],[wrap("raise exception 'Société ALPHA';"),/un nom/],[wrap("raise exception 'x' using detail=n;"),/un nom/],[wrap("assert false,'x';"),/message libre/],
   [wrap('null;')+'\\! id\n',/barre oblique/],[wrap("n:=length('a\\'b');"),/barre oblique/],[wrap('null; /* ouvert'),/non fermé/],[wrap('null; \u202e'),/invisible/],[wrap('null; -- a\r commit;'),/invisible/],[wrap('null;'+' '.repeat(100_001)),/trop long/],

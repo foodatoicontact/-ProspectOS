@@ -14,19 +14,19 @@
 # Needs local PostgreSQL server binaries; touches nothing else (local mode is refused on GitHub runners).
 set -euo pipefail
 PGBIN="${PGBIN:-$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1)}"
-[ -x "$PGBIN/postgres" ] || { echo "SKIPPED: no local PostgreSQL server binaries"; exit 0; }
+[ -x "$PGBIN/postgres" ] || { echo "SKIPPED: no local PostgreSQL server binaries"; [ -z "${REQUIRE_REAL_POSTGRES:-}" ]; exit; }
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d)"; PORT=$(( 20000 + RANDOM % 20000 )); PRD=vptqxhlxwiljfbkybqej
 RUN=(); if [ "$(id -u)" = 0 ]; then chown -R postgres "$WORK"; RUN=(runuser -u postgres --); fi
 cleanup(){ "${RUN[@]}" "$PGBIN/pg_ctl" -D "$WORK/data" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$WORK"; }
 trap cleanup EXIT
-"${RUN[@]}" "$PGBIN/initdb" -D "$WORK/data" -A trust -U postgres >/dev/null
+"${RUN[@]}" "$PGBIN/initdb" -D "$WORK/data" -A trust -E UTF8 --locale=C -U postgres >/dev/null
 "${RUN[@]}" "$PGBIN/pg_ctl" -D "$WORK/data" -o "-p $PORT -k $WORK -c listen_addresses=127.0.0.1" -l "$WORK/log" start -w >/dev/null
 ADMIN=(env PGOPTIONS="-c client_min_messages=warning" psql -X -q -v ON_ERROR_STOP=1 -h "$WORK" -p "$PORT" -U postgres -d postgres)
 pass(){ echo "PASS  $1"; }
 must(){ "$@" || { echo "FAIL: $*"; exit 1; }; }
 q(){ "${ADMIN[@]}" -tAc "$1"; }
-ORG=4ea4f313-557b-4bfb-84ac-ea106a06e97b; OWNER=00000000-0000-4000-8000-00000000000a; IA=a90037e5-bfac-481f-9c02-717ad6ca8853
+ORG=4ea4f313-557b-4bfb-84ac-ea106a06e97b; OWNER=00000000-0000-4000-8000-00000000000a; OTHER=00000000-0000-4000-8000-00000000000b; IA=a90037e5-bfac-481f-9c02-717ad6ca8853
 "${ADMIN[@]}" <<'SQL'
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create schema auth; create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_user_meta_data jsonb not null default '{}'::jsonb);
@@ -51,7 +51,17 @@ insert into public.company_cache(siren,name,naf,legal_form,employee_band,active,
 insert into public.public_events(source,source_id,kind,siren,name,published_on,department,commune,activity,source_url,status,address_key)
  select 'bodacc','B2026'||lpad(i::text,8,'0'),(array['TRANSFERT_SIEGE','VENTE_FONDS','CREATION'])[1+i%3],(100000000+i)::text,'SOCIETE '||i,current_date-(i%28),(array['75','92','14','76'])[1+i%4],'Ville '||(i%4),
   'Activite '||i,'https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:B2026'||lpad(i::text,8,'0'),'ACTIVE',case when i%3<>1 then md5(i::text)||md5(i::text) end from generate_series(1,240) i;
+-- Six companies at one address (a probable domiciliation). The first one also has an older transfer, from an address of its
+-- own: it must not come back through that one, nor through a purchase.
+insert into public.company_cache(siren,name,naf,legal_form,employee_band,active,individual,opposition,department,commune,expires_at)
+ select (100000300+i)::text,'SOCIETE DOM '||i,'62.01Z','5710','21',true,false,false,'75','Ville 0',now()+interval '30 days' from generate_series(1,6) i;
+insert into public.public_events(source,source_id,kind,siren,name,published_on,department,commune,activity,source_url,status,address_key)
+ select 'bodacc','C2026'||lpad(i::text,8,'0'),case when i=8 then 'VENTE_FONDS' else 'TRANSFERT_SIEGE' end,(100000300+case when i>6 then 1 else i end)::text,'SOCIETE DOM',current_date-(case when i=8 then 0 when i=7 then 9 else 2 end),'75','Ville 0',
+  'Activite dom','https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:C2026'||lpad(i::text,8,'0'),'ACTIVE',case when i=8 then null when i=7 then md5('own')||md5('own') else md5('dom')||md5('dom') end from generate_series(1,8) i;
+insert into auth.users(id,email,email_confirmed_at) values('$OTHER','other@example.test',now());
+insert into public.memberships(organization_id,user_id,role) values('$ORG','$OTHER','member') on conflict do nothing;
 SQL
+must [ "$(q "select prospectos_private.domiciliation_probable(md5('dom')||md5('dom'),current_date-2) and not prospectos_private.domiciliation_probable(md5('own')||md5('own'),current_date-9)")" = t ]
 
 T="$WORK/target"; mkdir -p "$T/scripts/demo" "$T/scripts/data"; cp "$ROOT"/scripts/demo/*.sql "$T/scripts/demo/"
 printf 'do $script$ declare n int; begin select x.name::int into n from public.projects x limit 1; end $script$;\n' > "$T/scripts/data/leak.sql"
@@ -62,6 +72,11 @@ printf "update public.projects set offer='escaped'; commit; do \$script\$ begin 
 printf "do \$SCRIPT\$ begin null; end; -- \$SCRIPT\$; select data_runner.log_run('scripts/demo/x.sql','$ONE','apply','[]'); commit; do \$script\$ begin null;\nend \$script\$;\n" > "$E-forged.sql"
 printf "do \$script\$ begin update public.projects set offer='escaped'; commit; end \$script\$;\n" > "$E-inside.sql"
 printf "rollback; update public.projects set offer='escaped'; do \$script\$ begin null; end \$script\$;\n" > "$E-rollback.sql"
+LOG="data_runner.log_run(''scripts/demo/never-ran.sql'',''$ONE'',''apply'',''[]''::jsonb)"
+printf "do \$script\$ begin perform 1 from ts_stat('select to_tsvector($LOG::text)'); end \$script\$;\n" > "$E-second-line.sql"
+printf "do \$script\$ begin execute 'declare late cursor with hold for select $LOG'; end \$script\$;\n" > "$E-late.sql"
+printf "do \$script\$ begin set request.jwt.claim.sub='$OTHER'; set request.jwt.claims='{\"sub\":\"$OTHER\",\"role\":\"authenticated\"}'; end \$script\$;\n" > "$E-author.sql"
+printf "do \$script\$ declare n int; begin select count(('s'||x.siren)::regclass) into n from public.company_cache x where x.opposition; end \$script\$;\n" > "$T/scripts/data/name.sql"
 G=(git -C "$T" -c user.email=t@t -c user.name=t); "${G[@]}" init -q; "${G[@]}" add -A; "${G[@]}" commit -qm scripts; SHA="$("${G[@]}" rev-parse HEAD)"; chmod -R a+rX "$WORK"
 URL="postgresql://data_runner@127.0.0.1:$PORT/postgres"
 go(){ local mode="$1" file="$2"; shift 2; env -u GITHUB_ACTIONS DATA_RUNNER_ALLOW_LOCALHOST=1 DATA_RUNNER_TARGET="$T" DATA_RUNNER_MODE="$mode" DATA_SCRIPT="$file" EXPECTED_SHA="$SHA" CONFIRM_PROJECT_REF="$PRD" SUPABASE_DATA_RUNNER_DB_URL="$URL" "$@" bash "$ROOT/scripts/data-runner.sh" 2>&1; }
@@ -91,7 +106,8 @@ refused "demo_fill_already_filled" go dry-run scripts/demo/agence-ia-fill.sql
 out="$(go apply scripts/demo/outils-internes-normandie.sql)"; must grep -q "Done" <<<"$out"; refused "demo_fill_already_exists" go dry-run scripts/demo/outils-internes-normandie.sql
 must [ "$(q "select count(*) from public.prospects x join public.company_cache c on c.siren=x.siren where not c.active or c.individual or c.opposition")" = 0 ]
 must [ "$(q "select count(distinct title) from public.signals")" = 3 ]
-pass "C  the three other scripts run as data_runner, once each"
+must [ "$(q "select count(*) from public.prospects where siren='100000301'")" = 0 ]
+pass "C  the three other scripts run as data_runner, once each; a company at a probable domiciliation never comes back through another notice"
 
 # X
 before="$(state)"; refused "message hidden" go apply scripts/data/leak.sql; if grep -q "Démo" <<<"$REFUSAL"; then echo "FAIL: the error quotes the data"; exit 1; fi
@@ -107,7 +123,12 @@ for f in decoy commit forged inside rollback; do
   for m in dry-run apply; do refused "nothing was kept" nofilter $m scripts/data/escape-$f.sql; must [ "$(state) $(q "select md5(string_agg(coalesce(offer,''),'|' order by id)) from public.projects")" = "$before" ]; done
   refused "DATA-RUNNER REFUSED" go dry-run scripts/data/escape-$f.sql; if grep -q "Guards passed" <<<"$REFUSAL"; then echo "FAIL: the filter let escape-$f through"; exit 1; fi
 done
-must [ "$(q "select count(*) from public.events where payload->>'sha'='$(printf '1%.0s' {1..40})'")" = 0 ]
+refused "data_run_already_logged" nofilter apply scripts/data/escape-second-line.sql
+refused "message hidden" nofilter dry-run scripts/data/name.sql; if grep -q "1000000" <<<"$REFUSAL"; then echo "FAIL: a company's number in the journal"; exit 1; fi
+out="$(nofilter apply scripts/data/escape-late.sql)"; must grep -q "Done" <<<"$out"
+must [ "$(q "select count(*) from public.events where payload->>'sha'='$ONE'")" = 0 ]
+out="$(nofilter apply scripts/data/escape-author.sql)"; must grep -q "Done" <<<"$out"; must [ "$(q "select count(*) from public.events where kind='data_script.run' and actor_id is distinct from '$OWNER'")" = 0 ]
+for f in escape-second-line escape-late escape-author name; do refused "DATA-RUNNER REFUSED" go dry-run scripts/data/$f.sql; if grep -q "Guards passed" <<<"$REFUSAL"; then echo "FAIL: the filter let $f through"; exit 1; fi; done
 pass "T  even without the filter, a script cannot commit, forge an audit line nor leave the transaction"
 
 # R

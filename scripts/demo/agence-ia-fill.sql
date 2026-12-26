@@ -34,7 +34,10 @@ begin
    where c.active and not c.individual and not c.opposition and c.name is not null
     and exists(select 1 from unnest(target_naf) n where c.naf like n||'%')
     and coalesce(ev.department,c.department)=any(deps)
-    and not data_runner.domiciliation_probable(ev.address_key,ev.published_on)
+    -- The company, not only this notice: one published at a probable domiciliation in the last 30 days is left out for every
+    -- event. A notice of sale carries no address: a buyer without any other notice cannot be checked here.
+    and not exists(select 1 from public.public_events d where d.siren=c.siren and d.source='bodacc' and d.status='ACTIVE' and d.published_on>=current_date-30
+     and data_runner.domiciliation_probable(d.address_key,d.published_on))
   ), ranked as (
    select z.*,row_number() over (partition by z.k,left(z.naf,2) order by z.published_on desc,z.siren) in_division from z where z.per_company=1
   ), ordered as (

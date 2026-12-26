@@ -75,7 +75,8 @@ test('« recognised » needs the site AND the register; otherwise it is proposed
  for(const h2 of ['Relié à votre site internet','Site web','Suivez-nous sur notre site internet'])
   assert.notEqual(recognise('62.01Z',[{text:'Logiciel de réservation pour hôtels',weight:1.5},{text:h2,weight:.7}]).kind,'RECOGNISED',h2);
  assert.notEqual(recognise('66.22Z',[{text:'Assurance',weight:1.5}]).kind,'RECOGNISED');
- assert.equal(recognise('81.21Z',[{text:'Nettoyage de bureaux',weight:1.5},{text:'Agence web et création de sites internet, référencement',weight:1.5}]).kind,'CLOSE');
+ const both=recognise('81.21Z',[{text:'Nettoyage de bureaux',weight:1.5},{text:'Extincteurs et désenfumage',weight:1.2}]);
+ assert.deepEqual([both.kind,both.trades[0]!.key],['CLOSE','nettoyage']);
  assert.equal(recognise('81.21Z',said).passage,'Nettoyage de bureaux à Nantes','the exact words of the site');
  for(const s of SITES)assert.ok(recognise(s.naf,s.said).trades.length<=MAX_PROPOSALS);
 });
@@ -83,7 +84,7 @@ test('the business next door: a weak word of the trade never cancels the rule (s
  const P=(...t:string[]):Passage[]=>t.map((text,i)=>({text,weight:i?.7:1.5}));
  const cases:[string,Passage[],string][]=[['69.10Z',P('Avocat divorce Paris','Droit de la famille'),'avocat-affaires'],['71.20B',P('Diagnostic immobilier','Certification et conformité'),'controle-reglementaire'],
   ['68.31Z',P('Agence immobilière, maison et appartement','Immobilier de prestige'),'immobilier-entreprise'],['80.10Z',P('Sécurité incendie et gardiennage'),'securite-incendie'],
-  ['47.11F',P('Produits de nettoyage'),'nettoyage'],['69.10Z',P('Étude notariale'),'avocat-affaires']];
+  ['47.11F',P('Nettoyage de bureaux'),'nettoyage'],['47.11F',P('Produits de nettoyage'),'nettoyage'],['69.10Z',P('Étude notariale'),'avocat-affaires']];
  for(const [naf,said,k] of cases)assert.ok(!recognise(naf,said).trades.some(t=>t.key===k),`${naf} ${said[0]!.text}`);
  // A code too broad to name the trade alone (69.10Z is every lawyer) and a site that says something else: nothing is offered.
  assert.equal(recognise('70.22Z',P('Conseil en organisation')).kind,'UNKNOWN');

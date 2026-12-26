@@ -45,7 +45,8 @@ export async function GET(request:Request,context:{params:Promise<{token:string}
  if(todayError)return html(renderDemoUnavailable('unavailable'),503,null);
  // Owner request (25 Dec. 2026): the refusal of prospecting is checked again when the link is opened.
  const facts=registerFacts(()=>admin);
- const todayView=today?demoTodayView(await demoTodayNow(admin,hash,today,facts)):null;
+ let todayView:ReturnType<typeof demoTodayView>=null;
+ try{if(today)todayView=demoTodayView(await demoTodayNow(admin,hash,today,facts))}catch{return html(renderDemoUnavailable('unavailable'),503,null)}
  if(today&&!todayView)return unavailable();
  let view:ReturnType<typeof DemoViewSchema.safeParse>|null=null;
  if(!todayView){
@@ -53,7 +54,7 @@ export async function GET(request:Request,context:{params:Promise<{token:string}
   if(error)return html(renderDemoUnavailable('unavailable'),503,null);
   view=DemoViewSchema.safeParse(data);
   if(!data||!view.success)return unavailable();
-  view={...view,data:await demoListNow(admin,hash,view.data,facts)};
+  try{view={...view,data:await demoListNow(admin,hash,view.data,facts)}}catch{return html(renderDemoUnavailable('unavailable'),503,null)}
  }
  // A person opening the link: counted once per load, after the page is sent. A preview robot or a prefetch: not counted.
  if(!isPreviewBot(request.headers.get('user-agent'))&&!isPrefetch(request.headers)){

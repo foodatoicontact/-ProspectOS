@@ -89,15 +89,23 @@ export const REFUSED={error:REGISTRY_OPPOSITION.error,code:REGISTRY_OPPOSITION.c
 
 // ── Before a sending ──────────────────────────────────────────────────────────────────────────────────────────────────
 // The register read less than a day ago, else read now (refresh); a company still not read is not sent.
-export type Refresh=(sirens:string[])=>Promise<void>;
-export type SendCheck={refused:Set<string>;unknown:Set<string>};
+// answered: how many of these reads the register answered, whatever it said — zero is a register that is down.
+export type Refresh=(sirens:string[])=>Promise<{answered:number}|void>;
+// waiting (owner request, 26 Dec. 2026: « si le registre est en panne, le client garde ses listes à l'écran, et seuls les
+// envois attendent »): asked twice, the register answered nothing at all. One company it fails on is only left out, so a
+// single bad answer can never hold a sending back day after day.
+export type SendCheck={refused:Set<string>;unknown:Set<string>;waiting?:boolean};
 export async function checkBeforeSending(sirens:string[],o:{read:ReadFacts;refresh:Refresh;now:()=>Date}):Promise<SendCheck>{
  const wanted=[...new Set(sirens.filter(s=>SIREN.test(s)))];
  const fresh=(f:RegisterFact|undefined)=>!!f&&o.now().getTime()-Date.parse(f.fetched_at)<REGISTER_FRESH_MS;
  let facts=await o.read(wanted);
- const stale=wanted.filter(s=>!facts.get(s)?.reason&&!fresh(facts.get(s)));
- if(stale.length){try{await o.refresh(stale)}catch{/* said below: not read, not sent */}facts=await o.read(wanted)}
+ const staleNow=()=>wanted.filter(s=>!facts.get(s)?.reason&&!fresh(facts.get(s)));
+ let waiting=false;
+ for(let i=0,stale=staleNow();i<2&&stale.length;i++,stale=staleNow()){
+  try{waiting=(await o.refresh(stale))?.answered===0}catch{waiting=true}
+  facts=await o.read(wanted);if(!waiting)break;
+ }
  const refused=new Set<string>(),unknown=new Set<string>();
  for(const s of wanted){const f=facts.get(s);if(f?.reason)refused.add(s);else if(!fresh(f))unknown.add(s)}
- return {refused,unknown};
+ return {refused,unknown,waiting:waiting&&unknown.size>0};
 }

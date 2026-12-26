@@ -16,6 +16,7 @@ import type {FitDisplay} from '../../../domain/score-display.ts';
 import type {ReviewSummary} from '../../../components/evidence-presentation.ts';
 import {statusLabel,outreachStatusLabel} from '../../../i18n/labels.ts';
 import {Button,Icon,StatusBadge} from '../primitives.tsx';
+import {TO_IDENTIFY} from '../../../domain/to-identify.ts';
 import {prospectRows,isRegistryOpposed,registryExclusionOf,setApart,apartStatuses,isUnidentified,workingList,IGNORED_STATUS,fitBadge,criteriaView,keptEvidence,situationOf,advancedOf,type ProspectRow,type CriterionView,type EvidenceItem,type FitKind} from './model.ts';
 
 export const PROSPECTS_TEXT:Record<Locale,{
@@ -41,7 +42,8 @@ export const PROSPECTS_TEXT:Record<Locale,{
   noEvidence:'Aucune preuve listée ici.',fitLabel:'FIT',channelToConfirm:'à confirmer',channelVerified:'vérifié',dismiss:'Fermer le message',
   signalHint:'Les signaux récents et leur source.',
   apart:(n:number)=>`À part (${n})`,apartHint:'À ne plus contacter. Votre historique est conservé.',apartEvidence:'Ce que vous saviez',apartMessage:'Votre message',
-  unidentified:'Entreprise non identifiée',unidentifiedNote:'Entreprise non identifiée : opposition à la prospection non vérifiée. Tant que son SIREN n’est pas connu, ProspectOS ne prépare ni message, ni courrier, ni téléphone.'},
+  // Owner request (26 Dec. 2026): the label, and one plain sentence.
+  unidentified:TO_IDENTIFY.fr,unidentifiedNote:'Entreprise à identifier : tant que son numéro SIREN n’est pas connu, on ne peut pas vérifier si elle accepte la prospection. Le contact reste fermé.'},
  en:{title:'Prospects',export:'Export CSV',add:'Add a prospect',createProject:'Create a project',search:'Search a prospect',
   searchPlaceholder:'Search by name…',filter:'Filter by status',all:'All statuses (except ignored)',
   hiddenIgnored:(n:number)=>`${n} ignored prospect${n>1?'s':''} hidden.`,showIgnored:'Show ignored',
@@ -58,7 +60,7 @@ export const PROSPECTS_TEXT:Record<Locale,{
   noEvidence:'No evidence listed here.',fitLabel:'FIT',channelToConfirm:'to confirm',channelVerified:'verified',dismiss:'Dismiss message',
   signalHint:'Recent signals and their source.',
   apart:(n:number)=>`Set apart (${n})`,apartHint:'No longer to be contacted. Your history is kept.',apartEvidence:'What you knew',apartMessage:'Your message',
-  unidentified:'Company not identified',unidentifiedNote:'Company not identified: its opposition to prospecting is not checked. Until its SIREN is known, ProspectOS prepares no message, letter or phone number.'},
+  unidentified:TO_IDENTIFY.en,unidentifiedNote:'Company to identify: until its SIREN is known, we cannot check whether it accepts prospecting. Contact stays closed.'},
 };
 
 type Scored=ReturnType<typeof scoreProspect>;
@@ -106,6 +108,7 @@ function Row({row,locale,busy,onOpen,refFor}:{row:ProspectRow;locale:Locale;busy
   </span>
   <span className="pos-prow__facts">
    <span className="pos-pstatus">{row.statusLabel}</span>
+   {row.toIdentify&&<span className="pos-pstatus pos-pstatus--muted" data-testid="prospect-row-to-identify">{t.unidentified}</span>}
    <FitTag kind={row.fit.kind} label={row.fit.label} hint={row.fit.hint} locale={locale}/>
   </span>
   <Icon name="chevron-right" size={18} className="pos-prow__chevron"/>
@@ -283,15 +286,15 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
       <select value={pr.status} disabled={busy} onChange={e=>r.onStatus(e.target.value)} data-testid="record-status">
        {r.statuses.map(s=><option key={s} value={s}>{statusLabel(s,locale)}</option>)}</select><Icon name="chevron-down" size={16}/></label>
      <div className="pos-pactions">
-      <Button variant="secondary" size="sm" iconStart="check" disabled={busy} onClick={()=>r.onStatus('Contacté')}>{t.contacted}</Button>
+      {!unidentified&&<Button variant="secondary" size="sm" iconStart="check" disabled={busy} onClick={()=>r.onStatus('Contacté')}>{t.contacted}</Button>}
       <Button variant="quiet" size="sm" disabled={busy} onClick={()=>r.onStatus('Ignoré')}>{t.ignore}</Button>
      </div>
     </Section>
-    <Section id="pos-prec-channels" title={t.channels} actions={<Button variant="quiet" size="sm" iconStart="plus" onClick={r.onAddChannel}>{t.addChannel}</Button>}>
+    {!unidentified&&<Section id="pos-prec-channels" title={t.channels} actions={<Button variant="quiet" size="sm" iconStart="plus" onClick={r.onAddChannel}>{t.addChannel}</Button>}>
      {channels.length?<ul className="pos-pchannels">{channels.map((c,i)=><li key={i}><b>{c.kind}</b><span>{c.value}</span>
       <small>{c.verified?t.channelVerified:t.channelToConfirm}</small></li>)}</ul>:<p className="pos-psec__muted">{translate(locale,'detail.noChannels')}</p>}
      {best&&<p className="pos-psec__muted">{translate(locale,'detail.suggestedChannelPrefix')}<b>{best.kind}</b>{translate(locale,'detail.suggestedChannelSuffix')}</p>}
-    </Section>
+    </Section>}
    </aside>
   </div>
   <details className="pos-pdetails" data-testid="record-history">

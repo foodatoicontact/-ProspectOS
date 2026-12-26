@@ -5,6 +5,15 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import ts from 'typescript';
 registerHooks({
+ // « ../i18n » (a folder) and « ../nba/registry » (no extension) are resolved as Next.js does.
+ resolve(specifier,context,next){
+  try{return next(specifier,context)}catch(e){
+   const code=(e as {code?:string}).code;
+   const tries=code==='ERR_UNSUPPORTED_DIR_IMPORT'?['/index.ts','/index.tsx']:code==='ERR_MODULE_NOT_FOUND'&&/^\.\.?\//.test(specifier)?['.ts','.tsx','/index.ts']:[];
+   for(const end of tries)try{return next(specifier+end,context)}catch{/* the next one */}
+   throw e;
+  }
+ },
  load(url,context,next){
   const path=url.split('?')[0]!;
   if(path.endsWith('.css'))return {format:'module',source:'',shortCircuit:true};

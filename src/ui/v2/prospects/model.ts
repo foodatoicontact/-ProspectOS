@@ -17,12 +17,13 @@ import type {ReviewSummary} from '../../../components/evidence-presentation.ts';
 import {statusLabel,evidenceStatusLabel,declaredValueLabel} from '../../../i18n/labels.ts';
 import type {Locale} from '../../../i18n/locale.ts';
 import {maskContacts} from '../../../domain/contact-mask.ts';
+import {TO_IDENTIFY} from '../../../domain/to-identify.ts';
 import {isSystemVerifier} from '../../../autoverify/rules.ts';
 
 export type FitKind='verified'|'estimated'|'document';
 export type FitBadge={kind:FitKind;label:string;hint:string|null};
 // A company the register says refused prospecting (migration 063, prospects.registry_opposition_at) has no row: see setApart.
-export type ProspectRow={id:string;name:string;initial:string;place:string|null;status:string;statusLabel:string;fit:FitBadge};
+export type ProspectRow={id:string;name:string;initial:string;place:string|null;status:string;statusLabel:string;fit:FitBadge;toIdentify:boolean};
 // PR D1 (owner decision, 5 Dec. 2026): a record without a SIREN is a company nobody identified in the registers — its
 // opposition to prospecting cannot be checked, so no message, letter or phone until it is identified (PR D2).
 export const isUnidentified=(p:Prospect)=>!/^\d{9}$/.test(String((p as Prospect&{siren?:string|null}).siren??''));
@@ -46,8 +47,8 @@ export const setApart=<T extends Prospect>(all:readonly T[]):{listed:T[];apart:T
 export const apartStatuses=(statuses:readonly string[],current:string):string[]=>statuses.filter(s=>s===current||!['À contacter','Contacté'].includes(s));
 // The CSV of the screen: the same columns as before, without the companies set apart.
 export function prospectsCsv(all:readonly Prospect[],criteria:Criterion[],locale:Locale,score:typeof scoreProspect,toCsv:(rows:unknown[][])=>string):string{
- const head=locale==='fr'?['Nom','Ville','Statut','Score','Couverture','URL','Sources']:['Name','City','Status','Score','Coverage','URL','Sources'];
- return toCsv([head,...setApart(all).listed.map(p=>{const s=score(criteria,p.evidence);return [p.name,p.city,statusLabel(p.status,locale),s.score,s.coverage,p.website,p.evidence.map(e=>e.source_url).join(' | ')]})]);
+ const head=locale==='fr'?['Nom','Ville','Statut','Score','Couverture','URL','Sources','À savoir']:['Name','City','Status','Score','Coverage','URL','Sources','Note'];
+ return toCsv([head,...setApart(all).listed.map(p=>{const s=score(criteria,p.evidence);return [p.name,p.city,statusLabel(p.status,locale),s.score,s.coverage,p.website,p.evidence.map(e=>e.source_url).join(' | '),isUnidentified(p)?TO_IDENTIFY[locale]:'']})]);
 }
 export function registryExclusionOf(p:Prospect,locale:Locale):{label:string;note:string}|null{
  if(!isRegistryOpposed(p))return null;
@@ -80,7 +81,7 @@ const initialOf=(name:string)=>(name.trim()[0]??'?').toUpperCase();
 // One row per prospect the legacy list shows (same `visible` array: same search, same status filter, same order).
 export function prospectRows(visible:readonly Prospect[],criteria:Criterion[],locale:Locale,now:Date):ProspectRow[]{
  return visible.map(p=>({id:p.id,name:p.name,initial:initialOf(p.name),place:p.city?.trim()||null,status:p.status,statusLabel:statusLabel(p.status,locale),
-  fit:(e=>fitBadge(fitDisplay(e),e,locale))(estimateFit(criteria,p.evidence,now))}));
+  fit:(e=>fitBadge(fitDisplay(e),e,locale))(estimateFit(criteria,p.evidence,now)),toIdentify:isUnidentified(p)}));
 }
 
 // ── The record ─────────────────────────────────────────────────────────────────────────────────────────────────────

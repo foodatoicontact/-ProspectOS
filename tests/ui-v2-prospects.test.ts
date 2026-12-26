@@ -181,7 +181,11 @@ test('mobile polish — export quieter than add, unknown place quieter, compact 
  assert.match(css,/@media \(max-width:640px\)\{[^]*\.pos-ui \.pos-btn\.pos-plist__export\{order:1;background:transparent;border-color:transparent;/);
  assert.match(ui,/className=\{`pos-prow__meta\$\{row\.place\?'':' pos-prow__meta--unknown'\}`\}/);
  assert.match(css,/\.pos-ui \.pos-prow__meta--unknown\{color:var\(--pos-text-3\);font-size:var\(--pos-text-xs\)\}/);
- assert.match(css,/\.pos-ui \.pos-prow \.pos-fit__hint\{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap\}/);
+ // Owner request (26 Dec. 2026): « deux étiquettes ne se chevauchent jamais, elles passent à la ligne » — no label is cut or squeezed any more.
+ assert.match(css,/\.pos-ui \.pos-prow__facts\{flex-wrap:wrap;min-width:0\}/);
+ assert.match(css,/\.pos-ui \.pos-prow \.pos-fit\{flex-wrap:wrap;min-width:0;max-width:100%\}/);
+ assert.match(css,/\.pos-ui \.pos-prow \.pos-fit__hint\{min-width:0;overflow-wrap:anywhere\}/);
+ assert.doesNotMatch(css,/\.pos-prow__facts\{[^}]*(nowrap|overflow:hidden)/);assert.doesNotMatch(css,/\.pos-prow \.pos-fit[^{]*\{[^}]*nowrap/);
  assert.match(css,/@media \(max-width:359px\)\{\.pos-ui \.pos-prow \.pos-fit__hint\{display:none\}\}/);
  assert.match(ui,/<small className="pos-fit__hint" title=\{hint\}>/,'the full hint stays available');
 });

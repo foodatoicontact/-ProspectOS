@@ -13,6 +13,8 @@ export function refreshNow(admin:()=>SupabaseClient,deadline:()=>number,fetchJso
  return async sirens=>{
   const db=admin();
   const rpc=async(name:string,args:Record<string,unknown>)=>{const {data,error}=await db.rpc(name,args);if(error)throw Error('DATABASE_REQUEST_FAILED');return data};
-  await readCompanies(rpc,fetchJson,sirens,{deadline:deadline(),now:Date.now,sleep:ms=>new Promise(r=>setTimeout(r,ms))},{enriched:0,enrichFailed:0});
+  let answered=0;const counted:Fetcher=async(url,ms)=>{const r=await fetchJson(url,ms);answered++;return r};
+  await readCompanies(rpc,counted,sirens,{deadline:deadline(),now:Date.now,sleep:ms=>new Promise(r=>setTimeout(r,ms))},{enriched:0,enrichFailed:0});
+  return {answered};
  };
 }

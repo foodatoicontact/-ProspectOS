@@ -29,7 +29,8 @@ test('the link is on the record block and on the Today card, opened by the perso
  const b=read('../src/ui/v2/prospects/WhyCallBlock.tsx');
  assert.match(b,/data-testid="record-find-phone"/);
  assert.match(b,/mapsSearchUrl\(company,city\)/);
- assert.match(read('../app/page.tsx'),/WhyCallBlock key=\{`whycall:\$\{current\.id\}`\} prospectId=\{current\.id\} api=\{api\} locale=\{locale\} company=\{current\.name\} city=\{current\.city\}/);
+ // Owner request (26 Dec. 2026): no link for a company to identify — its name is not handed to the block (no name, no link).
+ assert.match(read('../app/page.tsx'),/WhyCallBlock key=\{`whycall:\$\{current\.id\}`\} prospectId=\{current\.id\} api=\{api\} locale=\{locale\} company=\{v2\.isUnidentified\(current\)\?null:current\.name\} city=\{current\.city\}/);
  const t=read('../src/ui/v2/today/TodayV2.tsx');
  assert.match(t,/data-testid="today-find-phone"/);
  assert.match(t,/target="_blank" rel="noreferrer"/);

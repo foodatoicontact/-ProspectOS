@@ -47,6 +47,7 @@ function db(tables:Record<string,Record<string,unknown>[]>,rpc:(n:string,a:any)=
    return q}};
  return client as typeof client&any;
 }
+const NONE='66666666-6666-4666-8666-666666666666';// a record without a SIREN
 const PROSPECTS=[{id:P1,project_id:PROJECT,organization_id:'o',name:'OPPOSEE SAS',city:'Gex',siren:OPP,registry_exclusion:null,registry_excluded_at:null},
  {id:P2,project_id:PROJECT,organization_id:'o',name:'CONTACTABLE SAS',city:'Lyon',siren:OK,registry_exclusion:null,registry_excluded_at:null}];
 
@@ -120,10 +121,10 @@ test('Aujourd’hui, « À faire » and the recommendation itself — dropped wh
 
 test('notices to confirm, and the results of an earlier search — dropped too',async()=>{
  const url='https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:A20260001';
- const signal=(id:string,p:string,siren:string)=>({id,prospect_id:p,provider:'bodacc',source_type:'official_registry',source_url:url,excerpt:'x',status:'PENDING_REVIEW',raw_metadata:{siren},published_at:'2026-12-20'});
+ const signal=(id:string,p:string,siren:string)=>({id,prospect_id:p,provider:'bodacc',source_type:'legal_announcement',source_url:url,excerpt:'x',status:'PENDING_REVIEW',raw_metadata:{siren},published_at:'2026-12-20'});
  const client=db({prospects:PROSPECTS,signals:[signal('s1',P1,OPP),signal('s2',P2,OK)],notice_reviews:[]});
  const r=await (await handleNotices(new Request('https://x'),['projects',PROJECT,'notices-pending'],undefined,client,json,{registerFacts:readFacts}))!.text();
- assert.ok(!r.includes('OPPOSEE'),r);
+ assert.ok(r.includes('CONTACTABLE SAS')&&!r.includes('OPPOSEE'),r);
  const rows=[{id:'1',dedupe_key:`siren:${OPP}`},{id:'2',dedupe_key:`siren:${OK}`},{id:'3',dedupe_key:'domain:x.fr'}];
  const kept=await (await withoutRefusedResults(['discovery-runs','r','results'],Response.json(rows),readFacts)).json();
  assert.deepEqual(kept.map((x:any)=>x.id),['2','3']);
@@ -204,4 +205,101 @@ test('every night — the companies already on a list are read again first, the 
  const r=await refreshListed(client,async()=>0,async url=>{asked.push(url);throw Error('HTTP_503')},{deadline:t+290_000,now:()=>t,sleep:async ms=>{t+=ms}});
  assert.equal(r.listed,3);assert.ok(asked.length>=3);
  const cron=read('app/api/cron/enrich/[slot]/route.ts');assert.ok(cron.indexOf('refreshListed(')<cron.indexOf('await enrichCompanies('),'before the new notices');
+});
+
+// ── Owner request (26 Dec. 2026) ─────────────────────────────────────────────────────────────────────────────────
+// « à l'ouverture d'un écran, on lit l'opposition déjà connue en base, sans appeler le registre à chaque fois ;
+//   si le registre est en panne, le client garde ses listes à l'écran, et seuls les envois attendent ;
+//   les fiches sans SIREN disparaissent des démos, et portent « Entreprise à identifier » ailleurs, sans bouton de contact. »
+const UNKNOWN={id:NONE,project_id:PROJECT,organization_id:'o',name:'SANS SIREN SARL',city:'Lyon',siren:null,registry_exclusion:null,registry_excluded_at:null};
+const CACHE=[{siren:OPP,opposition:true,individual:false,active:true,fetched_at:STALE},{siren:OK,opposition:false,individual:false,active:true,fetched_at:STALE}];
+// Every screen of the app and both demo pages, on a register reading five days old (so nothing here is « fresh »).
+async function openEveryScreen(){
+ const action=(id:string,prospect_id:string,name:string)=>({id,project_id:PROJECT,prospect_id,organization_id:'o',recommended_action:'CONTACT',state:'PENDING',opportunity_score:50,computed_at:'2026-12-24T10:00:00Z',signal_age_days:2,scores:{},explanation:{},prospects:{name}});
+ const url='https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:A20260001';
+ const signal=(id:string,p:string,siren:string)=>({id,prospect_id:p,provider:'bodacc',source_type:'legal_announcement',source_url:url,excerpt:'x',status:'PENDING_REVIEW',raw_metadata:{siren},published_at:'2026-12-20'});
+ const all=[...PROSPECTS,UNKNOWN];
+ const client=db({company_cache:CACHE,prospects:all,nba_actions:[action(A1,P1,'OPPOSEE SAS'),action(A2,P2,'CONTACTABLE SAS')],signals:[signal('s1',P1,OPP),signal('s2',P2,OK)],notice_reviews:[],
+  demo_shares:[{token_hash:'h',project_id:PROJECT,organization_id:'o'}],memberships:[{organization_id:'o'}],dedicated_items:[item(OPP,'OPPOSEE SAS',1),item(OK,'CONTACTABLE SAS',2)],dedicated_deliveries:[]},n=>n==='refresh_nba_states'?0:{});
+ const known=registerFacts(()=>client);
+ const nba=async(last:string[])=>JSON.stringify(await (await handleNextBestActions(new Request('https://x'),['projects',PROJECT,'next-best-actions',...last],undefined,client,json,{enabled:true,now,requireEntitlement:async()=>{},registerFacts:known}))!.json());
+ const view=DemoViewSchema.parse({project:{name:'Démo'},prospects:all.map(p=>({name:p.name,city:p.city,signals:[]})),excluded_opposed:0});
+ return {client,screens:{
+  prospects:JSON.stringify(setApart(await markedNow(all,known) as never).listed),
+  aujourdhui:await nba(['today']),aFaire:await nba([]),accueil:await nba(['home']),
+  annonces:await (await handleNotices(new Request('https://x'),['projects',PROJECT,'notices-pending'],undefined,client,json,{registerFacts:known}))!.text(),
+  recherche:await (await withoutRefusedResults(['discovery-runs','r','results'],Response.json([{dedupe_key:`siren:${OPP}`,name:'OPPOSEE SAS'},{dedupe_key:`siren:${OK}`,name:'CONTACTABLE SAS'}]),known)).text(),
+  veille:JSON.stringify((await (await handleDedicated(new Request('https://x/api/v1/dedicated'),['dedicated'],client,json,{enabled:true,now,registerFacts:known}))!.json()).items.filter((i:any)=>!i.refused)),
+  demoListe:JSON.stringify(demoCompanies(await demoListNow(client,'h',view,known))),
+  demoAujourdhui:JSON.stringify(((await demoTodayNow(client,'h',{rows:[{name:'OPPOSEE SAS',prospect_id:P1},{name:'CONTACTABLE SAS',prospect_id:P2},{name:'SANS SIREN SARL',prospect_id:NONE}]},known)) as any).rows)}};
+}
+test('26 Dec., 1 — opening any screen reads what the database already knows and never calls the register',async()=>{
+ const real=globalThis.fetch;const asked:string[]=[];
+ globalThis.fetch=(async(u:unknown)=>{asked.push(String(u));throw Error('no network when a screen opens')}) as never;
+ try{
+  const {client,screens}=await openEveryScreen();
+  for(const [name,body] of Object.entries(screens)){assert.ok(body.includes('CONTACTABLE SAS'),`${name}: the list is there`);assert.ok(!body.includes('OPPOSEE SAS'),`${name}: the refusal known in the database is applied`)}
+  assert.deepEqual(asked,[]);assert.ok(!client.calls.some((c:any)=>c[0]==='take_register_read'||c[0]==='upsert_company_cache'),'not one read asked for');
+ }finally{globalThis.fetch=real}
+ // Where the live reader is given: only to what is sent or written — never to a screen, a demo page or an export.
+ const live=['app/d/[token]/route.ts','src/nba/api.ts','src/notices/api.ts','src/demo-share/prospectable.ts','src/ui/v2/prospects/model.ts'];
+ for(const f of live)assert.doesNotMatch(read(f),/refreshNow|refreshRegister|fetchRegisterJson/,f);
+ for(const f of ['src/leads/api.ts','src/dedicated/api.ts']){const src=read(f);assert.equal(src.split('deliveryCheck(').length-1,src.split('create_dedicated_delivery').length-1,`${f}: only before a delivery is written`)}
+});
+test('26 Dec., 2 — register down: every list stays on screen, the recap and the delivery wait, nothing is lost',async()=>{
+ const {refreshNow}=await import('../src/collect/refresh.ts');
+ let asked=0;const down=async()=>{asked++;throw Error('HTTP_503')};
+ const real=globalThis.fetch;globalThis.fetch=down as never;
+ try{
+  const {client,screens}=await openEveryScreen();
+  for(const [name,body] of Object.entries(screens))assert.ok(body.includes('CONTACTABLE SAS'),`${name}: still there`);
+  assert.equal(asked,0);
+  const sent:string[]=[],marks:unknown[]=[];
+  const mail=db({signals:[{id:'s2',prospect_id:P2}],prospects:PROSPECTS,company_cache:CACHE},n=>n==='take_register_read'?0:null);
+  const recap=(fetcher:any)=>runMorningDigest({rpc:async(n,a)=>{if(n==='claim_morning_digests')return [{user_id:'u',email:'a@exemple.fr',since:'2026-12-24',claimed_at:'2026-12-25'}];
+    if(n==='morning_digest_signals')return [{signal_id:'s2',project_name:'P',prospect_name:'CONTACTABLE SAS',signal_type:'acquisition',title:'Reprise',excerpt:'x',source_url:'https://www.bodacc.fr/x',published_at:'2026-12-24'}];if(n==='mark_morning_digest')marks.push(a);return null},
+   prospectable:digestProspectable(mail,{read:registerFacts(()=>mail),refresh:refreshNow(()=>mail,()=>Date.now()+20_000,fetcher),now}),
+   transport:async()=>({send:async(m:any)=>{sent.push(m.text);return {kind:'SENT'}},close:async()=>{}}) as never,secret:'s'.repeat(40),siteUrl:'https://prospectos.fr',contact:'c@exemple.fr',messageDomain:'exemple.fr',now});
+  const s=await recap(down);
+  assert.equal(asked,2,'asked twice');assert.deepEqual([sent.length,marks.length,s.failed],[0,0,1],'no e-mail, nothing recorded: offered again tomorrow');
+  const post=(await handleDedicated(new Request('https://x',{method:'POST',body:JSON.stringify({contract_id:C,scope:'Rhône',lines:`${OK};CONTACTABLE SAS;Lyon;BODACC;https://www.bodacc.fr/x`})}),['dedicated','admin','deliveries'],client,json,
+   {enabled:true,now,registerFacts:registerFacts(()=>client),refreshRegister:refreshNow(()=>client,()=>Date.now()+20_000,down as never)}))!;
+  assert.equal(post.status,503);assert.ok(!client.calls.some((c:any)=>c[0]==='create_dedicated_delivery'));
+ }finally{globalThis.fetch=real}
+ // One company it fails on, the others answered: the e-mail leaves without it (a single bad answer never blocks it).
+ const one=await checkBeforeSending([OK,OLD],{read:async()=>facts({[OK]:[null,FRESH],[OLD]:[null,STALE]}),now,refresh:async()=>({answered:1})});
+ assert.deepEqual([one.waiting,[...one.unknown]],[false,[OLD]]);
+});
+test('26 Dec., 3 — no SIREN: on no demo page, not even counted; « Entreprise à identifier » everywhere else, with nothing to contact it',async()=>{
+ const {screens}=await openEveryScreen();
+ assert.ok(!screens.demoListe.includes('SANS SIREN')&&!screens.demoAujourdhui.includes('SANS SIREN'));
+ // A demo whose records cannot be read is refused, never shown unchecked.
+ await assert.rejects(demoListNow(db({}),'h',DemoViewSchema.parse({project:{name:'D'},prospects:[],excluded_opposed:0}),readFacts));
+ assert.equal((read('app/d/[token]/route.ts').match(/catch\{return html\(renderDemoUnavailable\('unavailable'\),503,null\)\}/g)??[]).length,3);
+ // Prospects: the row, the record, the export.
+ const {ProspectsV2}=await import('../src/ui/v2/prospects/ProspectsV2.tsx');
+ const all=benchProspects(NOW),known=all.find(p=>p.name==='Kantina')!;const node=(s:string)=>createElement('p',null,s);
+ const render=(prospect:Prospect|null,visible:Prospect[])=>renderToStaticMarkup(createElement(ProspectsV2,{locale:'fr',busy:false,visible,total:visible.length,apart:[],criteria:BENCH_CRITERIA,statuses:STATUSES,query:'',onQuery(){},filter:'Tous',onFilter(){},onOpen(){},
+  focusId:null,hasProject:true,onAdd(){},onExport(){},activation:null,top:null,notice:'',onDismissNotice(){},paywall:null,listFooter:null,
+  record:prospect&&{prospect,criteria:BENCH_CRITERIA,scored:scoreProspect(BENCH_CRITERIA,prospect.evidence,NOW),estimate:estimateFit(BENCH_CRITERIA,prospect.evidence,NOW),fit:fitDisplay(estimateFit(BENCH_CRITERIA,prospect.evidence,NOW)),summary:{criteria:{},linkedEvidenceIds:[],contextEvidenceIds:[]} as never,intent:null,back:{label:'Retour',onBack(){}},badge:null,note:null,statuses:STATUSES,
+   onStatus(){},onAddEvidence(){},onAnalyze(){},onAddChannel(){},onVerify(){},onReview(){},observations:node('OBSERVATIONS'),signals:node('SIGNAUX'),publicContent:node('CONTENU'),contact:node('FICHE CONTACT'),whyCall:null,notices:null,
+   outreach:{draft:'',status:null,description:'',angle:null,hint:null,note:null,error:'',ai:null,canSave:true,linkedin:'https://www.linkedin.com/company/x',style:null,onChange(){},onGenerate(){},onSave(){},onApprove(){},onCopy(){}},history:[]}} as never));
+ const lost={...known,siren:null,channels:[{kind:'Téléphone',value:'04 00 00 00 00',source_url:null,verified:false}]} as unknown as Prospect,found={...known,siren:OK} as unknown as Prospect;
+ const row=render(null,[lost]);assert.match(row,/data-testid="prospect-row-to-identify">Entreprise à identifier</);
+ assert.ok(!render(null,[found]).includes('Entreprise à identifier'));
+ const record=render(lost,[lost]);assert.match(record,/data-testid="record-unidentified"[^>]*>Entreprise à identifier</);
+ for(const gone of ['FICHE CONTACT','Marquer contacté','Préparer le message','Ajouter un canal','04 00 00 00 00','linkedin.com'])assert.ok(!record.includes(gone),gone);
+ const usual=render(found,[found]);assert.ok(usual.includes('Marquer contacté')&&usual.includes('FICHE CONTACT'),'an identified company keeps its tools');
+ const out=prospectsCsv([lost,{...found,id:'z',name:'Connue'} as Prospect],BENCH_CRITERIA,'fr',scoreProspect,csv).split('\n');
+ assert.match(out[1]!,/Entreprise à identifier/);assert.doesNotMatch(out[2]!,/identifier/);
+ assert.match(read('app/api/v1/[...path]/route.ts'),/p\.website,hasSiren\(p\)\?'':TO_IDENTIFY\.fr\]/);
+ // The recap names it with its label; the activity list has one button, to its record.
+ const mail=await digestProspectable(db({signals:[{id:'s',prospect_id:NONE}],prospects:[UNKNOWN]}),{read:readFacts,refresh:async()=>{},now})([{signal_id:'s',prospect_name:'SANS SIREN SARL'} as never]);
+ assert.equal(mail[0]!.prospect_name,'SANS SIREN SARL (entreprise à identifier)');
+ const {ActionsNative}=await import('../src/ui/v2/activity/ActivityV2.tsx');
+ const todo=(siren:string|null)=>({id:'a',prospect_id:NONE,recommended_action:'CONTACT',rule:'r',state:'PENDING',opportunity_score:50,fit_score:null,fit_basis:'x',intent_score:1,timing_score:1,freshness_score:1,evidence_quality_score:1,primary_kind:'signal',primary_signal_type:null,primary_evidence_status:null,signal_age_days:1,
+  primary_detail:null,target:{role:null,role_alternatives:[],person:null},explanation:{why_this_account:[],why_now:[],why_this_action:[],inferred:[],unknown:[]},prepared_content:{kind:'contact_draft',text:'BROUILLON'},expires_at:'2027-01-01',prospects:{name:'SANS SIREN SARL',siren,city:null,website:null}});
+ const activity=(siren:string|null)=>renderToStaticMarkup(createElement(ActionsNative,{m:{locale:'fr',busy:false,note:'',error:'',filter:{signal_type:'',min_score:'',min_freshness:''},setFilter(){},compute(){},decide(){},onOpenProspect(){},today:[todo(siren)],queue:[]} as never}));
+ const closed=activity(null);assert.ok(closed.includes('Entreprise à identifier')&&closed.includes('Identifier l’entreprise'));const card=closed.slice(closed.indexOf('pos-aitem '),closed.indexOf('</li>'));assert.ok(card.includes('SANS SIREN SARL'));for(const gone of ['BROUILLON','Contacter','Valider','Fait'])assert.ok(!card.includes(gone),gone);
+ assert.ok(activity(OK).includes('BROUILLON'));
 });

@@ -25,3 +25,11 @@ export function zoneWords(z:{label?:string;departments:readonly string[];radius_
  const ring=z.centre_label?z.radius_km?`à ${z.radius_km} km autour ${de(z.centre_label)}`:`autour ${de(z.centre_label)}`:'';
  return [ring,deps].filter(Boolean).join(' et ')||null;
 }
+// A zone holds something to look in. The zone of a trade just chosen: the one it names itself, else the one the person has
+// just left (typed or saved), else that of the company found on the site. A zone carried over drops the sentence, which
+// would name another one.
+type Z={departments:readonly unknown[];communes:readonly unknown[];postal_codes?:readonly unknown[]|null};
+export const hasZone=(z:Z|null|undefined):boolean=>!!z&&z.departments.length+z.communes.length+(z.postal_codes?.length??0)>0;
+export function carryZone<T extends Z,Q extends {zone?:T|null;sentence?:string}>(q:Q,left:T|null|undefined,company:T|null|undefined):Q{
+ const own=hasZone(left)?left:company;return !hasZone(q.zone)&&hasZone(own)?{...q,zone:own!,sentence:undefined}:q;
+}

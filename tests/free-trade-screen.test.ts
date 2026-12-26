@@ -8,7 +8,7 @@ import {TABLE,OTHER_TRADE,tradeByKey,tradeOrOther} from '../src/onboarding/targe
 import {previewNaf} from '../src/onboarding/preview-naf.ts';
 import {whyNowOf,leadLines} from '../src/transfer-origin/lead.ts';
 import {eventShown} from '../src/onboarding/event-sources.ts';
-import {completeDepartment,isDepartment,stepOf,zoneWords} from '../src/onboarding/cible-step.ts';
+import {carryZone,completeDepartment,hasZone,isDepartment,stepOf,zoneWords} from '../src/onboarding/cible-step.ts';
 import {PANEL_TEXT} from '../src/ui/v2/today/model.ts';
 import {MAX_PROPOSALS} from '../src/onboarding/recognise.ts';
 
@@ -53,8 +53,14 @@ test('a trade that is not in the list is saved like any other',async()=>{
 });
 test('the company found on the site is kept when the trade is then typed: its number and its zone',()=>{
  assert.match(w,/if\(a\.client\)setFound\(\{client:a\.client,zone:a\.zone\?\?null\}\)/);
- // … and so is the zone of a saved target whose trade is being changed (`kept`, second review, 26 Dec. 2026).
- assert.match(w,/const own=known\(found\?\.zone\)\?found!\.zone:kept,p=!known\(q\.zone\)&&known\(own\)\?\{\.\.\.q,zone:own!,sentence:undefined\}:q;/);
+ // Third review (26 Dec. 2026): the zone the person typed or saved comes before that of the company, which used to win.
+ const z=(d:string)=>({departments:[d],communes:[],postal_codes:[]}),none={departments:[],communes:[]};
+ assert.match(w,/const p=carryZone\(q,kept,found\?\.zone\);setPick\(p\);/);assert.match(w,/const z=zone\(\);if\(hasZone\(z\)\)setKept\(z\)/,'the zone left is kept');
+ assert.deepEqual(carryZone({zone:none,sentence:'Vous êtes …'},z('13'),z('69')),{zone:z('13'),sentence:undefined},'typed 13, company in 69: 13');
+ assert.deepEqual(carryZone({zone:none},null,z('69')).zone,z('69'));assert.deepEqual(carryZone({zone:none},none,z('69')).zone,z('69'));
+ assert.deepEqual(carryZone({zone:z('75'),sentence:'s'},z('13'),z('69')),{zone:z('75'),sentence:'s'},'a zone named with the trade wins');
+ assert.deepEqual(carryZone({zone:none,sentence:'s'},null,null),{zone:none,sentence:'s'});
+ assert.ok(!hasZone(null)&&!hasZone(none)&&hasZone({departments:[],communes:['69123']})&&hasZone({departments:[],communes:[],postal_codes:['69003']}));
  assert.match(w,/client_siren:found\?\.client\.siren\?\?savedSiren/);
 });
 test('the confirmation: one total, the split folded, one main action',()=>{
@@ -98,11 +104,33 @@ test('a trade outside the list: nothing is invented about it, on the target nor 
 });
 test('no dead end: back to the site, not my company, not in the list; a late answer never takes the screen over',()=>{
  for(const x of ['Partir de mon site','Ce n’est pas mon entreprise','Mon métier n’est pas dans la liste','Revenir en arrière','Garder ma zone'])assert.ok(w.includes(x),x);
- assert.equal(w.match(/if\(!live\(\)(\|\|!l\.other)?\)return/g)!.length,5);assert.match(w,/const leave=\(\)=>\{turn\.current\+\+;setBusy\(false\);setError\(null\)\};/);
+ assert.equal(w.match(/if\(!live\(\)(\|\|!l\.other)?\)return/g)!.length,6);assert.match(w,/const leave=\(\)=>\{turn\.current\+\+;setBusy\(false\);setError\(null\)\};/);
  assert.doesNotMatch(w,/Failed to fetch/);assert.match(w,/Connexion impossible pour le moment\. Vérifiez votre réseau et réessayez\./);
  assert.ok(w.includes('Cochez au moins une case dans chaque liste.'));
  // « mon-site.fr » without https:// is accepted: the browser's own check of the field is off.
  assert.match(w,/<form className="row" noValidate onSubmit/);
  // Nothing ticked: no figure of before.
  assert.match(w,/if\(!pick\|\|!targets\.length\|\|!events\.length\|\|!hasZone\(z\)\)\{setCounts\(null\);return\}/);
+});
+// Third review (26 Dec. 2026): nothing refused or left behind is saved, and an answer that comes late changes nothing.
+test('a refused company is forgotten everywhere: its number, its zone, its sentence',()=>{
+ assert.match(w,/const forgetCompany=\(\)=>\{leave\(\);setFound\(null\);setKept\(null\);setSavedSiren\(null\)\};/);
+ // The two cards that name the company, and the free field.
+ assert.equal(w.match(/Ce n’est pas mon entreprise<\/button>/g)!.length,3);assert.equal(w.match(/onClick=\{\(\)=>\{forgetCompany\(\);ask\(\)\}\}/g)!.length,2);assert.equal(w.match(/onClick=\{forgetCompany\}/g)!.length,1);
+ assert.match(w,/const restart=\(\)=>\{leave\(\);setSavedSiren\(null\);setAnswer\(null\);setPick\(null\);setFound\(null\);setKept\(null\);/,'from the site again: nothing of the old one');
+ assert.match(w,/setSource\('SITE'\);restart\(\)\}\}>Partir plutôt de mon site/);
+});
+test('a late answer, a late save, a late saved profile: dropped once the person has moved on',()=>{
+ assert.match(w,/const save=\(\)=>run\(async live=>/);assert.match(w,/markTargetConfirmed\(projectId\);if\(!live\(\)\)return;setSaved\(true\)/);
+ assert.match(w,/const change=\(\)=>\{leave\(\);setTouched\(true\);setSaved\(false\)\};/);assert.match(w,/onChange=\{\(\)=>\{leave\(\);toggle\(corps,setCorps,c\.key\)/);assert.match(w,/if\(t\)\{leave\(\);choose\(t\);/);
+ assert.match(w,/useEffect\(\(\)=>\(\)=>\{turn\.current\+\+\},\[\]\)/,'the screen left');assert.match(w,/if\(!t\|\|!live\|\|turn\.current\)return/,'the saved profile never takes over what is being typed');
+ assert.match(w,/if\(!r\.ok\|\|d===null\)throw/,'a page that is not ours is an error');
+});
+test('said only when true: no « Vous êtes » on typed words, no zone left out, the top of the card in sight',()=>{
+ assert.match(w,/choose\(source==='PHRASE'\?\{\.\.\.p,sentence:undefined\}:p\)/);assert.match(w,/const said=pick\?\.sentence&&!editing&&!touched&&!typedZone;/);
+ assert.match(w,/answer\.reason==='SEVERAL_NUMBERS'\?'Votre site affiche plusieurs numéros d’entreprise\. Choisissez la vôtre\.'/);
+ assert.match(w,/source!=='PHRASE'&&\(corpsFrom==='site'\|\|corpsFrom==='code\+site'\)\?' et votre site'/);
+ assert.match(w,/focus\(\{preventScroll:true\}\);el\.scrollIntoView\(\{block:'start'\}\)/);assert.match(w,/scroll-margin-top:72px/,'under the fixed header of a phone');
+ assert.match(w,/setDep\(e\.target\.value\.trim\(\)\.toUpperCase\(\)\);setCounts\(null\);change\(\)/,'another department: the old total goes at once');
+ assert.match(w,/setEvents\(profile\.events\.filter\(eventShown\)\)/,'an event no longer offered is not kept unseen');
 });

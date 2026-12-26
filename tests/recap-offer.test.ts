@@ -31,7 +31,8 @@ test('offered only when it can be kept: the server can send it and the member ha
 });
 
 test('wiring: « C\'est bon » marks before going to Aujourd\'hui; Aujourd\'hui shows the card once; « Plus tard » writes nothing',()=>{
- assert.match(read('../src/ui/v2/onboarding/WatchSetup.tsx'),/markTargetConfirmed\(projectId\);setSaved\(true\);setEditing\(false\);onConfirmed\?\.\(\)\}\);/);
+ // Third review (26 Dec. 2026): marked in any case; the screen only moves on if the person is still on it.
+ assert.match(read('../src/ui/v2/onboarding/WatchSetup.tsx'),/markTargetConfirmed\(projectId\);if\(!live\(\)\)return;setSaved\(true\);setEditing\(false\);onConfirmed\?\.\(\)\}\);/);
  const today=read('../src/ui/v2/today/TodayV2.tsx');
  assert.match(today,/const \[offer,setOffer\]=useState\(\(\)=>takeTargetConfirmed\(projectId\)\);/);
  assert.match(today,/\{offer&&<RecapOffer api=\{api\} locale=\{locale\} onClose=\{\(\)=>setOffer\(false\)\}\/>\}/);

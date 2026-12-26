@@ -214,7 +214,7 @@ export class CompanyAnalysisService {
  const criteria=await this.repo.projectCriteria(p.project_id);
  await this.repo.consumeAnalysis(prospectId);const start=Date.now();
  try{const page=await this.fetchPage(target);const pages=[page];const links=new Map<string,string>();const $=loadPage(page.html);
- $('a[href]').each((_,element)=>{try{const href=$(element).attr('href')!;const url=new URL(href,page.url);url.hash='';if(url.origin===new URL(page.url).origin&&url.href!==page.url)links.set(url.href,`${links.get(url.href)??''} ${$(element).text()}`.trim())}catch{/* Invalid links are not fetched. */}});
+ $('a[href]').each((_,element)=>{try{const href=$(element).attr('href')!;const url=new URL(href,page.url);url.hash='';if(url.origin===new URL(page.url).origin&&url.href!==page.url)links.set(url.href,`${links.get(url.href)??''} ${$(element).text()}`.trim().slice(0,500))}catch{/* Invalid links are not fetched. */}});
  const extractor=new ObservationService();const firstObservations=extractor.extract(page.html,page.url,criteria,sourceType);
  // A weak proposal (a menu heading such as "Tarifs & planning") does not make the page behind it useless.
  const covered=new Set(firstObservations.filter(o=>o.criterion&&o.value===true&&o.confidence>=COVERED_CONFIDENCE).map(o=>o.criterion!));

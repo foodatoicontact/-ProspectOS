@@ -92,7 +92,7 @@ function jsonLdNodes(html:string):Array<Record<string,unknown>>{
 const typeOf=(o:Record<string,unknown>)=>([] as unknown[]).concat(o['@type']??[]).map(String);
 const textOf=(v:unknown)=>typeof v==='string'?loadPage(`<p>${v}</p>`)('p').text().replace(/\s+/g,' ').trim():'';
 
-// The dated items a page carries: job ads (JSON-LD JobPosting; on a careers page, links and headings marked as job
+// The dated items a page carries (its first hundred dated blocks): job ads (JSON-LD JobPosting; on a careers page, links and headings marked as job
 // ads), news items (JSON-LD articles; headings next to a <time datetime>). At most 20 per page.
 export function extractPageItems(html:string,opts:{careersPage:boolean;now:Date}):PageItem[]{
  const items:PageItem[]=[];const seen=new Set<string>();
@@ -112,9 +112,11 @@ export function extractPageItems(html:string,opts:{careersPage:boolean;now:Date}
   }
  }
  const $=loadPage(html);$('script,style,noscript,template,svg,nav,footer').remove();
- $('time[datetime]').each((_,el)=>{
+ const read=new Set<unknown>();// one item a block, however many dates it shows
+ $('time[datetime]').slice(0,1000).each((_,el)=>{
+  if(read.size>=100)return false;
   const when=asDateTime($(el).attr('datetime'),opts.now);if(!when)return;
-  const box=$(el).closest('article,li,.post,.news,.actualite,div');
+  const box=$(el).closest('article,li,.post,.news,.actualite,div');if(read.has(box[0]))return;read.add(box[0]);
   const heading=box.find('h1,h2,h3,h4,a').first().text().replace(/\s+/g,' ').trim();
   if(!heading||heading.length<12)return;
   const text=box.text().replace(/\s+/g,' ').trim();

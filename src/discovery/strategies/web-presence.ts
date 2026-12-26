@@ -81,10 +81,10 @@ export function isBenignHost(host:string):boolean{
 
 function footerScope($:CheerioAPI){
  const footer=$('footer,[role=contentinfo],[id*=footer],[class*=footer]');
- return footer.length?footer.find('a[href]'):$('body a[href]').slice(-25);
+ return footer.length?footer.find('a[href]').slice(-100):$('body a[href]').slice(-25);
 }
 export function detectAgencyCredit($:CheerioAPI,pageHost:string):{excerpt:string;confidence:number}|null{
- let best:{excerpt:string;confidence:number}|null=null;
+ let best:{excerpt:string;confidence:number}|null=null;const read=new Map<unknown,string>();// the words of a block, read once
  footerScope($).each((_,el)=>{
   const a=$(el);const href=a.attr('href')??'';const anchor=squash(a.text());
   if(!/^https?:\/\//i.test(href)||!anchor||anchor.length>80)return;
@@ -93,9 +93,10 @@ export function detectAgencyCredit($:CheerioAPI,pageHost:string):{excerpt:string
   if(isBenignHost(host))return;
   // The sentence the credit lives in: the link's own block (a footer line), never the whole footer.
   // A <br> inside it reads as a space, as in visibleText ("Site conçu par<br>Studio X").
-  const block=(a.parent().closest('p,li,div,span,small,address,footer').first()).clone();
-  const scope=block.length?block:a.parent().clone();scope.find('br').replaceWith(' ');
-  const line=squash(scope.text());const at=line.indexOf(anchor);if(at<0)return;
+  const block=a.parent().closest('p,li,div,span,small,address,footer').first(),near=block.length?block:a.parent();
+  let line=read.get(near[0]);
+  if(line===undefined){const scope=near.clone();scope.find('br').replaceWith(' ');line=squash(scope.text());read.set(near[0],line)}
+  const at=line.indexOf(anchor);if(at<0)return;
   // Only the segment of that line the link closes: "Hébergement : OVH · Réalisation : Agence X" credits Agence X,
   // and its hosting half neither refuses nor feeds it. Still a substring of the page's text, so still a quote.
   const before=line.slice(0,at);

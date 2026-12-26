@@ -16,7 +16,7 @@ import {previewNaf,storedTargets} from './preview-naf.ts';
 import {fold} from './trade.ts';
 import {recognise,splitCustomers,typed,type Passage,type Reading} from './recognise.ts';
 import {proposalSentence,defaultProposal,zoneLabel,type Zone} from './proposal.ts';
-import {identifyClient,identityBySiren,siteFacts,type ClientIdentity,type IdentifyDeps} from './identify.ts';
+import {identifyClient,identityBySiren,siteFacts,type ClientIdentity,type Identify,type IdentifyDeps} from './identify.ts';
 import {communesWithin,ZONE_RADIUS_KM,type Commune} from './zone.ts';
 import {placeNamed} from '../geo/gazetteer.ts';
 import {phraseDepartment} from './phrase-place.ts';
@@ -31,7 +31,7 @@ type Preview={days:number;total?:number;events:Record<string,{contactable:number
 // (22 Dec. 2026): a merger is never counted nor shown.
 export const HOME_EVENTS=['TRANSFERT','REPRISE'];
 class Refusal extends Error{response:Response;constructor(r:Response){super('refused');this.response=r}}
-export type OnboardingDeps=IdentifyDeps&{mayRead?:(website:string)=>Promise<boolean>;communes:(departments:string[])=>Promise<Commune[]>;arrondissements?:()=>Promise<Commune[]>;
+export type OnboardingDeps=IdentifyDeps&{mayRead?:(website:string)=>Promise<boolean>;answerMs?:number;communes:(departments:string[])=>Promise<Commune[]>;arrondissements?:()=>Promise<Commune[]>;
  // Anonymous product measurement (src/server/product-events.ts): « cible_confirmee » once the profile is saved. Best effort.
  event?:(kind:'cible_confirmee',projectId:string)=>Promise<unknown>;
  // Migration 094 (owner, 20 Dec. 2026): once the trial is filled, its companies are verified in the background (after the
@@ -112,6 +112,12 @@ export function readPhrase(text:string){
  return {trades,reading,department:dep&&/^(\d{2,3}|2[AB])$/.test(dep)?dep:null,named};
 }
 
+export const ANSWER_MS=10_000;
+function within<T>(work:Promise<T>,late:T,ms=ANSWER_MS):Promise<T>{
+ let timer:ReturnType<typeof setTimeout>;work.catch(()=>{});
+ return Promise.race([work,new Promise<T>(ok=>{timer=setTimeout(()=>ok(late),ms)})]).finally(()=>clearTimeout(timer));
+}
+
 export async function handleOnboarding(request:Request,path:string[],db:SupabaseClient,json:Json,deps:OnboardingDeps):Promise<Response|null>{
  const [a,b,c]=path;
  const isOnboarding=a==='onboarding',isProject=a==='projects'&&(c==='watch-preview'||c==='watch-profile'||c==='home-preview');
@@ -128,7 +134,8 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   if(b==='site'){
    const p=Site.safeParse(body);if(!p.success)return json({error:'Indiquez l’adresse de votre site.',code:'INVALID'},422);
    if(deps.mayRead&&!await deps.mayRead(p.data.website))return json({error:'Vous avez déjà essayé plusieurs sites. Dites-nous plutôt ce que vous vendez, en quelques mots.',code:'SITE_LIMIT'},429);
-   const r=await identifyClient(p.data.website,deps);
+   // Owner decision (27 Dec. 2026): ten seconds at most, the site and the register together; then the free field.
+   const r=await within<Identify>(identifyClient(p.data.website,deps),{outcome:'NOT_FOUND',reason:'SITE_UNREADABLE',words:'',said:[]},deps.answerMs);
    if(r.outcome==='IDENTIFIED')return json(await answer(r.client,r.words,r.said,deps,{outcome:'IDENTIFIED'}));
    // The company was not found, or is none of the candidates (`none`): the trade read on the site stays proposed (owner
    // decision, 23 Dec. 2026).

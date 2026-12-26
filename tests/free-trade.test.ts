@@ -14,7 +14,7 @@ import {onboardingDeps} from '../src/onboarding/server.ts';
 import {elements,openTags,withoutBlocks,withoutTags} from '../src/discovery/html-scan.ts';
 import {pageText} from '../src/discovery/legal-notice.ts';
 import {createSafeFetch,type SafeFetchOptions,type TransportResponse} from '../src/discovery/safe-fetch.ts';
-import {handleOnboarding,type OnboardingDeps} from '../src/onboarding/api.ts';
+import {ANSWER_MS,handleOnboarding,type OnboardingDeps} from '../src/onboarding/api.ts';
 import {TABLE} from '../src/onboarding/target-table.ts';
 import {SITE_RULE} from '../src/server/rate-limit.ts';
 
@@ -184,14 +184,25 @@ test('robots.txt kept on another domain gives the rules of the site asked — ne
 test('a page of the site never leaves https for http',async()=>{
  const n=net({'https://a.fr/':()=>page('',{location:'http://a.fr/accueil'},302),'http://a.fr/accueil':()=>page('x')});await assert.rejects(n.read('a.fr'));assert.ok(!n.asked.includes('http://a.fr/accueil'));
 });
-test('4 MB a page and 25 seconds a site, never more',async()=>{
- assert.deepEqual({...SITE_LIMITS},{maxBytes:4_000_000,pageMs:12_000,totalMs:25_000,redirects:3});
+// Owner decision (27 Dec. 2026): ten seconds at most, then the free field — nine for the site, 4 MB for all its pages together.
+test('4 MB and 9 seconds a site, never more',async()=>{
+ assert.deepEqual({...SITE_LIMITS},{maxBytes:4_000_000,pageMs:7_000,totalMs:9_000,redirects:3});
  const heavy=net({'https://a.fr/':()=>({statusCode:200,headers:{'content-type':'text/html'},body:(async function*(){yield Buffer.from('<title>Plomberie</title>');for(let i=0;i<50;i++)yield Buffer.alloc(100_000,'a')})()})});
  const [home]=await heavy.read('a.fr');assert.equal(home!.html.length,4_000_000);assert.match(home!.html,/^<title>Plomberie/);
- const calls:{url:string;timeoutMs?:number}[]=[];let t=0;
- const slow=siteReader((async(url:string,o:SafeFetchOptions={})=>{calls.push({url,timeoutMs:o.timeoutMs});t+=12_000;return {url,html:'<a href="/services">Services</a><a href="/mentions-legales">Mentions légales</a>',contentType:'text/html'}}) as ReturnType<typeof createSafeFetch>,()=>t);
- await slow('a.fr');assert.deepEqual(calls.map(c=>c.timeoutMs),[12_000,12_000,1_000],'the last page has only the time that is left');
+ const calls:{url:string;timeoutMs?:number;maxBytes?:number}[]=[];let t=0;
+ let size=0;const slow=siteReader((async(url:string,o:SafeFetchOptions={})=>{calls.push({url,timeoutMs:o.timeoutMs,maxBytes:o.maxBytes});t+=3_500;return {url,html:('<a href="/services">Services</a><a href="/mentions-legales">Mentions légales</a>').padEnd(size),contentType:'text/html'}}) as ReturnType<typeof createSafeFetch>,()=>t);
+ await slow('a.fr');assert.deepEqual(calls.map(c=>c.timeoutMs),[7_000,5_500,2_000],'the last page has only the time that is left');
  assert.equal(calls.length,3);
+ calls.length=0;t=-3_500*9;size=1_500_000;await slow('a.fr');assert.deepEqual(calls.map(c=>c.maxBytes),[4_000_000,2_500_000,1_000_000],'and only the size that is left');
+ calls.length=0;size=4_000_000;await slow('a.fr');assert.equal(calls.length,1,'nothing left: no other page is asked');
+});
+test('ten seconds at most for the answer: a site or a register that never answers gives the free field',async()=>{
+ assert.equal(ANSWER_MS,10_000);const never=()=>new Promise<never>(()=>{});
+ for(const d of [{...deps('x'),readPages:never},{...deps('<title>Extincteurs Martin</title>'),fetch:never as unknown as typeof fetch}]){
+  const started=performance.now();const r=await call('onboarding/site',{website:'https://a.fr'},{...d,answerMs:40});
+  assert.ok(performance.now()-started<1000);assert.equal(r.status,200);assert.deepEqual(r.body,{outcome:'NOT_FOUND',reason:'SITE_UNREADABLE'});
+ }
+ const quick=await call('onboarding/site',{website:'https://a.fr'},{...deps('<title>Extincteurs Martin</title>'),answerMs:5_000});assert.equal(quick.body.proposals[0].trade_key,'securite-incendie');
 });
 test('the other readers of the application keep the former rule: a redirect to another domain is refused',async()=>{
  const n=net({'https://old.fr/':()=>page('',{location:'https://new.fr/'},301),'https://new.fr/':()=>page('x')});

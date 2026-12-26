@@ -16,7 +16,8 @@
 // outbound link 0.35 and never recorded) and the platform fingerprints. Rewritten for French sites ("Site réalisé
 // par", "Conception :", "Création site internet"), with hosting credits ("Hébergé par OVH") and consent / payment /
 // social widgets refused.
-import {load,type CheerioAPI} from 'cheerio';
+import type {CheerioAPI} from 'cheerio';
+import {loadPage} from '../bounded-page.ts';
 import {createHash} from 'node:crypto';
 import {ObservationSchema,type Observation} from '../types.ts';
 
@@ -39,7 +40,7 @@ const clip=(s:string,max=200)=>s.length<=max?s:s.slice(0,max).replace(/\s+\S*$/,
 
 // Visible text of a page, whitespace-normalized: what an excerpt of text is checked against.
 export function visibleText(html:string):string{
- const $=load(html.slice(0,500000));$('script,style,noscript,template,svg').remove();
+ const $=loadPage(html);$('script,style,noscript,template,svg').remove();
  $('br').replaceWith(' ');return squash($.root().text());
 }
 // The anti-hallucination check: an excerpt is kept only when the page contains it, either in its visible text
@@ -168,7 +169,7 @@ export function diagnoseWebPresence(pages:WebPage[],now=new Date()):WebPresenceF
  if(!pages.length)return [];
  const facts:WebPresenceFact[]=[];
  // <br> reads as a space, as in visibleText: a footer line "Site réalisé par<br>Agence" quotes as the page shows it.
- const parsed=pages.map(p=>{const $=load(p.html.slice(0,500000));$('br').replaceWith(' ');return {...p,$,title:squash($('head title').first().text()).slice(0,300),text:visibleText(p.html)}});
+ const parsed=pages.map(p=>{const $=loadPage(p.html);$('br').replaceWith(' ');return {...p,$,title:squash($('head title').first().text()).slice(0,300),text:visibleText(p.html)}});
  const home=parsed[0];
  let host='';try{host=new URL(home.url).hostname.replace(/^www\./,'').toLowerCase()}catch{/* no host: no agency check */}
  const add=(f:Omit<WebPresenceFact,'title'|'url'>,page=home)=>{

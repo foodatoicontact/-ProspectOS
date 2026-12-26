@@ -1,4 +1,5 @@
-import {load,type CheerioAPI} from 'cheerio';
+import type {CheerioAPI} from 'cheerio';
+import {loadPage} from './bounded-page.ts';
 import {createHash} from 'node:crypto';
 import type {Criterion,Evidence} from '../domain/core.ts';
 import {ObservationSchema,type Observation} from './types.ts';
@@ -30,7 +31,7 @@ export class ObservationService {
  // Generic pipeline driven by the project's own ICP: PROJECT -> CRITERIA -> OBSERVATIONS.
  // The restaurant preset only runs when the ICP itself carries one of its known keys — never from the project name.
  extract(html:string,url:string,criteria:Criterion[],sourceType:Observation['source_type']='official_website',now=new Date()):Observation[]{
- const $=load(html.slice(0,500000));$('script,style,noscript,template,svg').remove();const title=$('title').text().trim().slice(0,300)||'Page publique';
+ const $=loadPage(html);$('script,style,noscript,template,svg').remove();const title=$('title').text().trim().slice(0,300)||'Page publique';
  const identity=identityStatements($);
  $('br').replaceWith('\n');$('p,div,li,section,h1,h2,h3,footer,address').append('\n');
  const text=$('body').text().replace(/[ \t]+/g,' ').trim();const lines=text.split(/[\n]+|(?<=[.!?])\s+/).map(s=>s.trim()).filter(Boolean);

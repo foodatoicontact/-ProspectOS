@@ -1,4 +1,4 @@
-import {load} from 'cheerio';
+import {loadPage,PAGE_LIMITS} from '../discovery/bounded-page.ts';
 import type {SignalType} from './types.ts';
 // Signal Engine S4 — deterministic extraction (docs/SIGNAL_ENGINE_V1_PLAN.md §7): what kind of event a text describes,
 // when it happened, and whether it names the company we look at. Lexicons FR/EN, French and ISO dates, JSON-LD
@@ -84,13 +84,13 @@ const asDateTime=(v:unknown,now:Date):string|null=>{
  const full=new Date(v);return Number.isFinite(+full)&&/\d{2}:\d{2}/.test(v)?full.toISOString():`${d}T00:00:00.000Z`;
 };
 function jsonLdNodes(html:string):Array<Record<string,unknown>>{
- const $=load(html);const out:Array<Record<string,unknown>>=[];
+ const $=loadPage(html,{...PAGE_LIMITS,chars:html.length});const out:Array<Record<string,unknown>>=[];
  const walk=(v:unknown)=>{if(Array.isArray(v)){v.forEach(walk);return}if(v&&typeof v==='object'){const o=v as Record<string,unknown>;out.push(o);if(Array.isArray(o['@graph']))walk(o['@graph'])}};
  $('script[type="application/ld+json"]').each((_,el)=>{try{walk(JSON.parse($(el).text()))}catch{/* An unreadable block is ignored. */}});
  return out.slice(0,200);
 }
 const typeOf=(o:Record<string,unknown>)=>([] as unknown[]).concat(o['@type']??[]).map(String);
-const textOf=(v:unknown)=>typeof v==='string'?load(`<p>${v}</p>`)('p').text().replace(/\s+/g,' ').trim():'';
+const textOf=(v:unknown)=>typeof v==='string'?loadPage(`<p>${v}</p>`)('p').text().replace(/\s+/g,' ').trim():'';
 
 // The dated items a page carries: job ads (JSON-LD JobPosting; on a careers page, links and headings marked as job
 // ads), news items (JSON-LD articles; headings next to a <time datetime>). At most 20 per page.
@@ -111,7 +111,7 @@ export function extractPageItems(html:string,opts:{careersPage:boolean;now:Date}
    push({kind:'news',title:clip(title,300),excerpt:clip(desc?`${title} — ${desc}`:title,500),published_at:asDateTime(node.datePublished??node.dateCreated,opts.now),event_date:null,source:'json_ld'});
   }
  }
- const $=load(html.slice(0,500000));$('script,style,noscript,template,svg,nav,footer').remove();
+ const $=loadPage(html);$('script,style,noscript,template,svg,nav,footer').remove();
  $('time[datetime]').each((_,el)=>{
   const when=asDateTime($(el).attr('datetime'),opts.now);if(!when)return;
   const box=$(el).closest('article,li,.post,.news,.actualite,div');

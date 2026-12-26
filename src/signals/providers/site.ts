@@ -1,4 +1,4 @@
-import {load} from 'cheerio';
+import {loadPage} from '../../discovery/bounded-page.ts';
 import type {SignalProvider,SignalSearchInput,RawSignal} from '../provider.ts';
 import {classifySignal,extractPageItems,signalPageKind,parseDay} from '../extract.ts';
 // Signal Engine S3 — the company's own website (provider official_site). Reads the authorized home page, then at most
@@ -27,7 +27,7 @@ export class OfficialSiteSignalProvider implements SignalProvider{
   this.lastReport.pages=1;
   const origin=new URL(home.url).origin;
   const links=new Map<string,'news'|'careers'>();
-  const $=load(home.html.slice(0,500000));
+  const $=loadPage(home.html);
   $('a[href]').each((_,el)=>{
    try{
     const url=new URL($(el).attr('href')!,home.url);url.hash='';

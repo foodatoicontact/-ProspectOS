@@ -1,15 +1,15 @@
 // The client's own site, read once when the person gives its address (owner decisions of 23 Dec. 2026). Up to four pages: the
 // home page, one « services / métiers / prestations » page it links to, and its legal notice (the company's number).
 // Every protection of src/discovery/safe-fetch.ts is kept (public addresses only, robots.txt, same domain, no downgrade).
-//  - 4 MB a page at most (a heavier page is read up to there), 25 seconds for the whole site; a page that fails or comes too
-//    late is simply not read;
+//  - 4 MB at most for the whole site (a heavier page is read up to there) and 9 seconds (owner decision, 27 Dec. 2026; the
+//    answer itself comes within 10, src/onboarding/api.ts); a page that fails or comes too late is simply not read;
 //  - one redirect to another public domain is followed, once, and that domain then goes through the same checks;
 //  - the text of a site is data: it is compared with words, never run nor obeyed; nothing is stored.
 import {createSafeFetch,registrableDomainOf,OutsideRedirect,type SafeFetchOptions} from '../discovery/safe-fetch.ts';
 import {attribute,elements} from '../discovery/html-scan.ts';
 import {isDirectorySite,legalNoticeLinks,pageText,type Page} from '../discovery/legal-notice.ts';
 
-export const SITE_LIMITS=Object.freeze({maxBytes:4_000_000,pageMs:12_000,totalMs:25_000,redirects:3});
+export const SITE_LIMITS=Object.freeze({maxBytes:4_000_000,pageMs:7_000,totalMs:9_000,redirects:3});
 export type SitePage=Page&{role:'home'|'services'|'legal'};
 // What the recognition reads: without a role, the first page is the home page and the others are its legal notice.
 export type ReadPage=Page&{role?:SitePage['role']};
@@ -36,9 +36,9 @@ const decodeSafe=(s:string)=>{try{return decodeURIComponent(s)}catch{return s}};
 
 export function siteReader(safeFetch:SafeFetch,now=Date.now){
  return async(website:string):Promise<SitePage[]>=>{
-  const end=now()+SITE_LIMITS.totalMs;
+  const end=now()+SITE_LIMITS.totalMs;let left=SITE_LIMITS.maxBytes;
   const policy=(domain:string):SafeFetchOptions=>({allowedHosts:[domain],registrableDomain:domain,forbidHttpsDowngrade:true,respectRobots:true,truncate:true,
-   maxBytes:SITE_LIMITS.maxBytes,maxRedirects:SITE_LIMITS.redirects,timeoutMs:Math.max(1,Math.min(SITE_LIMITS.pageMs,end-now()))});
+   maxBytes:Math.max(1,left),maxRedirects:SITE_LIMITS.redirects,timeoutMs:Math.max(1,Math.min(SITE_LIMITS.pageMs,end-now()))});
   const start=new URL(/^https?:\/\//i.test(website.trim())?website.trim():`https://${website.trim()}`);
   let domain=registrableDomainOf(start.hostname);if(!domain)return [];
   let home:{url:string;html:string};
@@ -50,10 +50,10 @@ export function siteReader(safeFetch:SafeFetch,now=Date.now){
    domain=registrableDomainOf(new URL(e.target).hostname);if(!domain||isDirectorySite(e.target))throw e;
    home=await safeFetch(e.target,policy(domain));
   }
-  const pages:SitePage[]=[{url:home.url,html:home.html,role:'home'}];
+  const pages:SitePage[]=[{url:home.url,html:home.html,role:'home'}];left-=home.html.length;
   const more=async(url:string|undefined|null,role:SitePage['role'])=>{
-   if(!url||pages.some(p=>p.url===url)||end-now()<1000)return;
-   try{const r=await safeFetch(url,policy(domain!));if(!pages.some(p=>p.url===r.url))pages.push({url:r.url,html:r.html,role})}catch{/* not read */}
+   if(!url||pages.some(p=>p.url===url)||end-now()<1000||left<=0)return;
+   try{const r=await safeFetch(url,policy(domain!));left-=r.html.length;if(!pages.some(p=>p.url===r.url))pages.push({url:r.url,html:r.html,role})}catch{/* not read */}
   };
   const legal=legalNoticeLinks(home.html,home.url);
   await more(servicesLink(home.html,home.url),'services');

@@ -284,7 +284,7 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
     <Section id="pos-prec-decision" title={t.decision}>
      <label className="pos-pfilter pos-pfilter--full"><span className="pos-visually-hidden">{t.status}</span>
       <select value={pr.status} disabled={busy} onChange={e=>r.onStatus(e.target.value)} data-testid="record-status">
-       {r.statuses.map(s=><option key={s} value={s}>{statusLabel(s,locale)}</option>)}</select><Icon name="chevron-down" size={16}/></label>
+       {(unidentified?apartStatuses(r.statuses,pr.status):r.statuses).map(s=><option key={s} value={s}>{statusLabel(s,locale)}</option>)}</select><Icon name="chevron-down" size={16}/></label>
      <div className="pos-pactions">
       {!unidentified&&<Button variant="secondary" size="sm" iconStart="check" disabled={busy} onClick={()=>r.onStatus('Contacté')}>{t.contacted}</Button>}
       <Button variant="quiet" size="sm" disabled={busy} onClick={()=>r.onStatus('Ignoré')}>{t.ignore}</Button>

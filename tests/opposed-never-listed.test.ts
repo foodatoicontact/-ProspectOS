@@ -128,6 +128,9 @@ test('notices to confirm, and the results of an earlier search — dropped too',
  const rows=[{id:'1',dedupe_key:`siren:${OPP}`},{id:'2',dedupe_key:`siren:${OK}`},{id:'3',dedupe_key:'domain:x.fr'}];
  const kept=await (await withoutRefusedResults(['discovery-runs','r','results'],Response.json(rows),readFacts)).json();
  assert.deepEqual(kept.map((x:any)=>x.id),['2','3']);
+ // A teammate's search served again answers the same way (POST projects/:id/discovery): filtered too, the rest untouched.
+ const again=await (await withoutRefusedResults(['projects',PROJECT,'discovery'],Response.json({run:{id:'r'},results:rows},{status:201}),readFacts)).json();
+ assert.deepEqual([again.run,again.results.map((x:any)=>x.id)],[{id:'r'},['2','3']]);
  const other=Response.json(rows);assert.equal(await withoutRefusedResults(['discovery-config'],other,readFacts),other);
 });
 
@@ -146,10 +149,10 @@ test('public demo links — both pages, checked again when the link is opened',a
 test('before a sending — read less than a day ago, else read now; refused or unanswered is not sent',async()=>{
  const seen:string[][]=[];let store=facts({[OPP]:['OPPOSED',STALE],[OK]:[null,FRESH],[OLD]:[null,STALE]});
  const o={read:async()=>store,now,refresh:async(s:string[])=>{seen.push(s);store=facts({[OPP]:['OPPOSED',STALE],[OK]:[null,FRESH],[OLD]:['OPPOSED',FRESH]})}};
- const c=await checkBeforeSending([OPP,OK,OLD],o);
+ const c=await checkBeforeSending([OPP,OK,OLD],o);assert.deepEqual([c.silent.size,c.down],[0,false]);
  assert.deepEqual(seen,[[OLD]],'only what is older than a day is read again');assert.deepEqual([...c.refused].sort(),[OPP,OLD]);assert.equal(c.unknown.size,0);
  const down=await checkBeforeSending([OK,OLD],{read:async()=>facts({[OK]:[null,FRESH],[OLD]:[null,STALE]}),now,refresh:async()=>{throw Error('register down')}});
- assert.deepEqual([[...down.refused],[...down.unknown]],[[],[OLD]]);
+ assert.deepEqual([[...down.refused],[...down.unknown],[...down.silent],down.down],[[],[OLD],[OLD],true]);
 });
 
 test('morning recap — the company is not in the e-mail; a check that fails sends nothing and is tried again tomorrow',async()=>{
@@ -186,11 +189,13 @@ test('dedicated watch — the space sets it apart with its follow-up; the export
 });
 
 test('dedicated watch — a delivery is checked before it exists: refused names to take out, or « réessayez », and nothing written',async()=>{
- const post=async(sirens:[string,string][],read=readFacts)=>{const client=db({},()=>({number:1}));
-  const r=(await handleDedicated(new Request('https://x',{method:'POST',body:JSON.stringify({contract_id:C,scope:'Rhône',lines:sirens.map(([s,n])=>`${s};${n};Lyon;BODACC;https://www.bodacc.fr/x`).join('\n')})}),['dedicated','admin','deliveries'],client,json,{enabled:true,now,registerFacts:read}))!;
+ const post=async(sirens:[string,string][],read=readFacts,refresh?:any)=>{const client=db({},()=>({number:1}));
+  const r=(await handleDedicated(new Request('https://x',{method:'POST',body:JSON.stringify({contract_id:C,scope:'Rhône',lines:sirens.map(([s,n])=>`${s};${n};Lyon;BODACC;https://www.bodacc.fr/x`).join('\n')})}),['dedicated','admin','deliveries'],client,json,{enabled:true,now,registerFacts:read,...(refresh?{refresh}:{})}))!;
   return {status:r.status,body:await r.json(),written:client.calls.filter((c:any)=>c[0]==='create_dedicated_delivery').length}};
  const no=await post([[OPP,'OPPOSEE SAS'],[OK,'CONTACTABLE SAS']]);assert.deepEqual([no.status,no.body.code,no.written],[409,'DELIVERY_REFUSED_COMPANIES',0]);assert.match(no.body.error,/Retirez-la de la liste : OPPOSEE SAS/);
- const later=await post([[OLD,'ANCIENNE SAS']]);assert.deepEqual([later.status,later.body.code,later.written],[503,'DELIVERY_NOT_CHECKED',0]);
+ const later=await post([[OLD,'ANCIENNE SAS']],readFacts,async s=>({silent:s,down:true}));assert.deepEqual([later.status,later.body.code,later.written],[503,'DELIVERY_NOT_CHECKED',0]);assert.match(later.body.error,/Réessayez dans un instant : ANCIENNE SAS/);
+ // The register answered and does not know it: trying again would change nothing, the line is named.
+ const lost=await post([[OLD,'ANCIENNE SAS'],[OK,'CONTACTABLE SAS']],readFacts,async()=>({silent:[],down:false}));assert.deepEqual([lost.status,lost.body.code,lost.written],[409,'DELIVERY_NOT_FOUND',0]);assert.match(lost.body.error,/introuvable au registre\. Vérifiez son numéro SIREN, ou retirez-la de la liste : ANCIENNE SAS/);assert.ok(!lost.body.error.includes('CONTACTABLE'));
  const yes=await post([[OK,'CONTACTABLE SAS']]);assert.deepEqual([yes.status,yes.written],[201,1]);
  assert.match(read('src/leads/api.ts'),/const no=deliveryRefusal\(doc\.items,await deliveryCheck\([^\n]+\n   const \{data,error\}=await db\.rpc\('create_dedicated_delivery'/);
  assert.match(read('src/dedicated/api.ts'),/deliveryCheck\(p\.data\.import\.items\.map\(i=>i\.siren\),deps\)\);if\(no\)return json\(no\.body,no\.status\);\n   const r=await call\('create_dedicated_delivery'/);
@@ -241,38 +246,56 @@ test('26 Dec., 1 — opening any screen reads what the database already knows an
   for(const [name,body] of Object.entries(screens)){assert.ok(body.includes('CONTACTABLE SAS'),`${name}: the list is there`);assert.ok(!body.includes('OPPOSEE SAS'),`${name}: the refusal known in the database is applied`)}
   assert.deepEqual(asked,[]);assert.ok(!client.calls.some((c:any)=>c[0]==='take_register_read'||c[0]==='upsert_company_cache'),'not one read asked for');
  }finally{globalThis.fetch=real}
- // Where the live reader is given: only to what is sent or written — never to a screen, a demo page or an export.
+ // Reading a watch space with the live reader within reach: never called.
+ const {client}=await openEveryScreen();let live0=0;const spy=async()=>{live0++;return {silent:[],down:false}};
+ for(const path of [['dedicated'],['dedicated','export']])await handleDedicated(new Request(`https://x/api/v1/${path.join('/')}?contract_id=${C}`),path,client,json,{enabled:true,now,registerFacts:registerFacts(()=>client),refresh:spy});
+ assert.equal(live0,0);
+ // Where the live reader is given: only to what is sent or written — never to a screen, a demo page or an export. The router
+ // reads what the database knows (registerFacts), and hands the live reader to the two modules that write deliveries.
+ const router=read('app/api/v1/[...path]/route.ts');
+ assert.match(router,/\nconst readRegisterFacts=registerFacts\(createAdminClient\);\n/);assert.equal(router.split('refreshNow(').length-1,1);
+ assert.deepEqual(router.split('\n').filter(l=>/\brefreshRegister\b/.test(l)).map(l=>l.trim().slice(0,44)),['const refreshRegister=refreshNow(createAdmin','notifyAccepted:notifyAcceptance,registerFact','const leadsResponse=await handleLeads(reques']);
  const live=['app/d/[token]/route.ts','src/nba/api.ts','src/notices/api.ts','src/demo-share/prospectable.ts','src/ui/v2/prospects/model.ts'];
  for(const f of live)assert.doesNotMatch(read(f),/refreshNow|refreshRegister|fetchRegisterJson/,f);
  for(const f of ['src/leads/api.ts','src/dedicated/api.ts']){const src=read(f);assert.equal(src.split('deliveryCheck(').length-1,src.split('create_dedicated_delivery').length-1,`${f}: only before a delivery is written`)}
 });
 test('26 Dec., 2 — register down: every list stays on screen, the recap and the delivery wait, nothing is lost',async()=>{
  const {refreshNow}=await import('../src/collect/refresh.ts');
- let asked=0;const down=async()=>{asked++;throw Error('HTTP_503')};
+ const urls:string[]=[];let asked=0;const down=async(u:unknown)=>{asked++;urls.push(String(u));throw Error('HTTP_503')};
  const real=globalThis.fetch;globalThis.fetch=down as never;
  try{
   const {client,screens}=await openEveryScreen();
   for(const [name,body] of Object.entries(screens))assert.ok(body.includes('CONTACTABLE SAS'),`${name}: still there`);
   assert.equal(asked,0);
   const sent:string[]=[],marks:unknown[]=[];
-  const mail=db({signals:[{id:'s2',prospect_id:P2}],prospects:PROSPECTS,company_cache:CACHE},n=>n==='take_register_read'?0:null);
+  const mail=db({signals:[{id:'s2',prospect_id:P2,created_at:'2026-12-20T05:00:00Z'}],prospects:PROSPECTS,company_cache:CACHE},n=>n==='take_register_read'?0:null);
   const recap=(fetcher:any)=>runMorningDigest({rpc:async(n,a)=>{if(n==='claim_morning_digests')return [{user_id:'u',email:'a@exemple.fr',since:'2026-12-24',claimed_at:'2026-12-25'}];
     if(n==='morning_digest_signals')return [{signal_id:'s2',project_name:'P',prospect_name:'CONTACTABLE SAS',signal_type:'acquisition',title:'Reprise',excerpt:'x',source_url:'https://www.bodacc.fr/x',published_at:'2026-12-24'}];if(n==='mark_morning_digest')marks.push(a);return null},
    prospectable:digestProspectable(mail,{read:registerFacts(()=>mail),refresh:refreshNow(()=>mail,()=>Date.now()+20_000,fetcher),now}),
    transport:async()=>({send:async(m:any)=>{sent.push(m.text);return {kind:'SENT'}},close:async()=>{}}) as never,secret:'s'.repeat(40),siteUrl:'https://prospectos.fr',contact:'c@exemple.fr',messageDomain:'exemple.fr',now});
   const s=await recap(down);
-  assert.equal(asked,2,'asked twice');assert.deepEqual([sent.length,marks.length,s.failed],[0,0,1],'no e-mail, nothing recorded: offered again tomorrow');
+  assert.equal(asked,3,'asked twice, then the known company');assert.match(urls[2]!,/q=356000000/);assert.deepEqual([sent.length,marks.length,s.failed],[0,0,1],'no e-mail, nothing recorded: offered again tomorrow');
   const post=(await handleDedicated(new Request('https://x',{method:'POST',body:JSON.stringify({contract_id:C,scope:'Rhône',lines:`${OK};CONTACTABLE SAS;Lyon;BODACC;https://www.bodacc.fr/x`})}),['dedicated','admin','deliveries'],client,json,
-   {enabled:true,now,registerFacts:registerFacts(()=>client),refreshRegister:refreshNow(()=>client,()=>Date.now()+20_000,down as never)}))!;
-  assert.equal(post.status,503);assert.ok(!client.calls.some((c:any)=>c[0]==='create_dedicated_delivery'));
+   {enabled:true,now,registerFacts:registerFacts(()=>client),refresh:refreshNow(()=>client,()=>Date.now()+20_000,down as never)}))!;
+  assert.equal(asked,6,'the delivery really asked the register');assert.equal(post.status,503);assert.equal((await post.json()).code,'DELIVERY_NOT_CHECKED');assert.ok(!client.calls.some((c:any)=>c[0]==='create_dedicated_delivery'));
  }finally{globalThis.fetch=real}
- // One company it fails on, the others answered: the e-mail leaves without it (a single bad answer never blocks it).
- const one=await checkBeforeSending([OK,OLD],{read:async()=>facts({[OK]:[null,FRESH],[OLD]:[null,STALE]}),now,refresh:async()=>({answered:1})});
- assert.deepEqual([one.waiting,[...one.unknown]],[false,[OLD]]);
+ // One company it fails on alone while the register works: its e-mail waits one morning, then leaves without it.
+ const only=(fetcher:any,created_at:string)=>{const base=db({signals:[{id:'s2',prospect_id:P2,created_at}],prospects:PROSPECTS,company_cache:CACHE},n=>n==='take_register_read'?0:null);
+  return digestProspectable(base,{read:registerFacts(()=>base),refresh:refreshNow(()=>base,()=>Date.now()+20_000,fetcher),now})([{signal_id:'s2',prospect_name:'CONTACTABLE SAS'} as never])};
+ const alone=async(u:unknown)=>{if(String(u).includes(OK))throw Error('HTTP_500');return {results:[]}};
+ await assert.rejects(only(alone,new Date(NOW.getTime()-3600_000).toISOString()),/REGISTER_NOT_ANSWERING/);
+ assert.deepEqual(await only(alone,new Date(NOW.getTime()-25*3600_000).toISOString()),[]);
+ await assert.rejects(only(async()=>{throw Error('HTTP_500')},new Date(NOW.getTime()-25*3600_000).toISOString()),/REGISTER_NOT_ANSWERING/,'register down: waits as long as it lasts');
+ // Partly down: the one that did not answer is asked again; nothing is lost.
+ let calls=0;const second=async(u:unknown)=>{if(++calls===1)throw Error('HTTP_429');return {results:[]}};
+ await only(second,NOW.toISOString());assert.equal(calls,2);
+ // Both tries share one deadline: a register that hangs never keeps a delivery past it.
+ const until:number[]=[];await refreshNow(()=>db({},()=>0),()=>{until.push(1);return Date.now()+3_001},async()=>{throw Error('x')})([OK],{deadline:Date.now()-1});assert.equal(until.length,0);
 });
-test('26 Dec., 3 — no SIREN: on no demo page, not even counted; « Entreprise à identifier » everywhere else, with nothing to contact it',async()=>{
+test('26 Dec., 3 — no SIREN: on no public link, neither shown nor counted; « Entreprise à identifier » everywhere else, with nothing to contact it',async()=>{
  const {screens}=await openEveryScreen();
  assert.ok(!screens.demoListe.includes('SANS SIREN')&&!screens.demoAujourdhui.includes('SANS SIREN'));
+ assert.deepEqual([JSON.parse(screens.demoListe).length,JSON.parse(screens.demoAujourdhui).length],[1,1],'the page counts its rows');
  // A demo whose records cannot be read is refused, never shown unchecked.
  await assert.rejects(demoListNow(db({}),'h',DemoViewSchema.parse({project:{name:'D'},prospects:[],excluded_opposed:0}),readFacts));
  assert.equal((read('app/d/[token]/route.ts').match(/catch\{return html\(renderDemoUnavailable\('unavailable'\),503,null\)\}/g)??[]).length,3);
@@ -289,6 +312,16 @@ test('26 Dec., 3 — no SIREN: on no demo page, not even counted; « Entreprise 
  assert.ok(!render(null,[found]).includes('Entreprise à identifier'));
  const record=render(lost,[lost]);assert.match(record,/data-testid="record-unidentified"[^>]*>Entreprise à identifier</);
  for(const gone of ['FICHE CONTACT','Marquer contacté','Préparer le message','Ajouter un canal','04 00 00 00 00','linkedin.com'])assert.ok(!record.includes(gone),gone);
+ // Neither the menu nor the server lets it be marked as contacted; an identified company still can be.
+ const menu=(h:string)=>[...h.slice(h.indexOf('data-testid="record-status"'),h.indexOf('</select>',h.indexOf('data-testid="record-status"'))).matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]);
+ const {contactStatusRefusal}=await import('../src/server/opposition.ts');
+ const refuse=(p:object,status:string)=>contactStatusRefusal(db({prospects:[{id:NONE,status:'À analyser',siren:null,registry_exclusion:null,registry_excluded_at:null,registry_opposition_at:null,...p}]}),NONE,status,readFacts);
+ for(const s of ['À contacter','Contacté']){
+  if(lost.status!==s)assert.ok(!menu(record).includes(s),s);assert.ok(menu(render(found,[found])).includes(s),s);
+  assert.equal((await refuse({},s))?.code,'UNIDENTIFIED_COMPANY');assert.equal((await refuse({siren:OPP},s))?.error,SENTENCE);assert.equal(await refuse({siren:OK},s),null);
+ }
+ assert.equal(await refuse({},'Ignoré'),null);assert.equal(await refuse({status:'Contacté'},'Contacté'),null);
+ assert.match(read('app/api/v1/[...path]/route.ts'),/const no=await contactStatusRefusal\(db,id,body\.status,readRegisterFacts\);if\(no\)return json\(no,409\);const updated=/);
  const usual=render(found,[found]);assert.ok(usual.includes('Marquer contacté')&&usual.includes('FICHE CONTACT'),'an identified company keeps its tools');
  const out=prospectsCsv([lost,{...found,id:'z',name:'Connue'} as Prospect],BENCH_CRITERIA,'fr',scoreProspect,csv).split('\n');
  assert.match(out[1]!,/Entreprise à identifier/);assert.doesNotMatch(out[2]!,/identifier/);

@@ -74,7 +74,7 @@ import {DEFAULT_CRITERIA,OUTREACH_STATUSES,validateCriteria,generateOutreach,sco
 import {STATUSES} from '../../../../src/domain/statuses';
 import {handleOutreachIntelligence,PUBLIC_CONTENT_COLUMNS} from '../../../../src/outreach/api';
 import {handleNextBestActions,nextBestActionEnabled} from '../../../../src/nba/api';
-import {registerFacts,markedNow,isRefused,keepProspectable,withoutRefusedResults} from '../../../../src/server/opposition';
+import {registerFacts,markedNow,isRefused,keepProspectable,withoutRefusedResults,contactStatusRefusal} from '../../../../src/server/opposition';
 import {TO_IDENTIFY,hasSiren} from '../../../../src/domain/to-identify';
 import {refreshNow} from '../../../../src/collect/refresh';
 import {composeRuleBased,withOptOut,withRegistrySource,registrySourceSentence} from '../../../../src/outreach/compose';
@@ -297,7 +297,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  const refusal=registryCreationRefusal(created.error);if(refusal)return json(refusal,409);
  return json(await checked(Promise.resolve(created)),201);
  }
- if(request.method==='PATCH'&&id){if(!STATUSES.includes(body.status))return json({error:'Statut invalide'},400);const updated=await checked(db.from('prospects').update({status:body.status}).eq('id',id).select().single());
+ if(request.method==='PATCH'&&id){if(!STATUSES.includes(body.status))return json({error:'Statut invalide'},400);const no=await contactStatusRefusal(db,id,body.status,readRegisterFacts);if(no)return json(no,409);const updated=await checked(db.from('prospects').update({status:body.status}).eq('id',id).select().single());
  // Signal Engine S8: moving a prospect to "Contacté" freezes why it was contacted (best-effort, never blocks the change).
  if(body.status==='Contacté')await recordContactSnapshot(db,id,null,'status_contacted');
  return json(updated)}

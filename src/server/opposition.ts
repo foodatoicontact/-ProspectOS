@@ -10,7 +10,7 @@
 // Reading the register's record needs the server's privileged client; it is only ever asked about companies the caller
 // already reads under the database's own rules. No migration: nothing here changes the database.
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {REGISTRY_OPPOSITION} from '../outreach/workflow.ts';
+import {REGISTRY_OPPOSITION,UNIDENTIFIED_COMPANY,isIdentifiedCompany} from '../outreach/workflow.ts';
 
 export type Refusal='OPPOSED'|'SOLE_TRADER'|'CEASED';
 export type RegisterFact={reason:Refusal|null;fetched_at:string};
@@ -74,38 +74,56 @@ export async function keepProspectable<T extends {prospect_id:string}>(db:Supaba
 
 // Search results kept from an earlier search: a company the register now says opposed is no longer shown. Only results
 // identified in the register carry a SIREN (dedupe_key « siren:… »); an accepted one is a record, handled above.
+// Two answers carry results: the list read again (GET discovery-runs/:id/results) and a search just made — which may be a
+// teammate's earlier one, served again (POST projects/:id/discovery).
 export async function withoutRefusedResults(path:string[],response:Response,read:ReadFacts):Promise<Response>{
- if(path[0]!=='discovery-runs'||path[2]!=='results'||!response.ok)return response;
- const rows=await response.clone().json().catch(()=>null) as {dedupe_key?:string|null}[]|null;
+ const again=path[0]==='discovery-runs'&&path[2]==='results',search=path[0]==='projects'&&path[2]==='discovery';
+ if(!again&&!search||!response.ok)return response;
+ type Row={dedupe_key?:string|null};
+ const body=await response.clone().json().catch(()=>null) as Row[]|{results?:Row[]}|null;
+ const rows=Array.isArray(body)?body:body?.results;
  if(!Array.isArray(rows))return response;
  const sirenOf=(r:{dedupe_key?:string|null})=>/^siren:(\d{9})$/.exec(r.dedupe_key??'')?.[1]??null;
  const sirens=rows.map(sirenOf).filter((s):s is string=>!!s);if(!sirens.length)return response;
  let facts:RegisterFacts;try{facts=await read(sirens)}catch{return response}
  const kept=rows.filter(r=>{const s=sirenOf(r);return !s||!facts.get(s)?.reason});
- return kept.length===rows.length?response:Response.json(kept,{status:response.status,headers:{'Cache-Control':'no-store'}});
+ return kept.length===rows.length?response:Response.json(Array.isArray(body)?kept:{...body,results:kept},{status:response.status,headers:{'Cache-Control':'no-store'}});
 }
 
 export const REFUSED={error:REGISTRY_OPPOSITION.error,code:REGISTRY_OPPOSITION.code};
 
-// ── Before a sending ──────────────────────────────────────────────────────────────────────────────────────────────────
+// The two statuses that say « I contact it » are refused for a company set apart, or nobody identified (owner request,
+// 26 Dec. 2026: « sans bouton de contact ») — by the server too, not only by the menu. A status already set stays as it is.
+const CONTACT_STATUSES=['À contacter','Contacté'];
+export async function contactStatusRefusal(db:SupabaseClient,id:string,status:string,read:ReadFacts):Promise<{error:string;code:string}|null>{
+ if(!CONTACT_STATUSES.includes(status))return null;
+ const {data,error}=await db.from('prospects').select('status,siren,registry_exclusion,registry_excluded_at,registry_opposition_at').eq('id',id).maybeSingle();
+ if(error)throw Error('DATABASE_REQUEST_FAILED');if(!data||(data as {status:string}).status===status)return null;
+ const [p]=await markedNow([data as Listed],read);
+ if(isRefused(p!))return {error:'Cette entreprise ne souhaite pas être prospectée.',code:REGISTRY_OPPOSITION.code};
+ return isIdentifiedCompany(p)?null:{error:'Identifiez d’abord cette entreprise : sans son numéro SIREN, on ne peut pas vérifier si elle accepte la prospection.',code:UNIDENTIFIED_COMPANY.code};
+}
+
+// ── Before a sending ───────────────────────────────────────────────────────────────────────────────────────────
 // The register read less than a day ago, else read now (refresh); a company still not read is not sent.
-// answered: how many of these reads the register answered, whatever it said — zero is a register that is down.
-export type Refresh=(sirens:string[])=>Promise<{answered:number}|void>;
-// waiting (owner request, 26 Dec. 2026: « si le registre est en panne, le client garde ses listes à l'écran, et seuls les
-// envois attendent »): asked twice, the register answered nothing at all. One company it fails on is only left out, so a
-// single bad answer can never hold a sending back day after day.
-export type SendCheck={refused:Set<string>;unknown:Set<string>;waiting?:boolean};
+// Owner request (26 Dec. 2026): « si le registre est en panne, le client garde ses listes à l'écran, et seuls les envois
+// attendent ». So « the register did not answer » (silent: error, timeout, no time left) is never confused with « the
+// register does not know this company » (unknown without silent).
+//  turn   one sending: both tries share it, and its single deadline.
+//  down   nothing answered at all, not even the known company asked as a control (src/collect/refresh.ts).
+export type Turn={deadline?:number;tries?:number;heard?:boolean};
+export type Refresh=(sirens:string[],turn:Turn)=>Promise<{silent:string[];down:boolean}|void>;
+export type SendCheck={refused:Set<string>;unknown:Set<string>;silent:Set<string>;down:boolean};
 export async function checkBeforeSending(sirens:string[],o:{read:ReadFacts;refresh:Refresh;now:()=>Date}):Promise<SendCheck>{
  const wanted=[...new Set(sirens.filter(s=>SIREN.test(s)))];
  const fresh=(f:RegisterFact|undefined)=>!!f&&o.now().getTime()-Date.parse(f.fetched_at)<REGISTER_FRESH_MS;
  let facts=await o.read(wanted);
- const staleNow=()=>wanted.filter(s=>!facts.get(s)?.reason&&!fresh(facts.get(s)));
- let waiting=false;
- for(let i=0,stale=staleNow();i<2&&stale.length;i++,stale=staleNow()){
-  try{waiting=(await o.refresh(stale))?.answered===0}catch{waiting=true}
-  facts=await o.read(wanted);if(!waiting)break;
+ let ask=wanted.filter(s=>!facts.get(s)?.reason&&!fresh(facts.get(s))),down=false;const turn:Turn={};
+ for(let i=0;i<2&&ask.length;i++){
+  let r:{silent:string[];down:boolean};try{r=(await o.refresh(ask,turn))??{silent:[],down:false}}catch{r={silent:ask,down:true}}
+  facts=await o.read(wanted);ask=r.silent.filter(s=>!facts.get(s)?.reason&&!fresh(facts.get(s)));down=r.down&&ask.length>0;
  }
  const refused=new Set<string>(),unknown=new Set<string>();
  for(const s of wanted){const f=facts.get(s);if(f?.reason)refused.add(s);else if(!fresh(f))unknown.add(s)}
- return {refused,unknown,waiting:waiting&&unknown.size>0};
+ return {refused,unknown,silent:new Set(ask),down};
 }

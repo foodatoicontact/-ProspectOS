@@ -23,6 +23,7 @@ import {count,euros,homePlans,period,plural} from './words.ts';
 import {inZone,zoneChoice,zoneGroups,zoneValue} from './zones.ts';
 import {HOME_REGION} from '../../../home/map-regions.ts';
 import {dayBefore} from '../../../home/notices-map.ts';
+import {forgetRealDemo} from '../../../domain/demo.ts';
 
 const NoticesMap=dynamic(()=>import('./NoticesMap.tsx'),{ssr:false});
 
@@ -55,6 +56,8 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
   if(named)setTrade(HOME_TRADES.findIndex(t=>t.key===named));
   else if(u.searchParams.has(HOME_TRADE_PARAM))window.history.replaceState(window.history.state,'',withHomeTrade(window.location.href,null));
  },[]);// eslint-disable-line react-hooks/exhaustive-deps
+ // Owner decision (26 Dec. 2026): the demo shows fictional examples only, also on a device that had opened the former one.
+ useEffect(()=>{forgetRealDemo()},[]);
  // The map is fetched when the visitor is about to see it, never before the text is there.
  const [near,setNear]=useState(false);
  useEffect(()=>{const el=mapRef.current;if(!el||near)return;const io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting))setNear(true)},{rootMargin:'80px'});io.observe(el);return ()=>io.disconnect()},[near]);

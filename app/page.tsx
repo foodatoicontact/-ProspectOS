@@ -428,7 +428,10 @@ export default function Home(){
  <button className="primary" disabled={busy}>{tr('common.save')}</button>{notice&&<p role="status">{notice}</p>}</form></section></div>}</>;
  const contentClass=uxAssignment.variant==='B'&&view==='prospects'&&current?'content ux-b-page':'content';
  // UI-2: the ProspectOS 2.0 shell around the same screens, banners and dialogs (flag ON only; see v2 above).
- if(v2){const Shell=v2.AppShell;const navNow=navForView(view as AppView,navCaps,v2Nav);
+ if(v2){const Shell=v2.AppShell;
+  // Owner request (25 Dec. 2026): a company that refused prospecting is in no list, count nor export of the app.
+  const kept=v2.setApart(all);const keptAvg=kept.listed.length?Math.round(kept.listed.reduce((s,p)=>s+(fitDisplay(estimateFit(criteria,p.evidence,new Date())).main??0),0)/kept.listed.length):0;
+  const navNow=navForView(view as AppView,navCaps,v2Nav);
   // UI-3: Today 2.0 replaces the legacy Today when both UI_V2_ENABLED and ZERO_FRICTION_TODAY_ENABLED are on.
   const todayPaywall=paywall??paywallReasonForAccount({mode,active:betaActive,role,plan:entitlementPlan});
   // Fin d'essai (migration 062): an ended access gets the full screen and its read-only bar instead of the dismissible banner.
@@ -445,13 +448,14 @@ export default function Home(){
    onOpenProspect={id=>{setSelected(id);setV2Record(id);setFromDiscovery(false);setFromList(false);setView('prospects')}} track={k=>zfSession.current?.emit(k)} onSearch={()=>v2Navigate('search')}
    notice={notice} onDismissNotice={()=>setNotice('')} paywall={v2Paywall} onTarget={()=>{v2.requestSiteFocus();v2Navigate('settings')}} onOffers={()=>setModal('pricing')}/>
    // UI-5A: Prospects 2.0 — the same list (visible: same search, filter, order), the same record, handlers and dialogs.
-   :view==='prospects'&&!showQuickStart?<v2.ProspectsV2 locale={locale} busy={busy} visible={visible} total={all.length} criteria={criteria} statuses={STATUSES}
+   :view==='prospects'&&!showQuickStart?<v2.ProspectsV2 locale={locale} busy={busy} visible={all.filter(p=>v2.matchesName(p,query)&&(filter==='Tous'||p.status===filter))} total={kept.listed.length} apart={kept.apart} criteria={criteria} statuses={STATUSES}
    query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} focusId={v2Focus}
-   onOpen={id=>{revision.current++;setSelected(id);setFromDiscovery(false);setFromList(true);setV2Record(id)}}
-   hasProject={!!project} onAdd={()=>{setQuickResume(null);setModal(project?'prospect':mode==='live'?'quickstart':'project')}} onExport={download}
-   activation={mode==='live'&&project&&!all.length?(isStarterIcp(project.criteria)?{kind:'target',onActivate:()=>{setQuickResume({projectId:project.id,offer:project.offer??''});setModal('quickstart')}}:{kind:'find',onActivate:openDiscovery}):null}
+   onOpen={id=>{revision.current++;if(v2DraftFor.current&&v2DraftFor.current!==id)clearDraft();setSelected(id);setFromDiscovery(false);setFromList(true);setV2Record(id)}}
+   hasProject={!!project} onAdd={()=>{setQuickResume(null);setModal(project?'prospect':mode==='live'?'quickstart':'project')}} onExport={()=>v2.saveProspectsCsv(all,criteria,locale,project?.name)}
+   activation={mode==='live'&&project&&!kept.listed.length?(isStarterIcp(project.criteria)?{kind:'target',onActivate:()=>{setQuickResume({projectId:project.id,offer:project.offer??''});setModal('quickstart')}}:{kind:'find',onActivate:openDiscovery}):null}
    top={banners} notice={notice} onDismissNotice={()=>setNotice('')} paywall={v2Paywall}
-   listFooter={mode==='live'&&project?<><FeedbackPanel key={project.id} projectId={project.id} api={api} locale={locale}/><v2.DemoSharePanel key={`demo-${project.id}`} projectId={project.id} api={api} locale={locale}/></>:null}
+   events={mode==='live'&&project&&locale==='fr'&&all.length?{project:project.id,key:`${project.id}:${all.length}`,load:()=>api(`projects/${project.id}/why-calls`).then(r=>r?.events??{})}:null}
+   listFooter={mode==='live'&&project?<>{v2.hasAnswers(kept.listed)&&<FeedbackPanel key={project.id} projectId={project.id} api={api} locale={locale}/>}<v2.DemoSharePanel key={`demo-${project.id}`} projectId={project.id} api={api} locale={locale}/></>:null}
    record={current&&scored&&fit&&v2Record===current.id?{prospect:current,criteria,scored,estimate:estimateFit(criteria,current.evidence,new Date()),fit,summary:reviewSummary,intent:detailIntent,statuses:STATUSES,
     back:origin==='discovery'?{label:tr('discovery.backToSearch').replace(/^←\s*/,''),onBack:backToDiscovery}:{label:tr('detail.backToProspects').replace(/^←\s*/,''),onBack:()=>{setV2Focus(current.id);setV2Record('')}},
     badge:mode==='demo'?(DEMO_PROSPECTS.some(d=>d.id===current.id)?(locale==='fr'?DEMO_REAL_LABEL:DEMO_REAL_LABEL_EN):isFixtureUrl(current.website)?FIXTURE_LABEL:null):null,
@@ -460,7 +464,8 @@ export default function Home(){
     observations:<ObservationsReview key={`${mode}:${current.id}`} prospect={current} criteria={criteria} onReviewSummary={setReviewSummary} mode={mode} api={api} locale={locale} disabled={busy} onBusyChange={active=>{if(active){revision.current++;clearDraft()}setBusy(active)}} onChanged={syncDiscoveryEvidence}/>,
     signals:<SignalsPanel key={`signals:${mode}:${current.id}`} prospect={current} mode={mode} api={api} locale={locale} disabled={busy} onBusyChange={setBusy} onIntentChange={setDetailIntent}/>,
     // « Confirmer l'entreprise » (migration 075): official notices of the record, for a company identified by its SIREN.
-    whyCall:mode==='live'?<v2.WhyCallBlock key={`whycall:${current.id}`} prospectId={current.id} api={api} locale={locale} company={current.name} city={current.city}/>:null,
+    whyCall:mode==='live'?<v2.WhyCallBlock key={`whycall:${current.id}`} prospectId={current.id} api={api} locale={locale} company={v2.isUnidentified(current)?null:current.name} city={current.city}
+     identify={v2.isUnidentified(current)?{disabled:busy,onBusyChange:active=>{if(active){revision.current++;clearDraft()}setBusy(active)},onSaved:()=>syncDiscoveryEvidence()}:null}/>:null,
     notices:mode==='live'&&projectId&&(current as {siren?:string|null}).siren?<v2.NoticeConfirm key={`notices:${current.id}`} prospectId={current.id} projectId={projectId} api={api} locale={locale}/>:null,
     publicContent:<PublicContentPanel key={`public:${mode}:${current.id}`} prospect={current} mode={mode} api={api} locale={locale} disabled={busy} onBusyChange={setBusy} onRowsChange={setDetailContent}/>,
     outreach:{draft,status:draftStatus,description:tr(v2.outreachDescriptionKey(draft,draftEvidenceIds,draftAngle?.type)),
@@ -481,12 +486,12 @@ export default function Home(){
    :view==='actions'&&mode==='live'&&(nbaOn||zfOn)&&project?<v2.ActivityV2 locale={locale} intro="actions" top={banners} notice={notice} onDismissNotice={()=>setNotice('')} paywall={v2Paywall}>
     <ActionsPanel key={projectId} projectId={projectId} api={api} locale={locale} disabled={busy} onOpenProspect={id=>{setSelected(id);setV2Record(id);setFromDiscovery(false);setFromList(false);setView('prospects')}} view={m=><v2.ActionsNative m={m}/>}/></v2.ActivityV2>
    :view==='dashboard'&&!showQuickStart?<v2.ActivityV2 locale={locale} intro="overview" top={banners} notice={notice} onDismissNotice={()=>setNotice('')} paywall={v2Paywall}>
-    <v2.ActivityOverview locale={locale} total={all.length} note={tr('dashboard.pipelineNote')} onStatus={s=>{setFilter(s);setFromList(false);setV2Record('');setV2Focus(null);setView('prospects')}}
-     metrics={[{label:tr('metrics.prospectsInProject'),value:all.length.toString().padStart(2,'0'),sub:tr('metrics.prospectsInProjectSub')},
-      {label:tr('metrics.toContact'),value:all.filter(p=>p.status==='À contacter').length.toString().padStart(2,'0'),sub:tr('metrics.toContactSub')},
-      {label:tr('metrics.avgScore'),value:`${avg}/100`,sub:tr('metrics.avgScoreSub')},
-      {label:tr('metrics.conversations'),value:all.filter(p=>['Contacté','Réponse','Intéressé','Gagné'].includes(p.status)).length.toString().padStart(2,'0'),sub:tr('metrics.conversationsSub')}]}
-     pipeline={STATUSES.map(s=>({status:s,label:statusLabel(s,locale),count:all.filter(p=>p.status===s).length}))}/></v2.ActivityV2>
+    <v2.ActivityOverview locale={locale} total={kept.listed.length} note={tr('dashboard.pipelineNote')} onStatus={s=>{setFilter(s);setFromList(false);setV2Record('');setV2Focus(null);setView('prospects')}}
+     metrics={[{label:tr('metrics.prospectsInProject'),value:kept.listed.length.toString().padStart(2,'0'),sub:tr('metrics.prospectsInProjectSub')},
+      {label:tr('metrics.toContact'),value:kept.listed.filter(p=>p.status==='À contacter').length.toString().padStart(2,'0'),sub:tr('metrics.toContactSub')},
+      {label:tr('metrics.avgScore'),value:`${keptAvg}/100`,sub:tr('metrics.avgScoreSub')},
+      {label:tr('metrics.conversations'),value:kept.listed.filter(p=>['Contacté','Réponse','Intéressé','Gagné'].includes(p.status)).length.toString().padStart(2,'0'),sub:tr('metrics.conversationsSub')}]}
+     pipeline={STATUSES.map(s=>({status:s,label:statusLabel(s,locale),count:kept.listed.filter(p=>p.status===s).length}))}/></v2.ActivityV2>
    :view==='dedicated'&&mode==='live'&&dedicatedAccess.client?<v2.DedicatedClient api={api} token={token}/>
    :view==='dedicated-admin'&&mode==='live'&&dedicatedAccess.enabled&&entitlementPlan==='INTERNAL'?<v2.DedicatedAdmin api={api}/>
    :undefined}>

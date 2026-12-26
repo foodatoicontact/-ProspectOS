@@ -14,7 +14,7 @@ type Row={id:string;prospect_id:string;recommended_action:NbaAction;rule:string;
  target:{role:string|null;role_alternatives:string[];person:{name:string}|null};
  explanation:{why_this_account:Statement[];why_now:Statement[];why_this_action:Statement[];inferred:Statement[];unknown:Statement[]};
  prepared_content:{kind:string;text?:string;suggested_comment?:string|null;suggested_dm_after_engagement?:string|null;angle?:string;reason?:string};
- expires_at:string;prospects?:{name:string;city:string|null;website:string|null}|null};
+ expires_at:string;prospects?:{name:string;siren?:string|null;city:string|null;website:string|null}|null};
 
 export const SECTIONS:{key:string;actions:NbaAction[];title:TKey}[]=[
  {key:'contact',actions:['CONTACT'],title:'nba.section.contact'},

@@ -9,8 +9,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execSync} from 'node:child_process';
 import {withoutSelfOutreach} from './self-outreach-strip.ts';
-import {prospectRows,fitBadge,criteriaView,situationOf,advancedOf,criterionStateLabel,outreachDescriptionKey} from '../src/ui/v2/prospects/model.ts';
-import {BENCH_CRITERIA,benchProspects} from '../src/ui/v2/prospects/fixture.ts';
+import {setApart,prospectRows,chosenStatus,fitBadge,criteriaView,situationOf,advancedOf,criterionStateLabel,outreachDescriptionKey} from '../src/ui/v2/prospects/model.ts';
+import {BENCH_CRITERIA,BENCH_EVENTS,benchProspects} from '../src/ui/v2/prospects/fixture.ts';
 import {scoreProspect,type Prospect} from '../src/domain/core.ts';
 import {estimateFit} from '../src/domain/fit-estimate.ts';
 import {fitDisplay} from '../src/domain/score-display.ts';
@@ -20,29 +20,35 @@ const read=(p:string)=>readFileSync(new URL(p,import.meta.url),'utf8');
 const NOW=new Date('2026-10-18T12:00:00Z');
 const ALL=benchProspects(NOW);
 const by=(id:string)=>ALL.find(p=>p.id===id)!;
+// Owner request (25 Dec. 2026): the companies that refused prospecting are apart; the list is made of the others.
+const LISTED=setApart(ALL).listed;
 // The legacy list filter, verbatim (app/page.tsx `visible`): Prospects 2.0 receives this very array.
 const legacyVisible=(ps:Prospect[],query:string,filter:string)=>ps.filter(p=>p.project_id==='bench'&&p.name.toLowerCase().includes(query.toLowerCase())&&(filter==='Tous'||p.status===filter));
 const READY=(id:string):ReviewSummary=>({criteria:{},linkedEvidenceIds:[],contextEvidenceIds:[],ready:true,prospectId:id});
 const record=(id:string,summary:ReviewSummary=READY(id))=>{const p=by(id);return criteriaView(scoreProspect(BENCH_CRITERIA,p.evidence,NOW).breakdown,estimateFit(BENCH_CRITERIA,p.evidence,NOW),summary,p,'fr')};
 
 test('list — empty: no row',()=>{
- assert.deepEqual(prospectRows([],BENCH_CRITERIA,'fr',NOW),[]);
+ assert.deepEqual(prospectRows([],'fr',BENCH_EVENTS),[]);
 });
-test('list — one row per visible prospect, same order; name, place, human status, FIT in words',()=>{
- const rows=prospectRows(ALL,BENCH_CRITERIA,'fr',NOW);
- assert.deepEqual(rows.map(r=>r.id),ALL.map(p=>p.id));
+// Owner decisions (22-23 Dec. 2026): the card says who, why and what to do. « À documenter », « Aucune information » and the
+// default « À analyser » are gone; how the FIT is known stays in the record, folded.
+test('list — one row per visible prospect, same order; name, place, chosen status, event and reason, or the one action',()=>{
+ const rows=prospectRows(LISTED,'fr',BENCH_EVENTS);
+ assert.deepEqual(rows.map(r=>r.id),LISTED.map(p=>p.id));
  const k=rows[0]!;
  assert.deepEqual([k.name,k.initial,k.place,k.statusLabel],['Kantina','K','Toulouse','À contacter']);
  assert.equal(rows.find(r=>r.id==='crousti')!.place,null,'no city: shown as "Localisation à confirmer", never invented');
- const fit=Object.fromEntries(rows.map(r=>[r.id,[r.fit.kind,r.fit.label,r.fit.hint]]));
- assert.deepEqual(fit,{
-  kantina:['estimated','Estimé','1 source à vérifier · déclaré par vous'],
-  mojo:['estimated','Estimé','déclaré par vous'],
-  crousti:['document','À documenter','Aucune information documentée'],
-  pausa:['verified','Vérifié',null],
-  brasserie:['estimated','Estimé','1 source à vérifier'],
+ assert.deepEqual(Object.fromEntries(rows.map(r=>[r.id,[r.statusLabel,r.event,!!r.why,r.todo]])),{
+  kantina:['À contacter','A transféré son siège de Blagnac à Toulouse · 18 décembre 2026',true,null],
+  mojo:[null,null,false,'Identifier l’entreprise'],
+  crousti:['Contacté','Création · 21 décembre 2026',true,null],
+  pausa:['Intéressé','Reprise d’un fonds (repreneur) · 16 décembre 2026',true,null],
+  brasserie:[null,null,false,'Trouver le numéro'],
  });
- for(const r of rows)assert.doesNotMatch(JSON.stringify(r),/\/100|\bscore\b/i,'no /100 in the list');
+ assert.equal(chosenStatus('À analyser','fr'),null);assert.equal(chosenStatus('Ignoré','fr'),'Ignoré');
+ // Not read yet, not readable, demo without an account, English: nothing is said about events, and nothing is claimed missing.
+ for(const r of prospectRows(LISTED,'fr',null))assert.deepEqual([r.event,r.why,r.todo],[null,null,null]);
+ for(const {status:_,...r} of rows)assert.doesNotMatch(JSON.stringify(r),/\/100|\bscore\b|À analyser|À documenter|Aucune information|manque/i,'no /100, no empty state in the list');
 });
 test('list — search and status filter: the legacy filter, untouched (the component only renders `visible`)',()=>{
  assert.deepEqual(legacyVisible(ALL,'PAU','Tous').map(p=>p.id),['pausa']);
@@ -50,7 +56,7 @@ test('list — search and status filter: the legacy filter, untouched (the compo
  assert.deepEqual(legacyVisible(ALL,'zzz','Tous'),[]);
  const page=read('../app/page.tsx');
  assert.match(page,/const visible=prospects\.filter\(p=>p\.project_id===projectId&&p\.name\.toLowerCase\(\)\.includes\(query\.toLowerCase\(\)\)&&\(filter==='Tous'\|\|p\.status===filter\)\);/);
- assert.match(page,/<v2\.ProspectsV2 locale=\{locale\} busy=\{busy\} visible=\{visible\} total=\{all\.length\}/);
+ assert.match(page,/<v2\.ProspectsV2 locale=\{locale\} busy=\{busy\} visible=\{all\.filter\(p=>v2\.matchesName\(p,query\)&&\(filter==='Tous'\|\|p\.status===filter\)\)\} total=\{kept\.listed\.length\} apart=\{kept\.apart\}/);
  assert.match(page,/query=\{query\} onQuery=\{setQuery\} filter=\{filter\} onFilter=\{setFilter\}/);
  const ui=read('../src/ui/v2/prospects/ProspectsV2.tsx');
  assert.match(ui,/<option value="Tous">\{t\.all\}<\/option>\{p\.statuses\.map\(s=><option key=\{s\} value=\{s\}>\{statusLabel\(s,p\.locale\)\}<\/option>\)\}/,'same values as the legacy select');
@@ -99,10 +105,11 @@ test('record — situation in one sentence; scores only in the advanced details'
  assert.doesNotMatch(hero,/score|\/100|coverage|fit\.main/i,'no score in the hero');
  assert.ok(ui.indexOf('advancedOf(')>ui.indexOf('data-testid="record-advanced"'),'the numbers live in "Détails avancés"');
 });
-test('record — hierarchy: company, situation, signals & context, evidence, human action, details on demand',()=>{
+// Owner decision (22 Dec. 2026): three lines, then the follow-up, then everything else folded.
+test('record — hierarchy: company, the three lines, follow-up, then folded: message, evidence, details',()=>{
  const ui=read('../src/ui/v2/prospects/ProspectsV2.tsx');
  const at=(n:string)=>{const i=ui.indexOf(n,ui.indexOf('function Record('));assert.ok(i>0,n);return i};
- const order=[at('className="pos-prec__hero"'),at('id="pos-prec-situation"'),at('id="pos-prec-context"'),at('id="pos-prec-evidence"'),at('<Outreach '),at('id="pos-prec-decision"'),at('data-testid="record-history"'),at('data-testid="record-advanced"')];
+ const order=[at('className="pos-prec__hero"'),at('{r.whyCall}'),at('id="pos-prec-decision"'),at('id="record-message-fold"'),at('<Outreach '),at('id="record-proof-fold"'),at('id="pos-prec-situation"'),at('id="pos-prec-context"'),at('id="pos-prec-evidence"'),at('data-testid="record-history"'),at('data-testid="record-advanced"')];
  assert.deepEqual(order,[...order].sort((a,b)=>a-b));
 });
 test('colours — declared never borrows the verified green; the commercial status is neutral',()=>{
@@ -120,7 +127,7 @@ test('actions — the record calls the legacy handlers and dialogs; nothing is s
  const v2=page.slice(page.indexOf(' if(v2){'),page.indexOf(' return <div className="shell">'));
  assert.match(v2,/onStatus:status,onAddEvidence:\(\)=>setModal\('evidence'\),onAnalyze:\(\)=>setModal\('analyze'\),onAddChannel:\(\)=>setModal\('channel'\),onVerify:verifyEvidence,onReview:reviewCriterion,/);
  assert.match(v2,/onChange:setDraft,onGenerate:generate,onSave:saveDraft,onApprove:approveDraft,onCopy:copyApproved\}/);
- assert.match(v2,/onAdd=\{\(\)=>\{setQuickResume\(null\);setModal\(project\?'prospect':mode==='live'\?'quickstart':'project'\)\}\} onExport=\{download\}/);
+ assert.match(v2,/onAdd=\{\(\)=>\{setQuickResume\(null\);setModal\(project\?'prospect':mode==='live'\?'quickstart':'project'\)\}\} onExport=\{\(\)=>v2\.saveProspectsCsv\(all,criteria,locale,project\?\.name\)\}/);
  assert.match(v2,/\{v2\.ProspectsV2|<v2\.ProspectsV2 /);
  // Owner decision (5 Dec. 2026): the product measurement (src/ui/v2/shell/ProductTracker.tsx, renders nothing) and the end-of-trial
  // screen (src/ui/v2/shell/TrialEnded.tsx, migration 062) follow the dialogs; the dialogs themselves stay the same and outside the shell.
@@ -135,7 +142,8 @@ test('actions — the record calls the legacy handlers and dialogs; nothing is s
 test('navigation — list until a record is opened; back returns to the list and focuses the row',()=>{
  const page=read('../app/page.tsx');
  assert.match(page,/record=\{current&&scored&&fit&&v2Record===current\.id\?/);
- assert.match(page,/onOpen=\{id=>\{revision\.current\+\+;setSelected\(id\);setFromDiscovery\(false\);setFromList\(true\);setV2Record\(id\)\}\}/,'the legacy row click, plus "open"');
+ // 26 Dec. 2026: the message prepared on another record is cleared before this one is drawn (it opened the fold).
+ assert.match(page,/onOpen=\{id=>\{revision\.current\+\+;if\(v2DraftFor\.current&&v2DraftFor\.current!==id\)clearDraft\(\);setSelected\(id\);setFromDiscovery\(false\);setFromList\(true\);setV2Record\(id\)\}\}/,'the legacy row click, plus "open"');
  assert.match(page,/back:origin==='discovery'\?\{label:tr\('discovery\.backToSearch'\)\.replace\(\/\^←\\s\*\/,''\),onBack:backToDiscovery\}:\{label:tr\('detail\.backToProspects'\)\.replace\(\/\^←\\s\*\/,''\),onBack:\(\)=>\{setV2Focus\(current\.id\);setV2Record\(''\)\}\}/);
  assert.match(page,/if\(target==='prospects'\)\{setV2Record\(''\);setV2Focus\(null\);setFromDiscovery\(false\)\}/,'the nav entry always shows the list');
  for(const open of ["setSelected(p.id);setFromDiscovery(false);setFromList(true);setV2Record(p.id);","clearDraft();setSelected(prospectId);setV2Record(prospectId);","onOpenProspect={id=>{setSelected(id);setV2Record(id);"])
@@ -179,9 +187,10 @@ test('mobile polish — export quieter than add, unknown place quieter, compact 
  assert.match(css,/@media \(max-width:640px\)\{[^]*\.pos-ui \.pos-btn\.pos-plist__export\{order:1;background:transparent;border-color:transparent;/);
  assert.match(ui,/className=\{`pos-prow__meta\$\{row\.place\?'':' pos-prow__meta--unknown'\}`\}/);
  assert.match(css,/\.pos-ui \.pos-prow__meta--unknown\{color:var\(--pos-text-3\);font-size:var\(--pos-text-xs\)\}/);
- assert.match(css,/\.pos-ui \.pos-prow \.pos-fit__hint\{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap\}/);
- assert.match(css,/@media \(max-width:359px\)\{\.pos-ui \.pos-prow \.pos-fit__hint\{display:none\}\}/);
- assert.match(ui,/<small className="pos-fit__hint" title=\{hint\}>/,'the full hint stays available');
+ // Owner request (26 Dec. 2026): « deux étiquettes ne se chevauchent jamais, elles passent à la ligne » — no label is cut or squeezed any more.
+ assert.match(css,/\.pos-ui \.pos-prow__facts\{flex-wrap:wrap;min-width:0\}/);
+ assert.doesNotMatch(css,/\.pos-prow__facts\{[^}]*(nowrap|overflow:hidden)/);
+ assert.match(css,/\.pos-prow__say\{[^}]*overflow-wrap:anywhere/);assert.doesNotMatch(css,/\.pos-prow__say[^{]*\{[^}]*(nowrap|overflow:hidden)/);
 });
 test('evidence excerpt — the quoted source takes its background AND its text from the theme (readable in dark mode)',()=>{
  const css=read('../src/ui/v2/prospects/prospects.css');

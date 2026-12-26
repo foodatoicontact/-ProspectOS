@@ -1,6 +1,7 @@
 import {createAdminClient} from '../../../../../src/server/admin-client';
 import {cronAuthorized} from '../../../../../src/signals/monitor';
 import {enrichCompanies} from '../../../../../src/collect/run';
+import {refreshListed} from '../../../../../src/collect/listed';
 import {enrichConfigFrom,publicEventsEnabled} from '../../../../../src/collect/config';
 // Enrichment of the collected companies (migration 045, src/collect), separate from the nightly collection: three runs a
 // night (vercel.json: /api/cron/enrich/1, /2, /3 — one schedule each, the plan allows one run a day per job), each with
@@ -29,10 +30,15 @@ export async function GET(request:Request,context:{params:Promise<{slot:string}>
  if(!config)return json({skipped:'NO_ENRICH_DEPARTMENTS'});
  try{
   const report={enriched:0,enrichFailed:0,rateLimited:0};
+  // Owner request (25 Dec. 2026): first, the companies already on a customer's or a demo's list — a refusal of prospecting
+  // declared since is known the same night. A failure here never stops the reading of the new notices.
+  let listed={listed:0,listedRead:0};
+  try{listed=await refreshListed(admin,rpc,fetchJson,config)}
+  catch{try{await admin.rpc('record_collect_failure',{p_job:`enrich-${slot}`,p_code:'LISTED_REFRESH_FAILED'})}catch{}}
   await enrichCompanies(rpc,fetchJson,config,report);
   const durationMs=Date.now()-started;
-  console.info(JSON.stringify({event:'public_events_enrich',slot,durationMs,...report}));
-  return json({slot,durationMs,...report});
+  console.info(JSON.stringify({event:'public_events_enrich',slot,durationMs,...listed,...report}));
+  return json({slot,durationMs,...listed,...report});
  }catch{
   // The cockpit's feed (migration 056): one COLLECT_FAILED row per job and day, best effort.
   try{await admin.rpc('record_collect_failure',{p_job:`enrich-${slot}`,p_code:'ENRICH_FAILED'})}catch{}

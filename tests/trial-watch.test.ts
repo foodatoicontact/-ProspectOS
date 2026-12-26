@@ -93,7 +93,8 @@ test('in-app offers — the watch card first, inside the app only, never a payme
 test('Today — the trial banner is read from the server and the offers open from it',()=>{
  const t=read('../src/ui/v2/today/TodayV2.tsx');
  // Owner decision (20 Dec. 2026, trial PR 094): the banner also reloads Today once the trial's companies are verified.
- assert.match(t,/<TrialBanner projectId=\{projectId\} api=\{api\} onOffers=\{onOffers\} onVerified=\{\(\)=>\{setVerifiedTick\(n=>n\+1\);void load\('data_changed'\)\}\}\/>/);
+ // Owner decision (22 Dec. 2026): it also tells the screen a trial is running, so that « Recalculer » is not offered then.
+ assert.match(t,/<TrialBanner projectId=\{projectId\} api=\{api\} onOffers=\{onOffers\} onTrial=\{setTrial\} onVerified=\{\(\)=>\{setVerifiedTick\(n=>n\+1\);void load\('data_changed'\)\}\}\/>/);
  assert.match(read('../src/ui/v2/today/TrialBanner.tsx'),/api\(`projects\/\$\{projectId\}\/trial-banner`\)/);
  assert.match(read('../app/page.tsx'),/onOffers=\{\(\)=>setModal\('pricing'\)\}\/>/);
  assert.match(read('../vercel.json'),/"\/api\/cron\/trial-reminders"/);
@@ -111,4 +112,19 @@ test('banner — with no company on the screen, it never says « Voici les entre
   const b=trialBanner(s,IDF,NOW)!;assert.doesNotMatch(b.body,/Voici les entreprises/);assert.equal(b.body,'Avec la veille, vous recevez chaque lundi les entreprises de votre zone à appeler, et pourquoi maintenant.'+(b.price?' 179 € par mois par région, sans engagement.':''));assert.ok(b.fill_text)}
  assert.match(trialBanner(st({filled:15}),IDF,NOW)!.body,/^Voici les entreprises de votre zone/);
  assert.match(read('../src/ui/v2/today/TrialBanner.tsx'),/pos-banner--trial/);assert.match(read('../src/ui/v2/today/today.css'),/\.pos-banner--trial\{flex-direction:column/);
+});
+
+test('one line above the companies (owner decision, 22 Dec. 2026) — the offer folded, open by itself on the last two days, the verification always said',async()=>{
+ const {trialLine}=await import('../src/trial/model.ts');
+ assert.deepEqual([7,5,2,1,0].map(trialLine),['Essai · encore 7 jours','Essai · encore 5 jours','Essai · encore 2 jours','Essai · se termine demain','Essai · se termine aujourd’hui']);
+ const ui=read('../src/ui/v2/today/TrialBanner.tsx'),jsx=ui.slice(ui.indexOf(' return <section'));
+ assert.match(jsx,/<details className="pos-trial" key=\{`\$\{projectId\}\|\$\{b\.ending\}`\} open=\{b\.ending\|\|undefined\}>/);
+ assert.match(jsx,/<summary><span><b>\{b\.line\}<\/b><\/span>/);
+ const folded=jsx.slice(jsx.indexOf('</summary>'),jsx.indexOf('</details>'));
+ for(const x of ['{b.body}','{b.cta}','{b.secondary}'])assert.ok(folded.includes(x),`${x} is inside the fold`);
+ assert.ok(jsx.indexOf('data-testid="today-trial-fill"')>jsx.indexOf('</details>'),'what the verification is doing stays visible');
+ assert.match(read('../src/ui/v2/today/today.css'),/\.pos-trial>summary\{[^}]*min-height:44px/);
+ // « Recalculer »: only once the server said there is no trial; a banner that could not be read does not take it away.
+ assert.match(read('../src/ui/v2/today/TodayV2.tsx'),/\{trial===false&&<Button[^>]*data-testid="today-recompute"/);
+ assert.match(ui,/onTrial\?\.\(!!next\)/);assert.match(ui,/catch\(\(\)=>\{if\(live&&tick===0\)onTrial\?\.\(false\)\}\)/);
 });

@@ -15,7 +15,7 @@ export type TrialVerify={running:boolean;finished_at:string|null;remaining?:numb
 export type TrialStatus={trial:boolean;trial_ends_at:string|null;filled:number;departments:string[];zone_notices:number;zone_read:number;
  has_profile?:boolean;to_verify?:number;verified?:number;verify?:TrialVerify|null};
 export type FillState='filled'|'few'|'none'|'reading'|'zone_not_read'|'no_target'|'verifying'|'verify_tonight';
-export type TrialBanner={days_left:number;ending:boolean;fill:FillState;price:boolean;cta_href:string;title:string;body:string;fill_text:string|null;
+export type TrialBanner={days_left:number;ending:boolean;fill:FillState;price:boolean;cta_href:string;title:string;line:string;body:string;fill_text:string|null;
  cta:string;secondary:string;
  // 094: the screen reads the banner again every few seconds while the verification runs, then refreshes « Aujourd'hui ».
  refresh?:true};
@@ -71,6 +71,9 @@ const PRICE='179 € par mois par région, sans engagement.';
 const plural=(n:number)=>n>1?'s':'';
 export function endingTitle(days:number){return days<=0?'Votre essai se termine aujourd’hui':days===1?'Votre essai se termine demain':`Votre essai se termine dans ${days} jours`}
 
+// The banner's one line (owner decision, 22 Dec. 2026): « Essai · encore 5 jours », « Essai · se termine demain ».
+export function trialLine(days:number){return `Essai · ${days<=0?'se termine aujourd’hui':days===1?'se termine demain':`encore ${days} jours`}`}
+
 export function trialBanner(s:TrialStatus,read:readonly string[],now:number):TrialBanner|null{
  if(!s.trial||!s.trial_ends_at)return null;
  const left=Math.max(0,Math.ceil((Date.parse(s.trial_ends_at)-now)/DAY));
@@ -88,6 +91,6 @@ export function trialBanner(s:TrialStatus,read:readonly string[],now:number):Tri
    ?`Avec la veille, vous recevez chaque lundi les entreprises de votre zone à appeler, et pourquoi maintenant.${price?` ${PRICE}`:''}`
    :`Voici les entreprises de votre zone à appeler en ce moment. Avec la veille, vous en recevez de nouvelles chaque lundi, avec la raison d’appeler.${price?` ${PRICE}`:''}`;
  return {days_left:left,ending,fill,price,cta_href:dep?`/demande-veille?departement=${encodeURIComponent(dep)}`:'/demande-veille',
-  title,body,fill_text:fillText(fill,s),cta:watchCta(s.departments,read),secondary:CTA_SELF,
+  title,line:trialLine(left),body,fill_text:fillText(fill,s),cta:watchCta(s.departments,read),secondary:CTA_SELF,
   ...(fill==='verifying'?{refresh:true}:{})};
 }

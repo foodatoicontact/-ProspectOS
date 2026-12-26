@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {digestEmail,digestSecret,morningDigestAvailable,parisDayStart,unsubscribeToken,unsubscribeUrl,verifyUnsubscribe,MAX_SIGNALS_IN_EMAIL,type DigestSignal} from '../src/digest/morning.ts';
-import {runMorningDigest} from '../src/digest/send.ts';
+import {runMorningDigest,withLeads} from '../src/digest/send.ts';
 import {MockTransport,smtpTransportFrom,type SendResult} from '../src/mail/transport.ts';
 
 const read=(p:string)=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
@@ -48,15 +48,39 @@ test('email — only when something is new; each signal with its source; single-
  assert.equal(digestEmail([],o),null,'nothing new: no email');
  assert.equal(digestEmail([sig({source_url:'javascript:alert(1)'})],o),null,'no usable source: no email');
  const m=digestEmail([sig(),sig({prospect_name:'Garage\r\nBcc: x@evil.example',signal_type:'leadership_change',title:'Nouveau gérant',excerpt:'Nouveau gérant',published_at:null})],o)!;
- assert.equal(m.subject,'ProspectOS · 2 nouveaux signaux sur vos prospects');
- assert.match(m.text,/1\. Boulangerie Durand \(Agences web\) · Rachat ou cession\n   Vente et cession — BOULANGERIE DURAND\n   « Achat d’un fonds de commerce de boulangerie »\n   Source \(publiée le 29 octobre 2026\) : https:\/\/www\.bodacc\.fr\//);
- assert.match(m.text,/2\. Garage Bcc: x@evil\.example \(Agences web\) · Changement de dirigeant\n   Nouveau gérant\n   Source : /,'one line per value, no header injection, no repeated excerpt');
- assert.match(m.text,/rien n’est validé sans vous/);
+ // Owner decision (22 Dec. 2026): no internal word (« signal »), companies counted, no raw quote of the notice. Nothing here is
+ // confirmed: the subject says « à regarder », never « à appeler ».
+ assert.equal(m.subject,'2 entreprises à regarder aujourd’hui');
+ assert.match(m.text,/1\. Boulangerie Durand · Vente et cession\n   Voir l’annonce : https:\/\/www\.bodacc\.fr\//);
+ assert.match(m.text,/2\. Garage Bcc: x@evil\.example · Nouveau gérant\n   Voir l’annonce : /,'one line per value, no header injection');
+ assert.match(m.text,/ouvrez l’annonce avant d’appeler/);
+ assert.doesNotMatch(m.subject+m.text,/signa|«\u00a0?Achat|rien n’est validé/i);
  assert.match(m.text,/Ne plus le recevoir, en un clic : https:\/\/prospectos\.fr\/api\/public\/recap\/desabonnement\?u=x&t=y/);
- assert.equal(digestEmail([sig()],o)!.subject,'ProspectOS · 1 nouveau signal sur vos prospects');
- const many=digestEmail(Array.from({length:MAX_SIGNALS_IN_EMAIL+3},()=>sig()),o)!;
+ assert.equal(digestEmail([sig()],o)!.subject,'1 entreprise à regarder aujourd’hui');
+ const many=digestEmail(Array.from({length:MAX_SIGNALS_IN_EMAIL+3},(_,i)=>sig({prospect_name:`Entreprise ${i}`})),o)!;
  assert.match(many.text,/Et 3 autres dans ProspectOS\./);
  assert.equal(m.text.split('\n').at(-1),'ProspectOS · contact@prospectos.fr');
+});
+
+test('recap in three lines (owner, 22 Dec. 2026) — companies to call first and alone in the subject, said once, never a flagged address',async()=>{
+ const o={siteUrl:'https://prospectos.fr',unsubscribe:'https://prospectos.fr/u',contact:'contact@prospectos.fr'};
+ const url=(n:number)=>`https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:B20260000000${n}`;
+ const one=(n:number,name:string,x:Partial<DigestSignal>={})=>sig({signal_id:`s${n}`,prospect_name:name,title:`Création d’entreprise publiée au BODACC — ${name}`,source_url:url(n),published_at:'2026-12-20T00:00:00Z',...x});
+ const signals=[one(1,'EN ATTENTE'),one(2,'CREEE SAS'),one(3,'REPRENEUR'),one(4,'CREEE SAS'),one(5,'BOITE AUX LETTRES',{address_flag:'DOMICILIATION'}),one(6,'VENDEUR')];
+ const facts=async()=>Object.fromEntries([['s2','CREATION'],['s3','REPRISE'],['s4','CREATION'],['s5','CREATION'],['s6','CEDANT']].map(([k,event])=>[k,{naf:null,trade_key:'securite-incendie',verified_at:'2026-12-21T05:00:00Z',event}]));
+ const m=digestEmail(await withLeads(facts,signals,new Date('2026-12-26T06:41:00Z')),o)!;
+ assert.equal(m.subject,'2 entreprises à appeler aujourd’hui');
+ const lines=m.text.split('\n');
+ assert.equal(lines[2],'Voici les 2 entreprises à appeler aujourd’hui, et pourquoi maintenant.');
+ assert.equal(lines[4],'1. CREEE SAS · Création d’entreprise · il y a 6 jours');
+ assert.match(lines[5]!,/^ {3}Elle vient d’être créée/);assert.equal(lines[6],`   Voir l’annonce : ${url(2)}`);assert.equal(lines[7],'');
+ assert.match(lines[8]!,/^2\. REPRENEUR · Reprise d’un fonds de commerce · il y a 6 jours$/);
+ assert.match(m.text,/À regarder ensuite : ouvrez l’annonce avant d’appeler\.\n\n3\. EN ATTENTE · Création d’entreprise · il y a 6 jours\n {3}Voir l’annonce/,'not confirmed: no reason to call is given');
+ assert.equal((m.text.match(/CREEE SAS/g)??[]).length,1,'a company announced twice is said once');
+ assert.ok(m.text.indexOf('BOITE AUX LETTRES')>m.text.indexOf('À regarder ensuite'));assert.ok(m.text.indexOf('VENDEUR')>m.text.indexOf('À regarder ensuite'),'a seller is not a company to call');
+ // Two projects: each company says which one. A failed reading: nothing is « à appeler ».
+ assert.match(digestEmail([one(1,'A'),one(2,'B',{project_name:'Autre'})],o)!.text,/1\. A \(Agences web\)[\s\S]*2\. B \(Autre\)/);
+ assert.match(digestEmail(await withLeads(async()=>{throw Error('down')},signals,new Date('2026-12-26T06:41:00Z')),o)!.subject,/^5 entreprises à regarder/);
 });
 
 // A fake database: the claimed subscribers, the signals per user, every call recorded.

@@ -196,12 +196,11 @@ test('guard (owner, 12 Dec. 2026) — the FIVE elements, on the card AND in the 
  const [lead]=await withLeads(items=>readDigestLeadFacts(db,items),[s],new Date('2026-12-09T08:00:00Z'));
  assert.deepEqual(lead!.lead,expected);
  const mail=digestEmail([lead!],{siteUrl:'https://app.example',unsubscribe:'https://app.example/u',contact:'contact@example.fr'})!;
- const lines=leadText(expected);
- assert.equal(lines.length,5);
- let at=-1;for(const l of lines){const i=mail.text.indexOf(l);assert.ok(i>at,`email: « ${l} » present, in the card's order`);at=i}
- // The notice's raw excerpt comes UNDER « pourquoi maintenant », never in its place; the link to the official notice follows.
- assert.ok(mail.text.indexOf('« Transfert du siège social »')>mail.text.indexOf(expected.whyNow));
- assert.match(mail.text,/Voir l’annonce officielle \(publiée le 1 décembre 2026\) : https:\/\/www\.bodacc\.fr\//);
+ // Owner decision (22 Dec. 2026): the recap says three lines per company, like the record — the event and when, why to call, the
+ // official notice; the activity, the verification date and the notice's raw excerpt stay in the app, one tap away.
+ assert.equal(leadText(expected).length,5);
+ assert.deepEqual(mail.text.split('\n').slice(4,8),[`1. EXEMPLE SAS · ${expected.move}`,`   ${expected.whyNow}`,`   Voir l’annonce : ${url}`,'']);
+ assert.doesNotMatch(mail.text,/Restauration traditionnelle|Vérifiée dans les registres|« Transfert du siège social »/);
  assert.doesNotMatch(mail.text,/Correspond à votre cible/);
  // One formatter: the card's model and the email both go through leadLines.
  assert.deepEqual(leadLines({name:'EXEMPLE SAS',eventLabel:'Transfert de siège',naf:'56.10A',move,ageDays:8,tradeKey:'securite-incendie',eventKey:'TRANSFERT',verifiedAt:'2026-12-07T20:19:58Z'}),expected);

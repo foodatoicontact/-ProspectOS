@@ -33,8 +33,9 @@ test('flag — one build-time switch for the whole public site',()=>{
 
 test('inventory — every public page renders through one of the three envelopes',()=>{
  // Owner decision (26 nov. 2026): /cockpit is the administrator's page (migration 056), never indexed — not a public page.
+ // Owner decision (23 Dec. 2026): /nouveau-mot-de-passe is opened by the « mot de passe oublié » e-mail only, never indexed.
  // Owner decision (26 nov. 2026, PWA): /app is the start page of the installed app (the application itself), never indexed.
- const routes=readdirSync(new URL('app',root),{withFileTypes:true}).filter(d=>d.isDirectory()&&!['api','ui-v2','cockpit','app'].includes(d.name)&&existsSync(new URL(`app/${d.name}/page.tsx`,root))).map(d=>d.name);
+ const routes=readdirSync(new URL('app',root),{withFileTypes:true}).filter(d=>d.isDirectory()&&!['api','ui-v2','cockpit','app','nouveau-mot-de-passe'].includes(d.name)&&existsSync(new URL(`app/${d.name}/page.tsx`,root))).map(d=>d.name);
  assert.ok(routes.length>=13,routes.join(','));
  for(const r of routes){
   const src=read(`app/${r}/page.tsx`);

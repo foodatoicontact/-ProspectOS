@@ -171,7 +171,7 @@ test('I — the demo holds fictional examples only: no real name, address, phone
 });
 test('I — « Exemple fictif » on every record, its links closed, nothing to contact it with; a real company never carries it',()=>{
  for(const locale of ['fr','en'] as const){const label=FICTIONAL[locale];
-  const rows=prospectRows(DEMO_PROSPECTS,FOODATOI_CRITERIA,locale,new Date('2026-12-26'));assert.ok(rows.every(r=>r.fictional&&!r.toIdentify));
+  const rows=prospectRows(DEMO_PROSPECTS,locale,null);assert.ok(rows.every(r=>r.fictional&&!r.toIdentify));
   assert.equal(prospectsCsv(DEMO_PROSPECTS,FOODATOI_CRITERIA,locale,scoreProspect,r=>JSON.stringify(r)).split(label).length-1,5,'in the export too')}
  const ui=readFileSync(new URL('../src/ui/v2/prospects/ProspectsV2.tsx',import.meta.url),'utf8');
  assert.match(ui,/\{row\.fictional&&<span className="pos-pstatus pos-pstatus--muted" data-testid="prospect-row-fictional">\{t\.fictional\}/);

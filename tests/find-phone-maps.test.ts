@@ -41,6 +41,10 @@ test('the link is on the record block and on the Today card, opened by the perso
 
 // 21 Dec. 2026: inside a record, `.pos-prec a.pos-btn` forces dark text — a filled green button became dark on green
 // (unreadable). The record uses the same light secondary button as the Today card.
-test('the record button is the readable secondary style', ()=>{
- assert.match(read('../src/ui/v2/prospects/WhyCallBlock.tsx'),/className="pos-btn pos-btn--secondary pos-btn--sm" href=\{maps\}/);
+// Owner decision (22 Dec. 2026): it is now the record's one main action, so a filled button — with its own text colour
+// written after the dark one, which would otherwise make it unreadable again.
+test('the record button is the main action, and readable', ()=>{
+ assert.match(read('../src/ui/v2/prospects/WhyCallBlock.tsx'),/className="pos-btn pos-btn--primary pos-btn--md" href=\{maps\}/);
+ const css=read('../src/ui/v2/prospects/prospects.css');const dark=css.indexOf('.pos-ui .pos-prec a.pos-btn{color:var(--pos-text-1)}');
+ assert.ok(dark>0&&css.indexOf('.pos-ui .pos-prec a.pos-btn--primary{color:var(--pos-on-accent)')>dark);
 });

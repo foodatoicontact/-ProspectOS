@@ -151,7 +151,7 @@ export function AppShell({locale,current,onNavigate,project,account,title,action
 export {TodayV2} from '../today/TodayV2.tsx';
 export {ProspectsV2} from '../prospects/ProspectsV2.tsx';
 export {ContactSheet} from '../prospects/ContactSheet.tsx';
-export {outreachDescriptionKey,setApart,isUnidentified} from '../prospects/model.ts';
+export {outreachDescriptionKey,setApart,isUnidentified,hasAnswers,matchesName} from '../prospects/model.ts';
 export {saveProspectsCsv} from '../prospects/export.ts';
 export {SearchV2} from '../search/SearchV2.tsx';
 export {SearchNative} from '../search/SearchNative.tsx';
@@ -179,6 +179,8 @@ export {DisplayNameField} from './DisplayNameField.tsx';
 export {AccountDisplayName} from './AccountDisplayName.tsx';
 export {AccountMorningDigest} from './AccountMorningDigest.tsx';
 export {TargetScreen} from '../onboarding/TargetScreen.tsx';
+// The trade chosen on the home page, first screen of a new account (owner decision, 23 Dec. 2026).
+export {HomeTradeStart} from '../onboarding/HomeTradeStart.tsx';
 export {withoutLegacyForm} from '../onboarding/legacy-form.ts';
 export {AdvancedTarget} from '../onboarding/AdvancedTarget.tsx';
 export {displayNameFromToken} from './display-name.ts';

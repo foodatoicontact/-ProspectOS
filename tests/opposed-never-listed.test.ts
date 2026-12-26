@@ -100,8 +100,8 @@ test('Prospects — the export of the screen and the export of the API leave it 
  const all=benchProspects(NOW);const out=prospectsCsv(all,BENCH_CRITERIA,'fr',scoreProspect,csv);
  assert.ok(out.includes('Kantina')&&!out.includes('Le Verger des Halles'));
  const route=read('app/api/v1/[...path]/route.ts');
- assert.match(route,/const listed=\(await markedNow\(rows as any\[\],readRegisterFacts\)\)\.filter\(\(p:any\)=>!isRefused\(p\)\);\n return new Response\(csv\(\[\[[^\]]+\],\.\.\.listed\.map\(/);
- assert.match(route,/await attachEvidenceSources\(db,await markedNow\(all\.rows,readRegisterFacts\)\)/,'the list of the screen is checked each time it is read');
+ assert.match(route,/const listed=\(await shownNow\(rows as any\[\],readRegisterFacts\)\)\.filter\(\(p:any\)=>!isRefused\(p\)\);\n return new Response\(csv\(\[\[[^\]]+\],\.\.\.listed\.map\(/);
+ assert.match(route,/await attachEvidenceSources\(db,await shownNow\(all\.rows,readRegisterFacts\)\)/,'the list of the screen is checked each time it is read');
  assert.match(read('app/page.tsx'),/onExport=\{\(\)=>v2\.saveProspectsCsv\(/);
 });
 

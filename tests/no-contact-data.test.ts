@@ -126,12 +126,14 @@ test('unidentified company — « Entreprise à identifier »; no message, lette
  // (executive, letter, phone) not rendered.
  const ui=read('../src/ui/v2/prospects/ProspectsV2.tsx');
  assert.ok(ui.includes("unidentified:TO_IDENTIFY.fr,unidentifiedNote:'Entreprise à identifier : tant que son numéro SIREN n’est pas connu, on ne peut pas vérifier si elle accepte la prospection. Le contact reste fermé.'"));
- assert.match(ui,/ const unidentified=isUnidentified\(pr\);/);
- assert.match(ui,/ if\(unidentified\)return <Section id="pos-prec-message" title=\{t\.message\}><p className="pos-psec__muted" role="note" data-testid="record-outreach-unidentified">\{t\.unidentifiedNote\}<\/p><\/Section>;/);
+ // Owner decision (26 Dec. 2026): a fictional example is closed the same way, with its own sentence.
+ assert.match(ui,/ const unidentified=isUnidentified\(pr\)\|\|fictional,closedNote=fictional\?t\.fictionalNote:t\.unidentifiedNote,/);
+ assert.match(ui,/busy=\{busy\} closed=\{unidentified\?closedNote:null\}\/>/);
+ assert.match(ui,/ if\(closed\)return <Section id="pos-prec-message" title=\{t\.message\}><p className="pos-psec__muted" role="note" data-testid="record-outreach-unidentified">\{closed\}<\/p><\/Section>;/);
  const outreach=ui.slice(ui.indexOf('function Outreach('),ui.indexOf('function Record('));
- assert.ok(outreach.indexOf('if(unidentified)return')<outreach.indexOf('onClick={o.onGenerate}'),'no « Préparer le message » button');
+ assert.ok(outreach.indexOf('if(closed)return')<outreach.indexOf('onClick={o.onGenerate}'),'no « Préparer le message » button');
  assert.match(ui,/\{!unidentified&&r\.contact\}/);
- assert.match(ui,/\{unidentified&&<p className="pos-psec__muted" role="note" data-testid="record-unidentified-note"><b>\{t\.unidentifiedNote\}<\/b><\/p>\}/);
+ assert.match(ui,/\{unidentified&&<p className="pos-psec__muted" role="note" data-testid="record-unidentified-note"><b>\{closedNote\}<\/b><\/p>\}/);
  // The API: nothing generated for an unidentified company, and none of its messages approved or copied.
  const route=read('../app/api/v1/[...path]/route.ts');
  assert.match(route,/ if\(!isIdentifiedCompany\(p\)\)return json\(\{error:UNIDENTIFIED_COMPANY\.error,code:UNIDENTIFIED_COMPANY\.code\},409\);\n const project=/);

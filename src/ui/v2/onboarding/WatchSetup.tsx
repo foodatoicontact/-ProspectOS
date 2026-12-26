@@ -13,6 +13,7 @@ import {markTargetConfirmed} from '../today/recap-offer.ts';
 import {useEffect,useRef,useState} from 'react';
 import {eventShown} from '../../../onboarding/event-sources.ts';
 import {CORPS} from '../../../tenders/table.ts';
+import {homeTradeFrom,withHomeTrade,HOME_TRADE_PARAM} from '../../../onboarding/home-trade.ts';
 
 // Owner decision (6 Dec. 2026): « Voir mes entreprises » on the empty « Aujourd'hui » opens this screen straight on the website
 // field. A one-shot request: the next WatchSetup to mount focuses the field, then forgets it.
@@ -60,6 +61,7 @@ const CSS=`
 .watch .tag{display:inline-block;font-size:12px;background:#fff3d6;color:#7a5600;border-radius:6px;padding:2px 6px;margin-left:6px}
 .watch .err{background:#f6e3de;color:#8a3b2b;border-radius:8px;padding:10px 12px;font-size:13px}
 .watch label.check{display:flex;gap:8px;align-items:center;min-height:36px}
+.watch label.field{display:grid;gap:6px;font-weight:600;margin-top:6px}
 .watch .chips{display:flex;gap:6px;flex-wrap:wrap}
 .watch .chips button{min-height:36px;font-size:13px}
 `;
@@ -76,7 +78,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  const proposed=useRef(false);
  const call=async(path:string,init:RequestInit={})=>{
   const r=await fetch(`/api/v1/${path}`,{...init,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'}});
-  const d=await r.json().catch(()=>({}));if(!r.ok)throw Error((d as {error?:string}).error??'Une erreur est survenue. Réessayez.');return d;
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error((d as {error?:string}).error??'Une erreur est survenue. Réessayez.'),{code:(d as {code?:string}).code});return d;
  };
  // Best effort, never blocks the screen; the server keeps only the kind and the account.
  const measure=(kind:'cible_proposee')=>{try{void fetch('/api/v1/product-events',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({kind,project_id:projectId})}).catch(()=>{})}catch{}};
@@ -91,16 +93,29 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  const [source,setSource]=useState<'SITE'|'NAME'|'PHRASE'|'QUESTIONS'>('SITE');
  const [corps,setCorps]=useState<string[]>([]);const [corpsFrom,setCorpsFrom]=useState<string|null>(null);
  const [previewFailed,setPreviewFailed]=useState(false);const [restored,setRestored]=useState(false);const [savedSiren,setSavedSiren]=useState<string|null>(null);
+ // Owner decision (23 Dec. 2026): the trade chosen on the home page (?metier=…, src/onboarding/home-trade.ts) is already filled
+ // in here and stays editable. Only a trade of the server's own list counts; a saved target always wins; the address is
+ // cleaned as soon as the trade is saved or left for the site.
+ const [homeTrade,setHomeTrade]=useState<'none'|'reading'|'shown'>(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).has(HOME_TRADE_PARAM)?'reading':'none');
+ const inAddress=(key:string|null)=>{try{window.history.replaceState(window.history.state,'',withHomeTrade(window.location.href,key))}catch{/* history unavailable */}};
  // A saved profile is shown again (its trade, targets, zone and events), never the empty site field.
  useEffect(()=>{let live=true;
-  (async()=>{const {profile}=await call(`projects/${projectId}/watch-profile`) as {profile:SavedProfile|null};if(!profile||!live)return;
+  (async()=>{const {profile}=await call(`projects/${projectId}/watch-profile`) as {profile:SavedProfile|null};if(!live)return;
+   if(!profile){if(homeTrade!=='reading')return;
+    const {trades:list}=await call('onboarding/trades') as {trades:Proposal[]};if(!live)return;
+    const key=homeTradeFrom(window.location.search,list.map(x=>x.trade_key));const chosen=list.find(x=>x.trade_key===key);
+    if(!chosen){inAddress(null);setHomeTrade('none');return}
+    setTrades(list);choose(chosen);setSource('QUESTIONS');setHomeTrade('shown');return}
+   if(homeTrade!=='none'){inAddress(null);setHomeTrade('none')}
    const {trades:all}=await call('onboarding/trades') as {trades:Proposal[]};const t=all.find(x=>x.trade_key===profile.trade_key);if(!t||!live)return;
-   setPick({...t,sentence:undefined,zone:profile.zone});setTargets(profile.targets.map(x=>x.key));setEvents(profile.events);setSource(profile.source);setSavedSiren(profile.client_siren);setCorps(profile.boamp_corps??[]);setCorpsFrom(profile.boamp_corps?.length?'saved':null);setSaved(true);setRestored(true)})().catch(()=>{});
+   setPick({...t,sentence:undefined,zone:profile.zone});setTargets(profile.targets.map(x=>x.key));setEvents(profile.events);setSource(profile.source);setSavedSiren(profile.client_siren);setCorps(profile.boamp_corps??[]);setCorpsFrom(profile.boamp_corps?.length?'saved':null);setSaved(true);setRestored(true)})().catch(()=>{if(live)setHomeTrade('none')});
   return ()=>{live=false};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[projectId]);
  useEffect(()=>{onPhase?.(saved?'saved':pick||answer||fallback?'active':'idle')},[saved,pick,answer,fallback,onPhase]);
- const run=async(f:()=>Promise<void>)=>{setBusy(true);setError(null);try{await f()}catch(e){setError((e as Error).message)}finally{setBusy(false)}};
+ const run=async(f:()=>Promise<void>)=>{setBusy(true);setError(null);try{await f()}catch(e){setError((e as Error).message);
+  // Too many sites read this hour: the field « ce que vous vendez » the message speaks of opens at once.
+  if((e as {code?:string}).code==='SITE_LIMIT')setFallback(1)}finally{setBusy(false)}};
  const choose=(p:Proposal)=>{setPick(p);setTargets(p.targets.filter(t=>t.by_default).map(t=>t.key));setEvents(p.events.map(e=>e.key));
   setCorps(p.boamp?.preselected??[]);setCorpsFrom(p.boamp?.from??null);setSaved(false)};
  const receive=(a:Answer,src:typeof source)=>{setAnswer(a);setSource(src);setCounts(null);const ps=a.proposals??[];if(ps.length===1)choose(ps[0]!);else setPick(null)};
@@ -116,13 +131,14 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  },[pick,targets.join(),events.join(),dep]);
  const save=()=>run(async()=>{const z=zone();
   await call(`projects/${projectId}/watch-profile`,{method:'PUT',body:JSON.stringify({source,client_siren:answer?.client?.siren??savedSiren,trade_key:pick!.trade_key,targets,
-   departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events,radius_km:z.radius_km,centre_label:z.centre_label,...(pick!.trade_key===BTP?{boamp_corps:corps}:{})})});markTargetConfirmed(projectId);setSaved(true);setEditing(false);onConfirmed?.()});
+   departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events,radius_km:z.radius_km,centre_label:z.centre_label,...(pick!.trade_key===BTP?{boamp_corps:corps}:{})})});if(homeTrade!=='none'){inAddress(null);setHomeTrade('none')}markTargetConfirmed(projectId);setSaved(true);setEditing(false);onConfirmed?.()});
  const toggle=(list:string[],set:(v:string[])=>void,k:string)=>set(list.includes(k)?list.filter(x=>x!==k):[...list,k]);
  const ordered=pick?pick.events.filter(e=>events.includes(e.key)&&eventShown(e.key)):[];
  const total=typeof counts?.total==='number'?counts.total:null;
 
  return <section className="watch" aria-label="Votre cible"><style>{CSS}</style>
-  {!pick&&!answer?.candidates&&fallback===0&&<div className="card"><h2>Votre cible</h2>
+  {homeTrade==='reading'&&!pick&&<div className="card"><h2>Votre cible</h2><p className="lead">Nous préparons votre cible.</p></div>}
+  {homeTrade!=='reading'&&!pick&&!answer?.candidates&&fallback===0&&<div className="card"><h2>Votre cible</h2>
    <p className="lead">Collez l’adresse de votre site : nous retrouvons votre entreprise et vous proposons les entreprises qui ont besoin de vous en ce moment.</p>
    <div className="row"><input ref={siteField} type="url" inputMode="url" placeholder="https://www.votre-site.fr" value={site} onChange={e=>setSite(e.target.value)} aria-label="Adresse de votre site"/>
     <button className="primary" disabled={busy||site.trim().length<4} onClick={()=>run(async()=>{const a=await call('onboarding/site',{method:'POST',body:JSON.stringify({website:site.trim()})}) as Answer;
@@ -135,7 +151,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
     <b>{c.name}</b>{c.city?` — ${c.city}`:''}</button>)}
     <button className="link" onClick={()=>{setAnswer(null);setFallback(1)}}>Aucune de ces entreprises</button></div></div>}
   {answer?.proposals&&answer.proposals.length>1&&!pick&&<div className="card"><h2>Quel est votre métier ?</h2>
-   <p className="lead">{answer.client?`Le registre et votre site ne disent pas la même chose pour ${answer.client.name}.`:'Plusieurs métiers correspondent.'} Choisissez le vôtre.</p>
+   <p className="lead">Plusieurs métiers correspondent. Choisissez le vôtre.</p>
    <div className="choice">{answer.proposals.map(p=><button key={p.trade_key} onClick={()=>choose(p)}>{p.label}</button>)}</div></div>}
   {answer&&answer.outcome==='IDENTIFIED'&&!answer.proposals?.length&&<div className="card"><h2>Votre métier</h2>
    <p className="lead">Nous avons trouvé {answer.client?.name}, mais pas encore votre métier. Dites-le en une phrase.</p>
@@ -151,12 +167,17 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
    <p className="lead">1. Votre métier :</p><div className="chips">{trades.map(t=><button key={t.trade_key} onClick={()=>{choose(t);setSource('QUESTIONS');setEditing(true)}}>{t.label}</button>)}</div>
    <p className="note">Ensuite : 2. à qui vous vendez (cochez), 3. votre département.</p></div>}
   {pick&&<div className="card">
+   {homeTrade==='shown'&&<div data-testid="cible-home-trade"><h2>Votre cible</h2>
+    <label className="field">Votre métier<select value={pick.trade_key} onChange={e=>{const t=trades.find(x=>x.trade_key===e.target.value);if(t){choose(t);setCounts(null);inAddress(t.trade_key)}}}>
+     {[...trades].sort((a,b)=>a.label.localeCompare(b.label,'fr')).map(t=><option key={t.trade_key} value={t.trade_key}>{t.label}</option>)}</select></label>
+    <button type="button" className="link" onClick={()=>{inAddress(null);setHomeTrade('none');setPick(null);setCounts(null);setSource('SITE')}}>Partir plutôt de mon site</button></div>}
    {pick.sentence&&!editing&&<p className="sentence">{answer?.client&&<>Nous avons retrouvé <b>{answer.client.name}</b>. </>}{pick.sentence}</p>}
    {restored&&!editing&&<p className="sentence">Votre cible enregistrée : <b>{pick.label}</b>{pick.zone?.centre_label?<>, autour de {pick.zone.centre_label}{pick.zone.radius_km?` (${pick.zone.radius_km} km)`:''}</>:null}.</p>}
    {total!==null&&<p className="total" data-testid="cible-total"><b>{total}</b> {total>1?'entreprises':'entreprise'} à contacter autour de vous ce mois-ci</p>}
    {pick.status==='A_VALIDER'&&<p className="note">Ce métier est nouveau dans nos propositions : dites-nous si elles vous conviennent.</p>}
    {(!pick.zone||!hasZone(pick.zone))&&<div className="row"><label>Votre département<input inputMode="numeric" maxLength={3} value={dep} onChange={e=>setDep(e.target.value.toUpperCase())} placeholder="69"/></label></div>}
-   {!counts&&<p className="note">{previewFailed?'Les chiffres de votre zone ne sont pas disponibles pour le moment.':'Nous comptons les entreprises de votre zone.'}</p>}
+   {homeTrade==='shown'&&!hasZone(zone())?<p className="note">Indiquez votre département pour voir vos entreprises.</p>
+    :<>{!counts&&<p className="note">{previewFailed?'Les chiffres de votre zone ne sont pas disponibles pour le moment.':'Nous comptons les entreprises de votre zone.'}</p>}</>}
    {counts&&<ul>{ordered.map(e=>{const c=counts.events[e.key];const n=c?.contactable??0;return <li key={e.key}><span><span className="count">{n}</span> {n>1?'entreprises':'entreprise'} sur 30 jours · {e.label}</span>
     {c&&c.second!=null&&c.second>0&&<span className="note">dont {c.first} parmi les entreprises que vous visez en premier, puis {c.second} parmi les suivantes</span>}
     {c&&!!c.domiciliation&&<span className="note">{c.domiciliation} {c.domiciliation>1?'s’installent':'s’installe'} probablement dans une domiciliation : {c.domiciliation>1?'elles passent':'elle passe'} après les autres.</span>}

@@ -51,7 +51,9 @@ test('1. the old manual form is NOT RENDERED on « Votre cible » — not hidden
  // The frozen part still builds it inside the shared workspace…
  assert.match(page.slice(0,page.indexOf(' if(v2){')),/\{view==='icp'&&<div className="icp-grid">/,'the element removed is the legacy form');
  // …and the v2 shell renders the workspace without it on this view.
- assert.match(v2,/\{view==='icp'\?<>\{v2\.withoutLegacyForm\(workspace\)\}<\/>:workspace\}/);
+ // Owner decision (23 Dec. 2026): a new account coming with the trade it chose on the home page first sees that trade; without
+ // one, HomeTradeStart renders the same workspace, untouched.
+ assert.match(v2,/\{view==='icp'\?<>\{v2\.withoutLegacyForm\(workspace\)\}<\/>:showQuickStart\?<v2\.HomeTradeStart api=\{api\} busy=\{busy\} onStart=\{[^]*?\}\}>\{workspace\}<\/v2\.HomeTradeStart>:workspace\}/);
  assert.doesNotMatch(read('../src/ui/v2/onboarding/TargetScreen.tsx'),/display:none|pos-cible-legacy/,'never a CSS mask');
  // Rendered for real: the form is absent from the markup, everything else of the workspace stays, in order.
  const form=createElement('div',{className:'icp-grid'},createElement('section',null,'Poids · Total 100/100 · Enregistrer l’offre et la cible'));
@@ -114,7 +116,7 @@ test('2. no « … » nor empty number on screen',()=>{
 });
 
 const json=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers:{'content-type':'application/json'}});
-const deps:OnboardingDeps={readPages:async()=>[],fetch:(async()=>json({results:[]})) as unknown as typeof fetch,readWords:async()=>'',communes:async()=>[]};
+const deps:OnboardingDeps={readPages:async()=>[],fetch:(async()=>json({results:[]})) as unknown as typeof fetch,communes:async()=>[]};
 async function run(body:object,db:unknown){
  const id='00000000-0000-4000-8000-000000000001';const path=`projects/${id}/watch-preview`;
  const r=await handleOnboarding(new Request(`https://x/api/v1/${path}`,{method:'POST',body:JSON.stringify({trade_key:'securite-incendie',targets:['restaurants'],departments:['77'],communes:[],...body})}),

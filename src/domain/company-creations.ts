@@ -420,6 +420,8 @@ export const watchCtaHref=(dep:{code:string})=>`/demande-veille?departement=${en
 //  - SOON: not read yet: « Être prévenu ».
 // Owner decision (22 Dec. 2026): Normandie, Nouvelle-Aquitaine and Bourgogne-Franche-Comté held the threshold (region
 // ≥ 80 %, no department under 70 %, over 14 days) on three consecutive measures (20, 21, 22 Dec.).
+// Owner decision (24 Dec. 2026): Auvergne-Rhône-Alpes and Occitanie, on condition that the measures of 24, 25 and 26 Dec.
+// hold the rule in force since 23 Dec. (region ≥ 80 %, no department under 75 %, three days in a row).
 export {SALE_OPEN_REGIONS};
 export type RegionSaleState='OPEN'|'OPENING'|'SOON';
 export const WATCH_EXAMPLE_HREF='/veille-entreprises#exemple';

@@ -17,6 +17,7 @@ import {HOME_COPY} from './copy.ts';
 import {HOME_FONT_CSS} from './fonts.ts';
 import {homePaletteCss} from './palette.ts';
 import {DEFAULT_TRADE,HOME_TRADES,tradeOrder,whyNow} from './trades.ts';
+import {HOME_TRADE_PARAM,homeTradeFrom,withHomeTrade} from '../../../onboarding/home-trade.ts';
 import {useNotices,zoneCounts} from './use-notices.ts';
 import {count,euros,homePlans,period,plural} from './words.ts';
 import {inZone,zoneChoice,zoneGroups,zoneValue} from './zones.ts';
@@ -34,6 +35,9 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
  const [tradeAt,setTrade]=useState(DEFAULT_TRADE);const trade=HOME_TRADES[tradeAt]!;
  // Owner decision (26 Dec. 2026): the region is chosen on the map; those not open yet are listed under « Bientôt ».
  const [{region,zone},setPlace]=useState({region:HOME_REGION,zone:''});const notices=useNotices(region),soon=notices.state==='soon';
+ // Owner decision (23 Dec. 2026): a trade the visitor CHOOSES here follows into the trial, in the address (?metier=…). The one
+ // shown by default is not a choice: it is never carried.
+ const chooseTrade=(i:number)=>{setTrade(i);window.history.replaceState(window.history.state,'',withHomeTrade(window.location.href,HOME_TRADES[i]!.key))};
  const authRef=useRef<HTMLDivElement>(null),mapRef=useRef<HTMLDivElement>(null);
  // "Me connecter": the existing sign-in view of the existing card, then the card itself (focus on its first field).
  function login(){
@@ -46,6 +50,10 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
   const u=new URL(window.location.href);const lang=u.searchParams.get('lang');
   if(lang==='fr'||lang==='en'){onLocale(lang);u.searchParams.delete('lang');window.history.replaceState(window.history.state,'',u.toString())}
   if(u.hash==='#connexion')login();
+  // A trade in the address: shown when it is in our list, removed from the address otherwise.
+  const named=homeTradeFrom(window.location.search,HOME_TRADES.map(t=>t.key));
+  if(named)setTrade(HOME_TRADES.findIndex(t=>t.key===named));
+  else if(u.searchParams.has(HOME_TRADE_PARAM))window.history.replaceState(window.history.state,'',withHomeTrade(window.location.href,null));
  },[]);// eslint-disable-line react-hooks/exhaustive-deps
  // The map is fetched when the visitor is about to see it, never before the text is there.
  const [near,setNear]=useState(false);
@@ -54,7 +62,7 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
  const week=notices.data?{n:zoneCounts(notices.data,zone,notices.data.days-7,notices.data.days-1),when:period(dayBefore(notices.data.to,6),notices.data.to,locale)}:null;
  const kindNow=([0,1,2] as const).find(k=>whyNow(trade,k,locale))??0;
  const reason=whyNow(trade,kindNow,locale)??'';const plans=homePlans(locale);
- const trades=(id:string)=><select id={id} value={tradeAt} onChange={e=>setTrade(Number(e.target.value))}>{tradeOrder(locale).map(i=><option key={HOME_TRADES[i]!.key} value={i}>{HOME_TRADES[i]!.label[locale]}</option>)}</select>;
+ const trades=(id:string)=><select id={id} value={tradeAt} onChange={e=>chooseTrade(Number(e.target.value))}>{tradeOrder(locale).map(i=><option key={HOME_TRADES[i]!.key} value={i}>{HOME_TRADES[i]!.label[locale]}</option>)}</select>;
  // One choice, shown twice on a phone: in the first screen, and above the map it changes.
  const zones=(id:string)=><select id={id} value={zoneValue(region,zone)} onChange={e=>{const p=zoneChoice(e.target.value,region);if(p)setPlace(p)}}>{zoneGroups(region,locale,copy.hero).map(g=><optgroup key={g.key} label={g.label}>{g.options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</optgroup>)}</select>;
  // Never inside the map, which starts afresh with each region: the list would lose the keyboard at every change.

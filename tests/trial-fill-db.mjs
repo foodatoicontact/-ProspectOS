@@ -50,7 +50,7 @@ try {
   `);
   await db.exec(await readFile(new URL('../db/schema.sql', import.meta.url), 'utf8'));
   const migrations = (await readdir(new URL('../db/migrations/', import.meta.url))).filter(f => f.endsWith('.sql')).sort()
-    .filter(f => !(process.env.WITHOUT_093 && f.startsWith('093_')));
+    .filter(f => !(process.env.WITHOUT_093 && f.startsWith('093_')) && !(process.env.WITHOUT_100 && f.startsWith('100_')));
   assert.ok(process.env.WITHOUT_093 || migrations.includes('093_trial_fill.sql'), 'migration 093 present');
   for (const f of migrations) await db.exec(await readFile(new URL(`../db/migrations/${f}`, import.meta.url), 'utf8'));
 
@@ -139,6 +139,26 @@ try {
     await sql(`insert into prospectos_private.test_accounts(organization_id) values($1)`, [ctx.T.org]);
     assert.equal((await asService(`select count(*) n from public.trial_topup_projects()`)).rows[0].n, 0);
     await sql(`delete from prospectos_private.test_accounts where organization_id=$1`, [ctx.T.org]);
+  });
+  // Migration 100 (owner decision, 26 Dec. 2026). WITHOUT_100=1 runs the same check without it: it must fail.
+  await check('G3_EVERY_NOTICE: a notice without an activity, or with a long one, is taken; its excerpt says only what the notice states', async () => {
+    const long = 'Travaux de plomberie, chauffage, climatisation. '.repeat(10).trim().slice(0, 480);
+    const bare = (k, i, o = {}) => sql(`insert into public.public_events(source,source_id,kind,siren,published_on,department,commune,postal_code,activity,source_url,address_key)
+      values('bodacc',$1,$2,$3,current_date-2,'48',$4,$5,$6,$7,case when $2 in ('CREATION','TRANSFERT_SIEGE') then encode(sha256(convert_to($8::text,'UTF8')),'hex') end)`,
+      [`B${i}`, k, sir(i), o.town === undefined ? 'Mende' : o.town, o.cp === undefined ? '48000' : o.cp, o.activity ?? null, `https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:B${i}`, o.addr ?? `b${i}`]);
+    for (let i = 300; i <= 315; i++) await company(sir(i), { dep: '48', opposition: i === 305 });
+    await bare('TRANSFERT_SIEGE', 300); await bare('VENTE_FONDS', 301); await bare('CREATION', 302, { activity: long }); await bare('CREATION', 303, { activity: ' ' });
+    await bare('TRANSFERT_SIEGE', 304, { town: null, cp: null }); await bare('TRANSFERT_SIEGE', 305);
+    // Still refused: an opposed company (305) and six companies at one same address (a probable domiciliation, 310 to 315).
+    for (let i = 310; i <= 315; i++) await bare('TRANSFERT_SIEGE', i, { addr: 'domiciliation-48' });
+    const c = { user: T, org: ctx.T.org, project: await project(T, ctx.T.org, 'Toutes les annonces') }; await profile(c, ['48']);
+    const got = await fill(c); assert.equal(got.added, 5, JSON.stringify(got)); assert.deepEqual(got.by_event, { TRANSFERT: 2, REPRISE: 1, CREATION: 2 });
+    const ex = Object.fromEntries((await sql(`select p.siren,s.excerpt from public.prospects p join public.signals s on s.prospect_id=p.id where p.project_id=$1`, [c.project])).rows.map(x => [x.siren, x.excerpt]));
+    const day = (await sql(`select to_char(current_date-2,'DD/MM/YYYY') d`)).rows[0].d;
+    assert.deepEqual(ex, { [sir(300)]: `Annonce officielle BODACC du ${day} : transfert de siège, 48000 Mende.`, [sir(301)]: `Annonce officielle BODACC du ${day} : reprise d’un fonds de commerce, 48000 Mende.`,
+      [sir(302)]: long, [sir(303)]: `Annonce officielle BODACC du ${day} : création d’entreprise, 48000 Mende.`, [sir(304)]: `Annonce officielle BODACC du ${day} : transfert de siège.` });
+    assert.equal((await sql(`select has_function_privilege('authenticated','prospectos_private.trial_fill(uuid,int,text)','execute') a`)).rows[0].a, false, 'called by its two callers only');
+    await sql(`update public.projects set digest_excluded_at=now() where id=$1`, [c.project]); // out of the day-6 reminder below
   });
   await check('H_DAY6: claimed once in the window, with its notification kind; never for a test account; opt-out respected', async () => {
     await sql(`insert into public.user_app_settings(user_id,push_trial) values($1,true) on conflict(user_id) do update set push_trial=true`, [T]);

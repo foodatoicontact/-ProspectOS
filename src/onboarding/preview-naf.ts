@@ -1,7 +1,7 @@
 // The activity codes sent to watch_preview for the counts of « Votre cible » — the same classification as the automatic
 // verification (src/autoverify/rules.ts activityTarget), table v2 included (owner decisions, 7 Dec. 2026):
-//  - a bakery-pastry shop (10.71C, 10.71D) counts in « boulangeries », else « commerces », else « toutes » — never in
-//    « industrie » or « artisans », whose code prefixes cover it;
+//  - a bakery-pastry shop (10.71C, 10.71D) counts in « boulangeries », else « commerces », else « toutes », else in the target
+//    that names its exact code (food shops) — never in « industrie » or « artisans », whose code prefixes cover it;
 //  - distance selling (47.91A, 47.91B) is NEVER a priority target, for every trade, nettoyage and BTP included, even where
 //    « bureaux » is a priority target: a priority target supposes premises that are almost certain, distance selling does
 //    not. It counts in the secondary « bureaux / entrepôt » (the office target when chosen, else « toutes »), never in
@@ -34,11 +34,12 @@ const openOnly=(chosen:readonly {naf:readonly string[]}[])=>chosen.length>0&&cho
  *  had none brought no company at all, for the six trades that propose « toutes les sociétés ». With other targets beside it,
  *  nothing changes: the trial keeps the precise ones. */
 export const storedTargets=(targets:readonly T[]):{key:string;naf:string[]}[]=>targets.map(t=>({key:t.key,naf:openOnly(targets)?[...EVERY_ACTIVITY]:t.naf}));
-// The target a reclassified code belongs to, among the chosen ones — exactly activityTarget's rule.
+// The target a reclassified code belongs to, among the chosen ones — activityTarget's rule, and the targets that name the code.
 function resolve(code:string,chosen:readonly T[]):{key:string;distance:boolean}|null{
  const distance=TABLE_RECLASS.secondary.naf.includes(code);
  const list=distance?TABLE_RECLASS.secondary.targets:TABLE_RECLASS.shop.targets;
- const key=list.find(k=>chosen.some(t=>t.key===k))??chosen.find(t=>!t.naf.length)?.key??null;
+ // Owner decision (26 Dec. 2026): a target that names the code itself (food shops: 10.71C, 10.71D) counts its bakeries.
+ const key=list.find(k=>chosen.some(t=>t.key===k))??chosen.find(t=>!t.naf.length)?.key??(distance?null:chosen.find(t=>t.naf.includes(code))?.key)??null;
  return key?{key,distance}:null;
 }
 

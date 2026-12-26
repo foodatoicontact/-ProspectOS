@@ -207,7 +207,8 @@ test('guard: for every trade, distance selling is never a priority count; bakeri
     assert.ok(naf.length<=200,`${trade.key} ${keys} ${part}: ${naf.length} codes`);
     if(part==='priority')for(const c of ['47.91A','47.91B'])assert.ok(!covers(naf,c),`${trade.key} ${keys}: ${c} never priority`);
     for(const c of ['10.71C','10.71D']){
-     const owner=['boulangeries','commerces'].find(k=>keys.includes(k))??chosen.find(t=>!t.naf.length)?.key;
+     // Owner decision (26 Dec. 2026): the food shops' target names these codes, its bakeries are counted.
+     const owner=['boulangeries','commerces'].find(k=>keys.includes(k))??chosen.find(t=>!t.naf.length)?.key??chosen.find(t=>t.naf.includes(c))?.key;
      const counted=!!owner&&(part==='all'||chosen.find(t=>t.key===owner)!.priority===1);
      assert.equal(covers(naf,c),counted,`${trade.key} ${keys} ${part}: ${c}`);
     }
@@ -219,6 +220,14 @@ test('guard: for every trade, distance selling is never a priority count; bakeri
  assert.equal(NO_CODE,'none');
 });
 
+// Owner decision (26 Dec. 2026): « Logiciel pour commerces de bouche » sells to bakeries; the trial already brought them, the
+// count of « Votre cible » left them out (Île-de-France: 12 companies counted instead of 22).
+test('food-shop software: the bakeries are counted like the trial brings them; no other trade changes',()=>{
+ const food=tradeByKey('logiciel-bouche')!,naf=previewNaf(food,food.targets.map(t=>t.key),'all');
+ for(const c of ['10.13B','10.71B','10.71C','10.71D','10.72Z','47.22Z'])assert.ok(covers(naf,c),c);
+ for(const c of ['10.71A','10.11Z','47.11F'])assert.ok(!covers(naf,c),c);
+ for(const [key,target] of [['securite-incendie','industrie'],['agence-web-seo','artisans']])for(const c of ['10.71C','10.71D'])assert.ok(!covers(previewNaf(tradeByKey(key!)!,[target!],'all'),c),`${key} ${target} ${c}`);
+});
 // Owner request (26 Dec. 2026): six trades propose « toutes les sociétés » only. Their profile was saved without any activity
 // code, and the trial (migration 093, which selects by the saved codes) brought no company. The profile now keeps the list
 // of every activity, without the companies that have none of their own (holdings, property rental companies…).

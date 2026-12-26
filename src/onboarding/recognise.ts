@@ -67,13 +67,22 @@ export function splitCustomers(text:string):{sells:string;customers:string}{
  return {sells,customers:customers.join(', ')};
 }
 
+// « Restauration » is a meal trade, except when it surely means repair: of a thing that is repaired (« restauration de mobilier »),
+// or between two works (« négoce, restauration, fabrication »). In those two cases only, the word names no trade (Buro-Espace,
+// 26 Dec. 2026: an office furniture seller was announced as a restaurant supplier). « Matériel de restauration, réparation » or
+// « pour la restauration du personnel » stay meals. A neutral word takes its place, so that no other word is left alone.
+const WORKS="(?:fabrication|réparation|reparation|rénovation|renovation|négoce|negoce|vente|achat|remise en état)";
+const REPAIRED="(?:mobiliers?|meubles?|mat[ée]riels?|machines?|tableaux|œuvres?|oeuvres?|objets?|antiquit[ée]s|vitraux|patrimoine|monuments?|b[âa]timents?|b[âa]tis?|fa[çc]ades?|toitures?|charpentes?|boiseries|parquets?|pierres?|sols?|marbres?|peintures?|sculptures?|v[ée]hicules?|voitures?|automobiles?|motos?|bateaux|pianos?|instruments?|livres?|photos?|photographies|films?|tapis|si[èe]ges|fauteuils|bijoux|montres|horloges)";
+const REPAIR=new RegExp(`(?<!\\p{L})restauration(?= (?:de |du |des |d[’'])(?:la |l[’'])?${REPAIRED}(?!\\p{L}))|(?<=${WORKS} ?(?:,|/|&|et|ou) ?)restauration(?= ?(?:,|/|&|et|ou) ?${WORKS}(?!\\p{L}))`,'giu');
+export const withoutRepair=(text:string)=>text.normalize('NFC').replace(/\s+/g,' ').replace(REPAIR,'remiseenetat');
+
 // ——— the decision ———
 // « Assurance », « peinture » : a weak word is enough when it is all the person typed — still proposed, never announced.
 const TALK=new Set(stems('je j on nous vends vend vendons fais fait faisons propose proposons suis sommes realise installe un une des de du d la le les l mon ma mes notre nos entreprise societe et en a dans pour'));
 type Score={trade:Trade;points:number;sure:number;best:Passage|null};
 function score(ps:Passage[]):Score[]{
- const read=ps.map(p=>{const {sells}=splitCustomers(p.text);const words=(t:string)=>` ${(p.typed?stems(t).map(corrected):stems(t)).join(' ')} `;
-  return {p,sells:sells.split(/[.|–—:;!?]/).map(words),all:words(p.text)}});
+ const read=ps.map(p=>{const said=withoutRepair(p.text),{sells}=splitCustomers(said);const words=(t:string)=>` ${(p.typed?stems(t).map(corrected):stems(t)).join(' ')} `;
+  return {p,sells:sells.split(/[.|–—:;!?]/).map(words),all:words(said)}});
  return LEXICON.map(({trade,sure,maybe,both})=>{
   let points=0,strong=0,top=0;let best:Passage|null=null;
   const count=(terms:string[],value:number,isSure:boolean)=>{for(const term of terms){let w=0;let from:Passage|null=null;

@@ -10,12 +10,13 @@ test('the screen never shows ICP, NAF nor poids',()=>{
  const src=code(read('../src/ui/v2/onboarding/WatchSetup.tsx'));
  assert.doesNotMatch(src,/\b(ICP|NAF|APE)\b|poids|pond[ée]ration/i);
 });
-test('the screen: paste the site, choose a candidate, confirm or change, two fallbacks',()=>{
+test('the screen: paste the site, choose a candidate, confirm or change, the free field and the list',()=>{
  const src=read('../src/ui/v2/onboarding/WatchSetup.tsx');
  for(const s of ['Collez l’adresse de votre site','Laquelle est votre entreprise ?','C’est bon','Modifier',
-  // Owner decision (2026-12-07): no « … » on screen — the example phrase replaces the placeholder with dots.
-  'Ex. : je vends des extincteurs aux restaurants du Rhône','Trois questions','sur 30 jours',
-  'elles refusent la prospection','jamais une entreprise individuelle'])assert.ok(src.includes(s),s);
+  // Owner decision (23 Dec. 2026): the two fallbacks are « Que vendez-vous ? » in the person's own words (the customers apart)
+  // and the whole list; the refused companies are said once, at the bottom.
+  'Que vendez-vous ?','Ex. : extincteurs','Vos clients','Choisir dans la liste des métiers','sur 30 jours',
+  'qui acceptent d’être contactées','jamais une entreprise individuelle'])assert.ok(src.includes(s),s);
  assert.match(src,/onboarding\/candidate/);assert.match(src,/watch-preview/);assert.match(src,/watch-profile/);
 });
 test('mounted in the v2 shell, in the « cible » view',()=>{

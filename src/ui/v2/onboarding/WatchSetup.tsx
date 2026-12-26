@@ -9,6 +9,12 @@
 // give it, never a sum that could count a company twice); an event whose source is not connected yet (src/onboarding/
 // event-sources.ts) is not shown at all; no « … » nor empty number anywhere; a saved profile is shown again on return; the
 // screen tells its host where the person is (onPhase) so the old manual form and the morning recap follow.
+// Owner decisions (23 Dec. 2026, tests/free-trade-screen.test.ts):
+//  - the trade: « recognised » (the site and the register agree) is shown to be confirmed, with the exact words of the site;
+//    « close » is asked — three proposals at most and « Aucun des trois »; « unknown » is asked — « Que vendez-vous ? », in the
+//    person's own words, its customers in a second field, the whole list one click away. A trade that is not in the list still
+//    gives companies: its customers, its events, its zone, without a reason to call (OTHER_TRADE);
+//  - one sentence, ONE total, one main action: the split by event is folded under « Voir le détail ».
 import {markTargetConfirmed} from '../today/recap-offer.ts';
 import {useEffect,useRef,useState} from 'react';
 import {eventShown} from '../../../onboarding/event-sources.ts';
@@ -31,7 +37,10 @@ const BTP='btp-second-oeuvre';
 type Client={siren:string;name:string;city:string|null;department:string|null}|null;
 type Candidate={siren:string;name:string;city:string|null;department:string|null};
 type Counts={days:number;total?:number;events:Record<string,{contactable:number;opposed_hidden:number;first?:number;second?:number;domiciliation?:number}>};
-type Answer={outcome:string;reason?:string;client?:Client;trade?:{decision:string};proposals?:Proposal[];candidates?:Candidate[]};
+type Reading={kind:'RECOGNISED'|'CLOSE'|'UNKNOWN';passage:string|null;customers:string|null};
+type Answer={outcome:string;reason?:string;client?:Client;trade?:{decision:string};reading?:Reading;zone?:Zone;proposals?:Proposal[];other?:Proposal;candidates?:Candidate[]};
+const OTHER='autre',EVERY='toutes';
+const NONE_OF=['','Non, autre chose','Aucun des deux','Aucun des trois'];
 
 const CSS=`
 .watch{display:grid;gap:14px;margin-bottom:22px;min-width:0}
@@ -63,10 +72,14 @@ const CSS=`
 .watch label.check{display:flex;gap:8px;align-items:center;min-height:36px}
 .watch label.field{display:grid;gap:6px;font-weight:600;margin-top:6px}
 .watch .chips{display:flex;gap:6px;flex-wrap:wrap}
-.watch .chips button{min-height:36px;font-size:13px}
+.watch .chips button{min-height:44px;font-size:14px}
+.watch label.ask{display:grid;gap:6px;font-weight:600;margin-top:12px}
+.watch label.ask small{font-weight:400;color:#56655a}
+.watch .quote{color:#56655a;font-size:14px;border-left:3px solid var(--pos-border,#dfe5dc);padding-left:10px;margin-top:10px;overflow-wrap:anywhere}
+.watch details{margin-top:10px}
+.watch summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;font-size:14px}
 `;
-const PHRASES=['Je vends des extincteurs à des restaurants dans le Rhône','Je fais du nettoyage de bureaux en Gironde','Je crée des sites internet pour des commerçants à Lyon'];
-const NOT_FOUND:Record<string,string>={DIRECTORY_SITE:'Cette adresse est celle d’un annuaire ou d’un registre, pas de votre site.',SITE_UNREADABLE:'Nous n’avons pas pu lire ce site.',NO_MATCH:'Nous n’avons pas retrouvé votre entreprise à partir de ce site.'};
+const NOT_FOUND:Record<string,string>={DIRECTORY_SITE:'Cette adresse est celle d’un annuaire ou d’un registre, pas de votre site.',SITE_UNREADABLE:'Nous n’avons pas pu lire votre site.',NO_MATCH:'Nous n’avons pas retrouvé votre entreprise à partir de ce site.'};
 
 export type CiblePhase='idle'|'active'|'saved';
 type SavedProfile={source:'SITE'|'NAME'|'PHRASE'|'QUESTIONS';client_siren:string|null;trade_key:string;targets:{key:string}[];zone:Zone;events:string[];boamp_corps?:string[]|null};
@@ -82,14 +95,17 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  };
  // Best effort, never blocks the screen; the server keeps only the kind and the account.
  const measure=(kind:'cible_proposee')=>{try{void fetch('/api/v1/product-events',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({kind,project_id:projectId})}).catch(()=>{})}catch{}};
- const [site,setSite]=useState(website??'');const [phrase,setPhrase]=useState('');
+ const [site,setSite]=useState(website??'');const [sell,setSell]=useState('');const [clients,setClients]=useState('');
  const siteField=useRef<HTMLInputElement>(null);
  useEffect(()=>{if(!focusSiteNext)return;focusSiteNext=false;const el=siteField.current;if(el){el.scrollIntoView({block:'center'});el.focus()}},[]);
  const [answer,setAnswer]=useState<Answer|null>(null);const [pick,setPick]=useState<Proposal|null>(null);
  const [targets,setTargets]=useState<string[]>([]);const [events,setEvents]=useState<string[]>([]);
  const [counts,setCounts]=useState<Counts|null>(null);const [editing,setEditing]=useState(false);
  const [busy,setBusy]=useState(false);const [error,setError]=useState<string|null>(null);const [saved,setSaved]=useState(false);
- const [fallback,setFallback]=useState<0|1|2>(0);const [trades,setTrades]=useState<Proposal[]>([]);const [dep,setDep]=useState('');
+ // 0: the site · 1: « Que vendez-vous ? » · 2: the whole list.
+ const [fallback,setFallback]=useState<0|1|2>(0);const [other,setOther]=useState<Proposal|null>(null);
+ // The company found from the site, and its zone: kept when the trade is then typed or chosen in the list.
+ const [found,setFound]=useState<{client:NonNullable<Client>;zone:Zone|null}|null>(null);const [trades,setTrades]=useState<Proposal[]>([]);const [dep,setDep]=useState('');
  const [source,setSource]=useState<'SITE'|'NAME'|'PHRASE'|'QUESTIONS'>('SITE');
  const [corps,setCorps]=useState<string[]>([]);const [corpsFrom,setCorpsFrom]=useState<string|null>(null);
  const [previewFailed,setPreviewFailed]=useState(false);const [restored,setRestored]=useState(false);const [savedSiren,setSavedSiren]=useState<string|null>(null);
@@ -107,18 +123,26 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
     if(!chosen){inAddress(null);setHomeTrade('none');return}
     setTrades(list);choose(chosen);setSource('QUESTIONS');setHomeTrade('shown');return}
    if(homeTrade!=='none'){inAddress(null);setHomeTrade('none')}
-   const {trades:all}=await call('onboarding/trades') as {trades:Proposal[]};const t=all.find(x=>x.trade_key===profile.trade_key);if(!t||!live)return;
+   const {trades:all,other:free}=await call('onboarding/trades') as {trades:Proposal[];other?:Proposal};const t=[...all,...(free?[free]:[])].find(x=>x.trade_key===profile.trade_key);if(!t||!live)return;
    setPick({...t,sentence:undefined,zone:profile.zone});setTargets(profile.targets.map(x=>x.key));setEvents(profile.events);setSource(profile.source);setSavedSiren(profile.client_siren);setCorps(profile.boamp_corps??[]);setCorpsFrom(profile.boamp_corps?.length?'saved':null);setSaved(true);setRestored(true)})().catch(()=>{if(live)setHomeTrade('none')});
   return ()=>{live=false};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[projectId]);
  useEffect(()=>{onPhase?.(saved?'saved':pick||answer||fallback?'active':'idle')},[saved,pick,answer,fallback,onPhase]);
  const run=async(f:()=>Promise<void>)=>{setBusy(true);setError(null);try{await f()}catch(e){setError((e as Error).message)}finally{setBusy(false)}};
- const choose=(p:Proposal)=>{setPick(p);setTargets(p.targets.filter(t=>t.by_default).map(t=>t.key));setEvents(p.events.map(e=>e.key));
-  setCorps(p.boamp?.preselected??[]);setCorpsFrom(p.boamp?.from??null);setSaved(false)};
- const receive=(a:Answer,src:typeof source)=>{setAnswer(a);setSource(src);setCounts(null);const ps=a.proposals??[];if(ps.length===1)choose(ps[0]!);else setPick(null)};
- const zone=():Zone=>{const z=pick?.zone;return z&&(z.departments.length||z.communes.length||z.postal_codes?.length)?z:{departments:dep?[dep]:[],communes:[],postal_codes:[],radius_km:0,centre_label:null}};
  const hasZone=(z:Zone)=>z.departments.length+z.communes.length+(z.postal_codes?.length??0)>0;
+ const known=(z:Zone|null|undefined)=>!!z&&hasZone(z);
+ const choose=(q:Proposal)=>{const p=!known(q.zone)&&known(found?.zone)?{...q,zone:found!.zone!,sentence:undefined}:q;setPick(p);setTargets(p.targets.filter(t=>t.by_default).map(t=>t.key));setEvents(p.events.map(e=>e.key));
+  setCorps(p.boamp?.preselected??[]);setCorpsFrom(p.boamp?.from??null);setSaved(false);setCounts(null)};
+ // From the site: « recognised » is shown to be confirmed, « close » is asked even when there is one proposal only. Typed by
+ // the person: one match goes straight to the confirmation, several are asked.
+ const receive=(a:Answer,src:typeof source)=>{setAnswer(a);setSource(src);setCounts(null);if(a.client)setFound({client:a.client,zone:a.zone??null});
+  const ps=a.proposals??[];if(ps.length===1&&(a.reading?.kind!=='CLOSE'||src==='PHRASE'))choose(ps[0]!);else{setPick(null);if(!ps.length)setFallback(1)}};
+ const ask=()=>{setAnswer(null);setPick(null);setCounts(null);setEditing(false);setError(null);setFallback(1)};
+ const openList=()=>run(async()=>{const l=await call('onboarding/trades') as {trades:Proposal[];other?:Proposal};
+  setTrades([...l.trades].sort((x,y)=>x.label.localeCompare(y.label,'fr')));setOther(l.other??null);setFallback(2)});
+ const chooseOther=(p:Proposal)=>{choose(p);setEditing(true)};
+ const zone=():Zone=>{const z=pick?.zone;return z&&(z.departments.length||z.communes.length||z.postal_codes?.length)?z:{departments:dep?[dep]:[],communes:[],postal_codes:[],radius_km:0,centre_label:null}};
  useEffect(()=>{
   if(!pick||!targets.length||!events.length)return;const z=zone();if(!hasZone(z))return;
   let live=true;setPreviewFailed(false);
@@ -128,9 +152,11 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[pick,targets.join(),events.join(),dep]);
  const save=()=>run(async()=>{const z=zone();
-  await call(`projects/${projectId}/watch-profile`,{method:'PUT',body:JSON.stringify({source,client_siren:answer?.client?.siren??savedSiren,trade_key:pick!.trade_key,targets,
+  await call(`projects/${projectId}/watch-profile`,{method:'PUT',body:JSON.stringify({source,client_siren:found?.client.siren??savedSiren,trade_key:pick!.trade_key,targets,
    departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events,radius_km:z.radius_km,centre_label:z.centre_label,...(pick!.trade_key===BTP?{boamp_corps:corps}:{})})});if(homeTrade!=='none'){inAddress(null);setHomeTrade('none')}markTargetConfirmed(projectId);setSaved(true);setEditing(false);onConfirmed?.()});
  const toggle=(list:string[],set:(v:string[])=>void,k:string)=>set(list.includes(k)?list.filter(x=>x!==k):[...list,k]);
+ // « Toutes les sociétés » and one kind of company cannot both be ticked for a trade outside the list.
+ const toggleTarget=(k:string)=>{if(pick?.trade_key!==OTHER)return toggle(targets,setTargets,k);if(k===EVERY)return setTargets([EVERY]);toggle(targets.filter(x=>x!==EVERY),setTargets,k)};
  const ordered=pick?pick.events.filter(e=>events.includes(e.key)&&eventShown(e.key)):[];
  const total=typeof counts?.total==='number'?counts.total:null;
 
@@ -140,7 +166,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
    <p className="lead">Collez l’adresse de votre site : nous retrouvons votre entreprise et vous proposons les entreprises qui ont besoin de vous en ce moment.</p>
    <div className="row"><input ref={siteField} type="url" inputMode="url" placeholder="https://www.votre-site.fr" value={site} onChange={e=>setSite(e.target.value)} aria-label="Adresse de votre site"/>
     <button className="primary" disabled={busy||site.trim().length<4} onClick={()=>run(async()=>{const a=await call('onboarding/site',{method:'POST',body:JSON.stringify({website:site.trim()})}) as Answer;
-     if(a.outcome==='NOT_FOUND'){setError(NOT_FOUND[a.reason??'']??NOT_FOUND.NO_MATCH);setFallback(1);return}receive(a,'SITE')})}>{busy?'Lecture en cours':'Continuer'}</button></div>
+     if(a.outcome==='NOT_FOUND'&&!a.proposals?.length){setError(NOT_FOUND[a.reason??'']??NOT_FOUND.NO_MATCH);setFallback(1);return}receive(a,'SITE')})}>{busy?'Lecture en cours':'Continuer'}</button></div>
    <button className="link" onClick={()=>setFallback(1)}>Je n’ai pas de site</button></div>}
   {error&&<div className="err" role="alert">{error}</div>}
   {answer?.candidates&&!pick&&<div className="card"><h2>Laquelle est votre entreprise ?</h2>
@@ -148,40 +174,43 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
    <div className="choice">{answer.candidates.map(c=><button key={c.siren} disabled={busy} onClick={()=>run(async()=>receive(await call('onboarding/candidate',{method:'POST',body:JSON.stringify({siren:c.siren,website:site.trim()})}) as Answer,'NAME'))}>
     <b>{c.name}</b>{c.city?` — ${c.city}`:''}</button>)}
     <button className="link" onClick={()=>{setAnswer(null);setFallback(1)}}>Aucune de ces entreprises</button></div></div>}
-  {answer?.proposals&&answer.proposals.length>1&&!pick&&<div className="card"><h2>Quel est votre métier ?</h2>
-   <p className="lead">{answer.client?`Le registre et votre site ne disent pas la même chose pour ${answer.client.name}.`:'Plusieurs métiers correspondent.'} Choisissez le vôtre.</p>
-   <div className="choice">{answer.proposals.map(p=><button key={p.trade_key} onClick={()=>choose(p)}>{p.label}</button>)}</div></div>}
-  {answer&&answer.outcome==='IDENTIFIED'&&!answer.proposals?.length&&<div className="card"><h2>Votre métier</h2>
-   <p className="lead">Nous avons trouvé {answer.client?.name}, mais pas encore votre métier. Dites-le en une phrase.</p>
-   <button onClick={()=>setFallback(1)}>Décrire mon activité</button></div>}
-  {fallback===1&&!pick&&<div className="card"><h2>En une phrase</h2>
-   <p className="lead">Dites ce que vous vendez, à qui et où.</p>
-   <div className="row"><input placeholder="Ex. : je vends des extincteurs aux restaurants du Rhône" value={phrase} onChange={e=>setPhrase(e.target.value)} aria-label="Votre activité en une phrase"/>
-    <button className="primary" disabled={busy||phrase.trim().length<3} onClick={()=>run(async()=>{const a=await call('onboarding/phrase',{method:'POST',body:JSON.stringify({text:phrase.trim()})}) as Answer;
-     if(a.outcome!=='UNDERSTOOD'){setError('Nous n’avons pas reconnu votre métier dans cette phrase.');return}receive(a,'PHRASE')})}>Continuer</button></div>
-   <div className="chips">{PHRASES.map(x=><button key={x} onClick={()=>setPhrase(x)}>{x}</button>)}</div>
-   <button className="link" onClick={()=>run(async()=>{setTrades(((await call('onboarding/trades')) as {trades:Proposal[]}).trades);setFallback(2)})}>Répondre à trois questions</button></div>}
-  {fallback===2&&!pick&&<div className="card"><h2>Trois questions</h2>
-   <p className="lead">1. Votre métier :</p><div className="chips">{trades.map(t=><button key={t.trade_key} onClick={()=>{choose(t);setSource('QUESTIONS');setEditing(true)}}>{t.label}</button>)}</div>
-   <p className="note">Ensuite : 2. à qui vous vendez (cochez), 3. votre département.</p></div>}
+  {!!answer?.proposals?.length&&!pick&&fallback===0&&<div className="card" data-testid="cible-close"><h2>Que vendez-vous ?</h2>
+   <p className="lead">{answer.client&&<>Nous avons retrouvé <b>{answer.client.name}</b>. </>}{answer.proposals.length>1?'Choisissez votre métier.':'Est-ce votre métier ?'}</p>
+   {answer.reading?.passage&&<p className="quote">Lu sur votre site : « {answer.reading.passage} »</p>}
+   <div className="choice">{answer.proposals.map(p=><button key={p.trade_key} onClick={()=>choose(p)}>{p.label}</button>)}
+    <button onClick={ask}>{NONE_OF[answer.proposals.length]??'Aucun de ces métiers'}</button></div></div>}
+  {fallback===1&&!pick&&<form className="card" data-testid="cible-sell" onSubmit={e=>{e.preventDefault();if(busy||sell.trim().length<2)return;run(async()=>{const a=await call('onboarding/phrase',{method:'POST',body:JSON.stringify({text:sell.trim(),...(clients.trim()?{clients:clients.trim()}:{})})}) as Answer;
+     if(a.outcome!=='UNDERSTOOD'&&a.other){setAnswer(a);setSource('PHRASE');chooseOther(a.other);return}
+     if((a.proposals?.length??0)>1)setFallback(0);receive(a,'PHRASE')})}}><h2>Que vendez-vous ?</h2>
+   {found&&<p className="lead">Nous avons retrouvé <b>{found.client.name}</b>. Dites-nous ce que vous vendez, avec vos mots.</p>}
+   <label className="ask">Ce que vous vendez<input placeholder="Ex. : extincteurs" maxLength={200} value={sell} onChange={e=>setSell(e.target.value)}/></label>
+   <label className="ask"><span>Vos clients <small>(facultatif)</small></span><input placeholder="Ex. : restaurants, hôtels" maxLength={200} value={clients} onChange={e=>setClients(e.target.value)}/></label>
+   <div className="row"><button className="primary" type="submit" disabled={busy||sell.trim().length<2}>Continuer</button></div>
+   <button type="button" className="link" disabled={busy} onClick={openList}>Choisir dans la liste des métiers</button></form>}
+  {fallback===2&&!pick&&<div className="card" data-testid="cible-list"><h2>Votre métier</h2>
+   <div className="choice">{trades.map(t=><button key={t.trade_key} onClick={()=>{choose(t);setSource('QUESTIONS')}}>{t.label}</button>)}
+    {other&&<button onClick={()=>{setSource('QUESTIONS');chooseOther(other)}}>Mon métier n’est pas dans la liste</button>}</div></div>}
   {pick&&<div className="card">
    {homeTrade==='shown'&&<div data-testid="cible-home-trade"><h2>Votre cible</h2>
     <label className="field">Votre métier<select value={pick.trade_key} onChange={e=>{const t=trades.find(x=>x.trade_key===e.target.value);if(t){choose(t);setCounts(null);inAddress(t.trade_key)}}}>
      {[...trades].sort((a,b)=>a.label.localeCompare(b.label,'fr')).map(t=><option key={t.trade_key} value={t.trade_key}>{t.label}</option>)}</select></label>
     <button type="button" className="link" onClick={()=>{inAddress(null);setHomeTrade('none');setPick(null);setCounts(null);setSource('SITE')}}>Partir plutôt de mon site</button></div>}
+   {pick.trade_key===OTHER&&!saved&&<><h2>Votre métier n’est pas encore dans notre liste</h2><p className="lead">Choisissez vos clients et votre zone : nous vous montrons les entreprises qui viennent de bouger, sans raison d’appeler écrite pour vous.</p></>}
    {pick.sentence&&!editing&&<p className="sentence">{answer?.client&&<>Nous avons retrouvé <b>{answer.client.name}</b>. </>}{pick.sentence}</p>}
+   {!pick.sentence&&!restored&&!editing&&homeTrade!=='shown'&&<p className="sentence">Votre métier : <b>{pick.label}</b>.</p>}
+   {!saved&&source!=='PHRASE'&&answer?.reading?.kind==='RECOGNISED'&&answer.reading.passage&&<p className="quote">Lu sur votre site : « {answer.reading.passage} »</p>}
    {restored&&!editing&&<p className="sentence">Votre cible enregistrée : <b>{pick.label}</b>{pick.zone?.centre_label?<>, autour de {pick.zone.centre_label}{pick.zone.radius_km?` (${pick.zone.radius_km} km)`:''}</>:null}.</p>}
-   {total!==null&&<p className="total" data-testid="cible-total"><b>{total}</b> {total>1?'entreprises':'entreprise'} à contacter autour de vous ce mois-ci</p>}
+   {total!==null&&<p className="total" data-testid="cible-total"><b>{total}</b> {total>1?'entreprises':'entreprise'} à contacter ce mois-ci</p>}
    {pick.status==='A_VALIDER'&&<p className="note">Ce métier est nouveau dans nos propositions : dites-nous si elles vous conviennent.</p>}
    {(!pick.zone||!hasZone(pick.zone))&&<div className="row"><label>Votre département<input inputMode="numeric" maxLength={3} value={dep} onChange={e=>setDep(e.target.value.toUpperCase())} placeholder="69"/></label></div>}
    {homeTrade==='shown'&&!hasZone(zone())?<p className="note">Indiquez votre département pour voir vos entreprises.</p>
     :<>{!counts&&<p className="note">{previewFailed?'Les chiffres de votre zone ne sont pas disponibles pour le moment.':'Nous comptons les entreprises de votre zone.'}</p>}</>}
-   {counts&&<ul>{ordered.map(e=>{const c=counts.events[e.key];const n=c?.contactable??0;return <li key={e.key}><span><span className="count">{n}</span> {n>1?'entreprises':'entreprise'} sur 30 jours · {e.label}</span>
+   {counts&&<details data-testid="cible-detail"><summary>Voir le détail</summary><ul>{ordered.map(e=>{const c=counts.events[e.key];const n=c?.contactable??0;return <li key={e.key}><span><span className="count">{n}</span> {n>1?'entreprises':'entreprise'} sur 30 jours · {e.label}</span>
     {c&&c.second!=null&&c.second>0&&<span className="note">dont {c.first} parmi les entreprises que vous visez en premier, puis {c.second} parmi les suivantes</span>}
     {c&&!!c.domiciliation&&<span className="note">{c.domiciliation} {c.domiciliation>1?'s’installent':'s’installe'} probablement dans une domiciliation : {c.domiciliation>1?'elles passent':'elle passe'} après les autres.</span>}
-    <span className="why">{e.why}</span>{c&&c.opposed_hidden>0&&<span className="note">{c.opposed_hidden>1?`${c.opposed_hidden} autres écartées : elles refusent la prospection.`:'1 autre écartée : elle refuse la prospection.'}</span>}</li>})}</ul>}
+    {e.why&&<span className="why">{e.why}</span>}</li>})}</ul></details>}
    <p className="note">Nous ne vous proposons que des sociétés actives qui acceptent d’être contactées, jamais une entreprise individuelle.</p>
-   {editing&&<><h3>Les entreprises proposées</h3>{[...pick.targets].sort((a,b)=>(a.priority??1)-(b.priority??1)).map(t=><label className="check" key={t.key}><input type="checkbox" checked={targets.includes(t.key)} onChange={()=>toggle(targets,setTargets,t.key)}/>{t.label}{t.priority===2&&t.by_default&&<span className="tag">ensuite</span>}{!t.by_default&&<span className="tag">en option</span>}</label>)}
+   {editing&&<><h3>Les entreprises proposées</h3>{[...pick.targets].sort((a,b)=>(a.priority??1)-(b.priority??1)).map(t=><label className="check" key={t.key}><input type="checkbox" checked={targets.includes(t.key)} onChange={()=>toggleTarget(t.key)}/>{t.label}{t.priority===2&&t.by_default&&<span className="tag">ensuite</span>}{!t.by_default&&<span className="tag">en option</span>}</label>)}
     <h3>Ce qui vient de leur arriver</h3>{pick.events.filter(e=>eventShown(e.key)).map(e=><label className="check" key={e.key}><input type="checkbox" checked={events.includes(e.key)} onChange={()=>toggle(events,setEvents,e.key)}/>{e.label}</label>)}</>}
    {pick.trade_key===BTP&&<div className="corps" data-testid="boamp-corps"><h3>Marchés publics : vos corps d’état</h3>
     <p className="note">{corps.length?(corpsFrom==='saved'?'Vous recevez les appels d’offres publics de ces corps d’état.':'Cochés d’après votre activité'+(corpsFrom==='site'||corpsFrom==='code+site'?' et votre site':'')+' : modifiez si besoin.')
@@ -189,6 +218,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
     {CORPS.map(c=><label className="check" key={c.key}><input type="checkbox" checked={corps.includes(c.key)} onChange={()=>{toggle(corps,setCorps,c.key);setSaved(false)}}/>{c.label}</label>)}</div>}
    <div className={saved?'row':'row confirm-bar'} data-testid="cible-confirm"><button className="primary" disabled={busy||!targets.length||!events.length||!hasZone(zone())} onClick={save}>{saved?'Enregistré':'C’est bon'}</button>
     <button onClick={()=>setEditing(!editing)}>{editing?'Fermer':'Modifier'}</button></div>
+   {homeTrade!=='shown'&&<button type="button" className="link" onClick={()=>{setRestored(false);setSaved(false);ask()}}>{pick.trade_key===OTHER?'Décrire autrement mon métier':'Ce n’est pas mon métier'}</button>}
   </div>}
  </section>;
 }

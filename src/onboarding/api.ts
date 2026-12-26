@@ -10,11 +10,11 @@
 import {trialAutofillEnabled} from '../trial/model.ts';
 import {z} from 'zod';
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {TABLE,TABLE_VERSION,EVENT_KEYS,EVENT_LABEL,tradeByKey,type Trade} from './target-table.ts';
+import {TABLE,TABLE_VERSION,EVENT_KEYS,EVENT_LABEL,tradeOrOther,OTHER_TRADE,type Trade} from './target-table.ts';
 import {eventShown} from './event-sources.ts';
 import {previewNaf} from './preview-naf.ts';
 import {fold,siteWords} from './trade.ts';
-import {passages,recognise,typed,type Passage,type Reading} from './recognise.ts';
+import {passages,recognise,splitCustomers,typed,type Passage,type Reading} from './recognise.ts';
 import {proposalSentence,defaultProposal,zoneLabel,type Zone} from './proposal.ts';
 import {identifyClient,identityBySiren,type ClientIdentity,type IdentifyDeps} from './identify.ts';
 import {communesWithin,ZONE_RADIUS_KM,type Commune} from './zone.ts';
@@ -96,7 +96,7 @@ async function answer(client:ClientIdentity|null,words:string,said:Passage[],dep
  const reading=recognise(client?.naf??null,said);
  const zone=client?await zoneFor(client,[],deps):FREE_ZONE;
  return {...extra,client:client&&{siren:client.siren,name:client.name,city:client.city,department:client.department,source_url:client.source_url,excerpt:client.excerpt},
-  trade:{decision:decisionOf(reading)},reading:readingOf(reading),
+  trade:{decision:decisionOf(reading)},reading:readingOf(reading),zone:{...zone,label:zoneLabel(zone)},
   proposals:reading.trades.map(t=>withBoamp(proposalFor(t,client,zone),client?.naf,words))};
 }
 // Secours n°1: « Je vends [quoi] à [qui] dans [où] » — the same dictionary; the targets named, the department named.
@@ -119,8 +119,11 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
  let body:unknown={};
  if(request.method==='POST'||request.method==='PUT'){const raw=await request.text();if(raw.length>200_000)return json({error:'Corps trop volumineux'},413);try{body=JSON.parse(raw||'{}')}catch{return json({error:'JSON invalide'},400)}}
  if(isOnboarding){
-  if(b==='trades'&&request.method==='GET')return json({table_version:TABLE_VERSION,trades:TABLE.map(t=>({trade_key:t.key,label:t.label,status:t.status,
-   targets:t.targets.map(x=>({key:x.key,label:x.label,priority:x.priority,by_default:x.byDefault})),events:t.events.map(e=>({key:e.key,label:EVENT_LABEL[e.key],why:e.why}))}))});
+  if(b==='trades'&&request.method==='GET'){
+   const shown=(t:Trade)=>({trade_key:t.key,label:t.label,status:t.status,
+    targets:t.targets.map(x=>({key:x.key,label:x.label,priority:x.priority,by_default:x.byDefault})),events:t.events.map(e=>({key:e.key,label:EVENT_LABEL[e.key],why:e.why}))});
+   return json({table_version:TABLE_VERSION,trades:TABLE.map(shown),other:shown(OTHER_TRADE)});
+  }
   if(request.method!=='POST')return null;
   if(b==='site'){
    const p=Site.safeParse(body);if(!p.success)return json({error:'Indiquez l’adresse de votre site.',code:'INVALID'},422);
@@ -150,7 +153,9 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
    const placed=phraseDepartment(p.data.text,communes);
    const department=placed.department??(placed.ambiguous?null:r.department);
    const zone:Zone={departments:department?[department]:[],radius_km:0,centre_label:null,communes:[],postal_codes:[]};
-   return json({outcome:r.trades.length?'UNDERSTOOD':'NOT_UNDERSTOOD',trade:{decision:r.trades.length===1?'CONFIRM':r.trades.length?'CHOOSE':'UNKNOWN'},reading:readingOf(r.reading),
+   // Not in the list: its customers, its events and its zone, without a reason to call (OTHER_TRADE).
+   const other=()=>withNamed(proposalFor(OTHER_TRADE,null,zone),targetsNamed(OTHER_TRADE,p.data.clients??splitCustomers(p.data.text).customers));
+   return json({outcome:r.trades.length?'UNDERSTOOD':'NOT_UNDERSTOOD',...(r.trades.length?{}:{other:other()}),trade:{decision:r.trades.length===1?'CONFIRM':r.trades.length?'CHOOSE':'UNKNOWN'},reading:readingOf(r.reading),
     proposals:r.trades.map(t=>withNamed(withBoamp(proposalFor(t,null,zone),null,p.data.text),p.data.clients?targetsNamed(t,p.data.clients):r.named(t)))});
   }
   return null;
@@ -158,7 +163,7 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
  if(!uuid.safeParse(b).success)return json({error:'Identifiant invalide'},400);
  if(c==='watch-preview'&&request.method==='POST'){
   const p=Choice.safeParse(body);if(!p.success)return json({error:'Données invalides.',code:'INVALID'},422);
-  const trade=tradeByKey(p.data.trade_key);if(!trade)return json({error:'Métier inconnu.',code:'INVALID'},422);
+  const trade=tradeOrOther(p.data.trade_key);if(!trade)return json({error:'Métier inconnu.',code:'INVALID'},422);
   if(!p.data.departments.length&&!p.data.communes.length&&!p.data.postal_codes.length)return json({error:'Choisissez au moins une zone.',code:'INVALID'},422);
   // C1-bis: priority targets before the secondary ones — the total, then the priority targets alone; secondary = the rest.
   // Owner decision (7 Dec. 2026): an event whose source is not connected yet (src/onboarding/event-sources.ts) is neither
@@ -206,7 +211,7 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   if(zd.length||zc.length||zp.length){
    // Owner decision (20 Dec. 2026): with a target, the SAME count as « Votre cible » — the profile's activities and events
    // (watch-preview above), never every activity of the zone (670 shown for 417 on the test account).
-   const prof=wp as {trade_key?:string;targets?:unknown;events?:unknown}|null;const trade=prof?.trade_key?tradeByKey(prof.trade_key):null;
+   const prof=wp as {trade_key?:string;targets?:unknown;events?:unknown}|null;const trade=prof?.trade_key?tradeOrOther(prof.trade_key):null;
    const keys=Array.isArray(prof?.targets)?(prof!.targets as {key?:unknown}[]).map(t=>t?.key).filter((k):k is string=>typeof k==='string'):[];
    const evs=Array.isArray(prof?.events)?(prof!.events as unknown[]).filter((e):e is (typeof EVENT_KEYS)[number]=>typeof e==='string'&&(EVENT_KEYS as readonly string[]).includes(e)).filter(eventShown):[];
    const naf=trade?previewNaf(trade,keys,'all'):[];
@@ -236,7 +241,7 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
  }
  if(c==='watch-profile'&&request.method==='PUT'){
   const p=Profile.safeParse(body);if(!p.success)return json({error:'Données invalides.',code:'INVALID'},422);
-  const trade=tradeByKey(p.data.trade_key);if(!trade)return json({error:'Métier inconnu.',code:'INVALID'},422);
+  const trade=tradeOrOther(p.data.trade_key);if(!trade)return json({error:'Métier inconnu.',code:'INVALID'},422);
   const events=p.data.events.filter(e=>trade.events.some(x=>x.key===e));
   const targets=targetsOf(trade,p.data.targets);
   if(!events.length||!targets.length)return json({error:'Choisissez au moins une cible et un événement.',code:'INVALID'},422);

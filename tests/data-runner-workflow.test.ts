@@ -51,18 +51,24 @@ test('apply: the same script at the same commit passed a dry run in the last 24 
 const wrap=(body:string,head='')=>`${head}do $script$\ndeclare n int;\nbegin\n ${body}\nend $script$;\n`;
 test('the text of a script: one block that can neither end the transaction nor hide anything',()=>{
  assert.deepEqual(reasons(wrap("update public.projects x set name='Démo, Drop Table' where x.id=n; -- delete, create: only a comment")),[],'words of a text or of a comment are not code');
+ assert.deepEqual(reasons(wrap('null;','-- a comment\n\n  -- another, with $script$ in it\n')),[]);
  assert.deepEqual(reasons(wrap("insert into public.watch_profiles(project_id) values(n) on conflict (project_id) do update set source='PHRASE'; if n<>1 then raise exception 'demo_rows'; end if;")),[]);
  const bad:[string,RegExp][]=[
   ['begin; select 1; commit;',/un seul bloc/],[wrap('null;')+'commit;',/un seul bloc/],['select 1;\n'+wrap('null;'),/un seul bloc/],[wrap('null;')+wrap('null;'),/un seul bloc/],
   // The mark in a comment or in a text would close the block early, and what follows would run on its own.
   [wrap('null; -- $script$; commit; update x set y=1; do $script$ begin'),/un seul bloc/],[wrap("n:=length('$script$; commit; do $script$ begin');"),/un seul bloc/],
+  // Second review (26 Dec. 2026): another writing of the mark is another mark for PostgreSQL, whose block then ends at the
+  // second one — even after « -- », which is only text inside a block. Refused whatever stands before, between or after.
+  ["do $SCRIPT$ begin null; end; -- $SCRIPT$; commit; update public.projects set offer='x'; do $script$ begin null;\nend $script$;\n",/un seul bloc/],
+  ['do $SCRIPT$ begin null; end $SCRIPT$;',/un seul bloc/],['DO $script$ begin null; end $script$;',/un seul bloc/],['do  $script$ begin null; end $script$;',/un seul bloc/],['do $script$ begin null; end $Script$; $script$;',/un seul bloc/],
+  ['/* x */ '+wrap('null;'),/un seul bloc/],['-- x\n/* y */\n'+wrap('null;'),/un seul bloc/],["-- x\nselect 1; -- y\n"+wrap('null;'),/un seul bloc/],[wrap('null; -- $x$ commit; $x$'),/un seul bloc/],[wrap('null;').trimEnd()+' -- fin',/un seul bloc/],
   [wrap('create table public.x(id int);'),/structure/],[wrap('create temp table x(id int);'),/structure/],[wrap('ALTER TABLE public.projects ADD x int;'),/structure/],[wrap('drop table public.projects;'),/structure/],[wrap('grant select on x to y;'),/structure/],
   [wrap('delete from public.prospects;'),/suppression/],[wrap('truncate public.prospects;'),/structure/],
-  [wrap("execute 'dro'||'p table x';"),/SQL construit/],[wrap("perform query_to_xml('select 1',true,true,'');"),/fonction interdite/],[wrap("do 'begin null; end';"),/bloc imbriqué/],[wrap("n:=length($a$x$a$);"),/signe \$/],
+  [wrap("execute 'dro'||'p table x';"),/SQL construit/],[wrap("perform query_to_xml('select 1',true,true,'');"),/fonction interdite/],[wrap("do 'begin null; end';"),/bloc imbriqué/],[wrap("n:=length($a$x$a$);"),/un seul bloc/],
   [wrap('select count(*) into n from auth.users;'),/schéma interdit/],[wrap('select count(*) into n from storage . objects;'),/schéma interdit/],[wrap('select count(*) into n from "auth"."users";'),/guillemets/],[wrap('perform prospectos_private.save_signals_core(n);'),/schéma interdit/],
   [wrap('set local role postgres;'),/réglages/],[wrap("perform set_config('role','postgres',true);"),/réglages/],[wrap('reset role;'),/réglages/],[wrap('commit;'),/transaction/],
   [wrap("perform data_runner.log_run('a','b','apply','[]');"),/journal/],[wrap("raise notice '%',n;"),/un nom/],[wrap("raise exception 'refus %',n;"),/un nom/],[wrap("raise exception 'Société ALPHA';"),/un nom/],[wrap("raise exception 'x' using detail=n;"),/un nom/],[wrap("assert false,'x';"),/message libre/],
-  [wrap('null;')+'\\! id\n',/barre oblique/],[wrap("n:=length('a\\'b');"),/barre oblique/],[wrap('null; /* ouvert'),/un seul bloc|non fermé/],[wrap('null; \u202e'),/invisible/],[wrap('null; -- a\r commit;'),/invisible/],[wrap('null;'+' '.repeat(100_001)),/trop long/],
+  [wrap('null;')+'\\! id\n',/barre oblique/],[wrap("n:=length('a\\'b');"),/barre oblique/],[wrap('null; /* ouvert'),/non fermé/],[wrap('null; \u202e'),/invisible/],[wrap('null; -- a\r commit;'),/invisible/],[wrap('null;'+' '.repeat(100_001)),/trop long/],
  ];
  for(const [sql,re] of bad){const no=reasons(sql);assert.ok(no.some((x:string)=>re.test(x)),`${sql.slice(0,90)} → ${no.join(' ; ')||'ACCEPTED'}`);assert.ok(no.every((x:string)=>!/ALPHA|users/.test(x)),'a reason never quotes the script')}
 });
@@ -94,6 +100,8 @@ test('guards (no connection): this project, this role, this commit, this folder 
  ];
  for(const [env,re] of bad){const r=run(env);assert.notEqual(r.status,0,JSON.stringify(Object.keys(env)));assert.match(r.stderr,re);assert.doesNotMatch(r.stdout+r.stderr,/pw@/)}
  assert.doesNotMatch(script,/echo[^\n]*\$(\{)?(URL|SUPABASE_DATA_RUNNER_DB_URL)/,'the connection string is never echoed');assert.match(script,/"\$ON_GITHUB" = 0 \]/,'the localhost switch is ignored on GitHub runners');
+ // The script is a value executed inside a function call: PostgreSQL refuses « commit » there (proved by the realpg test).
+ assert.match(script,/begin execute current_setting\('data_runner\.script'\); end/);assert.doesNotMatch(script,/^\s*cat "\$FILE"/m,'never pasted among the commands of the runner');
  assert.match(script,/END="commit;"; \[ "\$MODE" = "dry-run" \] && END="rollback;"/);
 });
 test('a file changed after the commit is refused',async()=>{

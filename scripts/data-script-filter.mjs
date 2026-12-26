@@ -4,8 +4,9 @@
 //
 // A data script is ONE block, and nothing else:
 //     do $script$ … $script$;
-// Nothing can therefore end the transaction the runner opened (a dry run is always rolled back), and nothing is displayed:
-// the figures come from data_runner.counts(). Refused inside the block: any change of structure or of rights, any deletion,
+// written exactly so, after a few lines of comments at most. Nothing can therefore end the transaction the runner opened (a
+// dry run is always rolled back) — the database refuses it too, see scripts/data-runner.sh —, and nothing is displayed: the
+// figures come from data_runner.counts(). Refused inside the block: any change of structure or of rights, any deletion,
 // any change of role or of identity, dynamic SQL, the schemas of the accounts, files and secrets, psql commands, messages
 // that could carry a name.
 //   node scripts/data-script-filter.mjs <file>   exit 0, or 1 with the reasons (never a line of the script).
@@ -13,7 +14,11 @@ import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 
 export const SCRIPT_PATH=/^scripts\/(demo|data)\/[a-z0-9-]{1,80}\.sql$/;
-const OPEN='do $script$',CLOSE='$script$;';
+const ONE_BLOCK='le script doit être un seul bloc : do $script$ … $script$;';
+// Before the block: whole lines of comments or empty lines, nothing else. The block itself is found in the RAW text, with the
+// letters of its marks as they are, and may hold no other $ even in a comment: PostgreSQL then sees the same block as we do
+// (second review, 26 Dec. 2026: « do $SCRIPT$ … -- $SCRIPT$; commit; » was read as a comment here and as code there).
+const HEAD=/^(?:[ \t]*(?:--[^\n]*)?\n)*/,BLOCK=/^do \$script\$([^$]*)\$script\$;\s*$/;
 
 /** The text without its comments, and with every string emptied: only the code is judged. Unclosed → null. */
 export function codeOf(sql){
@@ -42,7 +47,7 @@ const WORDS={
 const PATTERNS=[
  ['schéma interdit',/\b(auth|storage|vault|cron|net|extensions|graphql|graphql_public|realtime|supabase_migrations|supabase_functions|pgsodium|prospectos_private|pg_catalog|information_schema|pg_temp|pg_toast)\s*\./],
  ['réglages de session',/\bset\s+(local|session|role|transaction|constraints)\b/],
- ['bloc imbriqué',/\bdo\s*(''|\$|language\b)/],
+ ['bloc imbriqué',/\bdo\s*(''|language\b)/],
  ['fonction interdite',/\b(dblink\w*|lo_\w+|pg_\w+|\w+_to_xml\w*|xmlquery)\s*\(/],
  ['message qui pourrait contenir un nom',/\braise\s+(?!exception\s+''\s*;)/],
 ];
@@ -56,18 +61,14 @@ export function reasons(sql){
  // Invisible or direction-changing characters: what is reviewed must be what runs.
  if(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/.test(sql))no.push('caractère invisible');
  if(sql.includes('\\'))no.push('barre oblique inverse (commande psql ou échappement)');
- // PostgreSQL ends the block at the first closing mark it meets, even inside a comment or a text: exactly two marks.
- if(sql.split('$script$').length!==3)return [...no,'le script doit être un seul bloc : do $script$ … $script$;'];
- const read=codeOf(sql);if(!read)return [...no,'commentaire ou texte non fermé'];
- const code=read.code.trim();
- if(!code.toLowerCase().startsWith(OPEN)||!code.endsWith(CLOSE)||code.length<OPEN.length+CLOSE.length)return [...no,'le script doit être un seul bloc : do $script$ … $script$;'];
- const body=code.slice(OPEN.length,-CLOSE.length).toLowerCase();
- if(body.includes('$'))no.push('signe $ dans le bloc');
+ const block=BLOCK.exec(sql.replace(HEAD,''));if(!block)return [...no,ONE_BLOCK];
+ const read=codeOf(block[1]);if(!read)return [...no,'commentaire ou texte non fermé'];
+ const body=read.code.toLowerCase();
  if(body.includes('"'))no.push('nom entre guillemets doubles');
  const words=new Set(body.match(/[a-z_][a-z0-9_]*/g)??[]);
  for(const [why,list] of Object.entries(WORDS))for(const w of list)if(words.has(w))no.push(`${why} : ${w}`);
  for(const [why,re] of PATTERNS)if(re.test(body))no.push(why);
- for(const m of sql.matchAll(CODE))if(!/^[a-z0-9_]{1,60}$/.test(m[1]))no.push('message qui pourrait contenir un nom');
+ for(const m of block[1].matchAll(CODE))if(!/^[a-z0-9_]{1,60}$/.test(m[1]))no.push('message qui pourrait contenir un nom');
  return [...new Set(no)];
 }
 

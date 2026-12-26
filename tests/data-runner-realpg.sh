@@ -7,6 +7,7 @@
 #     and which role; a second application is refused.
 #  C  the scripts already applied in production refuse to run again; the copy of a profile and the mix of events work.
 #  X  a failing script leaves nothing, and its message is hidden when it could quote a company.
+#  T  the filter taken away on purpose: a script that commits, in a dry run or not, writes nothing — the database refuses it.
 #  R  connected as another role → refused, nothing runs.
 #  L  another run in progress → refused at once.
 #  B  what the filter would miss, the database refuses: structure, deletion, accounts, another role.
@@ -55,6 +56,12 @@ SQL
 T="$WORK/target"; mkdir -p "$T/scripts/demo" "$T/scripts/data"; cp "$ROOT"/scripts/demo/*.sql "$T/scripts/demo/"
 printf 'do $script$ declare n int; begin select x.name::int into n from public.projects x limit 1; end $script$;\n' > "$T/scripts/data/leak.sql"
 printf "do \$script\$ begin update public.projects set offer='kept?'; raise exception 'halfway'; end \$script\$;\n" > "$T/scripts/data/halfway.sql"
+E="$T/scripts/data/escape"; ONE="$(printf '1%.0s' {1..40})"
+printf "do \$SCRIPT\$ begin null; end; -- \$SCRIPT\$; commit; update public.projects set offer='escaped'; do \$script\$ begin null;\nend \$script\$;\n" > "$E-decoy.sql"
+printf "update public.projects set offer='escaped'; commit; do \$script\$ begin null; end \$script\$;\n" > "$E-commit.sql"
+printf "do \$SCRIPT\$ begin null; end; -- \$SCRIPT\$; select data_runner.log_run('scripts/demo/x.sql','$ONE','apply','[]'); commit; do \$script\$ begin null;\nend \$script\$;\n" > "$E-forged.sql"
+printf "do \$script\$ begin update public.projects set offer='escaped'; commit; end \$script\$;\n" > "$E-inside.sql"
+printf "rollback; update public.projects set offer='escaped'; do \$script\$ begin null; end \$script\$;\n" > "$E-rollback.sql"
 G=(git -C "$T" -c user.email=t@t -c user.name=t); "${G[@]}" init -q; "${G[@]}" add -A; "${G[@]}" commit -qm scripts; SHA="$("${G[@]}" rev-parse HEAD)"; chmod -R a+rX "$WORK"
 URL="postgresql://data_runner@127.0.0.1:$PORT/postgres"
 go(){ local mode="$1" file="$2"; shift 2; env -u GITHUB_ACTIONS DATA_RUNNER_ALLOW_LOCALHOST=1 DATA_RUNNER_TARGET="$T" DATA_RUNNER_MODE="$mode" DATA_SCRIPT="$file" EXPECTED_SHA="$SHA" CONFIRM_PROJECT_REF="$PRD" SUPABASE_DATA_RUNNER_DB_URL="$URL" "$@" bash "$ROOT/scripts/data-runner.sh" 2>&1; }
@@ -91,6 +98,17 @@ before="$(state)"; refused "message hidden" go apply scripts/data/leak.sql; if g
 refused "P0001: halfway" go apply scripts/data/halfway.sql; must [ "$(state)" = "$before" ]; must [ "$(q "select count(*) from public.projects where offer='kept?'")" = 0 ]
 refused "No answer from the database" go dry-run $NET SUPABASE_DATA_RUNNER_DB_URL="postgresql://data_runner@127.0.0.1:1/postgres"
 pass "X  a failing script leaves nothing and shows no data"
+
+# T
+mkdir -p "$WORK/tool/scripts"; cp "$ROOT/scripts/data-runner.sh" "$WORK/tool/scripts/"; echo 'process.exit(0)' > "$WORK/tool/scripts/data-script-filter.mjs"
+nofilter(){ local mode="$1" file="$2"; env -u GITHUB_ACTIONS DATA_RUNNER_ALLOW_LOCALHOST=1 DATA_RUNNER_TARGET="$T" DATA_RUNNER_MODE="$mode" DATA_SCRIPT="$file" EXPECTED_SHA="$SHA" CONFIRM_PROJECT_REF="$PRD" SUPABASE_DATA_RUNNER_DB_URL="$URL" bash "$WORK/tool/scripts/data-runner.sh" 2>&1; }
+before="$(state) $(q "select md5(string_agg(coalesce(offer,''),'|' order by id)) from public.projects")"
+for f in decoy commit forged inside rollback; do
+  for m in dry-run apply; do refused "nothing was kept" nofilter $m scripts/data/escape-$f.sql; must [ "$(state) $(q "select md5(string_agg(coalesce(offer,''),'|' order by id)) from public.projects")" = "$before" ]; done
+  refused "DATA-RUNNER REFUSED" go dry-run scripts/data/escape-$f.sql; if grep -q "Guards passed" <<<"$REFUSAL"; then echo "FAIL: the filter let escape-$f through"; exit 1; fi
+done
+must [ "$(q "select count(*) from public.events where payload->>'sha'='$(printf '1%.0s' {1..40})'")" = 0 ]
+pass "T  even without the filter, a script cannot commit, forge an audit line nor leave the transaction"
 
 # R
 refused "data_runner_wrong_role" go dry-run scripts/demo/agence-ia-rename.sql SUPABASE_DATA_RUNNER_DB_URL="postgresql://postgres@127.0.0.1:$PORT/postgres"

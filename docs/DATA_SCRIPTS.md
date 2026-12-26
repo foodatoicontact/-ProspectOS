@@ -31,7 +31,8 @@ chiffres et rôle.
 2. **La lecture du script avant l'exécution** (`scripts/data-script-filter.mjs`) : un seul bloc `do $script$ … $script$;`,
    sans structure, suppression, changement de rôle, SQL construit à la volée ni message libre.
 3. **Le runner** (`scripts/data-runner.sh`) : ce projet seulement, ce rôle seulement, ce commit seulement, une transaction, un
-   passage à la fois.
+   passage à la fois. Le script s'exécute à l'intérieur d'un appel de fonction : la base elle-même y refuse tout « commit ».
+   Un essai à blanc ne peut donc rien laisser, même si la lecture du texte se trompait.
 
 `is_demo` vaut faux par défaut. Un nom qui commence par « Démo » ne donne aucun droit. Un membre de l'appli ne peut pas le
 modifier.

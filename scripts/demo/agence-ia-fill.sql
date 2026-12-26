@@ -6,7 +6,7 @@
 --
 -- Guards: ONLY the agency demo project (fixed id and trade), refused if it already holds companies. Selection = the rule of
 -- watch_counts (077): active, not a sole trader, not opposed to prospecting, activity in the profile's targets, head office
--- in 75/92/93/94, published in the last 30 days; transfers of a probable domiciliation left out; no merger. Mix: up to 10
+-- in 75/92/93/94, published in the last 30 days; a probable domiciliation left out; no merger. Mix: up to 10
 -- creations, 10 takeovers, 5 transfers, one per activity division first. No executive's name is read or stored. Nothing is
 -- verified here: the nightly automatic verification (076) checks each notice against the register afterwards.
 do $script$
@@ -34,7 +34,7 @@ begin
    where c.active and not c.individual and not c.opposition and c.name is not null
     and exists(select 1 from unnest(target_naf) n where c.naf like n||'%')
     and coalesce(ev.department,c.department)=any(deps)
-    and not (ev.k='TRANSFERT' and data_runner.domiciliation_probable(ev.address_key,ev.published_on))
+    and not data_runner.domiciliation_probable(ev.address_key,ev.published_on)
   ), ranked as (
    select z.*,row_number() over (partition by z.k,left(z.naf,2) order by z.published_on desc,z.siren) in_division from z where z.per_company=1
   ), ordered as (

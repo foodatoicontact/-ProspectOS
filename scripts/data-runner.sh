@@ -9,7 +9,9 @@
 #  1. guards, before any connection: the project, the connection string (this project only, user data_runner only, port
 #     5432 only, sslmode mandatory on GitHub), the full commit SHA, the folder of the script;
 #  2. the text of the script (scripts/data-script-filter.mjs): one block, no structure change, no deletion, no other role;
-#  3. the session: the connected role is data_runner, without privilege nor membership — otherwise nothing runs;
+#  3. the session: the connected role is data_runner, without privilege nor membership — otherwise nothing runs; and the
+#     script is executed INSIDE a function call, where PostgreSQL itself refuses to commit or to roll back: whatever its
+#     text, it can never leave the transaction of the runner;
 #  4. the rights and policies of the role (099): demo projects of one organization, no deletion, no account, no payment.
 #     This one is the real barrier; the others only stop mistakes earlier.
 #
@@ -68,6 +70,7 @@ export PGCONNECT_TIMEOUT=15 PGAPPNAME="prospectos-data-runner"
 PSQL=(psql "$URL" -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=verbose)
 COUNTS="select project_id||' '||what||' '||n from data_runner.counts() order by project_id,what;"
 END="commit;"; [ "$MODE" = "dry-run" ] && END="rollback;"
+cp "$FILE" "$WORK/script.sql"
 {
   echo "\\pset format unaligned"; echo "\\pset tuples_only on"
   echo "begin;"
@@ -76,7 +79,10 @@ END="commit;"; [ "$MODE" = "dry-run" ] && END="rollback;"
   echo "  or exists(select 1 from pg_catalog.pg_auth_members m join pg_catalog.pg_roles r on r.oid=m.member where r.rolname='$ROLE') then raise exception 'data_runner_wrong_role'; end if; end \$who\$;"
   echo "select data_runner.start_run() \\g /dev/null"
   echo "\\o $WORK/before"; echo "$COUNTS"; echo "\\o /dev/null"
-  cat "$FILE"; echo
+  # The text travels as a value (psql quotes it), never as commands of this file.
+  echo "\\set data_script \`cat '$WORK/script.sql'\`"
+  echo "select set_config('data_runner.script',:'data_script',true) \\g /dev/null"
+  echo "do \$run\$ begin execute current_setting('data_runner.script'); end \$run\$;"
   echo "\\o $WORK/after"; echo "$COUNTS"; echo "\\o /dev/null"
   if [ "$MODE" = "apply" ]; then
     echo "select data_runner.log_run('$SCRIPT','$HEAD_SHA','apply',coalesce((select jsonb_agg(jsonb_build_object('project_id',c.project_id,'what',c.what,'n',c.n) order by c.project_id,c.what) from data_runner.counts() c),'[]'::jsonb));"

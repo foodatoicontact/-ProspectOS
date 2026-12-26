@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {DEMO_PROSPECTS,DEMO_ONBOARDING_STEPS,DEMO_REAL_LABEL,DEMO_LIVE_LIMITATIONS} from '../src/domain/demo.ts';
+import {DEMO_NOTES,DEMO_NOTES_EN,DEMO_PROJECT,DEMO_PROSPECTS,DEMO_ONBOARDING_STEPS,DEMO_REAL_LABEL,DEMO_REAL_LABEL_EN,DEMO_LIVE_LIMITATIONS,DEMO_LIVE_LIMITATIONS_EN,forgetRealDemo} from '../src/domain/demo.ts';
+import {readFileSync} from 'node:fs';
+import {FICTIONAL,isFictional} from '../src/domain/to-identify.ts';
+import {isUnidentified,prospectRows,prospectsCsv} from '../src/ui/v2/prospects/model.ts';
 import {scoreProspect,FOODATOI_CRITERIA,NO_UNAUTHORIZED_LINKEDIN_AUTOMATION} from '../src/domain/core.ts';
-import {FIXTURE_LABEL} from '../src/discovery/providers/fixture.ts';
+import {FIXTURE_COMPANIES,FIXTURE_LABEL} from '../src/discovery/providers/fixture.ts';
 import {fr} from '../src/i18n/fr.ts';
 import {evidenceStatusLabel} from '../src/i18n/labels.ts';
 
@@ -40,7 +43,7 @@ test('B — the prospect detail view gives an actionable hint (not just a generi
 
 // ------------------------------------------------------------
 // C — real vs. fixture labeling: two textually distinct labels, both surfaced in the UI, neither
-// invented (DEMO_REAL_LABEL for the 5 real establishments, FIXTURE_LABEL — ProspectOS's own existing
+// invented (DEMO_REAL_LABEL, « Exemple fictif », for the 5 examples, FIXTURE_LABEL — ProspectOS's own existing
 // constant — for Discovery-found TEST companies). No new "is this fixture" logic duplicated: the page
 // must reuse the existing isFixtureUrl rather than re-deriving it from a URL pattern itself.
 // ------------------------------------------------------------
@@ -151,12 +154,39 @@ test('H — Brave is still unconditionally disabled in demo mode (no real Discov
 });
 
 // ------------------------------------------------------------
-// I — the real-establishment badge separates "this company exists" from "this data is verified".
+// I — owner decision (26 Dec. 2026): « exemples fictifs, avec « Exemple fictif » visible sur chaque fiche. Aucun nom, adresse
+// ou SIREN réel, même proche. »
 // ------------------------------------------------------------
-test('I — DEMO_REAL_LABEL never implies the data is already verified',()=>{
- assert.match(DEMO_REAL_LABEL,/réel/i);
- assert.match(DEMO_REAL_LABEL,/à vérifier/i);
- assert.doesNotMatch(DEMO_REAL_LABEL,/vérifié(e)?[^s]/i);
+test('I — the demo holds fictional examples only: no real name, address, phone, SIREN or site',()=>{
+ assert.equal(DEMO_REAL_LABEL,'Exemple fictif');assert.equal(DEMO_REAL_LABEL_EN,'Fictional example');assert.equal(DEMO_PROSPECTS.length,5);
+ for(const p of DEMO_PROSPECTS){
+  assert.match(p.name,/^(Restaurant|Pizzeria|Salon de thé) (fictif|fictive) [A-E]$/);assert.equal(p.city,'Ville fictive');assert.deepEqual(p.channels,[]);
+  for(const u of [p.website,...p.evidence.map(e=>e.source_url)])assert.match(u,/^https:\/\/[a-z-]+\.exemple-fictif\.example\/$/);
+  assert.ok(isFictional(p)&&isUnidentified(p));
+ }
+ const all=JSON.stringify([DEMO_PROSPECTS,DEMO_PROJECT.name,DEMO_PROJECT.offer,DEMO_NOTES,DEMO_NOTES_EN,DEMO_LIVE_LIMITATIONS,DEMO_LIVE_LIMITATIONS_EN]);
+ assert.doesNotMatch(all.replace(/20\d\d-\d\d-\d\d/g,''),/\d{2,}/,'no number that could be a street, a phone or a SIREN');
+ assert.doesNotMatch(all,/Foodatoi|Uber|Deliveroo|Rushour|Toulouse|Lombez|Tacos|Fuzion|Pimp|Bapz|\b(rue|avenue|boulevard)\b/i);
+ for(const [k,v] of Object.entries({...DEMO_NOTES,...DEMO_NOTES_EN})){assert.ok(DEMO_PROSPECTS.some(p=>p.id===k),k);assert.ok(v)}
+});
+test('I — « Exemple fictif » on every record, its links closed, nothing to contact it with; a real company never carries it',()=>{
+ for(const locale of ['fr','en'] as const){const label=FICTIONAL[locale];
+  const rows=prospectRows(DEMO_PROSPECTS,FOODATOI_CRITERIA,locale,new Date('2026-12-26'));assert.ok(rows.every(r=>r.fictional&&!r.toIdentify));
+  assert.equal(prospectsCsv(DEMO_PROSPECTS,FOODATOI_CRITERIA,locale,scoreProspect,r=>JSON.stringify(r)).split(label).length-1,5,'in the export too')}
+ const ui=readFileSync(new URL('../src/ui/v2/prospects/ProspectsV2.tsx',import.meta.url),'utf8');
+ assert.match(ui,/\{row\.fictional&&<span className="pos-pstatus pos-pstatus--muted" data-testid="prospect-row-fictional">\{t\.fictional\}/);
+ assert.match(ui,/const unidentified=isUnidentified\(pr\)\|\|fictional/);assert.match(ui,/site=fictional\?null:safeLink\(pr\.website\)/);
+ assert.ok(isFictional({website:FIXTURE_COMPANIES[0]!.website}),'the TEST companies of the demo search as well');
+ for(const w of ['https://exemple-fictif.fr/','https://exemple-fictif.example.com/','https://client.example/','https://fixture.example/','',null,undefined])assert.equal(isFictional({website:w}),false,String(w));
+});
+test('I — a device that kept the former demo forgets it once; what was done in the new one is kept',()=>{
+ const store=(v:string|null)=>{let kept=v;return {getItem:()=>kept,removeItem:()=>{kept=null},get kept(){return kept}}};
+ const old=store(JSON.stringify({projects:[{id:'foodatoi-demo'}],prospects:[{id:'newschool'}]}));assert.equal(forgetRealDemo(old),true);assert.equal(old.kept,null);
+ const copied=store(JSON.stringify({projects:[{id:'x'}],prospects:[{id:'bapz'}]}));assert.equal(forgetRealDemo(copied),true);
+ const broken=store('{');assert.equal(forgetRealDemo(broken),true);
+ const now=store(JSON.stringify({projects:[DEMO_PROJECT],prospects:DEMO_PROSPECTS}));assert.equal(forgetRealDemo(now),false);assert.ok(now.kept);
+ assert.equal(forgetRealDemo(store(null)),false);assert.equal(forgetRealDemo(),false,'no storage');
+ assert.match(readFileSync(new URL('../src/ui/v2/home/HomeV2.tsx',import.meta.url),'utf8'),/useEffect\(\(\)=>\{forgetRealDemo\(\)\},\[\]\);/,'on the home page, before the demo can be opened');
 });
 
 // ------------------------------------------------------------

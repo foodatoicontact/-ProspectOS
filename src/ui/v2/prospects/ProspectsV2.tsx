@@ -16,7 +16,7 @@ import type {FitDisplay} from '../../../domain/score-display.ts';
 import type {ReviewSummary} from '../../../components/evidence-presentation.ts';
 import {statusLabel,outreachStatusLabel} from '../../../i18n/labels.ts';
 import {Button,Icon,StatusBadge} from '../primitives.tsx';
-import {TO_IDENTIFY} from '../../../domain/to-identify.ts';
+import {FICTIONAL,TO_IDENTIFY,isFictional} from '../../../domain/to-identify.ts';
 import {prospectRows,isRegistryOpposed,registryExclusionOf,setApart,apartStatuses,isUnidentified,workingList,IGNORED_STATUS,fitBadge,criteriaView,keptEvidence,situationOf,advancedOf,type ProspectRow,type CriterionView,type EvidenceItem,type FitKind} from './model.ts';
 
 export const PROSPECTS_TEXT:Record<Locale,{
@@ -25,7 +25,7 @@ export const PROSPECTS_TEXT:Record<Locale,{
  situation:string;context:string;evidence:string;evidenceIntro:string;observations:string;publicContent:string;action:string;message:string;decision:string;
  channels:string;history:string;advanced:string;advancedNote:string;criteria:string;addEvidence:string;analyze:string;addChannel:string;review:string;source:string;
  verify:string;website:string;status:string;contacted:string;ignore:string;prepare:string;regenerate:string;save:string;approve:string;copy:string;linkedin:string;
- noEvidence:string;fitLabel:string;channelToConfirm:string;channelVerified:string;dismiss:string;signalHint:string;apart:(n:number)=>string;apartHint:string;apartEvidence:string;apartMessage:string;unidentified:string;unidentifiedNote:string}>={
+ noEvidence:string;fitLabel:string;channelToConfirm:string;channelVerified:string;dismiss:string;signalHint:string;apart:(n:number)=>string;apartHint:string;apartEvidence:string;apartMessage:string;unidentified:string;unidentifiedNote:string;fictional:string;fictionalNote:string}>={
  fr:{title:'Prospects',export:'Exporter en CSV',add:'Ajouter un prospect',createProject:'Créer un projet',search:'Rechercher un prospect',
   searchPlaceholder:'Rechercher par nom…',filter:'Filtrer par statut',all:'Tous les statuts (hors ignorés)',
   hiddenIgnored:(n:number)=>`${n} prospect${n>1?'s':''} ignoré${n>1?'s':''} masqué${n>1?'s':''}.`,showIgnored:'Afficher les ignorés',
@@ -43,7 +43,8 @@ export const PROSPECTS_TEXT:Record<Locale,{
   signalHint:'Les signaux récents et leur source.',
   apart:(n:number)=>`À part (${n})`,apartHint:'À ne plus contacter. Votre historique est conservé.',apartEvidence:'Ce que vous saviez',apartMessage:'Votre message',
   // Owner request (26 Dec. 2026): the label, and one plain sentence.
-  unidentified:TO_IDENTIFY.fr,unidentifiedNote:'Entreprise à identifier : tant que son numéro SIREN n’est pas connu, on ne peut pas vérifier si elle accepte la prospection. Le contact reste fermé.'},
+  unidentified:TO_IDENTIFY.fr,unidentifiedNote:'Entreprise à identifier : tant que son numéro SIREN n’est pas connu, on ne peut pas vérifier si elle accepte la prospection. Le contact reste fermé.',
+  fictional:FICTIONAL.fr,fictionalNote:'Exemple fictif : cette entreprise n’existe pas, il n’y a personne à contacter.'},
  en:{title:'Prospects',export:'Export CSV',add:'Add a prospect',createProject:'Create a project',search:'Search a prospect',
   searchPlaceholder:'Search by name…',filter:'Filter by status',all:'All statuses (except ignored)',
   hiddenIgnored:(n:number)=>`${n} ignored prospect${n>1?'s':''} hidden.`,showIgnored:'Show ignored',
@@ -60,7 +61,8 @@ export const PROSPECTS_TEXT:Record<Locale,{
   noEvidence:'No evidence listed here.',fitLabel:'FIT',channelToConfirm:'to confirm',channelVerified:'verified',dismiss:'Dismiss message',
   signalHint:'Recent signals and their source.',
   apart:(n:number)=>`Set apart (${n})`,apartHint:'No longer to be contacted. Your history is kept.',apartEvidence:'What you knew',apartMessage:'Your message',
-  unidentified:TO_IDENTIFY.en,unidentifiedNote:'Company to identify: until its SIREN is known, we cannot check whether it accepts prospecting. Contact stays closed.'},
+  unidentified:TO_IDENTIFY.en,unidentifiedNote:'Company to identify: until its SIREN is known, we cannot check whether it accepts prospecting. Contact stays closed.',
+  fictional:FICTIONAL.en,fictionalNote:'Fictional example: this company does not exist, there is nobody to contact.'},
 };
 
 type Scored=ReturnType<typeof scoreProspect>;
@@ -108,6 +110,7 @@ function Row({row,locale,busy,onOpen,refFor}:{row:ProspectRow;locale:Locale;busy
   </span>
   <span className="pos-prow__facts">
    <span className="pos-pstatus">{row.statusLabel}</span>
+   {row.fictional&&<span className="pos-pstatus pos-pstatus--muted" data-testid="prospect-row-fictional">{t.fictional}</span>}
    {row.toIdentify&&<span className="pos-pstatus pos-pstatus--muted" data-testid="prospect-row-to-identify">{t.unidentified}</span>}
    <FitTag kind={row.fit.kind} label={row.fit.label} hint={row.fit.hint} locale={locale}/>
   </span>
@@ -217,10 +220,10 @@ function Section({id,title,children,actions,className}:{id:string;title:string;c
  </section>;
 }
 
-function Outreach({o,locale,busy,unidentified}:{o:ProspectsOutreach;locale:Locale;busy:boolean;unidentified:boolean}){
+function Outreach({o,locale,busy,closed}:{o:ProspectsOutreach;locale:Locale;busy:boolean;closed:string|null}){
  const t=PROSPECTS_TEXT[locale];const drafted=!!o.draft;
  // Owner decision (5 Dec. 2026, PR D1): no SIREN, no check of the opposition — no message until the company is identified.
- if(unidentified)return <Section id="pos-prec-message" title={t.message}><p className="pos-psec__muted" role="note" data-testid="record-outreach-unidentified">{t.unidentifiedNote}</p></Section>;
+ if(closed)return <Section id="pos-prec-message" title={t.message}><p className="pos-psec__muted" role="note" data-testid="record-outreach-unidentified">{closed}</p></Section>;
  return <Section id="pos-prec-message" title={t.message} actions={<span className="pos-pdraft__status">{outreachStatusLabel(drafted?o.status:'DRAFT',locale)}</span>}>
   <p className="pos-psec__intro">{o.description}</p>
   {o.angle&&<div className="pos-island">{o.angle}</div>}
@@ -247,8 +250,9 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
  // Opening a record moves the focus to its name (the list is gone); the back button is the next stop.
  useEffect(()=>{heading.current?.focus({preventScroll:true});window.scrollTo?.({top:0})},[pr.id]);
  const view=criteriaView(r.scored.breakdown,r.estimate,r.summary,pr,locale);
- const fit=fitBadge(r.fit,r.estimate,locale);const site=safeLink(pr.website);
- const unidentified=isUnidentified(pr);
+ const fit=fitBadge(r.fit,r.estimate,locale);const fictional=isFictional(pr),site=fictional?null:safeLink(pr.website);
+ // No SIREN, or an example that does not exist: nothing to contact it with.
+ const unidentified=isUnidentified(pr)||fictional,closedNote=fictional?t.fictionalNote:t.unidentifiedNote,closedLabel=fictional?t.fictional:t.unidentified;
  const channels=pr.channels??[];const best=bestChannel(channels);
  return <article className="pos-prec" aria-labelledby="pos-prec-name" data-testid="prospect-record">
   <Button variant="quiet" size="sm" iconStart="chevron-left" className="pos-prec__back" onClick={r.back.onBack}>{r.back.label}</Button>
@@ -257,14 +261,14 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
    <div className="pos-prec__id">
     <h2 id="pos-prec-name" ref={heading} tabIndex={-1} className="pos-prec__name">{pr.name}</h2>
     <p className="pos-prec__meta">{pr.city?.trim()||t.placeUnknown}{site&&<> · <a href={site} target="_blank" rel="noreferrer">{t.website}<Icon name="external" size={14}/></a></>}</p>
-    <p className="pos-prec__tags"><span className="pos-pstatus">{statusLabel(pr.status,locale)}</span>{r.badge&&<span className="pos-pstatus pos-pstatus--muted">{r.badge}</span>}{unidentified&&<span className="pos-pstatus pos-pstatus--muted" data-testid="record-unidentified" title={t.unidentifiedNote}>{t.unidentified}</span>}</p>
+    <p className="pos-prec__tags"><span className="pos-pstatus">{statusLabel(pr.status,locale)}</span>{r.badge&&r.badge!==closedLabel&&<span className="pos-pstatus pos-pstatus--muted">{r.badge}</span>}{unidentified&&<span className="pos-pstatus pos-pstatus--muted" data-testid="record-unidentified" title={closedNote}>{closedLabel}</span>}</p>
    </div>
   </header>
   {r.whyCall}
   <Section id="pos-prec-situation" title={t.situation} className="pos-psec--lead">
    <p className="pos-prec__situation"><FitTag kind={fit.kind} label={fit.label} hint={null} locale={locale}/> <span>{situationOf(view,locale)}</span></p>
    {r.note&&<p className="pos-psec__muted">{r.note}</p>}
-   {unidentified&&<p className="pos-psec__muted" role="note" data-testid="record-unidentified-note"><b>{t.unidentifiedNote}</b></p>}
+   {unidentified&&<p className="pos-psec__muted" role="note" data-testid="record-unidentified-note"><b>{closedNote}</b></p>}
   </Section>
   <div className="pos-prec__grid">
    <div className="pos-prec__col">
@@ -277,7 +281,7 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
      <h4 className="pos-psec__sub">{t.observations}</h4>
      <div className="pos-island">{r.observations}</div>
     </Section>
-    <Outreach o={r.outreach} locale={locale} busy={busy} unidentified={unidentified}/>
+    <Outreach o={r.outreach} locale={locale} busy={busy} closed={unidentified?closedNote:null}/>
     {!unidentified&&r.contact}
    </div>
    <aside className="pos-prec__side" aria-label={t.action}>

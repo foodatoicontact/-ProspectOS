@@ -138,7 +138,7 @@ test('3. the total: each company once, given by the database — never the sum o
  assert.equal('total' in await run({events:['TRANSFERT','REPRISE']},old),false);
  const w=read('../src/ui/v2/onboarding/WatchSetup.tsx');
  assert.match(w,/const total=typeof counts\?\.total==='number'\?counts\.total:null;/);
- assert.match(w,/\{total!==null&&<p className="total" data-testid="cible-total"><b>\{total\}<\/b> \{total>1\?'entreprises':'entreprise'\} à contacter ce mois-ci<\/p>\}/); // Owner decision (23 Dec. 2026): « 428 entreprises à contacter ce mois-ci »
+ assert.match(w,/\{total!==null&&<p className="total" data-testid="cible-total"><b>\{total\}<\/b> \{total>1\?'entreprises':'entreprise'\} à contacter <span className="nb">ce mois-ci<\/span><\/p>\}/); // Owner decision (23 Dec. 2026): « 428 entreprises à contacter ce mois-ci »
  // Right after the identification sentence.
  assert.ok(w.indexOf('data-testid="cible-total"')>w.indexOf('{pick.sentence&&!editing&&'));
  assert.ok(w.indexOf('data-testid="cible-total"')<w.indexOf('{counts&&<details'));

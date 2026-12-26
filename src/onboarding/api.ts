@@ -71,7 +71,7 @@ export async function zoneFor(client:ClientIdentity|null,departments:string[],de
 export function proposalFor(trade:Trade,client:ClientIdentity|null,zone:Zone){
  const p=defaultProposal(trade);
  return {trade_key:trade.key,label:trade.label,status:trade.status,table_version:TABLE_VERSION,
-  sentence:proposalSentence({trade,city:zone.centre_label??client?.city??null,targets:p.targets,zone,events:p.events}),
+  sentence:proposalSentence({trade,city:zone.centre_label??(client?.city?cityName(client.city):null),targets:p.targets,zone,events:p.events}),
   targets:trade.targets.map(t=>({key:t.key,label:t.label,priority:t.priority,by_default:t.byDefault})),
   events:trade.events.map(e=>({key:e.key,label:EVENT_LABEL[e.key],why:e.why})),
   zone:{...zone,label:zoneLabel(zone)}};

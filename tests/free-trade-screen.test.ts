@@ -53,7 +53,7 @@ test('the company found on the site is kept when the trade is then typed: its nu
  assert.match(w,/client_siren:found\?\.client\.siren\?\?savedSiren/);
 });
 test('the confirmation: one total, the split folded, one main action',()=>{
- assert.equal(w.match(/data-testid="cible-total"/g)!.length,1);assert.match(w,/à contacter ce mois-ci<\/p>/);
+ assert.equal(w.match(/data-testid="cible-total"/g)!.length,1);assert.match(w,/à contacter <span className="nb">ce mois-ci<\/span><\/p>/);
  assert.match(w,/<details data-testid="cible-detail"><summary>Voir le détail<\/summary>/);assert.doesNotMatch(w,/<details[^>]* open/);
  const card=w.slice(w.indexOf('{pick&&<div className="card">'));assert.equal(card.match(/className="primary"/g)!.length,1);
 });

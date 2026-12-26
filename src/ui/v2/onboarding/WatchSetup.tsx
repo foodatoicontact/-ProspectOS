@@ -76,7 +76,13 @@ const CSS=`
 .watch label.ask{display:grid;gap:6px;font-weight:600;margin-top:12px}
 .watch label.ask small{font-weight:400;color:#56655a}
 .watch .quote{color:#56655a;font-size:14px;border-left:3px solid var(--pos-border,#dfe5dc);padding-left:10px;margin-top:10px;overflow-wrap:anywhere}
-.watch details{margin-top:10px}
+.watch details{margin-top:6px}
+.watch .nb{white-space:nowrap}
+.watch p.note{background:none;border:0;padding:0;margin-top:6px}
+.watch button.link{background:none;border:0;padding:0;margin-top:6px;color:inherit;font-weight:400;font-size:14px;text-decoration:underline;box-shadow:none}
+.watch label.check{justify-content:flex-start;font-weight:400;min-height:44px;margin:0}
+.watch label.check input{flex:none;width:22px;height:22px;min-height:0;margin:0}
+.watch h3{margin:14px 0 0;font-size:16px}
 .watch summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;font-size:14px}
 `;
 const NOT_FOUND:Record<string,string>={DIRECTORY_SITE:'Cette adresse est celle d’un annuaire ou d’un registre, pas de votre site.',SITE_UNREADABLE:'Nous n’avons pas pu lire votre site.',NO_MATCH:'Nous n’avons pas retrouvé votre entreprise à partir de ce site.'};
@@ -162,7 +168,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
 
  return <section className="watch" aria-label="Votre cible"><style>{CSS}</style>
   {homeTrade==='reading'&&!pick&&<div className="card"><h2>Votre cible</h2><p className="lead">Nous préparons votre cible.</p></div>}
-  {homeTrade!=='reading'&&!pick&&!answer?.candidates&&fallback===0&&<div className="card"><h2>Votre cible</h2>
+  {homeTrade!=='reading'&&!pick&&!answer&&fallback===0&&<div className="card"><h2>Votre cible</h2>
    <p className="lead">Collez l’adresse de votre site : nous retrouvons votre entreprise et vous proposons les entreprises qui ont besoin de vous en ce moment.</p>
    <div className="row"><input ref={siteField} type="url" inputMode="url" placeholder="https://www.votre-site.fr" value={site} onChange={e=>setSite(e.target.value)} aria-label="Adresse de votre site"/>
     <button className="primary" disabled={busy||site.trim().length<4} onClick={()=>run(async()=>{const a=await call('onboarding/site',{method:'POST',body:JSON.stringify({website:site.trim()})}) as Answer;
@@ -195,22 +201,22 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
     <label className="field">Votre métier<select value={pick.trade_key} onChange={e=>{const t=trades.find(x=>x.trade_key===e.target.value);if(t){choose(t);setCounts(null);inAddress(t.trade_key)}}}>
      {[...trades].sort((a,b)=>a.label.localeCompare(b.label,'fr')).map(t=><option key={t.trade_key} value={t.trade_key}>{t.label}</option>)}</select></label>
     <button type="button" className="link" onClick={()=>{inAddress(null);setHomeTrade('none');setPick(null);setCounts(null);setSource('SITE')}}>Partir plutôt de mon site</button></div>}
-   {pick.trade_key===OTHER&&!saved&&<><h2>Votre métier n’est pas encore dans notre liste</h2><p className="lead">Choisissez vos clients et votre zone : nous vous montrons les entreprises qui viennent de bouger, sans raison d’appeler écrite pour vous.</p></>}
+   {pick.trade_key===OTHER&&!saved&&<><h2>Votre métier n’est pas encore dans notre liste</h2><p className="lead">Choisissez vos clients et votre zone : nous vous montrons les entreprises qui viennent de bouger.</p></>}
    {pick.sentence&&!editing&&<p className="sentence">{answer?.client&&<>Nous avons retrouvé <b>{answer.client.name}</b>. </>}{pick.sentence}</p>}
-   {!pick.sentence&&!restored&&!editing&&homeTrade!=='shown'&&<p className="sentence">Votre métier : <b>{pick.label}</b>.</p>}
+   {!pick.sentence&&!restored&&!editing&&homeTrade!=='shown'&&<p className="sentence">Votre métier : <b>{pick.label}</b>{pick.zone&&hasZone(pick.zone)&&pick.zone.label?`, ${pick.zone.label}`:''}.</p>}
    {!saved&&source!=='PHRASE'&&answer?.reading?.kind==='RECOGNISED'&&answer.reading.passage&&<p className="quote">Lu sur votre site : « {answer.reading.passage} »</p>}
    {restored&&!editing&&<p className="sentence">Votre cible enregistrée : <b>{pick.label}</b>{pick.zone?.centre_label?<>, autour de {pick.zone.centre_label}{pick.zone.radius_km?` (${pick.zone.radius_km} km)`:''}</>:null}.</p>}
-   {total!==null&&<p className="total" data-testid="cible-total"><b>{total}</b> {total>1?'entreprises':'entreprise'} à contacter ce mois-ci</p>}
+   {total!==null&&<p className="total" data-testid="cible-total"><b>{total}</b> {total>1?'entreprises':'entreprise'} à contacter <span className="nb">ce mois-ci</span></p>}
    {pick.status==='A_VALIDER'&&<p className="note">Ce métier est nouveau dans nos propositions : dites-nous si elles vous conviennent.</p>}
    {(!pick.zone||!hasZone(pick.zone))&&<div className="row"><label>Votre département<input inputMode="numeric" maxLength={3} value={dep} onChange={e=>setDep(e.target.value.toUpperCase())} placeholder="69"/></label></div>}
-   {homeTrade==='shown'&&!hasZone(zone())?<p className="note">Indiquez votre département pour voir vos entreprises.</p>
+   {!hasZone(zone())?<p className="note">Indiquez votre département pour voir vos entreprises.</p>
     :<>{!counts&&<p className="note">{previewFailed?'Les chiffres de votre zone ne sont pas disponibles pour le moment.':'Nous comptons les entreprises de votre zone.'}</p>}</>}
    {counts&&<details data-testid="cible-detail"><summary>Voir le détail</summary><ul>{ordered.map(e=>{const c=counts.events[e.key];const n=c?.contactable??0;return <li key={e.key}><span><span className="count">{n}</span> {n>1?'entreprises':'entreprise'} sur 30 jours · {e.label}</span>
     {c&&c.second!=null&&c.second>0&&<span className="note">dont {c.first} parmi les entreprises que vous visez en premier, puis {c.second} parmi les suivantes</span>}
     {c&&!!c.domiciliation&&<span className="note">{c.domiciliation} {c.domiciliation>1?'s’installent':'s’installe'} probablement dans une domiciliation : {c.domiciliation>1?'elles passent':'elle passe'} après les autres.</span>}
     {e.why&&<span className="why">{e.why}</span>}</li>})}</ul></details>}
    <p className="note">Nous ne vous proposons que des sociétés actives qui acceptent d’être contactées, jamais une entreprise individuelle.</p>
-   {editing&&<><h3>Les entreprises proposées</h3>{[...pick.targets].sort((a,b)=>(a.priority??1)-(b.priority??1)).map(t=><label className="check" key={t.key}><input type="checkbox" checked={targets.includes(t.key)} onChange={()=>toggleTarget(t.key)}/>{t.label}{t.priority===2&&t.by_default&&<span className="tag">ensuite</span>}{!t.by_default&&<span className="tag">en option</span>}</label>)}
+   {editing&&<><h3>Les entreprises proposées</h3>{[...pick.targets].sort((a,b)=>(a.priority??1)-(b.priority??1)).map(t=><label className="check" key={t.key}><input type="checkbox" checked={targets.includes(t.key)} onChange={()=>toggleTarget(t.key)}/>{t.label}{t.priority===2&&t.by_default&&<span className="tag">ensuite</span>}{!t.by_default&&pick.trade_key!==OTHER&&<span className="tag">en option</span>}</label>)}
     <h3>Ce qui vient de leur arriver</h3>{pick.events.filter(e=>eventShown(e.key)).map(e=><label className="check" key={e.key}><input type="checkbox" checked={events.includes(e.key)} onChange={()=>toggle(events,setEvents,e.key)}/>{e.label}</label>)}</>}
    {pick.trade_key===BTP&&<div className="corps" data-testid="boamp-corps"><h3>Marchés publics : vos corps d’état</h3>
     <p className="note">{corps.length?(corpsFrom==='saved'?'Vous recevez les appels d’offres publics de ces corps d’état.':'Cochés d’après votre activité'+(corpsFrom==='site'||corpsFrom==='code+site'?' et votre site':'')+' : modifiez si besoin.')

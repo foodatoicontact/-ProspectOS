@@ -85,13 +85,16 @@ test('« recognised » needs the site AND the register; otherwise it is proposed
 test('« restauration » meaning repair names no trade (Buro-Espace); meaning meals, nothing changes',()=>{
  const buro=typed('négoce, restauration, fabrication du matériel et mobilier de bureau neuf et occasion');
  for(const naf of ['46.66Z','46.69B']){const r=recognise(naf,buro);assert.equal(r.kind,'CLOSE',naf);assert.equal(r.trades[0]?.key,'mobilier-bureau',naf)}
- for(const t of ['vente et restauration de matériel industriel','Vente, réparation, restauration de mobilier ancien','Négoce et restauration de mobilier','restauration et rénovation de matériel'])
+ for(const t of ['vente et restauration de matériel industriel','Vente, réparation, restauration de mobilier ancien','Négoce et restauration de mobilier','réparation, restauration et rénovation de matériel'])
   assert.notEqual(recognise('46.66Z',typed(t)).kind,'RECOGNISED',t);
- // A real supplier of restaurants is announced as before.
+ // A real supplier of restaurants is announced as before, whatever follows the word.
  for(const t of ['matériel pour la restauration','équipement de restauration collective','matériel de restauration et de cuisine','équipement pour la restauration d’entreprise','équipement pour la restauration de rue',
   'fabrication et vente de matériel pour la restauration','matériel pour hôtellerie et restauration, fabrication française','vente de matériel pour la restauration des hôtels',
-  'mobilier professionnel et équipement pour restaurants','caisses enregistreuses et terminaux de paiement pour les restaurants']){
-  const r=recognise('46.66Z',typed(t));assert.deepEqual([r.kind,r.trades[0]?.key],['RECOGNISED','fournisseurs-restauration'],t)}
+  'mobilier professionnel et équipement pour restaurants','caisses enregistreuses et terminaux de paiement pour les restaurants','Matériel de restauration, réparation et dépannage','Équipement de restauration et fabrication sur mesure',
+  'matériel pour la restauration, rénovation de cuisines','caisses pour la restauration, négoce','matériel pour la restauration du personnel','matériel pour la restauration des établissements scolaires','matériel de restauration d’occasion']){
+  const r=recognise('46.69B',typed(t));assert.deepEqual([r.kind,r.trades[0]?.key],['RECOGNISED','fournisseurs-restauration'],t)}
+ // Setting the word aside never makes another trade appear.
+ for(const t of ['entreprise de restauration du patrimoine','restauration de film','restauration de peinture'])assert.equal(recognise(null,typed(t)).kind,'UNKNOWN',t);
 });
 test('the business next door: a weak word of the trade never cancels the rule (src/onboarding/neighbours.ts)',()=>{
  const P=(...t:string[]):Passage[]=>t.map((text,i)=>({text,weight:i?.7:1.5}));

@@ -67,12 +67,14 @@ export function splitCustomers(text:string):{sells:string;customers:string}{
  return {sells,customers:customers.join(', ')};
 }
 
-// « Restauration » is a meal trade, except when it means repair: « restauration de mobilier », or in a list of works
-// (« négoce, restauration, fabrication »). In that sense the word names no trade (Buro-Espace, 26 Dec. 2026: an office
-// furniture seller was announced as a restaurant supplier). « Restauration d'entreprise », « de rue »… stay meals.
-const WORKS="(?:fabrication|réparation|reparation|rénovation|renovation|négoce|negoce|remise\\s+en\\s+état)";
-const REPAIR=new RegExp(`(?<![\\p{L}])restauration(?=\\s+(?:(?:de|du|des)\\s+|d[’']\\s*)(?!(?:entreprise|entreprises|qualité|qualite|rue|plein\\s+air|collectivité|collectivités|collectivite|collectivites|groupe|hôtels?|hotels?|restaurants?|écoles?|ecoles?|cantines?|salariés|salaries|professionnels|hôpitaux|hopitaux|enfants)(?![\\p{L}]))[\\p{L}])|(?<=${WORKS}\\s*(?:,|/|&|et|ou)\\s*)restauration(?![\\p{L}])|(?<![\\p{L}])restauration(?=\\s*(?:,|/|&|et|ou)\\s*${WORKS})`,'giu');
-export const withoutRepair=(text:string)=>text.normalize('NFC').replace(REPAIR,' ');
+// « Restauration » is a meal trade, except when it surely means repair: of a thing that is repaired (« restauration de mobilier »),
+// or between two works (« négoce, restauration, fabrication »). In those two cases only, the word names no trade (Buro-Espace,
+// 26 Dec. 2026: an office furniture seller was announced as a restaurant supplier). « Matériel de restauration, réparation » or
+// « pour la restauration du personnel » stay meals. A neutral word takes its place, so that no other word is left alone.
+const WORKS="(?:fabrication|réparation|reparation|rénovation|renovation|négoce|negoce|vente|achat|remise en état)";
+const REPAIRED="(?:mobiliers?|meubles?|mat[ée]riels?|machines?|tableaux|œuvres?|oeuvres?|objets?|antiquit[ée]s|vitraux|patrimoine|monuments?|b[âa]timents?|b[âa]tis?|fa[çc]ades?|toitures?|charpentes?|boiseries|parquets?|pierres?|sols?|marbres?|peintures?|sculptures?|v[ée]hicules?|voitures?|automobiles?|motos?|bateaux|pianos?|instruments?|livres?|photos?|photographies|films?|tapis|si[èe]ges|fauteuils|bijoux|montres|horloges)";
+const REPAIR=new RegExp(`(?<!\\p{L})restauration(?= (?:de |du |des |d[’'])(?:la |l[’'])?${REPAIRED}(?!\\p{L}))|(?<=${WORKS} ?(?:,|/|&|et|ou) ?)restauration(?= ?(?:,|/|&|et|ou) ?${WORKS}(?!\\p{L}))`,'giu');
+export const withoutRepair=(text:string)=>text.normalize('NFC').replace(/\s+/g,' ').replace(REPAIR,'remiseenetat');
 
 // ——— the decision ———
 // « Assurance », « peinture » : a weak word is enough when it is all the person typed — still proposed, never announced.

@@ -6,7 +6,8 @@
 //  - one redirect to another public domain is followed, once, and that domain then goes through the same checks;
 //  - the text of a site is data: it is compared with words, never run nor obeyed; nothing is stored.
 import {createSafeFetch,registrableDomainOf,OutsideRedirect,type SafeFetchOptions} from '../discovery/safe-fetch.ts';
-import {legalNoticeLinks,pageText,type Page} from '../discovery/legal-notice.ts';
+import {attribute,elements} from '../discovery/html-scan.ts';
+import {isDirectorySite,legalNoticeLinks,pageText,type Page} from '../discovery/legal-notice.ts';
 
 export const SITE_LIMITS=Object.freeze({maxBytes:4_000_000,pageMs:12_000,totalMs:25_000,redirects:3});
 export type SitePage=Page&{role:'home'|'services'|'legal'};
@@ -19,11 +20,12 @@ const SERVICE_NAMES=[/\bm[ée]tiers?\b/i,/\b(?:services?|prestations?)\b/i,/\bac
 const NOT_SERVICES=/recrut|emploi|carri|offre-d|actualit|blog|contact|mention|confidential|cookie|cgv|cgu|service-client|apres-vente|login|connexion|panier|\.(?:pdf|jpe?g|png|webp|zip|docx?)(?:$|\?)/i;
 export function servicesLink(html:string,base:string):string|null{
  const here=new URL(base),domain=registrableDomainOf(here.hostname);let best:{rank:number;length:number;url:string}|null=null;
- for(const m of html.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
-  let u:URL;try{u=new URL(m[1]!,base)}catch{continue}
+ for(const a of elements(html,'a')){
+  const href=attribute(a.tag,'href');if(!href||href.includes('#'))continue;
+  let u:URL;try{u=new URL(href,base)}catch{continue}
   if((u.protocol!=='https:'&&u.protocol!=='http:')||registrableDomainOf(u.hostname)!==domain)continue;
   u.hash='';if(here.protocol==='https:'&&!u.port)u.protocol='https:';if(u.pathname===here.pathname||u.pathname==='/')continue;
-  const path=decodeSafe(u.pathname).replace(/[/_.-]+/g,' '),text=pageText(m[2]!).trim();
+  const path=decodeSafe(u.pathname).replace(/[/_.-]+/g,' '),text=pageText(a.inner).trim();
   if(NOT_SERVICES.test(u.href)||text.length>60)continue;
   const rank=SERVICE_NAMES.findIndex(re=>re.test(path)||re.test(text));if(rank<0)continue;
   if(!best||rank<best.rank||(rank===best.rank&&u.pathname.length<best.length))best={rank,length:u.pathname.length,url:u.href};
@@ -44,7 +46,8 @@ export function siteReader(safeFetch:SafeFetch,now=Date.now){
   catch(e){
    if(!(e instanceof OutsideRedirect))throw e;
    // Once only: a second redirect out of the new domain is refused by the ordinary policy.
-   domain=registrableDomainOf(new URL(e.target).hostname);if(!domain)throw e;
+   // A site that forwards to a directory (Pages Jaunes…) is a directory page: its company number is not the client's.
+   domain=registrableDomainOf(new URL(e.target).hostname);if(!domain||isDirectorySite(e.target))throw e;
    home=await safeFetch(e.target,policy(domain));
   }
   const pages:SitePage[]=[{url:home.url,html:home.html,role:'home'}];
@@ -60,14 +63,14 @@ export function siteReader(safeFetch:SafeFetch,now=Date.now){
  };
 }
 
-// The same site asked twice in ten minutes (the person picks its company among the candidates) is not read twice. In memory
-// only, a few sites, never written anywhere.
-const recent=new Map<string,{at:number;pages:SitePage[]}>();
+// The same site asked twice in ten minutes (the person picks its company among the candidates) is neither read nor cut up twice.
+// In memory only, a few sites, their words and company numbers — never their pages; forgotten after ten minutes.
 const KEEP_MS=600_000,KEEP=20;
 const keyOf=(w:string)=>w.trim().toLowerCase().replace(/^https?:\/\//,'').replace(/\/+$/,'');
-export function rememberingReader(read:(website:string)=>Promise<SitePage[]>,now=Date.now){
- const known=(w:string)=>{const hit=recent.get(keyOf(w));return hit&&now()-hit.at<KEEP_MS?hit.pages:null};
- return {known:(w:string)=>!!known(w),
-  readPages:async(w:string)=>{const hit=known(w);if(hit)return hit;const pages=await read(w);
-   recent.delete(keyOf(w));recent.set(keyOf(w),{at:now(),pages});while(recent.size>KEEP)recent.delete(recent.keys().next().value!);return pages}};
+export function shortMemory<T>(now=Date.now){
+ const recent=new Map<string,{at:number;value:T}>();
+ const forget=()=>{for(const [k,v] of recent)if(now()-v.at>=KEEP_MS)recent.delete(k);while(recent.size>KEEP)recent.delete(recent.keys().next().value!)};
+ return {size:()=>recent.size,known:(w:string)=>{forget();return recent.has(keyOf(w))},
+  remember:async(w:string,read:()=>Promise<T|null>):Promise<T|null>=>{forget();const k=keyOf(w),hit=recent.get(k);if(hit)return hit.value;
+   const value=await read();if(value!==null){recent.delete(k);recent.set(k,{at:now(),value});forget()}return value}};
 }

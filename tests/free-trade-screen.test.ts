@@ -57,3 +57,9 @@ test('the confirmation: one total, the split folded, one main action',()=>{
  assert.match(w,/<details data-testid="cible-detail"><summary>Voir le détail<\/summary>/);assert.doesNotMatch(w,/<details[^>]* open/);
  const card=w.slice(w.indexOf('{pick&&<div className="card">'));assert.equal(card.match(/className="primary"/g)!.length,1);
 });
+// Second review (26 Dec. 2026): two ways out that must not be dead ends.
+test('none of the candidates keeps the trade read on the site; too many sites opens the field the message speaks of',()=>{
+ const w=readFileSync(new URL('../src/ui/v2/onboarding/WatchSetup.tsx',import.meta.url),'utf8');
+ assert.match(w,/if\(answer\.none\?\.proposals\?\.length\)receive\(answer\.none,'SITE'\);else\{setAnswer\(null\);setFallback\(1\)\}/);
+ assert.match(w,/code==='SITE_LIMIT'\)setFallback\(1\)/);
+});

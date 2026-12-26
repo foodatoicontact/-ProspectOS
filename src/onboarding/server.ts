@@ -2,7 +2,8 @@
 // the register through the polite registry transport, and the communes of France from geo.api.gouv.fr — one fixed host,
 // bounded in time and size, kept in memory for a day (the list changes once a year).
 import {createPoliteSafeFetch,createPoliteRegistryFetch} from '../discovery/legal-notice.ts';
-import {siteReader,rememberingReader} from './site-reader.ts';
+import {siteReader,shortMemory} from './site-reader.ts';
+import type {SiteFacts} from './identify.ts';
 import type {OnboardingDeps} from './api.ts';
 import type {Commune} from './zone.ts';
 
@@ -22,8 +23,8 @@ export const allCommunes=(f:typeof fetch=fetch,now=Date.now)=>geoList(GEO_ALL_CO
 export const allArrondissements=(f:typeof fetch=fetch,now=Date.now)=>geoList(GEO_ARRONDISSEMENTS,f,now);
 // `allowed`: ten sites read an hour and per account (owner decision, 23 Dec. 2026), counted by the database; a site read a
 // moment ago is not read again and does not count.
+const sites=shortMemory<SiteFacts>();
 export function onboardingDeps(allowed?:()=>Promise<boolean>):OnboardingDeps{
- const site=rememberingReader(siteReader(createPoliteSafeFetch()));
- return {readPages:site.readPages,mayRead:async website=>site.known(website)||!allowed||await allowed(),fetch:createPoliteRegistryFetch(),
+ return {readPages:siteReader(createPoliteSafeFetch()),remember:sites.remember,mayRead:async website=>sites.known(website)||!allowed||await allowed(),fetch:createPoliteRegistryFetch(),
   communes:()=>allCommunes(),arrondissements:()=>allArrondissements()};
 }

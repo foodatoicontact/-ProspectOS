@@ -38,7 +38,7 @@ type Client={siren:string;name:string;city:string|null;department:string|null}|n
 type Candidate={siren:string;name:string;city:string|null;department:string|null};
 type Counts={days:number;total?:number;events:Record<string,{contactable:number;opposed_hidden:number;first?:number;second?:number;domiciliation?:number}>};
 type Reading={kind:'RECOGNISED'|'CLOSE'|'UNKNOWN';passage:string|null;customers:string|null};
-type Answer={outcome:string;reason?:string;client?:Client;trade?:{decision:string};reading?:Reading;zone?:Zone;proposals?:Proposal[];other?:Proposal;candidates?:Candidate[]};
+type Answer={outcome:string;reason?:string;client?:Client;trade?:{decision:string};reading?:Reading;zone?:Zone;proposals?:Proposal[];other?:Proposal;candidates?:Candidate[];none?:Answer};
 const OTHER='autre',EVERY='toutes';
 const NONE_OF=['','Non, autre chose','Aucun des deux','Aucun des trois'];
 
@@ -97,7 +97,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  const proposed=useRef(false);
  const call=async(path:string,init:RequestInit={})=>{
   const r=await fetch(`/api/v1/${path}`,{...init,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'}});
-  const d=await r.json().catch(()=>({}));if(!r.ok)throw Error((d as {error?:string}).error??'Une erreur est survenue. Réessayez.');return d;
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error((d as {error?:string}).error??'Une erreur est survenue. Réessayez.'),{code:(d as {code?:string}).code});return d;
  };
  // Best effort, never blocks the screen; the server keeps only the kind and the account.
  const measure=(kind:'cible_proposee')=>{try{void fetch('/api/v1/product-events',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({kind,project_id:projectId})}).catch(()=>{})}catch{}};
@@ -135,7 +135,9 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[projectId]);
  useEffect(()=>{onPhase?.(saved?'saved':pick||answer||fallback?'active':'idle')},[saved,pick,answer,fallback,onPhase]);
- const run=async(f:()=>Promise<void>)=>{setBusy(true);setError(null);try{await f()}catch(e){setError((e as Error).message)}finally{setBusy(false)}};
+ const run=async(f:()=>Promise<void>)=>{setBusy(true);setError(null);try{await f()}catch(e){setError((e as Error).message);
+  // Too many sites read this hour: the field « ce que vous vendez » the message speaks of opens at once.
+  if((e as {code?:string}).code==='SITE_LIMIT')setFallback(1)}finally{setBusy(false)}};
  const hasZone=(z:Zone)=>z.departments.length+z.communes.length+(z.postal_codes?.length??0)>0;
  const known=(z:Zone|null|undefined)=>!!z&&hasZone(z);
  const choose=(q:Proposal)=>{const p=!known(q.zone)&&known(found?.zone)?{...q,zone:found!.zone!,sentence:undefined}:q;setPick(p);setTargets(p.targets.filter(t=>t.by_default).map(t=>t.key));setEvents(p.events.map(e=>e.key));
@@ -179,7 +181,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
    <p className="lead">Votre site n’affiche pas de numéro d’entreprise. Voici ce que nous avons trouvé au registre : choisissez la vôtre.</p>
    <div className="choice">{answer.candidates.map(c=><button key={c.siren} disabled={busy} onClick={()=>run(async()=>receive(await call('onboarding/candidate',{method:'POST',body:JSON.stringify({siren:c.siren,website:site.trim()})}) as Answer,'NAME'))}>
     <b>{c.name}</b>{c.city?` — ${c.city}`:''}</button>)}
-    <button className="link" onClick={()=>{setAnswer(null);setFallback(1)}}>Aucune de ces entreprises</button></div></div>}
+    <button className="link" onClick={()=>{if(answer.none?.proposals?.length)receive(answer.none,'SITE');else{setAnswer(null);setFallback(1)}}}>Aucune de ces entreprises</button></div></div>}
   {!!answer?.proposals?.length&&!pick&&fallback===0&&<div className="card" data-testid="cible-close"><h2>Que vendez-vous ?</h2>
    <p className="lead">{answer.client&&<>Nous avons retrouvé <b>{answer.client.name}</b>. </>}{answer.proposals.length>1?'Choisissez votre métier.':'Est-ce votre métier ?'}</p>
    {answer.reading?.passage&&<p className="quote">Lu sur votre site : « {answer.reading.passage} »</p>}

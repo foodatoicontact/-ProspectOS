@@ -5,7 +5,7 @@ import {strict as assert} from 'node:assert';
 import {readFileSync} from 'node:fs';
 import {handleOnboarding,type OnboardingDeps} from '../src/onboarding/api.ts';
 import {TABLE,OTHER_TRADE,tradeByKey,tradeOrOther} from '../src/onboarding/target-table.ts';
-import {previewNaf} from '../src/onboarding/preview-naf.ts';
+import {EVERY_ACTIVITY,previewNaf} from '../src/onboarding/preview-naf.ts';
 import {whyNowOf,leadLines} from '../src/transfer-origin/lead.ts';
 import {eventShown} from '../src/onboarding/event-sources.ts';
 import {carryZone,completeDepartment,hasZone,isDepartment,stepOf,zoneWords} from '../src/onboarding/cible-step.ts';
@@ -41,13 +41,17 @@ test('a trade that is not in the list: its customers, its events, its zone — a
  // Never one of the trades: not listed, not found by the readers of the trades (nor sold), but saved and counted.
  assert.equal(tradeByKey('autre'),null);assert.equal(tradeOrOther('autre'),OTHER_TRADE);assert.ok(!TABLE.some(t=>t.key==='autre'));
  const l=await call('GET','onboarding/trades');assert.equal(l.body.trades.length,TABLE.length);assert.equal(l.body.other.trade_key,'autre');
- assert.deepEqual(previewNaf(OTHER_TRADE,['toutes'],'all'),[],'every company');assert.ok(previewNaf(OTHER_TRADE,['btp'],'all').every(n=>/^4[123]/.test(n)));
+ // Owner decision (26 Dec. 2026): « toutes les sociétés » is an explicit list, without the companies with no activity of their own.
+ assert.deepEqual(previewNaf(OTHER_TRADE,['toutes'],'all'),EVERY_ACTIVITY,'every company');assert.ok(previewNaf(OTHER_TRADE,['btp'],'all').every(n=>/^4[123]/.test(n)));
 });
 test('a trade that is not in the list is saved like any other',async()=>{
  const rows:any[]=[];const db={from:(t:string)=>{const q:any={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:t==='projects'?{id:ID,organization_id:'o'}:null,error:null}),
   upsert:async(r:any)=>{rows.push(r);return {error:null}},insert:async()=>({error:null}),update:()=>({eq:async()=>({error:null})})};return q}};
  const r=await call('PUT',`projects/${ID}/watch-profile`,{source:'PHRASE',client_siren:null,trade_key:'autre',targets:['btp'],departments:['69'],communes:[],postal_codes:[],events:['TRANSFERT','CREATION'],radius_km:0,centre_label:null},db);
  assert.equal(r.status,200);assert.equal(rows[0].trade_key,'autre');assert.deepEqual(rows[0].targets,[{key:'btp',naf:['41','42','43']}]);assert.deepEqual(rows[0].events,['TRANSFERT','CREATION']);
+ // « Toutes les sociétés » is kept with its activities: without them, the trial of a trade outside the list was empty.
+ await call('PUT',`projects/${ID}/watch-profile`,{source:'PHRASE',client_siren:null,trade_key:'autre',targets:['toutes'],departments:['69'],communes:[],postal_codes:[],events:['TRANSFERT'],radius_km:0,centre_label:null},db);
+ assert.deepEqual(rows[1].targets,[{key:'toutes',naf:[...EVERY_ACTIVITY]}]);
  const bad=await call('PUT',`projects/${ID}/watch-profile`,{source:'PHRASE',client_siren:null,trade_key:'inconnu',targets:['btp'],departments:['69'],communes:[],postal_codes:[],events:['CREATION'],radius_km:0,centre_label:null},db);
  assert.equal(bad.status,422);
 });

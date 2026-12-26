@@ -165,7 +165,8 @@ test('demo mission header: honest disclaimer, the 5-step process, and the upgrad
  assert.doesNotMatch(mission,/api\(|fetch\(/);
  assert.equal(fr['demoMission.objective'],'Identifier et qualifier des établissements pertinents à partir de signaux publics.');
  assert.deepEqual(['step1','step2','step3','step4','step5'].map(k=>fr[`demoMission.${k}` as keyof typeof fr]),['Découvrir','Documenter','Vérifier','Scorer','Préparer l’approche']);
- assert.match(fr['demoMission.disclaimer'],/non clientes/);assert.match(fr['demoMission.disclaimer'],/Aucune recherche web ni analyse de site en direct, aucun message envoyé/);
+ // Owner decision (26 Dec. 2026): the demo shows fictional examples, no real business.
+ assert.match(fr['demoMission.disclaimer'],/exemples fictifs, aucune entreprise réelle/);assert.match(fr['demoMission.disclaimer'],/Aucune recherche web ni analyse de site en direct, aucun message envoyé/);
  assert.match(page,/\{mode==='demo'&&<DemoMission locale=\{locale\} missionName=\{project\?\.name\?\?DEMO_PROJECT\.name\}[^\n]*?onUpgrade=\{\(\)=>setModal\('pricing'\)\}\/>\}/);
 });
 test('the pricing dialog is the only dialog open when it is shown (the generic workspace dialog excludes it)',()=>{

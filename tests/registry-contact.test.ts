@@ -152,7 +152,9 @@ test('wiring: no storage, no sending; GET only; the record hides the block when 
  assert.doesNotMatch(ui,/localStorage|sessionStorage|indexedDB|document\.cookie|mailto:|fetch\(/,'nothing kept in the browser, nothing sent from it');
  for(const k of ['contact_sheet_viewed','linkedin_search_opened','letter_copied','letter_printed'])assert.match(ui,new RegExp(`data-product-event="${k}"`),k);
  // Owner decision (5 Dec. 2026, PR D1): hidden too while the company is not identified (no SIREN).
- assert.match(read('../src/ui/v2/prospects/ProspectsV2.tsx'),/\{!opposed&&!unidentified&&r\.contact\}/);
+ // Owner request (25 Dec. 2026): a company that refused has its own record, without any contact tool (tests/opposed-never-listed.test.ts renders it).
+ assert.match(read('../src/ui/v2/prospects/ProspectsV2.tsx'),/\{!unidentified&&r\.contact\}/);
+ assert.match(read('../src/ui/v2/prospects/ProspectsV2.tsx'),/isRegistryOpposed\(p\.record\.prospect\)\?<ApartRecord /);
  const route=read('../app/api/v1/[...path]/route.ts');
  assert.match(route,/const contactResponse=await handleContactSheet\(request,path,db,json,/);
  assert.match(route,/const registrySource=typeof p\.siren==='string'&&\/\^\\d\{9\}\$\/\.test\(p\.siren\)\?/,'only for a company identified in the register');

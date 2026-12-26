@@ -4,6 +4,7 @@
 // only ever appear under "Détails techniques", never as a title or a status.
 import type {Criterion} from '../domain/core.ts';
 import {safeLink} from '../domain/core.ts';
+import {isExampleUrl} from '../domain/to-identify.ts';
 import type {StoredObservation} from '../discovery/types.ts';
 import type {Locale} from '../i18n/locale.ts';
 import {fr} from '../i18n/fr.ts';
@@ -92,7 +93,7 @@ export function humanStatus(o:StoredObservation,reviewable:boolean,locale:Locale
 }
 
 function sourceOf(o:StoredObservation,locale:Locale):{text:string;href:string|null}{
- const href=safeLink(o.source_url);
+ const href=isExampleUrl(o.source_url)?null:safeLink(o.source_url);// an example has no page to open
  let host:string|null=null;try{host=href?new URL(href).hostname.replace(/^www\./,''):null}catch{/* unparseable: no host */}
  const name=o.source_title.trim()||host||o.source_url;
  const kind=SOURCE_TYPE_KEYS[o.source_type];

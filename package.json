@@ -102,7 +102,7 @@
     "test:legacy-test-billing-db": "node scripts/refuse-production.mjs && node tests/legacy-test-billing-cleanup-db.mjs",
     "test:deleted-beta-db": "node scripts/refuse-production.mjs && node tests/deleted-beta-capacity-db.mjs",
     "test:notice-confirmations-db": "node scripts/refuse-production.mjs && node tests/notice-confirmations-db.mjs",
-    "test:auto-verification-db": "node scripts/refuse-production.mjs && node tests/auto-verification-db.mjs",
+    "test:auto-verification-db": "node scripts/refuse-production.mjs && node --experimental-strip-types tests/auto-verification-db.mjs",
     "test:target-total-db": "node scripts/refuse-production.mjs && node tests/target-total-db.mjs",
     "test:admin-refusals-db": "node scripts/refuse-production.mjs && node tests/admin-refusals-db.mjs",
     "test:boamp-watch-db": "node scripts/refuse-production.mjs && node tests/boamp-watch-db.mjs",

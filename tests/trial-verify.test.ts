@@ -176,8 +176,12 @@ test('Today — a confirmed repreneur or creation gets its reason to call; a sel
  // The event comes from the LATEST review of that very notice.
  const url=S('s1','B202612100002','x').source_url;
  const f=leadFactsFrom([{key:'k',prospect_id:P,project_id:PJ,notice_id:'B202612100002'}],[],new Map([[PJ,'securite-incendie']]),
-  [{prospect_id:P,action:'CONFIRMED',seq:1,notice:{source_url:url},registry:{event:'REPRISE'}},{prospect_id:P,action:'REVOKED',seq:2,notice:{source_url:url},registry:null}]);
- assert.equal(f.k!.event,undefined);
+  // A revocation is written by the database without the notice (075, 080), only its signal.
+  [{prospect_id:P,signal_id:'s1',action:'CONFIRMED',seq:1,notice:{source_url:url},registry:{event:'REPRISE'}},{prospect_id:P,signal_id:'s1',action:'REVOKED',seq:2,notice:null,registry:null}]);
+ assert.equal(f.k!.event,undefined,'« Pas pertinent » wins over the earlier confirmation');
+ const g=leadFactsFrom([{key:'k',prospect_id:P,project_id:PJ,notice_id:'B202612100002'}],[],new Map([[PJ,'securite-incendie']]),
+  [{prospect_id:P,signal_id:'s1',action:'CONFIRMED',seq:1,notice:{source_url:url},registry:{event:'REPRISE'}},{prospect_id:P,signal_id:'other',action:'REVOKED',seq:2,notice:null,registry:null}]);
+ assert.equal(g.k!.event,'REPRISE','another notice of the company revoked: this one stands');
 });
 
 test('trial-clock.sql — refuses any organisation without the « Compte de test » mark, runs only through a runner',()=>{

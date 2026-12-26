@@ -4,7 +4,7 @@
 // for a demo and a quote; it never starts a payment), then « Je préfère chercher moi-même : Solo ou Pro », which opens the
 // offers dialog. The price appears only where the region is open to sale; the server decides it.
 import {useEffect,useRef,useState} from 'react';
-import {Button} from '../primitives.tsx';
+import {Button,Icon} from '../primitives.tsx';
 import type {TrialBanner as Banner} from '../../../trial/model.ts';
 
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
@@ -12,21 +12,29 @@ type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
 // REFRESH_MS, at most REFRESH_MAX times (two minutes); each time some were verified, and when the run ends, « Aujourd'hui »
 // is refreshed (onVerified). Never a timer once the verification is over.
 export const REFRESH_MS=5000,REFRESH_MAX=24;
-export function TrialBanner({projectId,api,onOffers,onVerified}:{projectId:string;api:Api;onOffers?:()=>void;onVerified?:()=>void}){
+// Owner decision (22 Dec. 2026, audit of the screens): ONE line above the companies — « Essai · encore 5 jours · Voir l'offre » —
+// the offer (what the watch does, its price where the region is open, the two buttons) one tap away. Open by itself on the last two
+// days, when the trial's end is the news. What the verification is doing stays said under the line: never an unexplained empty
+// screen. onTrial tells the screen whether a trial is running (« Recalculer » is not offered then).
+export function TrialBanner({projectId,api,onOffers,onVerified,onTrial}:{projectId:string;api:Api;onOffers?:()=>void;onVerified?:()=>void;onTrial?:(on:boolean)=>void}){
  const [b,setB]=useState<Banner|null>(null);const [tick,setTick]=useState(0);const tries=useRef(0);const last=useRef<string|null>(null);
  useEffect(()=>{tries.current=0;last.current=null;setTick(0)},[projectId]);
  useEffect(()=>{let live=true;if(tick===0)setB(null);
-  api(`projects/${projectId}/trial-banner`).then(r=>{if(!live)return;const next=(r?.banner??null) as Banner|null;setB(next);
+  api(`projects/${projectId}/trial-banner`).then(r=>{if(!live)return;const next=(r?.banner??null) as Banner|null;setB(next);onTrial?.(!!next);
    const key=next?`${next.fill}|${next.fill_text??''}`:null;
    if(last.current!==null&&key!==last.current)onVerified?.();
    last.current=key;
-  }).catch(()=>{});
+  }).catch(()=>{if(live&&tick===0)onTrial?.(false)});
   return()=>{live=false}},[projectId,tick]);// eslint-disable-line react-hooks/exhaustive-deps
  useEffect(()=>{if(!b?.refresh||tries.current>=REFRESH_MAX)return;const t=setTimeout(()=>{tries.current++;setTick(x=>x+1)},REFRESH_MS);return()=>clearTimeout(t)},[b]);
  if(!b)return null;
- return <section className="pos-banner pos-banner--verify pos-banner--trial" role="status" data-testid="today-trial-banner">
-  <div className="pos-banner__text"><p><b>{b.title}</b></p><p>{b.body}</p>{b.fill_text&&<p data-testid="today-trial-fill">{b.fill_text}</p>}</div>
-  <div className="pos-banner__actions"><a className="pos-btn pos-btn--primary pos-btn--sm" href={b.cta_href}>{b.cta}</a>
-  {onOffers&&<Button size="sm" variant="secondary" onClick={onOffers}>{b.secondary}</Button>}</div>
+ return <section className="pos-banner pos-banner--verify pos-banner--trial" data-testid="today-trial-banner">
+  <details className="pos-trial" key={`${projectId}|${b.ending}`} open={b.ending||undefined}>
+   <summary><span><b>{b.line}</b></span><span className="pos-trial__open">Voir l’offre <Icon name="chevron-down" size={16}/></span></summary>
+   <p>{b.body}</p>
+   <div className="pos-banner__actions"><a className="pos-btn pos-btn--primary pos-btn--sm" href={b.cta_href}>{b.cta}</a>
+   {onOffers&&<Button size="sm" variant="secondary" onClick={onOffers}>{b.secondary}</Button>}</div>
+  </details>
+  <div role="status">{b.fill_text&&<p data-testid="today-trial-fill">{b.fill_text}</p>}</div>
  </section>;
 }

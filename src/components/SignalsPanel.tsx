@@ -80,7 +80,7 @@ export function SignalsPanel({prospect,mode,api,locale,disabled,onBusyChange,onI
   <header><div><h4>{r.title}</h4><small>{typeLabel(r.signal_type)} · {dateText(r)}</small></div>
    <span className={`pill status-pill tone-${r.status==='VERIFIED'?'verified':r.status==='REJECTED'?'contradicted':'pending'}`}>{isTest(r)?'TEST · ':''}{tr(`signals.status.${r.status}` as TKey)}</span></header>
   <blockquote>{r.excerpt}</blockquote>
-  <p className="evidence-source">{tr('evidence.sourceLabel')} {r.source_domain??r.source_url} · <a href={r.source_url} target="_blank" rel="noopener noreferrer nofollow">{tr('evidence.openSource')} ↗</a> · {tr('signals.confidence')} {Math.round(Number(r.confidence)*100)} %</p>
+  <p className="evidence-source">{tr('evidence.sourceLabel')} {r.source_domain??r.source_url} · {!isTest(r)&&<><a href={r.source_url} target="_blank" rel="noopener noreferrer nofollow">{tr('evidence.openSource')} ↗</a> · </>}{tr('signals.confidence')} {Math.round(Number(r.confidence)*100)} %</p>
   {l&&l.points>0&&<p className="muted signal-points">{r.status==='VERIFIED'?'+':'≈ +'}{l.points} {tr('signals.points')} = {l.weight} × {l.confidence} × {l.recency.toFixed(2)} × {l.relevance}{l.multiplier<1?` × ${l.multiplier}`:''}</p>}
   {l&&l.points===0&&r.status!=='REJECTED'&&<p className="muted signal-points">{tr('signals.noPoints')}</p>}
   <div className="actions evidence-actions">

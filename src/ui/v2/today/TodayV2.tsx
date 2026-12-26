@@ -251,13 +251,13 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
  // Same sequence as TodayPanel: recompute when the server says it is needed (TTL / data change), then read. A failed
  // recomputation never hides the last recommendations.
  // Owner request (27 Dec. 2026): when the list could not be saved and nothing can be contacted, the screen says so — never an
- // empty screen. The owner is told by the server (src/server/ops-alert.ts).
+ // empty screen (without a target, it already asks for one). The owner is told by the server (src/server/ops-alert.ts).
  const [notSaved,setNotSaved]=useState(false);
  const load=async(reason:'open'|'data_changed')=>{
   setStatus(s=>s==='ready'?'ready':'loading');
   try{
    let refused=false;
-   try{const f=await api(`projects/${projectId}/next-best-actions/ensure-fresh`,'POST',{reason});refused=Number(f?.refused??0)>0;if(reason==='data_changed')onCleaned()}catch{refused=true/* keep last state */}
+   try{const f=await api(`projects/${projectId}/next-best-actions/ensure-fresh`,'POST',{reason});refused=f?.preparing===true;if(reason==='data_changed')onCleaned()}catch{refused=true/* keep last state */}
    const r=await api(`projects/${projectId}/next-best-actions/home`);
    setRows((r?.items??[]) as TodayRow[]);setNotSaved(refused);setStatus('ready');
   }catch{setStatus('error')}
@@ -268,11 +268,11 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
  const [recomputing,setRecomputing]=useState(false);const [recomputeError,setRecomputeError]=useState(false);
  const recompute=async()=>{
   setRecomputing(true);setRecomputeError(false);
-  try{const f=await api(`projects/${projectId}/next-best-actions/compute`,'POST',{});const r=await api(`projects/${projectId}/next-best-actions/home`);setRows((r?.items??[]) as TodayRow[]);setNotSaved(Number(f?.refused??0)>0);setStatus('ready')}
-  catch{setRecomputeError(true)}finally{setRecomputing(false)}
+  try{const f=await api(`projects/${projectId}/next-best-actions/compute`,'POST',{});const r=await api(`projects/${projectId}/next-best-actions/home`);setRows((r?.items??[]) as TodayRow[]);setNotSaved(f?.preparing===true);setStatus('ready')}
+  catch{setRecomputeError(true);setNotSaved(true)}finally{setRecomputing(false)}
  };
  useEffect(()=>{if(mounted.current&&!dirty)return;if(!mounted.current)track('ZF_TODAY_VIEWED');mounted.current=true;void load(dirty?'data_changed':'open')},[projectId,dirty]);// eslint-disable-line react-hooks/exhaustive-deps
- const model=rows?todayV2(rows,locale):null;const preparing=notSaved&&!!model&&model.counts.contact===0;
+ const model=rows?todayV2(rows,locale):null;const preparing=notSaved&&!!model&&model.counts.contact===0&&hasTarget!==false;
  useEffect(()=>{if(model&&model.total>0)track('ZF_FIRST_RECOMMENDATION_VISIBLE')},[rows]);// eslint-disable-line react-hooks/exhaustive-deps
  const current=panel&&model?[...model.cards,...model.watched,...model.identify].find(c=>c.id===panel.id)??null:null;
  useEffect(()=>{if(panel&&model&&!current)setPanel(null)},[panel,model,current]);
@@ -318,7 +318,7 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
     {/* Owner decision (22 Dec. 2026): not during a trial (its companies are verified by themselves); shown once the server said there is none. */}
     {trial===false&&<Button size="sm" variant="secondary" className="pos-today__recompute" data-testid="today-recompute" loading={recomputing} onClick={()=>void recompute()}>{recomputing?t.recomputing:t.recompute}</Button>}
    </header>
-   {recomputeError&&<p className="pos-banner pos-banner--verify" role="status" data-testid="today-recompute-error">{t.recomputeFailed}</p>}
+   {recomputeError&&!preparing&&<p className="pos-banner pos-banner--verify" role="status" data-testid="today-recompute-error">{t.recomputeFailed}</p>}
    {preparing&&<div className="pos-banner" role="status" data-testid="today-preparing"><p>{t.preparing}</p></div>}
    {model&&!preparing&&<p className="pos-visually-hidden" role="status">{todaySummary(locale,{contact:model.counts.contact,verify:model.counts.verify,watched:model.counts.watched}).join(' ')}</p>}
    {paywall&&<div className="pos-banner pos-banner--verify" role="status"><p>{paywall.text}</p><Button size="sm" variant="primary" onClick={paywall.onAction}>{paywall.action}</Button>

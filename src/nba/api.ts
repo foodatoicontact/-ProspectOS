@@ -174,10 +174,11 @@ async function loadProject(db:SupabaseClient,projectId:string){
   tradeEvents:Array.isArray(watch?.events)?(watch!.events as string[]).filter(eventShown):null,profileZone:watch&&watch.zone&&typeof watch.zone==='object'?watch.zone:null,addressFlags};
 }
 
-export function computeProject(data:Awaited<ReturnType<typeof loadProject>>,now:Date):{opportunities:Opportunity[];items:Record<string,unknown>[]}{
+export function computeProject(data:Awaited<ReturnType<typeof loadProject>>,now:Date):{opportunities:Opportunity[];items:Record<string,unknown>[];unread:number}{
  const criteria=projectCriteria(data.project.icps);
- const opportunities:Opportunity[]=[];const items:Record<string,unknown>[]=[];
- for(const p of data.prospects as any[]){
+ // unread: one company whose data cannot be computed never blocks the others either.
+ const opportunities:Opportunity[]=[];const items:Record<string,unknown>[]=[];let unread=0;
+ for(const p of data.prospects as any[])try{
   const signals=data.signals.filter(s=>s.prospect_id===p.id);const publicContent=data.content.filter(c=>c.prospect_id===p.id);
   const o=buildOpportunity({prospect:{id:p.id,project_id:p.project_id,name:p.name,status:p.status},criteria,evidence:p.evidence??[],signals,publicContent,profile:data.profile,now,tradeEvents:data.tradeEvents??null,profileZone:data.profileZone??null,addressFlags:data.addressFlags??null});
   const prepared=prepareContent({opportunity:o,name:p.name,offer:data.project.offer??'',criteria,evidence:p.evidence??[],signals,publicContent,profile:data.profile,now});
@@ -185,8 +186,8 @@ export function computeProject(data:Awaited<ReturnType<typeof loadProject>>,now:
   items.push({prospect_id:o.prospect_id,recommended_action:o.recommended_action,rule:o.rule,scores:o.scores,primary:o.primary,signal_ids:o.signal_ids,
    public_content_ids:o.public_content_ids,evidence_ids:o.evidence_ids,target:o.target,explanation:o.explanation,prepared_content:prepared,
    fingerprint:o.fingerprint,config_version:o.config_version,computed_at:o.computed_at,expires_at:expiryToSave(o.expires_at)});
- }
- return {opportunities,items};
+ }catch{unread++}
+ return {opportunities,items,unread};
 }
 
 // A recommendation identical (same fingerprint) to the prospect's LATEST one, which a person closed (REJECTED / DONE),
@@ -197,46 +198,66 @@ export function dropClosedUnchanged<T extends Record<string,unknown>>(items:T[],
  return items.filter(i=>{const l=latest.get(String(i.prospect_id));return !(l&&(l.state==='REJECTED'||l.state==='DONE')&&l.fingerprint===i.fingerprint)});
 }
 // Owner request (27 Dec. 2026): one recommendation the database refuses never blocks the others. The function of migration
-// 031 saves a slice in one transaction, so a refused slice is cut in two until the refused rows are alone; the others are
-// saved. Only a refusal of the DATA is cut (SQLSTATE 22…, 23…, or a prospect deleted meanwhile): a missing right, a cut
-// connection or a stopped database refuses everything and is said as before. At most SAVE_CALLS calls per computation.
-export const SAVE_CALLS=60;
-const refusesData=(e:{code?:string}|null)=>/^(22|23)[0-9A-Z]{3}$/.test(e?.code??'')||e?.code==='P0002';
-export type SaveTotals={created:number;unchanged:number;superseded:number;kept_approved:number;refused:number;codes:string[]};
-export async function saveEach(db:Pick<SupabaseClient,'rpc'>,project_id:string,items:Record<string,unknown>[]):Promise<SaveTotals>{
- const t:SaveTotals={created:0,unchanged:0,superseded:0,kept_approved:0,refused:0,codes:[]};
- const slices:Record<string,unknown>[][]=[];for(let i=0;i<items.length;i+=CHUNK)slices.push(items.slice(i,i+CHUNK));
- for(let calls=0;slices.length;calls++){
-  const slice=slices.shift()!;
-  if(calls>=SAVE_CALLS){t.refused+=slice.length;continue}
-  const query=db.rpc('save_nba_actions',{p_project_id:project_id,p_items:slice});
-  const {data,error}=await query as {data:Record<string,unknown>|null;error:{code?:string;message?:string}|null};
-  if(!error){for(const k of ['created','unchanged','superseded','kept_approved'] as const)t[k]+=Number(data?.[k]??0);continue}
-  if(!refusesData(error))await rpc(Promise.resolve({data,error}));
-  if(!t.codes.includes(error.code!))t.codes.push(error.code!);
-  if(slice.length===1){t.refused++;continue}
-  const half=Math.ceil(slice.length/2);slices.unshift(slice.slice(0,half),slice.slice(half));
+// 031 saves a slice in one transaction, so a refused slice is cut in five until the refused rows are alone; the others are
+// saved. Every slice of one size is tried before a smaller one, a few at a time, for SAVE_MS at most: what is left then is
+// tried again at the next opening (incomplete, below). Only a refusal of the DATA is cut (SQLSTATE 22…, 23…, or a prospect
+// deleted meanwhile): a missing right, a cut connection or a stopped database refuses everything and is said as before.
+export const SAVE_MS=25_000;const LANES=4,PARTS=5;
+type Row=Record<string,unknown>;type DbError={code?:string;message?:string};
+const refusesData=(e:DbError|null)=>/^(22|23)[0-9A-Z]{3}$/.test(e?.code??'')||e?.code==='P0002';
+const cut=(rows:Row[],size:number)=>Array.from({length:Math.ceil(rows.length/size)},(_,i)=>rows.slice(i*size,(i+1)*size));
+// refused: tried alone and refused; untried: no time left for them.
+export type SaveTotals={created:number;unchanged:number;superseded:number;kept_approved:number;refused:number;untried:number;codes:string[];unsaved:Row[]};
+export async function saveEach(db:Pick<SupabaseClient,'rpc'>,project_id:string,items:Row[],clock:()=>number=Date.now):Promise<SaveTotals>{
+ const t:SaveTotals={created:0,unchanged:0,superseded:0,kept_approved:0,refused:0,untried:0,codes:[],unsaved:[]};const end=clock()+SAVE_MS;let stopped=false;
+ for(let wave=cut(items,CHUNK);wave.length;){
+  const smaller:Row[][]=[];let next=0;
+  const lane=async()=>{while(next<wave.length&&!stopped){
+   const slice=wave[next++]!;if(clock()>=end){t.untried+=slice.length;t.unsaved.push(...slice);continue}
+   const {data,error}=await db.rpc('save_nba_actions',{p_project_id:project_id,p_items:slice}) as {data:Row|null;error:DbError|null};
+   if(!error){for(const k of ['created','unchanged','superseded','kept_approved'] as const)t[k]+=Number(data?.[k]??0);continue}
+   if(!refusesData(error)){stopped=true;await rpc(Promise.resolve({data,error}))}
+   if(!t.codes.includes(error.code!))t.codes.push(error.code!);
+   if(slice.length===1){t.refused++;t.unsaved.push(...slice)}else smaller.push(...cut(slice,Math.ceil(slice.length/PARTS)));
+  }};
+  await Promise.all(Array.from({length:Math.min(LANES,wave.length)},lane));wave=smaller;
  }
  return t;
 }
+// The database did not answer (no code: the connection; 57014: too long; 53…: too many connections…), as opposed to a
+// person who may not read this project.
+const outage=(e:DbError|null)=>!!e&&(!e.code||/^(08|40|53|54|55|57|58|XX)/.test(e.code));
+// A company of the project without any recommendation, old or new: the last computation could not save it, or it came since.
+// The list is then computed again at the next opening, whatever the age of the last one. A failed reading changes nothing.
+async function incomplete(db:SupabaseClient,project_id:string):Promise<boolean>{
+ try{
+  const {data}=await db.from('prospects').select('id,nba_actions(id)').eq('project_id',project_id).is('registry_excluded_at',null)
+   .order('created_at',{ascending:false}).limit(MAX_PROSPECTS).limit(1,{referencedTable:'nba_actions'});
+  return ((data??[]) as {nba_actions?:unknown[]}[]).some(p=>Array.isArray(p.nba_actions)&&!p.nba_actions.length);
+ }catch{return false}
+}
 // The computation behind "Recalculer" and the ZF1 automatic recomputation. skipClosed: drop a recommendation whose
 // fingerprint equals the prospect's latest one that a person closed (REJECTED / DONE) — never re-proposed unchanged.
+// `preparing`: nothing could be saved, or a company to contact is missing — the screen says so when it has nothing to show.
 async function computeAndSave(db:SupabaseClient,project_id:string,now:Date,skipClosed:boolean,alert?:NbaDeps['alert']){
- await rpc(db.rpc('refresh_nba_states',{p_project_id:project_id}));// refuses anyone who is not a member: no alert before it
+ const failed=()=>alert?.({project_id,refused:0,saved:0,codes:['COMPUTATION_FAILED']});
+ const states=await db.rpc('refresh_nba_states',{p_project_id:project_id});
+ if(states.error){if(outage(states.error))failed();await rpc(Promise.resolve(states))}// not a member: refused here, no alert
  try{
   const data=await loadProject(db,project_id);
-  const {opportunities,items:all}=computeProject(data,now);
+  const {opportunities,items:all,unread}=computeProject(data,now);
   let items=all;
   if(skipClosed&&all.length){
    const ids=all.map(i=>String(i.prospect_id));const history:{prospect_id:string;fingerprint:string;state:string;created_at:string}[]=[];
    for(let i=0;i<ids.length;i+=CHUNK)history.push(...(await checked(db.from('nba_actions').select('prospect_id,fingerprint,state,created_at').in('prospect_id',ids.slice(i,i+CHUNK)).order('created_at',{ascending:false}).limit(2000))??[]));
    items=dropClosedUnchanged(all,history);
   }
-  const {codes,...saved}=await saveEach(db,project_id,items);
-  if(saved.refused)alert?.({project_id,refused:saved.refused,saved:items.length-saved.refused,codes});
+  const {codes,unsaved,...saved}=await saveEach(db,project_id,items);const missing=unsaved.length+unread;
+  if(missing)alert?.({project_id,refused:missing,saved:items.length-unsaved.length,codes:unread?[...codes,'COMPANY_NOT_COMPUTED']:codes});
+  const preparing=missing>0&&(unsaved.length===items.length||unsaved.some(i=>i.recommended_action==='CONTACT'));
   const byAction=Object.fromEntries(NBA_ACTIONS.map(a=>[a,opportunities.filter(o=>o.recommended_action===a).length]));
-  return {prospects:opportunities.length,by_action:byAction,...saved,skipped_closed:all.length-items.length,config_version:NBA_DEFAULT_CONFIG.version};
- }catch(e){alert?.({project_id,refused:0,saved:0,codes:['COMPUTATION_FAILED']});throw e}
+  return {prospects:opportunities.length,by_action:byAction,...saved,preparing,skipped_closed:all.length-items.length,config_version:NBA_DEFAULT_CONFIG.version};
+ }catch(e){failed();throw e}
 }
 
 export async function handleNextBestActions(request:Request,path:string[],body:unknown,db:SupabaseClient,json:Json,deps:NbaDeps):Promise<Response|null>{
@@ -260,10 +281,11 @@ export async function handleNextBestActions(request:Request,path:string[],body:u
    if(method==='POST'&&sub==='ensure-fresh'){
     const {reason}=z.object({reason:z.enum(['open','data_changed'])}).strict().parse(body??{});
     const now=deps.now();
-    const newest=await checked(db.from('nba_actions').select('computed_at,config_version').eq('project_id',project_id).order('computed_at',{ascending:false}).limit(1));
+    const newest=await checked(db.from('nba_actions').select('computed_at,config_version').eq('project_id',project_id).order('computed_at',{ascending:false}).limit(1))
+     .catch((e:unknown)=>{deps.alert?.({project_id,refused:0,saved:0,codes:['COMPUTATION_FAILED']});throw e});
     const last=(newest??[])[0]?.computed_at??null;
     const version=(newest??[])[0]?.config_version??null;
-    if(!shouldRecompute(reason as RecomputeReason,last,now,version!==null&&!CURRENT_NBA_VERSIONS.includes(version)))return json({recomputed:false,reason:'FRESH',computed_at:last});
+    if(!shouldRecompute(reason as RecomputeReason,last,now,version!==null&&!CURRENT_NBA_VERSIONS.includes(version))&&!await incomplete(db,project_id))return json({recomputed:false,reason:'FRESH',computed_at:last});
     try{await deps.requireEntitlement()}catch{return json({recomputed:false,reason:'ENTITLEMENT_REQUIRED',computed_at:last})}
     return json({recomputed:true,...await computeAndSave(db,project_id,now,true,deps.alert)});
    }

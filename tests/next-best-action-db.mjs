@@ -211,12 +211,12 @@ try{
   const list=(await compute(A,pa)).map(x=>x.item).filter(i=>ids.includes(i.prospect_id));assert.equal(list.length,5);
   const bad=list.map(i=>i.prospect_id===ids[2]?{...i,expires_at:i.computed_at}:i);
   await refused(()=>save(A,pa,bad),/nba_actions_check3/,'in one call the whole list is refused');
-  assert.deepEqual(await saveEach(rpcAs(A),pa,bad),{created:4,unchanged:0,superseded:0,kept_approved:0,refused:1,codes:['23514']});
+  assert.deepEqual(await saveEach(rpcAs(A),pa,bad),{created:4,unchanged:0,superseded:0,kept_approved:0,refused:1,untried:0,codes:['23514'],unsaved:[bad.find(i=>i.prospect_id===ids[2])]});
   assert.ok(calls.length<=7,`${calls.length} calls for one refused row`);
   for(const [i,id] of ids.entries())assert.equal(!!(await open(A,id)),i!==2,names[i]);
   // Refused again the next time, the others unchanged; once the row is right it is saved.
-  assert.deepEqual(await saveEach(rpcAs(A),pa,bad),{created:0,unchanged:4,superseded:0,kept_approved:0,refused:1,codes:['23514']});
-  assert.deepEqual(await saveEach(rpcAs(A),pa,list),{created:1,unchanged:4,superseded:0,kept_approved:0,refused:0,codes:[]});
+  assert.deepEqual(await saveEach(rpcAs(A),pa,bad),{created:0,unchanged:4,superseded:0,kept_approved:0,refused:1,untried:0,codes:['23514'],unsaved:[bad.find(i=>i.prospect_id===ids[2])]});
+  assert.deepEqual(await saveEach(rpcAs(A),pa,list),{created:1,unchanged:4,superseded:0,kept_approved:0,refused:0,untried:0,codes:[],unsaved:[]});
   calls.length=0;await assert.rejects(()=>saveEach(rpcAs(B),pa,list),/DATABASE_REQUEST_FAILED|NOT_FOUND/,'another tenant');assert.equal(calls.length,1,'no other try');
  });
 }catch(e){results.push(['SETUP','FAIL',String(e?.message??e).split('\n')[0]])}

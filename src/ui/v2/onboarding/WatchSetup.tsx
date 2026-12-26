@@ -78,7 +78,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  const proposed=useRef(false);
  const call=async(path:string,init:RequestInit={})=>{
   const r=await fetch(`/api/v1/${path}`,{...init,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'}});
-  const d=await r.json().catch(()=>({}));if(!r.ok)throw Error((d as {error?:string}).error??'Une erreur est survenue. Réessayez.');return d;
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error((d as {error?:string}).error??'Une erreur est survenue. Réessayez.'),{code:(d as {code?:string}).code});return d;
  };
  // Best effort, never blocks the screen; the server keeps only the kind and the account.
  const measure=(kind:'cible_proposee')=>{try{void fetch('/api/v1/product-events',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({kind,project_id:projectId})}).catch(()=>{})}catch{}};
@@ -113,7 +113,9 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[projectId]);
  useEffect(()=>{onPhase?.(saved?'saved':pick||answer||fallback?'active':'idle')},[saved,pick,answer,fallback,onPhase]);
- const run=async(f:()=>Promise<void>)=>{setBusy(true);setError(null);try{await f()}catch(e){setError((e as Error).message)}finally{setBusy(false)}};
+ const run=async(f:()=>Promise<void>)=>{setBusy(true);setError(null);try{await f()}catch(e){setError((e as Error).message);
+  // Too many sites read this hour: the field « ce que vous vendez » the message speaks of opens at once.
+  if((e as {code?:string}).code==='SITE_LIMIT')setFallback(1)}finally{setBusy(false)}};
  const choose=(p:Proposal)=>{setPick(p);setTargets(p.targets.filter(t=>t.by_default).map(t=>t.key));setEvents(p.events.map(e=>e.key));
   setCorps(p.boamp?.preselected??[]);setCorpsFrom(p.boamp?.from??null);setSaved(false)};
  const receive=(a:Answer,src:typeof source)=>{setAnswer(a);setSource(src);setCounts(null);const ps=a.proposals??[];if(ps.length===1)choose(ps[0]!);else setPick(null)};
@@ -149,7 +151,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
     <b>{c.name}</b>{c.city?` — ${c.city}`:''}</button>)}
     <button className="link" onClick={()=>{setAnswer(null);setFallback(1)}}>Aucune de ces entreprises</button></div></div>}
   {answer?.proposals&&answer.proposals.length>1&&!pick&&<div className="card"><h2>Quel est votre métier ?</h2>
-   <p className="lead">{answer.client?`Le registre et votre site ne disent pas la même chose pour ${answer.client.name}.`:'Plusieurs métiers correspondent.'} Choisissez le vôtre.</p>
+   <p className="lead">Plusieurs métiers correspondent. Choisissez le vôtre.</p>
    <div className="choice">{answer.proposals.map(p=><button key={p.trade_key} onClick={()=>choose(p)}>{p.label}</button>)}</div></div>}
   {answer&&answer.outcome==='IDENTIFIED'&&!answer.proposals?.length&&<div className="card"><h2>Votre métier</h2>
    <p className="lead">Nous avons trouvé {answer.client?.name}, mais pas encore votre métier. Dites-le en une phrase.</p>

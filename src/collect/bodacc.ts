@@ -11,6 +11,7 @@
 // Cancellations and corrections (migration 055): a notice of cancellation (typeavis « annulation ») is never stored; it
 // marks the notice it cancels ANNULEE. A correction (« rectificatif ») marks the notice it corrects RECTIFIEE and is itself
 // stored as the event to use. The notice targeted is read from « parutionavisprecedent » (publication, issue, number).
+import {establishmentAddress,noticePlace} from './notice-place.ts';
 import {classifySale,type SaleRule,type SaleKind} from '../domain/bodacc-purchase.ts';
 import {countRules} from './sale-quality.ts';
 import {previousNoticeId} from '../domain/bodacc-notice.ts';
@@ -74,9 +75,10 @@ export function parseBodacc(rows:Raw[],family:Family):{events:PublicEvent[];supe
   else if(family==='vente'){const v=classifySale(r.acte,r.listeetablissements);rules.push(v.rule);saleRule=v.rule;kind=SALE_KIND_EVENT[v.kind];if(v.kind!=='PURCHASE')skippedNotPurchase++
    const sv=sellerOf(r.listeprecedentproprietaire,r.acte,r.listeetablissements);seller=sv.kind==='PM'?{seller_kind:'PM',seller_siren:sv.siren}:{seller_kind:sv.kind}}
   else{if(!HEAD_OFFICE_MOVE.test(fold(str(obj(r.modificationsgenerales).descriptif))))continue;kind='TRANSFERT_SIEGE'}
-  const dep=str(r.numerodepartement).toUpperCase(),cp=str(r.cp);
+  // The place of the event itself: the shop taken over, the establishment that opens, else the company's head office.
+  const place=noticePlace(r,family==='vente'||kind==='ETABLISSEMENT'?establishmentAddress(obj(r.listeetablissements).etablissement):obj(p.adresseSiegeSocial));
   events.push({source_id:id,kind,siren,name:(str(p.denomination)||str(r.commercant)).slice(0,200)||null,published_on:day,
-   department:/^(\d{2,3}|2[AB])$/.test(dep)?dep:null,commune:str(r.ville).slice(0,120)||null,postal_code:/^\d{5}$/.test(cp)?cp:null,
+   ...place,
    activity:(str(etab.activite)||str(p.activite)).replace(/\s+/g,' ').slice(0,500)||null,source_url:url.slice(0,500),...(saleRule?{sale_rule:saleRule}:{}),...seller,
    ...(kind==='CREATION'||kind==='TRANSFERT_SIEGE'?((k)=>k?{address_key:k}:{})(addressKey(obj(p.adresseSiegeSocial))):{})});
  }

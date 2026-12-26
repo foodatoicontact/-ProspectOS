@@ -33,7 +33,7 @@ Revue indépendante du transport SSRF et revue indépendante SQL/API/UI. Correct
 - Les sites réels de la démo ont été consultés pour préparer cinq fiches sourcées. Cela ne valide pas le collecteur serveur en production : hôtes autorisés et conditions d’accès restent à configurer.
 - Recherche synchrone, Brave limité à un appel de 20 résultats ; pas de pagination ni de worker persistant. Une interruption serveur peut laisser un run en cours.
 - Trois pages maximum par analyse, règles lexicales conservatrices : une absence de signal reste inconnue. Pas de métriques sociales sans source fiable.
-- Les cinq fiches réelles démarrent avec des preuves non vérifiées et un score zéro. Une précédente démo locale n’est pas écrasée.
+- Les cinq fiches de la première démo (remplacées par des exemples fictifs le 26 décembre 2026) démarraient avec des preuves non vérifiées et un score zéro. Une précédente démo locale n’est pas écrasée.
 - Aucun déploiement Vercel effectué dans ce bloc, aucun message ni action LinkedIn envoyé.
 
 ## Livré

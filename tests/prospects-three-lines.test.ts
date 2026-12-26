@@ -168,9 +168,10 @@ test('the export says the names of the screen',()=>{
 });
 test('another record never opens with the message of the previous one; a search finds the name the team typed; English says it in English',()=>{
  assert.match(read('app/page.tsx'),/onOpen=\{id=>\{revision\.current\+\+;if\(v2DraftFor\.current&&v2DraftFor\.current!==id\)clearDraft\(\);setSelected\(id\)/);
- assert.match(read('app/page.tsx'),/onOpenProspect=\{id=>\{setSelected\(id\);setV2Record\(id\);if\(v2DraftFor\.current&&v2DraftFor\.current!==id\)clearDraft\(\);/);
+ // Opened from « Aujourd'hui » or the actions: that element is the legacy one, frozen; the effect below clears the draft.
+ assert.match(read('app/page.tsx'),/useEffect\(\(\)=>\{if\(!v2\|\|!v2Record\)return;if\(v2DraftFor\.current&&v2DraftFor\.current!==v2Record\)clearDraft\(\);v2DraftFor\.current=v2Record\},\[v2,v2Record\]\);/);
  const p={...all.find(x=>x.id==='mojo')!,name:'lapausa.fr',stored_name:'La Pausa'} as any;
  for(const q of ['pausa ','LA PAUSA','lapausa.fr',''])assert.ok(matchesName(p,q),q);assert.ok(!matchesName(p,'autre'));assert.ok(!matchesName({...p,stored_name:undefined},'la pausa'));
  const none={...p,name:'Entreprise à identifier'} as Prospect;assert.equal(prospectRows([none],'en',null)[0]!.name,'Company to identify');assert.match(prospectsCsv([none],BENCH_CRITERIA,'en',scoreProspect,csv),/\n"?Company to identify/);
- const b=read('src/ui/v2/prospects/WhyCallBlock.tsx');assert.match(b,/aria-label=\{identify\?t\.identify:FIND_PHONE_TEXT\.fr\.label\}/);assert.match(b,/if\(identified\)said\.current\?\.focus\(\)/);
+ const b=read('src/ui/v2/prospects/WhyCallBlock.tsx');assert.match(b,/aria-label=\{identify\?t\.identify:FIND_PHONE_TEXT\.fr\.label\}/);assert.match(b,/<IdentifiedNote asking=\{!!identify\} text=\{WHY_CALL_TEXT\.identified\}\/>/);assert.match(read('src/ui/v2/prospects/IdentifiedNote.tsx'),/if\(done\)said\.current\?\.focus\(\)/);
 });

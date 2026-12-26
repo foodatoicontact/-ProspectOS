@@ -6,6 +6,7 @@
 // No event to show: « n'affiche pas « Il manque l'événement ». Montre une seule action, qui doit vraiment être possible » —
 // find the phone number of an identified company, or identify it.
 import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {IdentifiedNote} from './IdentifiedNote.tsx';
 import type {Locale} from '../../../i18n/locale.ts';
 import {FIND_PHONE_TEXT,mapsSearchUrl} from '../../../contact/maps.ts';
 import {PublicRecordsControl} from '../../../components/PublicRecordsControl.tsx';
@@ -43,11 +44,7 @@ export function WhyCallBlock({prospectId,api,locale,company,city,identify}:{pros
   if(locale!=='fr')return;
   apiRef.current(`prospects/${prospectId}/why-call`).then(r=>{if(live)setW(r?.reason==='excluded'?'excluded':r?.why??null)}).catch(()=>{if(live)setW(null)});
   return ()=>{live=false}},[prospectId,locale]);
- // Once identified, the form leaves the screen: say so, and give the focus to that sentence instead of losing it.
- const asked=useRef(false),said=useRef<HTMLParagraphElement>(null);const [identified,setIdentified]=useState(false);const asking=!!identify;
- useEffect(()=>{if(asking){asked.current=true;setIdentified(false)}else if(asked.current){asked.current=false;setIdentified(true)}},[asking]);
- useEffect(()=>{if(identified)said.current?.focus()},[identified]);
  if(w===undefined||w==='excluded')return null;
- return <>{identified&&locale==='fr'&&<p ref={said} tabIndex={-1} role="status" className="pos-pwhy__identified" data-testid="record-identified">{WHY_CALL_TEXT.identified}</p>}<WhyCallView w={w} maps={mapsSearchUrl(company,city)}
+ return <>{locale==='fr'&&<IdentifiedNote asking={!!identify} text={WHY_CALL_TEXT.identified}/>}<WhyCallView w={w} maps={mapsSearchUrl(company,city)}
   identify={identify?<PublicRecordsControl prospectId={prospectId} api={api} locale={locale} disabled={identify.disabled} onBusyChange={identify.onBusyChange} onSaved={identify.onSaved} buttonLabel={WHY_CALL_TEXT.identify} hideHint/>:null}/></>;
 }

@@ -26,6 +26,10 @@ export function digestProspectable(db:SupabaseClient,o:{read:ReadFacts;refresh:R
    const r=recordOf(x);
    if(!r)return !x.signal_id;
    return !r.registry_exclusion&&!(r.siren&&(refused.has(r.siren)||unknown.has(r.siren)));
-  }).map(x=>recordOf(x)&&!recordOf(x)!.siren?{...x,prospect_name:`${x.prospect_name} (${TO_IDENTIFY.fr.toLowerCase()})`}:x);
+  }).map(x=>{
+   // company_key: the same company followed in two projects is one company of the recap; two companies of the same name are two.
+   const r=recordOf(x);if(!r)return x;
+   return {...x,company_key:r.siren??r.id,...(r.siren?{}:{prospect_name:`${x.prospect_name} (${TO_IDENTIFY.fr.toLowerCase()})`})};
+  });
  };
 }

@@ -223,7 +223,17 @@ try {
     const m = (await as(A, `insert into public.outreach(organization_id,prospect_id,content,evidence_ids,signal_ids,provider) values($1,$2,'Bonjour.','[]'::jsonb,$3::jsonb,'rule_based_v1') returning id`,
       [orgA, r.p, JSON.stringify([r.s])])).rows[0].id;
     await as(A, `update public.outreach set status='APPROVED' where id=$1`, [m]);
+    // The morning recap (src/transfer-origin/facts.ts, read by the server): « à appeler » while confirmed, never after « Pas
+    // pertinent » — the revocation row the database writes has no notice, only its signal.
+    const { readDigestLeadFacts } = await import('../src/transfer-origin/facts.ts');
+    const reader = { from: t => ({ select: cols => { const w = [], v = []; const q = { in: (c, a) => { v.push(a); w.push(`${c}::text = any($${v.length}::text[])`); return q; }, eq: (c, x) => { v.push(x); w.push(`${c} = $${v.length}`); return q; },
+      then: (ok, ko) => sql(`select ${cols} from public.${t} where ${w.join(' and ')}`, v).then(x => ok({ data: x.rows, error: null }), ko) }; return q; } }) };
+    const noticeOf = (await sql(`select substring(source_url from 'id:(.+)$') n from public.signals where id=$1`, [r.s])).rows[0].n;
+    const eventSaid = async () => (await readDigestLeadFacts(reader, [{ signal_id: r.s, notice_id: noticeOf }]))[r.s]?.event ?? null;
+    assert.equal(await eventSaid(), 'TRANSFERT');
     assert.equal((await as(A, `select public.revoke_official_notice($1,'Pas pertinent') r`, [r.s])).rows[0].r.ok, true);
+    assert.deepEqual((await sql(`select notice from public.notice_reviews where signal_id=$1 and action='REVOKED'`, [r.s])).rows, [{ notice: null }]);
+    assert.equal(await eventSaid(), null, 'the recap no longer says « à appeler »');
     assert.equal(await visible(out.evidence_ids), 0);
     const j = (await sql(`select action,actor_kind,actor_id from public.notice_reviews where signal_id=$1 order by seq`, [r.s])).rows;
     assert.deepEqual(j.map(x => [x.action, x.actor_kind, x.actor_id]), [['CONFIRMED', 'SYSTEM', null], ['REVOKED', 'PERSON', A]]);

@@ -193,7 +193,7 @@ export const seoPages:SeoPage[]=[
   {
     slug:'prospection-restaurants',
     navLabel:'Prospecter des restaurants',
-    updated:'2026-10-06',
+    updated:'2026-12-26',
     keywords:{primary:'prospection restaurants',secondary:['prospecter des restaurants','fournisseur restauration B2B','qualifier des restaurants']},
     title:'Prospecter des restaurants : signaux publics et qualification | ProspectOS',
     description:'Fournisseurs B2B de la restauration : chercher des restaurants, observer leurs signaux publics, documenter leurs modes de commande et préparer une approche sourcée.',
@@ -634,7 +634,7 @@ export const seoPages:SeoPage[]=[
   {
     slug:'a-propos',
     navLabel:'À propos de ProspectOS',
-    updated:'2026-11-11',
+    updated:'2026-12-26',
     keywords:{primary:'ProspectOS',secondary:['éditeur ProspectOS','logiciel de prospection français','ProspectOS avis']},
     title:'À propos de ProspectOS : prospection B2B fondée sur les sources officielles',
     description:'ProspectOS, logiciel français édité à Toulouse : des prospects B2B trouvés dans les registres officiels, chaque fait sourcé et vérifié avant contact.',

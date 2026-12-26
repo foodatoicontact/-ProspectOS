@@ -268,6 +268,11 @@ test('11 — commercial copy is NOT changed by ZF1 (the trial stays as on main u
    .replace("title:'Lead scoring explicable : un outil pour ordonner vos appels | ProspectOS',","title:'Lead scoring explicable : un score de priorité sourcé | ProspectOS',")
    .replace("h1:'Lead scoring explicable : un outil pour ordonner les entreprises à appeler, pas une probabilité de vente',","h1:'Lead scoring explicable : un score de priorité, pas une probabilité de vente',")
    .replace("intro:'Dans ProspectOS, la raison d’appeler vient d’un événement officiel (création, transfert de siège, reprise) ; le score sert seulement à ordonner ces entreprises. Un score","intro:'Un score")
+   // Owner decision (26 Dec. 2026): the public demonstration shows fictional examples; /prospection-restaurants says so (its callout,
+   // its closing call to action and its date).
+   .replace("navLabel:'Prospecter des restaurants',\n    updated:'2026-12-26'","navLabel:'Prospecter des restaurants',\n    updated:'2026-10-06'")
+   .replace('Les établissements qui y figurent sont des exemples fictifs : ils n’existent pas, et personne n’est à contacter. Les exemples de cette page utilisent aussi une entreprise fictive.','Les établissements qui y figurent sont des entreprises réelles dont les données publiques sont à vérifier : ce ne sont ni des clients, ni des partenaires de ProspectOS. Les exemples de cette page utilisent une entreprise TEST fictive.')
+   .replace("text:'Cinq exemples fictifs et leur analyse expliquée, accessibles sans compte.'","text:'Des établissements, leurs sources publiques et un score expliqué, accessibles sans compte.'")
    .replace(`intro:'${P} Commencez`,"intro:'ProspectOS vous aide à décider quelles entreprises contacter, pourquoi maintenant, et sur la base de quelles preuves. Commencez");
   // Owner decision (19 Dec. 2026): the two « Appels d’offres ouverts » lines are removed from the public pages (that block is
   // switched off in production); removed from main's text too before comparing.

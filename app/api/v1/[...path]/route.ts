@@ -320,7 +320,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  }
  if(resource==='outreach'&&request.method==='POST'){
  await requireActiveEntitlement(db,user.id);
- const [p]=await markedNow(withSystemVerifier([await checked(db.from('prospects').select('*,evidence(*)').eq('id',body.prospect_id).single())]),readRegisterFacts);
+ // Under the name of the screen: a message never greets « l'équipe » of a page title (src/domain/shown-name.ts).
+ const [p]=await shownNow(withSystemVerifier([await checked(db.from('prospects').select('*,evidence(*)').eq('id',body.prospect_id).single())]),readRegisterFacts);
  // Owner rule (5 Dec. 2026, migration 063): no message for a company that refused prospecting — nothing generated, no cost.
  if(p.registry_opposition_at)return json({error:REGISTRY_OPPOSITION.error,code:REGISTRY_OPPOSITION.code},409);
  // Owner decision (5 Dec. 2026, PR D1): no SIREN, the opposition is not checked — nothing generated, no cost.

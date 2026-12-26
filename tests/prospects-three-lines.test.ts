@@ -10,8 +10,9 @@ import './helpers/tsx.ts';
 import {ownSite,shownName} from '../src/domain/shown-name.ts';
 import {registerFacts,shownNow} from '../src/server/opposition.ts';
 import {handleWhyCall,handleWhyCalls} from '../src/whycall/api.ts';
-import {prospectRows,hasAnswers,prospectsCsv} from '../src/ui/v2/prospects/model.ts';
+import {prospectRows,hasAnswers,prospectsCsv,matchesName} from '../src/ui/v2/prospects/model.ts';
 import {BENCH_CRITERIA,BENCH_EVENTS,benchProspects} from '../src/ui/v2/prospects/fixture.ts';
+import {addressFlagSentence} from '../src/nba/address-flags.ts';
 import {csv,scoreProspect,type Prospect} from '../src/domain/core.ts';
 import {estimateFit} from '../src/domain/fit-estimate.ts';
 import {fitDisplay} from '../src/domain/score-display.ts';
@@ -27,7 +28,7 @@ test('the name — the register’s for an identified company, else the site’s
  assert.equal(shownName({name:title,website:'https://www.martin-plomberie.fr/contact',siren:A},'MARTIN PLOMBERIE'),'MARTIN PLOMBERIE');
  assert.equal(shownName({name:title,website:'https://www.martin-plomberie.fr/contact',siren:null}),'martin-plomberie.fr');
  // A page of a directory, of a register or of a social network is not the company's site.
- for(const website of ['https://www.pagesjaunes.fr/pros/123','https://annuaire-entreprises.data.gouv.fr/entreprise/x','https://www.facebook.com/martin','https://www.tripadvisor.com/x','','pas une adresse'])
+ for(const website of ['https://www.pagesjaunes.fr/pros/123','https://annuaire-entreprises.data.gouv.fr/entreprise/x','https://www.facebook.com/martin','https://www.tripadvisor.com/x','https://www.118712.fr/x','https://fr.mappy.com/x','https://linktr.ee/martin','https://www.planity.com/martin','https://actu.fr/x','','pas une adresse'])
   assert.equal(shownName({name:title,website,siren:null}),'Entreprise à identifier',website);
  assert.equal(ownSite('martin.business.site'),'martin.business.site');assert.equal(ownSite('https://martin.wixsite.com/accueil'),'martin.wixsite.com');assert.equal(ownSite('https://www.wixsite.com/'),null);
  // Identified, but its register name is not read yet: it stays a known company.
@@ -38,13 +39,15 @@ test('the list and the export — names and marks from one reading; a silent reg
  const asked:string[][]=[];
  const facts=async(s:string[])=>{asked.push(s);return new Map([[A,{reason:null,fetched_at:'2026-12-26T01:00:00Z',name:'ALPHA'}],[B,{reason:'OPPOSED' as const,fetched_at:'2026-12-26T01:00:00Z',name:'AUTRE NOM'}]])};
  const out=await shownNow(rows,facts) as any[];
- assert.deepEqual(out.map(p=>p.name),['ALPHA','b.fr','Opposée SARL']);assert.equal(out[2].registry_exclusion,'OPPOSED');assert.deepEqual(asked,[[A,B]]);
+ assert.deepEqual(out.map(p=>p.name),['ALPHA','b.fr','Opposée SARL']);assert.equal(out[2].registry_exclusion,'OPPOSED');assert.deepEqual(out.map(p=>p.stored_name),['Titre | Page','Vue sur une page',undefined]);
+assert.deepEqual(asked,[[A,B]]);
  assert.deepEqual((await shownNow(rows,async()=>{throw Error('down')})).map(p=>p.name),['Titre | Page','b.fr','Opposée SARL'],'the screen still opens, with the names it had');
  assert.equal(rows[0]!.name,'Titre | Page','the rows read are never written over');
  // A sole trader's register name would be a person's name: it is never read from the register's record.
  const db={from:()=>({select:()=>({in:async()=>({data:[{siren:A,name:'JEAN DUPONT',opposition:false,individual:true,active:true,fetched_at:'x'}],error:null})})})} as any;
  assert.equal((await registerFacts(()=>db)([A])).get(A)!.name,undefined);
- const route=read('app/api/v1/[...path]/route.ts');assert.equal(route.match(/await shownNow\(/g)!.length,2);
+ const route=read('app/api/v1/[...path]/route.ts');assert.equal(route.match(/await shownNow\(/g)!.length,3,'the list, the export and the message');
+ assert.match(route,/const \[p\]=await shownNow\(withSystemVerifier\(/,'a message never greets « l’équipe » of a page title');
  assert.doesNotMatch(route,/update\(\{[^}]*\bname:/,'the stored name is never changed');
 });
 
@@ -52,13 +55,13 @@ test('the list and the export — names and marks from one reading; a silent reg
 const PJ='22222222-2222-4222-8222-222222222222',id=(n:number)=>`11111111-1111-4111-8111-11111111111${n}`;
 const url=(n:string)=>`https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:${n}`;
 const NOTICE=['B202612100002','A202612110003','A202612120004','A202612130005','A202612140006'];
-const sig=(p:number,n:number,date='2026-12-10')=>({id:`s${p}${n}`,prospect_id:id(p),source_url:url(NOTICE[n]!),event_date:date,published_at:null});
+const sig=(p:number,n:number,date='2026-12-10')=>({id:`s${p}${n}`,project_id:PJ,provider:'bodacc',prospect_id:id(p),source_url:url(NOTICE[n]!),event_date:date,published_at:null});
 const rv=(p:number,n:number,action:string,event:string,seq=1)=>({signal_id:`s${p}${n}`,prospect_id:id(p),action,seq,registry:{event},notice:{source_url:url(NOTICE[n]!)}});
-function projectDb(o:{excluded?:string[];signals:any[];reviews:any[];trade?:string}){
+function projectDb(o:{excluded?:string[];signals:any[];reviews:any[];trade?:string;flags?:Record<string,string>}){
  const calls:string[]=[];
- const from=(t:string)=>{let w:any[]=t==='prospects'?(o.excluded??[]).map(x=>({id:x})):t==='signals'?o.signals:t==='notice_reviews'?o.reviews:t==='watch_profiles'?[{trade_key:o.trade??'securite-incendie'}]:[];
-  const b:any={select:()=>b,eq:()=>b,not:()=>b,order:()=>b,limit:()=>b,in:(c:string,v:string[])=>{w=w.filter(x=>v.includes(x[c]));return b},range:(a:number,z:number)=>{w=w.slice(a,z+1);return b},then:(r:any)=>{calls.push(t);return r({data:w,error:null})}};return b};
- return {db:{from,rpc:async(n:string,a:any)=>{calls.push(n);return {data:Object.fromEntries(a.p_notice_ids.map((x:string)=>[x,{from:'Blagnac',from_department:'31',to:'Toulouse',to_department:'31'}])),error:null}}} as any,calls};
+ const from=(t:string)=>{let w:any[]=t==='prospects'?(o.excluded??[]).map(x=>({id:x,project_id:PJ})):t==='signals'?o.signals:t==='notice_reviews'?o.reviews:t==='watch_profiles'?[{project_id:'autre',trade_key:'agence-ia'},{project_id:PJ,trade_key:o.trade??'securite-incendie'}]:[];
+  const b:any={select:()=>b,eq:(c:string,v:unknown)=>{w=w.filter(x=>x[c]===v);return b},not:()=>b,order:()=>b,limit:()=>b,in:(c:string,v:string[])=>{w=w.filter(x=>v.includes(x[c]));return b},range:(a:number,z:number)=>{w=w.slice(a,z+1);return b},then:(r:any)=>{calls.push(t);return r({data:w,error:null})}};return b};
+ return {db:{from,rpc:async(n:string,a:any)=>{calls.push(n);return n==='address_flags'?{data:o.flags??{},error:null}:{data:Object.fromEntries(a.p_notice_ids.map((x:string)=>[x,{status:'FOUND',former:{commune:'Blagnac',postal_code:'31700',department:'31'},new:{commune:'Toulouse',postal_code:'31000',department:'31'}}])),error:null}}} as any,calls};
 }
 const list=async(db:any,project=PJ,method='GET')=>handleWhyCalls(new Request(`https://x/api/v1/projects/${project}/why-calls`,{method}),['projects',project,'why-calls'],db,json);
 
@@ -81,12 +84,26 @@ test('the cards — a hundred companies cost a handful of readings, and say the 
  const {db:d1}=projectDb({signals:[sig(1,0)],reviews:[rv(1,0,'CONFIRMED','REPRISE')]});const e=(await (await list(d1))!.json()).events[id(1)];
  assert.deepEqual([e.event,e.date,e.why_now],[why.event,why.date,why.why_now]);
 });
+test('the cards — this project and the official notices only; a move said with its two places, never « new premises » for a domiciliation or a group',async()=>{
+ const other={...sig(6,0),project_id:'autre'},press={...sig(7,0),provider:'web'};
+ const signals=[sig(1,0),sig(2,1),sig(3,2),other,press],reviews=[rv(1,0,'CONFIRMED','TRANSFERT'),rv(2,1,'CONFIRMED','TRANSFERT'),rv(3,2,'CONFIRMED','CREATION'),rv(6,0,'CONFIRMED','REPRISE'),rv(7,0,'CONFIRMED','REPRISE')];
+ const {db}=projectDb({signals,reviews,flags:{[NOTICE[1]!]:'DOMICILIATION',[NOTICE[2]!]:'GROUPE'}});
+ const {events}=await (await list(db))!.json();assert.deepEqual(Object.keys(events).sort(),[id(1),id(2),id(3)]);
+ assert.equal(events[id(1)].move,'A transféré son siège de Blagnac (31) à Toulouse (31)');assert.match(events[id(1)].why_now,/^Elle a transféré son siège/,'the trade of THIS project');
+ assert.equal(events[id(2)].why_now,addressFlagSentence('DOMICILIATION',true));assert.equal(events[id(3)].move,null);assert.match(events[id(3)].why_now,/^Elle vient d’être créée|^Elle vient d'être créée/,'the flag of a move is not asked for a creation');
+ // The record says the same.
+ const rec=projectDb({signals:[{...sig(2,1)}],reviews:[rv(2,1,'CONFIRMED','TRANSFERT')],flags:{[NOTICE[1]!]:'DOMICILIATION'}}).db;
+ const from=(t:string)=>t==='prospects'?{select:()=>({eq:()=>({maybeSingle:async()=>({data:{id:id(2),project_id:PJ,registry_exclusion:null},error:null})})})}:rec.from(t);
+ const {why}=await (await handleWhyCall(new Request('https://x'),['prospects',id(2),'why-call'],{from,rpc:rec.rpc} as any,json))!.json();
+ assert.equal(why.why_now,addressFlagSentence('DOMICILIATION',true));assert.equal(why.move,events[id(2)].move);
+});
 test('the cards — a failed reading is an error, never an empty « nothing happened »',async()=>{
  const db={from:()=>{const b:any={select:()=>b,eq:()=>b,not:()=>b,order:()=>b,range:()=>b,then:(r:any)=>r({data:null,error:{message:'x'}})};return b}} as any;
  assert.equal((await list(db))!.status,400);
  const ui=read('src/ui/v2/prospects/ProspectsV2.tsx');
- assert.match(ui,/\.catch\(\(\)=>\{if\(live\)setEvents\(null\)\}\)/);assert.match(ui,/return \(\)=>\{live=false\}\},\[key\]\);/,'read once per project, not at every render');
- assert.match(read('app/page.tsx'),/events=\{mode==='live'&&project&&locale==='fr'\?\{key:`\$\{project\.id\}:\$\{all\.length\}`,load:\(\)=>api\(`projects\/\$\{project\.id\}\/why-calls`\)/);
+ assert.match(ui,/\.catch\(\(\)=>\{if\(live\)setRead\(\{project,events:null\}\)\}\)/);assert.match(ui,/return \(\)=>\{live=false\}\},\[key,project\]\);/,'read once per project, not at every render');
+ assert.match(ui,/const events=read&&read\.project===project\?read\.events:null;/,'never the events of the project just left');
+ assert.match(read('app/page.tsx'),/events=\{mode==='live'&&project&&locale==='fr'&&all\.length\?\{project:project\.id,key:`\$\{project\.id\}:\$\{all\.length\}`,load:\(\)=>api\(`projects\/\$\{project\.id\}\/why-calls`\)/);
 });
 
 // ── The screens ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -148,4 +165,12 @@ test('« Ce qui produit des réponses » — hidden until a listed company has a
 test('the export says the names of the screen',()=>{
  const p={...all.find(x=>x.id==='mojo')!,name:'mojo.example'} as Prospect;assert.match(prospectsCsv([p],BENCH_CRITERIA,'fr',scoreProspect,csv),/mojo\.example.*Entreprise à identifier/);
  assert.equal(prospectRows([p],'fr',BENCH_EVENTS)[0]!.todo,'Identifier l’entreprise');
+});
+test('another record never opens with the message of the previous one; a search finds the name the team typed; English says it in English',()=>{
+ assert.match(read('app/page.tsx'),/onOpen=\{id=>\{revision\.current\+\+;if\(v2DraftFor\.current&&v2DraftFor\.current!==id\)clearDraft\(\);setSelected\(id\)/);
+ assert.match(read('app/page.tsx'),/onOpenProspect=\{id=>\{setSelected\(id\);setV2Record\(id\);if\(v2DraftFor\.current&&v2DraftFor\.current!==id\)clearDraft\(\);/);
+ const p={...all.find(x=>x.id==='mojo')!,name:'lapausa.fr',stored_name:'La Pausa'} as any;
+ for(const q of ['pausa ','LA PAUSA','lapausa.fr',''])assert.ok(matchesName(p,q),q);assert.ok(!matchesName(p,'autre'));assert.ok(!matchesName({...p,stored_name:undefined},'la pausa'));
+ const none={...p,name:'Entreprise à identifier'} as Prospect;assert.equal(prospectRows([none],'en',null)[0]!.name,'Company to identify');assert.match(prospectsCsv([none],BENCH_CRITERIA,'en',scoreProspect,csv),/\n"?Company to identify/);
+ const b=read('src/ui/v2/prospects/WhyCallBlock.tsx');assert.match(b,/aria-label=\{identify\?t\.identify:FIND_PHONE_TEXT\.fr\.label\}/);assert.match(b,/if\(identified\)said\.current\?\.focus\(\)/);
 });

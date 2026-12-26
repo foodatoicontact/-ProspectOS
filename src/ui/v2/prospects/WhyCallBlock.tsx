@@ -16,13 +16,13 @@ export type WhyCall={event:string;date:string|null;source_url:string;why_now:str
 // The company has no SIREN yet: the one action is to say which company it is (nothing is guessed, nothing is contacted).
 export type Identify={disabled:boolean;onBusyChange:(active:boolean)=>void;onSaved:()=>Promise<void>};
 
-export const WHY_CALL_TEXT={title:'Pourquoi l’appeler',source:'Voir l’annonce',more:'En savoir plus',identify:'Identifier l’entreprise'} as const;
+export const WHY_CALL_TEXT={title:'Pourquoi l’appeler',source:'Voir l’annonce',more:'En savoir plus',identify:'Identifier l’entreprise',identified:'Entreprise identifiée.'} as const;
 
 export function WhyCallView({w,maps,identify}:{w:WhyCall|null;maps?:string|null;identify?:ReactNode}){
  const t=WHY_CALL_TEXT;
  const action=identify?<div className="pos-island pos-pwhy__identify" data-testid="record-identify">{identify}</div>
   :maps?<p className="pos-pwhy__action"><a className="pos-btn pos-btn--primary pos-btn--md" href={maps} target="_blank" rel="noreferrer" title={FIND_PHONE_TEXT.fr.hint} data-testid="record-find-phone">{FIND_PHONE_TEXT.fr.label}</a></p>:null;
- if(!w)return action&&<section className="pos-psec pos-psec--lead" aria-label={FIND_PHONE_TEXT.fr.label} data-testid="record-one-action">{action}</section>;
+ if(!w)return action&&<section className="pos-psec pos-psec--lead" aria-label={identify?t.identify:FIND_PHONE_TEXT.fr.label} data-testid="record-one-action">{action}</section>;
  return <section className="pos-psec pos-psec--lead pos-pwhy" aria-labelledby="pos-prec-whycall" data-testid="record-why-call">
   <div className="pos-psec__head"><h3 id="pos-prec-whycall" className="pos-psec__title">{t.title}</h3></div>
   <p className="pos-pwhy__event"><b>{w.move??w.event}</b>{w.date&&<>{w.date} · </>}<a href={w.source_url} target="_blank" rel="noreferrer">{t.source}<Icon name="external" size={14}/></a></p>
@@ -43,7 +43,11 @@ export function WhyCallBlock({prospectId,api,locale,company,city,identify}:{pros
   if(locale!=='fr')return;
   apiRef.current(`prospects/${prospectId}/why-call`).then(r=>{if(live)setW(r?.reason==='excluded'?'excluded':r?.why??null)}).catch(()=>{if(live)setW(null)});
   return ()=>{live=false}},[prospectId,locale]);
+ // Once identified, the form leaves the screen: say so, and give the focus to that sentence instead of losing it.
+ const asked=useRef(false),said=useRef<HTMLParagraphElement>(null);const [identified,setIdentified]=useState(false);const asking=!!identify;
+ useEffect(()=>{if(asking){asked.current=true;setIdentified(false)}else if(asked.current){asked.current=false;setIdentified(true)}},[asking]);
+ useEffect(()=>{if(identified)said.current?.focus()},[identified]);
  if(w===undefined||w==='excluded')return null;
- return <WhyCallView w={w} maps={mapsSearchUrl(company,city)}
-  identify={identify?<PublicRecordsControl prospectId={prospectId} api={api} locale={locale} disabled={identify.disabled} onBusyChange={identify.onBusyChange} onSaved={identify.onSaved} buttonLabel={WHY_CALL_TEXT.identify} hideHint/>:null}/>;
+ return <>{identified&&locale==='fr'&&<p ref={said} tabIndex={-1} role="status" className="pos-pwhy__identified" data-testid="record-identified">{WHY_CALL_TEXT.identified}</p>}<WhyCallView w={w} maps={mapsSearchUrl(company,city)}
+  identify={identify?<PublicRecordsControl prospectId={prospectId} api={api} locale={locale} disabled={identify.disabled} onBusyChange={identify.onBusyChange} onSaved={identify.onSaved} buttonLabel={WHY_CALL_TEXT.identify} hideHint/>:null}/></>;
 }

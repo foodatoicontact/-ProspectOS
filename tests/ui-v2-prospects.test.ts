@@ -56,7 +56,7 @@ test('list — search and status filter: the legacy filter, untouched (the compo
  assert.deepEqual(legacyVisible(ALL,'zzz','Tous'),[]);
  const page=read('../app/page.tsx');
  assert.match(page,/const visible=prospects\.filter\(p=>p\.project_id===projectId&&p\.name\.toLowerCase\(\)\.includes\(query\.toLowerCase\(\)\)&&\(filter==='Tous'\|\|p\.status===filter\)\);/);
- assert.match(page,/<v2\.ProspectsV2 locale=\{locale\} busy=\{busy\} visible=\{visible\} total=\{kept\.listed\.length\} apart=\{kept\.apart\}/);
+ assert.match(page,/<v2\.ProspectsV2 locale=\{locale\} busy=\{busy\} visible=\{all\.filter\(p=>v2\.matchesName\(p,query\)&&\(filter==='Tous'\|\|p\.status===filter\)\)\} total=\{kept\.listed\.length\} apart=\{kept\.apart\}/);
  assert.match(page,/query=\{query\} onQuery=\{setQuery\} filter=\{filter\} onFilter=\{setFilter\}/);
  const ui=read('../src/ui/v2/prospects/ProspectsV2.tsx');
  assert.match(ui,/<option value="Tous">\{t\.all\}<\/option>\{p\.statuses\.map\(s=><option key=\{s\} value=\{s\}>\{statusLabel\(s,p\.locale\)\}<\/option>\)\}/,'same values as the legacy select');
@@ -142,7 +142,8 @@ test('actions — the record calls the legacy handlers and dialogs; nothing is s
 test('navigation — list until a record is opened; back returns to the list and focuses the row',()=>{
  const page=read('../app/page.tsx');
  assert.match(page,/record=\{current&&scored&&fit&&v2Record===current\.id\?/);
- assert.match(page,/onOpen=\{id=>\{revision\.current\+\+;setSelected\(id\);setFromDiscovery\(false\);setFromList\(true\);setV2Record\(id\)\}\}/,'the legacy row click, plus "open"');
+ // 26 Dec. 2026: the message prepared on another record is cleared before this one is drawn (it opened the fold).
+ assert.match(page,/onOpen=\{id=>\{revision\.current\+\+;if\(v2DraftFor\.current&&v2DraftFor\.current!==id\)clearDraft\(\);setSelected\(id\);setFromDiscovery\(false\);setFromList\(true\);setV2Record\(id\)\}\}/,'the legacy row click, plus "open"');
  assert.match(page,/back:origin==='discovery'\?\{label:tr\('discovery\.backToSearch'\)\.replace\(\/\^←\\s\*\/,''\),onBack:backToDiscovery\}:\{label:tr\('detail\.backToProspects'\)\.replace\(\/\^←\\s\*\/,''\),onBack:\(\)=>\{setV2Focus\(current\.id\);setV2Record\(''\)\}\}/);
  assert.match(page,/if\(target==='prospects'\)\{setV2Record\(''\);setV2Focus\(null\);setFromDiscovery\(false\)\}/,'the nav entry always shows the list');
  for(const open of ["setSelected(p.id);setFromDiscovery(false);setFromList(true);setV2Record(p.id);","clearDraft();setSelected(prospectId);setV2Record(prospectId);","onOpenProspect={id=>{setSelected(id);setV2Record(id);"])

@@ -63,10 +63,11 @@ export async function markedNow<T extends Listed>(rows:T[],read:ReadFacts):Promi
 
 // The Prospects screen and its export: the marks, and the name each company is shown under (src/domain/shown-name.ts).
 // A company set apart keeps the name the team knows. A register that cannot be read leaves the known names in place.
-export async function shownNow<T extends Listed&{name:string;website?:string|null}>(rows:T[],read:ReadFacts):Promise<T[]>{
+// stored_name: the name the team typed or imported, when another one is shown — only the search of the list reads it.
+export async function shownNow<T extends Listed&{name:string;website?:string|null}>(rows:T[],read:ReadFacts):Promise<(T&{stored_name?:string})[]>{
  const ask=rows.map(p=>p.siren).filter((s):s is string=>!!s);let facts:RegisterFacts=new Map();
  if(ask.length)try{facts=await read(ask)}catch{/* names and marks already known */}
- return markedWith(rows,facts).map(p=>isRefused(p)?p:{...p,name:shownName(p,facts.get(p.siren??'')?.name)});
+ return markedWith(rows,facts).map(p=>{if(isRefused(p))return p;const name=shownName(p,facts.get(p.siren??'')?.name);return name===p.name?p:{...p,name,stored_name:p.name}});
 }
 
 // Rows that point to a record (recommendations…): those of a refused company are dropped. The records are read as the

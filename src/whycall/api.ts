@@ -9,6 +9,8 @@
 //  - an excluded company (rule 068: opposed, sole trader, ceased, unknown status) gets NOTHING — no event, no reason;
 //  - only an event the automatic verification CONFIRMED for this very notice (notice_reviews.registry.event) is said;
 //    an unconfirmed notice gives no block (the event is never guessed from a label);
+//  - a move to a probable domiciliation or inside a group is not « new premises » (owner decision, 12 Dec. 2026, migration
+//    086): the same sentence as Today takes the place of the reason to call;
 //  - no executive name: the block is built from the notice, the register's activity code and the trade table only —
 //    WhyCall has no field that could carry a person.
 import type {SupabaseClient} from '@supabase/supabase-js';
@@ -18,13 +20,14 @@ import {readLeadFacts} from '../transfer-origin/facts.ts';
 import {leadLines,dateFr} from '../transfer-origin/lead.ts';
 import {noticeIdOf,type Move} from '../transfer-origin/format.ts';
 import {readAllPages} from '../server/paged.ts';
+import {readAddressFlags} from '../nba/api.ts';
 
 type Json=(data:unknown,status?:number)=>Response;
 const uuid=z.string().uuid();
 
 // Exactly what the screen shows — no other field.
 export type WhyCall={event:string;date:string|null;source_url:string;why_now:string|null;activity:string|null;move:string|null;verified:string|null};
-type Sig={id:string;source_url:string|null;event_date:string|null;published_at:string|null};
+type Sig={id:string;provider?:string|null;source_url:string|null;event_date:string|null;published_at:string|null};
 type Rev={signal_id:string;action:string;seq:number;registry:{event?:string|null}|null};
 
 const isEvent=(x:unknown):x is EventKey=>typeof x==='string'&&(EVENT_KEYS as readonly string[]).includes(x);
@@ -51,7 +54,7 @@ export async function handleWhyCall(request:Request,path:string[],db:SupabaseCli
  if(!p.data)return json({error:'Fiche introuvable.'},404);
  const pr=p.data as {id:string;project_id:string;registry_exclusion:string|null};
  if(pr.registry_exclusion)return json({why:null,reason:'excluded'});
- const s=await db.from('signals').select('id,source_url,event_date,published_at').eq('prospect_id',id).eq('provider','bodacc').limit(50);
+ const s=await db.from('signals').select('id,provider,source_url,event_date,published_at').eq('prospect_id',id).eq('provider','bodacc').limit(50);
  if(s.error)return json({error:'Lecture impossible.'},400);
  const sigs=(s.data??[]) as Sig[];
  if(!sigs.length)return json({why:null,reason:'not_verified'});
@@ -65,8 +68,9 @@ export async function handleWhyCall(request:Request,path:string[],db:SupabaseCli
  if(found.event==='TRANSFERT'){
   try{const t=await db.rpc('transfer_origins',{p_notice_ids:[notice]});if(!t.error&&t.data&&typeof t.data==='object')move=(t.data as Record<string,Move>)[notice]??null}catch{/* no move line */}
  }
+ const flag=found.event==='TRANSFERT'?(await readAddressFlags(db,[found.signal]))?.[found.signal.id]??null:null;
  const l=leadLines({name:'',eventLabel:EVENT_LABEL[found.event],naf:facts?.naf??null,move,ageDays:null,tradeKey:facts?.trade_key??null,
-  eventKey:found.event,verifiedAt:facts?.verified_at??null});
+  eventKey:found.event,verifiedAt:facts?.verified_at??null,addressFlag:flag});
  const why:WhyCall={event:l.event,date:dateFr(found.signal.event_date??found.signal.published_at),source_url:httpsUrl(found.signal.source_url)!,
   why_now:l.whyNow,activity:l.activity,move:l.move,verified:l.verified};
  return json({why});
@@ -85,7 +89,7 @@ export async function handleWhyCalls(request:Request,path:string[],db:SupabaseCl
  let sigs:Row[],excluded:Set<string>;const reviews:Rev[]=[];
  try{
   excluded=new Set((await readAllPages<{id:string}>((from,to)=>db.from('prospects').select('id').eq('project_id',id).not('registry_exclusion','is',null).order('id').range(from,to))).rows.map(p=>p.id));
-  sigs=(await readAllPages<Row>((from,to)=>db.from('signals').select('id,prospect_id,source_url,event_date,published_at').eq('project_id',id).eq('provider','bodacc').order('id').range(from,to))).rows.filter(s=>!excluded.has(s.prospect_id));
+  sigs=(await readAllPages<Row>((from,to)=>db.from('signals').select('id,prospect_id,provider,source_url,event_date,published_at').eq('project_id',id).eq('provider','bodacc').order('id').range(from,to))).rows.filter(s=>!excluded.has(s.prospect_id));
   for(const c of some(sigs,100)){
    const r=await db.from('notice_reviews').select('signal_id,action,seq,registry').in('signal_id',c.map(s=>s.id));
    if(r.error)throw Error('DATABASE_REQUEST_FAILED');reviews.push(...(r.data??[]) as Rev[]);
@@ -99,9 +103,10 @@ export async function handleWhyCalls(request:Request,path:string[],db:SupabaseCl
  const moves:Record<string,Move>={};
  for(const c of some(found.filter(f=>f.event==='TRANSFERT').map(f=>f.notice),200))
   try{const t=await db.rpc('transfer_origins',{p_notice_ids:c});if(!t.error&&t.data&&typeof t.data==='object')Object.assign(moves,t.data)}catch{/* no move line */}
+ const flags=await readAddressFlags(db,found.filter(f=>f.event==='TRANSFERT').map(f=>f.signal))??{};
  const events:Record<string,ListEvent>={};
  for(const f of found){
-  const l=leadLines({name:'',eventLabel:EVENT_LABEL[f.event],naf:null,move:f.event==='TRANSFERT'?moves[f.notice]??null:null,ageDays:null,tradeKey,eventKey:f.event,verifiedAt:null});
+  const l=leadLines({name:'',eventLabel:EVENT_LABEL[f.event],naf:null,move:f.event==='TRANSFERT'?moves[f.notice]??null:null,ageDays:null,tradeKey,eventKey:f.event,verifiedAt:null,addressFlag:flags[f.signal.id]??null});
   events[f.prospect_id]={event:l.event,date:dateFr(f.signal.event_date??f.signal.published_at),move:l.move,why_now:l.whyNow};
  }
  return json({events});

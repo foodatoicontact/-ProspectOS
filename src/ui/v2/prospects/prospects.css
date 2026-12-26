@@ -94,6 +94,8 @@
 .pos-ui .pos-pwhy__event b{display:block;margin-bottom:2px}
 /* « Identifier l'entreprise » is then the one main action. */
 .pos-ui .pos-pwhy__identify .public-records>.actions button{min-height:var(--pos-size-target);padding:0 var(--pos-space-4);border-color:transparent;background:var(--pos-accent);color:var(--pos-on-accent);font-weight:var(--pos-weight-semibold)}
+.pos-ui .pos-pwhy__identify .public-records-choice button,.pos-ui .pos-pwhy__identify .public-records-choice input{min-height:var(--pos-size-target)}
+.pos-ui .pos-pwhy__identified{margin:0 0 var(--pos-space-2);font-weight:var(--pos-weight-semibold)}
 .pos-ui .pos-pwhy__more{margin-top:var(--pos-space-2);font-size:var(--pos-text-sm);color:var(--pos-text-2)}
 .pos-ui .pos-pwhy__more>summary{display:inline-flex;align-items:center;min-height:var(--pos-size-target);cursor:pointer;color:var(--pos-text-2);text-decoration:underline;text-underline-offset:3px}
 .pos-ui .pos-pwhy__more p+p{margin-top:var(--pos-space-1)}

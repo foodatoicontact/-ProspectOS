@@ -43,7 +43,7 @@ export function ProspectsBench(){
   screen={<>
    <ProspectsV2 locale="fr" busy={false} visible={visible} total={kept.listed.length} apart={kept.apart} criteria={BENCH_CRITERIA} statuses={STATUSES}
     query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} focusId={focus} onOpen={id=>{if(id!==open){setDraft('');setDraftStatus('DRAFT')}setOpen(id)}}
-    hasProject onAdd={()=>did('add')} onExport={()=>did('export')} events={{key:projectId,load:async()=>projectId==='bench'?BENCH_EVENTS:{}}} activation={null} top={null} notice="" onDismissNotice={()=>{}} paywall={null} listFooter={null}
+    hasProject onAdd={()=>did('add')} onExport={()=>did('export')} events={{project:projectId,key:projectId,load:async()=>projectId==='bench'?BENCH_EVENTS:{}}} activation={null} top={null} notice="" onDismissNotice={()=>{}} paywall={null} listFooter={null}
     record={current&&scored?{prospect:current,criteria:BENCH_CRITERIA,scored,estimate:estimateFit(BENCH_CRITERIA,current.evidence,now),
      fit:fitDisplay(estimateFit(BENCH_CRITERIA,current.evidence,now)),summary,intent:null,statuses:STATUSES,back:{label:'Retour aux prospects',onBack:()=>{setFocus(current.id);setOpen('')}},
      badge:null,note:null,onStatus:v=>{did(`status:${v}`);setProspects(ps=>ps.map(p=>p.id===current.id?{...p,status:v}:p))},

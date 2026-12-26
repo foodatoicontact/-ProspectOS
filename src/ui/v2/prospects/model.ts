@@ -32,6 +32,11 @@ export type RowEvent={event:string;date:string|null;move:string|null;why_now:str
 export type RowEvents=Record<string,RowEvent>;
 // « Ce qui produit des réponses » (owner decision, 23 Dec. 2026): hidden as long as no company of the list has answered.
 export const hasAnswers=(listed:readonly {status:string}[])=>listed.some(p=>(ANSWERED_STATUSES as readonly string[]).includes(p.status));
+// The search of the list: the name on the screen, and the one the team typed when the register's name is shown instead
+// (src/server/opposition.ts, shownNow) — « La Pausa » still finds the company.
+export const matchesName=(p:Prospect&{stored_name?:string},query:string):boolean=>{const q=query.trim().toLowerCase();return [p.name,p.stored_name??''].some(n=>n.toLowerCase().includes(q))};
+// The label of a company without a name, in the language of the screen (the server says it in French).
+export const nameOf=(p:Pick<Prospect,'name'>,locale:Locale):string=>p.name===TO_IDENTIFY.fr?TO_IDENTIFY[locale]:p.name;
 export const DEFAULT_STATUS='À analyser';
 export const chosenStatus=(status:string,locale:Locale):string|null=>status===DEFAULT_STATUS?null:statusLabel(status,locale);
 // PR D1 (owner decision, 5 Dec. 2026): a record without a SIREN is a company nobody identified in the registers — its
@@ -58,7 +63,7 @@ export const apartStatuses=(statuses:readonly string[],current:string):string[]=
 // The CSV of the screen: the same columns as before, without the companies set apart.
 export function prospectsCsv(all:readonly Prospect[],criteria:Criterion[],locale:Locale,score:typeof scoreProspect,toCsv:(rows:unknown[][])=>string):string{
  const head=locale==='fr'?['Nom','Ville','Statut','Score','Couverture','URL','Sources','À savoir']:['Name','City','Status','Score','Coverage','URL','Sources','Note'];
- return toCsv([head,...setApart(all).listed.map(p=>{const s=score(criteria,p.evidence);return [p.name,p.city,statusLabel(p.status,locale),s.score,s.coverage,p.website,p.evidence.map(e=>e.source_url).join(' | '),isUnidentified(p)?TO_IDENTIFY[locale]:'']})]);
+ return toCsv([head,...setApart(all).listed.map(p=>{const s=score(criteria,p.evidence);return [nameOf(p,locale),p.city,statusLabel(p.status,locale),s.score,s.coverage,p.website,p.evidence.map(e=>e.source_url).join(' | '),isUnidentified(p)?TO_IDENTIFY[locale]:'']})]);
 }
 export function registryExclusionOf(p:Prospect,locale:Locale):{label:string;note:string}|null{
  if(!isRegistryOpposed(p))return null;
@@ -102,7 +107,8 @@ export const placeOf=(p:Prospect,locale:Locale):string|null=>[p.city?.trim(),fou
 export function prospectRows(visible:readonly Prospect[],locale:Locale,events:RowEvents|null):ProspectRow[]{
  return visible.map(p=>{
   const e=events?.[p.id]??null,toIdentify=isUnidentified(p);
-  return {id:p.id,name:p.name,initial:initialOf(p.name),place:placeOf(p,locale),status:p.status,statusLabel:chosenStatus(p.status,locale),toIdentify,
+  const name=nameOf(p,locale);
+  return {id:p.id,name,initial:initialOf(name),place:placeOf(p,locale),status:p.status,statusLabel:chosenStatus(p.status,locale),toIdentify,
    event:e?[e.move??e.event,e.date].filter(Boolean).join(' · '):null,why:e?.why_now??null,todo:events&&!e?(toIdentify?IDENTIFY[locale]:FIND_PHONE_TEXT[locale].label):null};
  });
 }

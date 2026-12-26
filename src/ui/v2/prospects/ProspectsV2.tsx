@@ -17,7 +17,7 @@ import type {ReviewSummary} from '../../../components/evidence-presentation.ts';
 import {statusLabel,outreachStatusLabel} from '../../../i18n/labels.ts';
 import {Button,Icon,StatusBadge} from '../primitives.tsx';
 import {TO_IDENTIFY} from '../../../domain/to-identify.ts';
-import {prospectRows,placeOf,chosenStatus,DEFAULT_STATUS,type RowEvents,isRegistryOpposed,registryExclusionOf,setApart,apartStatuses,isUnidentified,workingList,IGNORED_STATUS,fitBadge,criteriaView,keptEvidence,situationOf,advancedOf,type ProspectRow,type CriterionView,type EvidenceItem,type FitKind} from './model.ts';
+import {prospectRows,placeOf,nameOf,chosenStatus,DEFAULT_STATUS,type RowEvents,isRegistryOpposed,registryExclusionOf,setApart,apartStatuses,isUnidentified,workingList,IGNORED_STATUS,fitBadge,criteriaView,keptEvidence,situationOf,advancedOf,type ProspectRow,type CriterionView,type EvidenceItem,type FitKind} from './model.ts';
 
 export const PROSPECTS_TEXT:Record<Locale,{
  title:string;export:string;add:string;createProject:string;search:string;searchPlaceholder:string;filter:string;all:string;hiddenIgnored:(n:number)=>string;showIgnored:string;count:(n:number,total:number)=>string;
@@ -87,7 +87,7 @@ export type ProspectsV2Props={locale:Locale;busy:boolean;
  // The row to focus when the list comes back (the record just closed).
  focusId:string|null;
  // The confirmed events of the project, read once per project (GET projects/:id/why-calls); null in the demo without an account.
- events?:{key:string;load:()=>Promise<RowEvents>}|null;
+ events?:{project:string;key:string;load:()=>Promise<RowEvents>}|null;
  hasProject:boolean;onAdd:()=>void;onExport:()=>void;
  // A live project without any prospect: the legacy activation (prepare the targeting, or find prospects).
  activation:{kind:'target'|'find';onActivate:()=>void}|null;
@@ -261,21 +261,21 @@ function Fold({id,title,open,children}:{id:string;title:string;open:boolean;chil
 // maintenant, l'action). Le reste est replié. » The three lines are r.whyCall; without them (demo without an account,
 // English) the parts below are open. Every tool of the record is still there, with the same handlers.
 function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
- const t=PROSPECTS_TEXT[locale];const pr=r.prospect;const simple=!!r.whyCall&&locale==='fr';
+ const t=PROSPECTS_TEXT[locale];const pr=r.prospect,name=nameOf(pr,locale);const simple=!!r.whyCall&&locale==='fr';
  const heading=useRef<HTMLHeadingElement>(null);
  // Opening a record moves the focus to its name (the list is gone); the back button is the next stop.
  useEffect(()=>{heading.current?.focus({preventScroll:true});window.scrollTo?.({top:0})},[pr.id]);
  const view=criteriaView(r.scored.breakdown,r.estimate,r.summary,pr,locale);
  const fit=fitBadge(r.fit,r.estimate,locale);const site=safeLink(pr.website);
  const unidentified=isUnidentified(pr);
- const status=chosenStatus(pr.status,locale),tag=unidentified&&pr.name!==t.unidentified;
+ const status=chosenStatus(pr.status,locale),tag=unidentified&&name!==t.unidentified;
  const channels=pr.channels??[];const best=bestChannel(channels);
  return <article className="pos-prec" aria-labelledby="pos-prec-name" data-testid="prospect-record">
   <Button variant="quiet" size="sm" iconStart="chevron-left" className="pos-prec__back" onClick={r.back.onBack}>{r.back.label}</Button>
   <header className="pos-prec__hero">
-   <span className="pos-prec__initial" aria-hidden="true">{(pr.name.trim()[0]??'?').toUpperCase()}</span>
+   <span className="pos-prec__initial" aria-hidden="true">{(name.trim()[0]??'?').toUpperCase()}</span>
    <div className="pos-prec__id">
-    <h2 id="pos-prec-name" ref={heading} tabIndex={-1} className="pos-prec__name">{pr.name}</h2>
+    <h2 id="pos-prec-name" ref={heading} tabIndex={-1} className="pos-prec__name">{name}</h2>
     <p className="pos-prec__meta">{placeOf(pr,locale)||t.placeUnknown}{site&&<> · <a href={site} target="_blank" rel="noreferrer">{t.website}<Icon name="external" size={14}/></a></>}</p>
     {(status||r.badge||tag)&&<p className="pos-prec__tags">{status&&<span className="pos-pstatus">{status}</span>}{r.badge&&<span className="pos-pstatus pos-pstatus--muted">{r.badge}</span>}{tag&&<span className="pos-pstatus pos-pstatus--muted" data-testid="record-unidentified" title={t.unidentifiedNote}>{t.unidentified}</span>}</p>}
    </div>
@@ -371,11 +371,13 @@ function ApartRecord({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolea
 
 export function ProspectsV2(p:ProspectsV2Props){
  // Read once per project (and when a company is added), kept while a record is open. The page recreates its functions on
- // every render: only the key decides. A reading that fails leaves the cards with the name and the place.
- const [events,setEvents]=useState<RowEvents|null>(null);const source=useRef(p.events);source.current=p.events;const key=p.events?.key??null;
- useEffect(()=>{let live=true;if(!key){setEvents(null);return}
-  source.current!.load().then(e=>{if(live)setEvents(e)}).catch(()=>{if(live)setEvents(null)});
-  return ()=>{live=false}},[key]);
+ // every render: only the key decides. A reading that fails leaves the cards with the name and the place. The events are
+ // kept with the project they were read for: another project never shows (nor lacks) the events of the previous one.
+ const [read,setRead]=useState<{project:string;events:RowEvents|null}|null>(null);const source=useRef(p.events);source.current=p.events;
+ const key=p.events?.key??null,project=p.events?.project??null;const events=read&&read.project===project?read.events:null;
+ useEffect(()=>{let live=true;if(!key||!project){setRead(null);return}
+  source.current!.load().then(e=>{if(live)setRead({project,events:e})}).catch(()=>{if(live)setRead({project,events:null})});
+  return ()=>{live=false}},[key,project]);
  return <div className="pos-prospects" data-testid="prospects-v2">
   <div className="pos-prospects__main">
    <Banners p={p}/>

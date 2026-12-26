@@ -164,9 +164,11 @@ test('Plan limit — the refusal is its own code (429), localized, distinct from
 test('E-mail rate limit — the agreed FR/EN message replaces the raw Supabase error',()=>{
  assert.equal(fr['login.emailRateLimited'],'Un e-mail de confirmation a déjà été envoyé. Consultez votre boîte mail avant d’en demander un nouveau.');
  assert.equal(en['login.emailRateLimited'],'A confirmation email has already been sent. Check your inbox before requesting another one.');
- assert.equal(isEmailRateLimitError({code:'over_email_send_rate_limit',status:429,message:'email rate limit exceeded'}),true);
+ // Owner request (26 Dec. 2026): the hourly limit means that NO e-mail left — « déjà envoyé » is only for the wait after a first e-mail.
+ assert.equal(isEmailRateLimitError({code:'over_email_send_rate_limit',status:429,message:'email rate limit exceeded'}),false);
  assert.equal(isEmailRateLimitError({status:429,message:'For security purposes, you can only request this after 42 seconds.'}),true);
- assert.equal(isEmailRateLimitError({status:429,message:'Email rate limit exceeded'}),true);
+ assert.equal(isEmailRateLimitError({status:429,message:'Email rate limit exceeded'}),false);
+ assert.equal(isEmailRateLimitError({code:'over_email_send_rate_limit',status:429,message:'For security purposes, you can only request this after 42 seconds.'}),true);
  for(const other of [{status:400,message:'Invalid login credentials'},{status:422,message:'User already registered'},{status:429,message:'Too many requests'},null,'x'])assert.equal(isEmailRateLimitError(other),false);
  assert.match(page,/if\(result\.error\)\{if\(isEmailRateLimitError\(result\.error\)\)\{setNotice\(tr\('login\.emailRateLimited'\)\);return\}/);
  assert.match(page,/if\(r\.error\)\{if\(isEmailRateLimitError\(r\.error\)\)\{setNotice\(tr\('login\.emailRateLimited'\)\);return\}setNotice\(tr\(authErrorKey\(r\.error\)\)\);return\}/,'resend: same agreed rate-limit message first, then a translated generic/network message — never the raw error (hotfix #11)');

@@ -108,8 +108,13 @@ try {
     assert.equal((await sql(`select query from public.discovery_runs where id=$1`, [runA])).rows[0].query, 'autre', 'a running trial still updates');
   });
   await check('POLICIES: the 19 write policies carry write_access_open(); the read policies are unchanged', async () => {
-    const r = (await sql(`select tablename,policyname,cmd,coalesce(with_check,qual) e from pg_policies where schemaname='public'
-      and tablename in ('projects','icps','prospects','evidence','channels','outreach','discovery_runs') and cmd in ('INSERT','UPDATE','DELETE')`)).rows;
+    const all = (await sql(`select tablename,policyname,cmd,roles::text[] roles,coalesce(with_check,qual) e from pg_policies where schemaname='public'
+      and tablename in ('projects','icps','prospects','evidence','channels','outreach','discovery_runs') and cmd in ('INSERT','UPDATE','DELETE','ALL')`)).rows;
+    // 099 (owner decision, 23 Dec. 2026): the role of the data scripts has its own rules, for itself alone, on the marked
+    // demo projects only, never a deletion. Every other write rule belongs to the members.
+    const own = all.filter(p => p.roles.join() === 'data_runner'), r = all.filter(p => p.roles.join() !== 'data_runner');
+    assert.deepEqual(own.map(p => `${p.tablename}:${p.cmd}`).sort(), ['projects:INSERT', 'projects:UPDATE', 'prospects:INSERT', 'prospects:UPDATE']);
+    for (const p of own) assert.match(p.e, /is_demo/, `${p.tablename}.${p.policyname}`);
     assert.equal(r.length, 19);
     for (const p of r) assert.match(p.e, /write_access_open/, `${p.tablename}.${p.policyname}`);
     const reads = (await sql(`select coalesce(qual,'') e from pg_policies where schemaname='public' and tablename in ('projects','prospects','channels') and cmd='SELECT'`)).rows;

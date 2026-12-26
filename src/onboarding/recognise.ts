@@ -9,6 +9,7 @@ import {TABLE,type Trade} from './target-table.ts';
 import {fold,siteWords,tradesByCode} from './trade.ts';
 import {isNeighbour,tooBroad} from './neighbours.ts';
 import {TRADE_WORDS,NOT_TYPOS} from './trade-words.ts';
+import {attribute,elements,openTags,withoutBlocks,withoutTags} from '../discovery/html-scan.ts';
 import type {ReadPage} from './site-reader.ts';
 
 // `aside`: read from the « services » page or a paragraph — it helps to name the trade, never to withdraw one.
@@ -20,9 +21,8 @@ export const MAX_PROPOSALS=3;
 
 // ——— the text of a page ———
 const ENTITIES:Record<string,string>={amp:'&',oelig:'œ',nbsp:' ',quot:'"',apos:'’',rsquo:'’',lsquo:'‘',laquo:'«',raquo:'»',eacute:'é',egrave:'è',ecirc:'ê',agrave:'à',acirc:'â',ccedil:'ç',ocirc:'ô',ucirc:'û',icirc:'î',ndash:'–',mdash:'–',euro:'€',lt:' ',gt:' '};
-const plain=(s:string)=>s.replace(/<[^>]+>/g,' ').replace(/&(?:#(\d{1,6})|#x([0-9a-f]{1,5})|([a-z][a-z0-9]*));/gi,(_,d,x,n)=>{
+const plain=(s:string)=>withoutTags(s).replace(/[<>]/g,' ').replace(/&(?:#(\d{1,6})|#x([0-9a-f]{1,5})|([a-z][a-z0-9]*));/gi,(_,d,x,n)=>{
  const c=d?Number(d):x?parseInt(x,16):0;if(c)return c>31&&c<0x10ffff&&c!==60&&c!==62?String.fromCodePoint(c):' ';return ENTITIES[(n as string).toLowerCase()]??' '}).replace(/\s+/g,' ').trim();
-const attr=(tag:string,name:string)=>new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`,'i').exec(tag)?.slice(1).find(x=>x!==undefined)??'';
 const MAX_PASSAGES=80;
 export function passages(pages:ReadPage[]):Passage[]{
  const out:Passage[]=[],seen=new Set<string>();
@@ -30,13 +30,13 @@ export function passages(pages:ReadPage[]):Passage[]{
  for(const p of pages){
   const home=p.role?p.role==='home':p===pages[0];if(!home&&p.role!=='services')continue;
   const own=home?1:.7;
-  const html=p.html.replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi,' ').replace(/<!--[\s\S]*?-->/g,' ');
-  add(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1],1.5*own,p.url,!home);
-  for(const m of html.matchAll(/<meta\b[^>]*>/gi)){const key=(attr(m[0],'name')||attr(m[0],'property')).toLowerCase();
-   if(key==='description'||key==='og:description')add(attr(m[0],'content'),1.2*own,p.url,!home);else if(key==='og:title')add(attr(m[0],'content'),1.2*own,p.url,!home)}
-  for(const m of html.matchAll(/<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/gi))add(m[2],(m[1]==='1'?1.3:.7)*own,p.url,!home);
+  const html=withoutBlocks(p.html);
+  for(const t of elements(html,'title')){add(t.inner,1.5*own,p.url,!home);break}
+  for(const m of openTags(html,'meta')){const key=(attribute(m.tag,'name')||attribute(m.tag,'property')).toLowerCase();
+   if(key==='description'||key==='og:description'||key==='og:title')add(attribute(m.tag,'content'),1.2*own,p.url,!home);if(out.length>=MAX_PASSAGES)break}
+  for(const h of elements(html,'h[1-3]')){add(h.inner,(h.name==='h1'?1.3:.7)*own,p.url,!home);if(out.length>=MAX_PASSAGES)break}
   // A site that says little in its headings: its first sentences, for a small weight.
-  if(home)for(const m of [...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].slice(0,8))add(m[1],.4,p.url,true);
+  if(home){let n=0;for(const e of elements(html,'p')){add(e.inner,.4,p.url,true);if(++n===8)break}}
  }
  return out;
 }
@@ -58,18 +58,19 @@ export function oneLetterOff(a:string,b:string):boolean{
 }
 const corrected=(w:string)=>{if(w.length<6||VOCABULARY.has(w)||NOT_TYPOS.has(w))return w;const near=[...VOCABULARY].filter(v=>oneLetterOff(w,v));return near.length===1?near[0]!:w};
 // The customers: what follows « pour », « aux », « à des », « auprès de »… up to the next stop. « pour votre » introduces the
-// need itself (« pour votre sécurité incendie »): it is kept.
-const CUSTOMERS=/(?:^|[\s,;:(])(?:pour(?!\s+(?:votre|vos|un|une|tout|tous|toute|toutes)\b)|aux|à\s+des|auprès\s+(?:de|des|d’|d')|à\s+destination\s+(?:de|des)|destinée?s?\s+(?:à|aux)|dédiée?s?\s+(?:à|aux))\s+([^.,;:|–—()!?]+)/giu;
+// need itself (« pour votre sécurité incendie », « pour tous vos travaux »): it is kept. A comma does not end the list of
+// customers (« pour les plombiers, électriciens, menuisiers »).
+const CUSTOMERS=/(?:^|[\s,;:(])(?:pour(?!\s+(?:votre|vos|un|une|(?:tout|toute|tous|toutes)\s+(?:votre|vos|types?|travaux))\b)|aux|à\s+des|à\s+(?:tous|toutes)\s+les|au\s+service\s+des|auprès\s+(?:de|des|d’|d')|à\s+destination\s+(?:de|des)|destinée?s?\s+(?:à|aux)|dédiée?s?\s+(?:à|aux))\s+([^.;:|–—()!?]+)/giu;
 export function splitCustomers(text:string):{sells:string;customers:string}{
  const customers:string[]=[];
- const sells=text.normalize('NFC').replace(CUSTOMERS,(_,c:string)=>{const who=c.replace(/\s+(?:dans|en|à|au|sur|depuis)\s.*$/iu,'').replace(/^(?:des|les|le|la|l[’'])\s*/iu,'').trim();if(who)customers.push(who);return ' . '});
+ const sells=text.normalize('NFC').replace(CUSTOMERS,(_,c:string)=>{const who=c.replace(/\s+(?:dans|en|à|au|sur|depuis)\s.*$/iu,'').replace(/^(?:(?:tous|toutes)\s+les|des|les|le|la|l[’'])\s*/iu,'').trim();if(who)customers.push(who);return ' . '});
  return {sells,customers:customers.join(', ')};
 }
 
 // ——— the decision ———
 // « Assurance », « peinture » : a weak word is enough when it is all the person typed — still proposed, never announced.
 const TALK=new Set(stems('je j on nous vends vend vendons fais fait faisons propose proposons suis sommes realise installe un une des de du d la le les l mon ma mes notre nos entreprise societe et en a dans pour'));
-type Score={trade:Trade;points:number;sure:number;best:Passage|null;own:boolean};
+type Score={trade:Trade;points:number;sure:number;best:Passage|null};
 function score(ps:Passage[]):Score[]{
  const read=ps.map(p=>{const {sells}=splitCustomers(p.text);const words=(t:string)=>` ${(p.typed?stems(t).map(corrected):stems(t)).join(' ')} `;
   return {p,sells:sells.split(/[.|–—:;!?]/).map(words),all:words(p.text)}});
@@ -83,13 +84,15 @@ function score(ps:Passage[]):Score[]{
   if(!strong&&only.trim()&&maybe.some(m=>` ${m.split(' ').filter(w=>w&&!TALK.has(w)).join(' ')} `===only))strong=.5;
   if(both){const r=read.filter(x=>both[0].some(a=>x.all.includes(a))&&both[1].some(b=>x.all.includes(b))).sort((a,b)=>b.p.weight-a.p.weight)[0];
    if(r){points+=3*r.p.weight;strong+=r.p.weight;if(3*r.p.weight>top)best=r.p}}
-  return {trade,points,sure:strong,best,own:points>0};
+  return {trade,points,sure:strong,best};
  }).filter(s=>s.points>0);
 }
 export function recognise(naf:string|null|undefined,ps:Passage[]):Reading{
  const typed=ps.some(p=>p.typed);
  const text=fold(ps.filter(p=>!p.aside).map(p=>splitCustomers(p.text).sells).join(' '));
- const scores=score(ps);const own=(t:Trade)=>scores.some(s=>s.trade===t);
+ // The trade's own words: a sure one, or several weak ones that agree. « Avocat » or « immobilier » alone never overrules the
+ // business next door (src/onboarding/neighbours.ts).
+ const scores=score(ps);const own=(t:Trade)=>scores.some(s=>s.trade===t&&(s.sure>0||s.points>=1.8));
  const kept=(t:Trade)=>!isNeighbour(t,naf,text,own(t));
  const coded=tradesByCode(naf).filter(kept).filter(t=>!tooBroad(t,text,own(t)));
  // A trade is named by a sure word, or by several weak ones that agree; what is typed is short: one sure word is enough.
@@ -98,7 +101,9 @@ export function recognise(naf:string|null|undefined,ps:Passage[]):Reading{
  const first=named[0],second=named[1];
  const said=(trades:Trade[],kind:Reading['kind']):Reading=>{const s=scores.find(x=>x.trade===trades[0]);
   const customers=s?.best?splitCustomers(s.best.text).customers:'';return {kind,trades,passage:s?.best?.text??null,customers:customers||null}};
- if(first&&coded.includes(first.trade)&&first.sure>0&&(!second||first.points>=1.6*second.points))return said([first.trade],'RECOGNISED');
+ // Announced only when a sure word is in the title, the description or the main heading, or in several headings: one minor heading
+ // (« relié à votre site internet ») is not the trade.
+ if(first&&coded.includes(first.trade)&&first.sure>=1&&(!second||first.points>=1.6*second.points))return said([first.trade],'RECOGNISED');
  const close=[...new Set([...named.filter(s=>s.points>=.3*first!.points).map(s=>s.trade),...coded])].slice(0,MAX_PROPOSALS);
  return close.length?said(close,'CLOSE'):{kind:'UNKNOWN',trades:[],passage:null,customers:null};
 }

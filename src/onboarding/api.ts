@@ -13,10 +13,10 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {TABLE,TABLE_VERSION,EVENT_KEYS,EVENT_LABEL,tradeByKey,type Trade} from './target-table.ts';
 import {eventShown} from './event-sources.ts';
 import {previewNaf} from './preview-naf.ts';
-import {fold,siteWords} from './trade.ts';
-import {passages,recognise,typed,type Passage,type Reading} from './recognise.ts';
+import {fold} from './trade.ts';
+import {recognise,typed,type Passage,type Reading} from './recognise.ts';
 import {proposalSentence,defaultProposal,zoneLabel,type Zone} from './proposal.ts';
-import {identifyClient,identityBySiren,type ClientIdentity,type IdentifyDeps} from './identify.ts';
+import {identifyClient,identityBySiren,siteFacts,type ClientIdentity,type IdentifyDeps} from './identify.ts';
 import {communesWithin,ZONE_RADIUS_KM,type Commune} from './zone.ts';
 import {placeNamed} from '../geo/gazetteer.ts';
 import {phraseDepartment} from './phrase-place.ts';
@@ -127,17 +127,18 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
    if(deps.mayRead&&!await deps.mayRead(p.data.website))return json({error:'Vous avez déjà essayé plusieurs sites. Dites-nous plutôt ce que vous vendez, en quelques mots.',code:'SITE_LIMIT'},429);
    const r=await identifyClient(p.data.website,deps);
    if(r.outcome==='IDENTIFIED')return json(await answer(r.client,r.words,r.said,deps,{outcome:'IDENTIFIED'}));
-   if(r.outcome==='CANDIDATES')return json({outcome:'CANDIDATES',reason:r.reason,hint:r.hint,
-    candidates:r.candidates.map(x=>({siren:x.siren,name:x.name,city:x.city,department:x.department}))});
-   // The company was not found: the trade read on the site stays proposed (owner decision, 23 Dec. 2026).
-   const found=recognise(null,r.said);
-   return json(found.trades.length?{...await answer(null,r.words,r.said,deps,{outcome:'NOT_FOUND'}),reason:r.reason}:{outcome:'NOT_FOUND',reason:r.reason});
+   // The company was not found, or is none of the candidates (`none`): the trade read on the site stays proposed (owner
+   // decision, 23 Dec. 2026).
+   const reason=r.outcome==='CANDIDATES'?'NO_MATCH':r.reason;
+   const none=recognise(null,r.said).trades.length?{...await answer(null,r.words,r.said,deps,{outcome:'NOT_FOUND'}),reason}:{outcome:'NOT_FOUND',reason};
+   return json(r.outcome==='CANDIDATES'?{outcome:'CANDIDATES',reason:r.reason,hint:r.hint,none,
+    candidates:r.candidates.map(x=>({siren:x.siren,name:x.name,city:x.city,department:x.department}))}:none);
   }
   if(b==='candidate'){
    const p=Candidate.safeParse(body);if(!p.success)return json({error:'Choix invalide.',code:'INVALID'},422);
    const client=await identityBySiren(p.data.siren,deps.fetch);if(!client)return json({error:'Entreprise introuvable au registre.',code:'NOT_FOUND'},404);
    let words='',said:Passage[]=[];
-   if(p.data.website)try{if(!deps.mayRead||await deps.mayRead(p.data.website)){const pages=await deps.readPages(p.data.website);if(pages[0]){words=siteWords(pages[0].html);said=passages(pages)}}}catch{/* site unreadable: the register only */}
+   if(p.data.website)try{if(!deps.mayRead||await deps.mayRead(p.data.website)){const site=await siteFacts(p.data.website,deps);if(site){words=site.words;said=site.said}}}catch{/* site unreadable: the register only */}
    return json(await answer(client,words,said,deps,{outcome:'IDENTIFIED'}));
   }
   if(b==='phrase'){

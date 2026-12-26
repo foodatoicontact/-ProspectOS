@@ -12,6 +12,7 @@
 // decision, 23 Dec. 2026).
 import {registryNumbers,pageText,isDirectorySite} from '../discovery/legal-notice.ts';
 import {SIRENE_SEARCH,type SireneCompany} from '../discovery/public-records.ts';
+import {attribute,elements,openTags} from '../discovery/html-scan.ts';
 import {siteWords} from './trade.ts';
 import {passages,type Passage} from './recognise.ts';
 import type {ReadPage} from './site-reader.ts';
@@ -22,7 +23,21 @@ export type Identify=
  |{outcome:'IDENTIFIED';client:ClientIdentity;words:string;said:Passage[]}
  |{outcome:'CANDIDATES';reason:'SEVERAL_NUMBERS'|'NAME_ONLY';candidates:ClientIdentity[];words:string;said:Passage[];hint:{name:string|null;place:string|null}}
  |{outcome:'NOT_FOUND';reason:'DIRECTORY_SITE'|'SITE_UNREADABLE'|'NO_MATCH';words:string;said:Passage[]};
-export type IdentifyDeps={readPages:(website:string)=>Promise<ReadPage[]>;fetch:typeof fetch};
+// What is kept of a site: its words and its company numbers, never its pages.
+export type SiteFacts={words:string;said:Passage[];numbers:{siren:string;url:string;excerpt:string}[];hint:ReturnType<typeof siteHint>};
+// remember: the facts of a site read a moment ago (src/onboarding/site-reader.ts) — the same site is neither read nor cut up twice.
+export type IdentifyDeps={readPages:(website:string)=>Promise<ReadPage[]>;remember?:(website:string,read:()=>Promise<SiteFacts|null>)=>Promise<SiteFacts|null>;fetch:typeof fetch};
+export function factsOf(pages:ReadPage[]):SiteFacts|null{
+ const home=pages[0];if(!home)return null;
+ const numbers:SiteFacts['numbers']=[];
+ for(const p of pages)for(const f of registryNumbers(pageText(p.html)).found)if(!numbers.some(n=>n.siren===f.siren))numbers.push({siren:f.siren,url:p.url,excerpt:f.excerpt});
+ // Written again from scratch: a piece of text cut in a page would keep the whole page in memory.
+ return JSON.parse(JSON.stringify({words:siteWords(home.html),said:passages(pages),numbers:numbers.slice(0,10),hint:siteHint(home.html)})) as SiteFacts;
+}
+export async function siteFacts(website:string,d:Pick<IdentifyDeps,'readPages'|'remember'>):Promise<SiteFacts|null>{
+ const read=async()=>factsOf(await d.readPages(website));
+ return d.remember?d.remember(website,read):read();
+}
 
 type Loose=SireneCompany&{siege?:SireneCompany['siege']&{latitude?:string|number|null;longitude?:string|number|null};
  matching_etablissements?:Array<{libelle_commune?:string|null;code_postal?:string|null;departement?:string|null;latitude?:string|number|null;longitude?:string|number|null;etat_administratif?:string|null}>|null};
@@ -49,9 +64,10 @@ async function registry(q:string,f:typeof fetch,extra:Record<string,string>={}):
 }
 // The name the site displays (og:site_name, else the first part of its title) and a postal code + city it shows.
 export function siteHint(html:string):{name:string|null;place:string|null;postal_code:string|null}{
- const og=/<meta[^>]+property=["']og:site_name["'][^>]*content=["']([^"']{2,80})["']/i.exec(html)?.[1];
- const title=/<title[^>]*>([\s\S]{2,200}?)<\/title>/i.exec(html)?.[1]?.split(/\s[|–—-]\s/)[0];
- const name=(og??title??'').replace(/&[a-z#0-9]+;/gi,' ').replace(/\s+/g,' ').trim().slice(0,80)||null;
+ let og='',title='';
+ for(const m of openTags(html,'meta'))if(attribute(m.tag,'property').toLowerCase()==='og:site_name'){const v=attribute(m.tag,'content');if(v.length>=2&&v.length<=80){og=v;break}}
+ for(const t of elements(html,'title')){if(t.inner.length>=2&&t.inner.length<=200)title=t.inner.split(/\s[|–—-]\s/)[0]!;break}
+ const name=(og||title).replace(/&[a-z#0-9]+;/gi,' ').replace(/\s+/g,' ').trim().slice(0,80)||null;
  const text=pageText(html);
  const m=/\b((?:0[1-9]|[1-8]\d|9[0-5]|97)\d{3})\s+([A-ZÀ-Ý][A-Za-zÀ-ÿ'’ -]{1,40})/.exec(text);
  return {name,place:m?m[2]!.trim().split(/\s{2,}/)[0]!.slice(0,40):null,postal_code:m?m[1]!:null};
@@ -59,19 +75,16 @@ export function siteHint(html:string):{name:string|null;place:string|null;postal
 
 export async function identifyClient(website:string,d:IdentifyDeps):Promise<Identify>{
  if(isDirectorySite(website))return {outcome:'NOT_FOUND',reason:'DIRECTORY_SITE',words:'',said:[]};
- let pages:ReadPage[]=[];try{pages=await d.readPages(website)}catch{/* unreadable */}
- if(!pages.length)return {outcome:'NOT_FOUND',reason:'SITE_UNREADABLE',words:'',said:[]};
- const words=siteWords(pages[0]!.html),said=passages(pages);
- const numbers=new Map<string,{url:string;excerpt:string}>();
- for(const p of pages)for(const f of registryNumbers(pageText(p.html)).found)if(!numbers.has(f.siren))numbers.set(f.siren,{url:p.url,excerpt:f.excerpt});
- if(numbers.size){
+ let site:SiteFacts|null=null;try{site=await siteFacts(website,d)}catch{/* unreadable */}
+ if(!site)return {outcome:'NOT_FOUND',reason:'SITE_UNREADABLE',words:'',said:[]};
+ const {words,said,numbers,hint}=site;
+ if(numbers.length){
   const found:ClientIdentity[]=[];
-  for(const [siren,src] of [...numbers].slice(0,3)){const hit=(await registry(siren,d.fetch)).find(c=>c.siren===siren);if(hit)found.push(identityOf(hit,src))}
+  for(const {siren,...src} of numbers.slice(0,3)){const hit=(await registry(siren,d.fetch)).find(c=>c.siren===siren);if(hit)found.push(identityOf(hit,src))}
   if(found.length===1)return {outcome:'IDENTIFIED',client:found[0]!,words,said};
   if(found.length>1)return {outcome:'CANDIDATES',reason:'SEVERAL_NUMBERS',candidates:found,words,said,hint:{name:null,place:null}};
  }
  // No usable number: the name displayed by the site, narrowed by its postal code (or city), 2–3 candidates.
- const hint=siteHint(pages[0]!.html);
  if(!hint.name)return {outcome:'NOT_FOUND',reason:'NO_MATCH',words,said};
  const extra:Record<string,string>={etat_administratif:'A'};if(hint.postal_code)extra.code_postal=hint.postal_code;
  let hits=await registry(hint.name,d.fetch,extra);

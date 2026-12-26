@@ -60,6 +60,8 @@ export const fr={
  'auth.emailConfirmed':'Adresse confirmée — bienvenue dans ProspectOS',
  'auth.linkInvalid':'Ce lien de confirmation n’est plus valide (expiré ou déjà utilisé). Connectez-vous : si votre adresse n’est pas encore confirmée, vous pourrez renvoyer l’e-mail de confirmation.',
  'auth.unknownError':'Une erreur est survenue. Réessayez dans quelques instants.',
+ // Owner request (26 Dec. 2026): said when NO confirmation e-mail left (hourly limit of the project, or the mail service refused it).
+ 'auth.mailNotSent':'L’e-mail de confirmation n’est pas parti. Réessayez dans une heure, ou écrivez-nous : contact@prospectos.fr.',
  'auth.networkError':'Problème de connexion : l’opération n’a pas pu aboutir. Vérifiez votre accès à Internet puis réessayez.',
  'landing.legalPrefix':'J’ai lu et j’accepte les ',
  'landing.legalCgu':'CGU',

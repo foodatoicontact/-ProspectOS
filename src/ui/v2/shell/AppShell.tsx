@@ -179,6 +179,8 @@ export {DisplayNameField} from './DisplayNameField.tsx';
 export {AccountDisplayName} from './AccountDisplayName.tsx';
 export {AccountMorningDigest} from './AccountMorningDigest.tsx';
 export {TargetScreen} from '../onboarding/TargetScreen.tsx';
+// The trade chosen on the home page, first screen of a new account (owner decision, 23 Dec. 2026).
+export {HomeTradeStart} from '../onboarding/HomeTradeStart.tsx';
 export {withoutLegacyForm} from '../onboarding/legacy-form.ts';
 export {AdvancedTarget} from '../onboarding/AdvancedTarget.tsx';
 export {displayNameFromToken} from './display-name.ts';

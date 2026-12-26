@@ -17,6 +17,7 @@ import {HOME_COPY} from './copy.ts';
 import {HOME_FONT_CSS} from './fonts.ts';
 import {homePaletteCss} from './palette.ts';
 import {DEFAULT_TRADE,HOME_TRADES,tradeOrder,whyNow} from './trades.ts';
+import {HOME_TRADE_PARAM,homeTradeFrom,withHomeTrade} from '../../../onboarding/home-trade.ts';
 import {useNotices,zoneCounts} from './use-notices.ts';
 import {count,euros,homePlans,period,plural} from './words.ts';
 import {HOME_ZONES,inZone} from './zones.ts';
@@ -32,6 +33,9 @@ const demoHref=(zone:string)=>zone?`/demande-veille?departement=${zone}`:'/deman
 export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDemo,loginLabel,onLogin,contactLabel,children}:HomeV2Props){
  const copy=HOME_COPY[locale];
  const [tradeAt,setTrade]=useState(DEFAULT_TRADE);const trade=HOME_TRADES[tradeAt]!;
+ // Owner decision (23 Dec. 2026): a trade the visitor CHOOSES here follows into the trial, in the address (?metier=…). The one
+ // shown by default is not a choice: it is never carried.
+ const chooseTrade=(i:number)=>{setTrade(i);window.history.replaceState(window.history.state,'',withHomeTrade(window.location.href,HOME_TRADES[i]!.key))};
  const [zone,setZone]=useState('');const notices=useNotices();
  const authRef=useRef<HTMLDivElement>(null),mapRef=useRef<HTMLDivElement>(null);
  // "Me connecter": the existing sign-in view of the existing card, then the card itself (focus on its first field).
@@ -45,6 +49,10 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
   const u=new URL(window.location.href);const lang=u.searchParams.get('lang');
   if(lang==='fr'||lang==='en'){onLocale(lang);u.searchParams.delete('lang');window.history.replaceState(window.history.state,'',u.toString())}
   if(u.hash==='#connexion')login();
+  // A trade in the address: shown when it is in our list, removed from the address otherwise.
+  const named=homeTradeFrom(window.location.search,HOME_TRADES.map(t=>t.key));
+  if(named)setTrade(HOME_TRADES.findIndex(t=>t.key===named));
+  else if(u.searchParams.has(HOME_TRADE_PARAM))window.history.replaceState(window.history.state,'',withHomeTrade(window.location.href,null));
  },[]);// eslint-disable-line react-hooks/exhaustive-deps
  // Owner decision (26 Dec. 2026): the demo shows fictional examples only, also on a device that had opened the former one.
  useEffect(()=>{forgetRealDemo()},[]);
@@ -55,7 +63,7 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
  const week=notices.data?{n:zoneCounts(notices.data,zone,notices.data.days-7,notices.data.days-1),when:period(dayBefore(notices.data.to,6),notices.data.to,locale)}:null;
  const kindNow=([0,1,2] as const).find(k=>whyNow(trade,k,locale))??0;
  const reason=whyNow(trade,kindNow,locale)??'';const plans=homePlans(locale);
- const trades=(id:string)=><select id={id} value={tradeAt} onChange={e=>setTrade(Number(e.target.value))}>{tradeOrder(locale).map(i=><option key={HOME_TRADES[i]!.key} value={i}>{HOME_TRADES[i]!.label[locale]}</option>)}</select>;
+ const trades=(id:string)=><select id={id} value={tradeAt} onChange={e=>chooseTrade(Number(e.target.value))}>{tradeOrder(locale).map(i=><option key={HOME_TRADES[i]!.key} value={i}>{HOME_TRADES[i]!.label[locale]}</option>)}</select>;
  const demo=<a className="pos-home__textlink" href={demoHref(zone)} data-testid="home-demo-cta">{copy.hero.demo}</a>;
  const header=<PublicHeader labels={{...copy.nav,login:loginLabel,creations:locale==='en'?'New businesses (FR)':'Créations d’entreprises'}} locale={localeSwitch}
   login={<button type="button" className="pos-pbtn pos-pbtn--secondary pos-pbtn--sm" onClick={login}>{loginLabel}</button>}/>;

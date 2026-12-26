@@ -42,7 +42,7 @@ import {handleUserDeclared} from '../../../../src/server/user-declared';
 import {buildAccountExportZip,anonymizeAuthUser} from '../../../../src/server/account';
 import {recordApiUsage} from '../../../../src/server/usage';
 import {readAllPages} from '../../../../src/server/paged';
-import {hitForAccount,ruleForPath,tooManyRequests} from '../../../../src/server/rate-limit';
+import {hitForAccount,ruleForPath,tooManyRequests,SITE_RULE} from '../../../../src/server/rate-limit';
 import {releaseCommercialUse} from '../../../../src/server/commercial-usage';
 import {newInviteToken,inviteTokenHash,isInviteToken,inviteLink,teamError,TEAM_ERRORS} from '../../../../src/server/team';
 import {createAdminClient} from '../../../../src/server/admin-client';
@@ -166,7 +166,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  if(leadsResponse)return leadsResponse;
  // Entrée d'un nouveau client (PR C, C1, src/onboarding/api.ts): the client's site → its trade → the companies proposed;
  // the watch profile is protected by the database (migration 072: members of the project's organization only).
- const onboardingResponse=await handleOnboarding(request,path,db,json,{...onboardingDeps(),
+ const onboardingResponse=await handleOnboarding(request,path,db,json,{...onboardingDeps(async()=>(await hitForAccount((fn,args)=>db.rpc(fn,args),SITE_RULE,e=>console.warn(JSON.stringify(e)))).allowed),
   event:(kind,project)=>recordProductEvent({kind,project_id:project},db,{admin:uxAdmin,now:()=>new Date()}),
   // Migration 094: the trial's companies verified right after the response (one run per project, the shared register limit).
   verifyTrialFill:project=>after(async()=>{const admin=uxAdmin();if(!admin)return;try{await verifyTrialFill(admin,project,{log:e=>console.info(JSON.stringify(e))})}catch{/* the night verifies */}})});

@@ -454,7 +454,8 @@ export default function Home(){
    hasProject={!!project} onAdd={()=>{setQuickResume(null);setModal(project?'prospect':mode==='live'?'quickstart':'project')}} onExport={()=>v2.saveProspectsCsv(all,criteria,locale,project?.name)}
    activation={mode==='live'&&project&&!kept.listed.length?(isStarterIcp(project.criteria)?{kind:'target',onActivate:()=>{setQuickResume({projectId:project.id,offer:project.offer??''});setModal('quickstart')}}:{kind:'find',onActivate:openDiscovery}):null}
    top={banners} notice={notice} onDismissNotice={()=>setNotice('')} paywall={v2Paywall}
-   listFooter={mode==='live'&&project?<><FeedbackPanel key={project.id} projectId={project.id} api={api} locale={locale}/><v2.DemoSharePanel key={`demo-${project.id}`} projectId={project.id} api={api} locale={locale}/></>:null}
+   events={mode==='live'&&project&&locale==='fr'?{key:`${project.id}:${all.length}`,load:()=>api(`projects/${project.id}/why-calls`).then(r=>r?.events??{})}:null}
+   listFooter={mode==='live'&&project?<>{v2.hasAnswers(kept.listed)&&<FeedbackPanel key={project.id} projectId={project.id} api={api} locale={locale}/>}<v2.DemoSharePanel key={`demo-${project.id}`} projectId={project.id} api={api} locale={locale}/></>:null}
    record={current&&scored&&fit&&v2Record===current.id?{prospect:current,criteria,scored,estimate:estimateFit(criteria,current.evidence,new Date()),fit,summary:reviewSummary,intent:detailIntent,statuses:STATUSES,
     back:origin==='discovery'?{label:tr('discovery.backToSearch').replace(/^←\s*/,''),onBack:backToDiscovery}:{label:tr('detail.backToProspects').replace(/^←\s*/,''),onBack:()=>{setV2Focus(current.id);setV2Record('')}},
     badge:mode==='demo'?(DEMO_PROSPECTS.some(d=>d.id===current.id)?(locale==='fr'?DEMO_REAL_LABEL:DEMO_REAL_LABEL_EN):isFixtureUrl(current.website)?FIXTURE_LABEL:null):null,
@@ -463,7 +464,8 @@ export default function Home(){
     observations:<ObservationsReview key={`${mode}:${current.id}`} prospect={current} criteria={criteria} onReviewSummary={setReviewSummary} mode={mode} api={api} locale={locale} disabled={busy} onBusyChange={active=>{if(active){revision.current++;clearDraft()}setBusy(active)}} onChanged={syncDiscoveryEvidence}/>,
     signals:<SignalsPanel key={`signals:${mode}:${current.id}`} prospect={current} mode={mode} api={api} locale={locale} disabled={busy} onBusyChange={setBusy} onIntentChange={setDetailIntent}/>,
     // « Confirmer l'entreprise » (migration 075): official notices of the record, for a company identified by its SIREN.
-    whyCall:mode==='live'?<v2.WhyCallBlock key={`whycall:${current.id}`} prospectId={current.id} api={api} locale={locale} company={v2.isUnidentified(current)?null:current.name} city={current.city}/>:null,
+    whyCall:mode==='live'?<v2.WhyCallBlock key={`whycall:${current.id}`} prospectId={current.id} api={api} locale={locale} company={v2.isUnidentified(current)?null:current.name} city={current.city}
+     identify={v2.isUnidentified(current)?{disabled:busy,onBusyChange:active=>{if(active){revision.current++;clearDraft()}setBusy(active)},onSaved:()=>syncDiscoveryEvidence()}:null}/>:null,
     notices:mode==='live'&&projectId&&(current as {siren?:string|null}).siren?<v2.NoticeConfirm key={`notices:${current.id}`} prospectId={current.id} projectId={projectId} api={api} locale={locale}/>:null,
     publicContent:<PublicContentPanel key={`public:${mode}:${current.id}`} prospect={current} mode={mode} api={api} locale={locale} disabled={busy} onBusyChange={setBusy} onRowsChange={setDetailContent}/>,
     outreach:{draft,status:draftStatus,description:tr(v2.outreachDescriptionKey(draft,draftEvidenceIds,draftAngle?.type)),

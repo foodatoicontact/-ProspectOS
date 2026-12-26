@@ -9,8 +9,8 @@
 //  - INFERRED / NOT_VERIFIED = to check.
 // A /100 never leads: the list says how the FIT is known (Vérifié / Estimé / À documenter), the numbers live in
 // "Détails avancés" of the record.
-import {estimateFit,type EstimateLine,type FitEstimate} from '../../../domain/fit-estimate.ts';
-import {fitDisplay,type FitDisplay} from '../../../domain/score-display.ts';
+import {type EstimateLine,type FitEstimate} from '../../../domain/fit-estimate.ts';
+import {type FitDisplay} from '../../../domain/score-display.ts';
 import {safeLink,type Criterion,type Evidence,type Prospect,type scoreProspect} from '../../../domain/core.ts';
 import {hasVerifiedCopy,reviewSummaryReady,unreviewedContrary} from '../../../components/evidence-verification.ts';
 import type {ReviewSummary} from '../../../components/evidence-presentation.ts';
@@ -18,12 +18,22 @@ import {statusLabel,evidenceStatusLabel,declaredValueLabel} from '../../../i18n/
 import type {Locale} from '../../../i18n/locale.ts';
 import {maskContacts} from '../../../domain/contact-mask.ts';
 import {TO_IDENTIFY} from '../../../domain/to-identify.ts';
+import {FIND_PHONE_TEXT} from '../../../contact/maps.ts';
+import {ANSWERED_STATUSES} from '../../../domain/feedback.ts';
 import {isSystemVerifier} from '../../../autoverify/rules.ts';
 
 export type FitKind='verified'|'estimated'|'document';
 export type FitBadge={kind:FitKind;label:string;hint:string|null};
 // A company the register says refused prospecting (migration 063, prospects.registry_opposition_at) has no row: see setApart.
-export type ProspectRow={id:string;name:string;initial:string;place:string|null;status:string;statusLabel:string;fit:FitBadge;toIdentify:boolean};
+// Owner decisions (22-23 Dec. 2026): a card says who, why and what to do — the confirmed event and its date, the reason to
+// call, or the one action really possible in the record. « À analyser » is only the value every record starts with: not shown.
+export type ProspectRow={id:string;name:string;initial:string;place:string|null;status:string;statusLabel:string|null;toIdentify:boolean;event:string|null;why:string|null;todo:string|null};
+export type RowEvent={event:string;date:string|null;move:string|null;why_now:string|null};
+export type RowEvents=Record<string,RowEvent>;
+// « Ce qui produit des réponses » (owner decision, 23 Dec. 2026): hidden as long as no company of the list has answered.
+export const hasAnswers=(listed:readonly {status:string}[])=>listed.some(p=>(ANSWERED_STATUSES as readonly string[]).includes(p.status));
+export const DEFAULT_STATUS='À analyser';
+export const chosenStatus=(status:string,locale:Locale):string|null=>status===DEFAULT_STATUS?null:statusLabel(status,locale);
 // PR D1 (owner decision, 5 Dec. 2026): a record without a SIREN is a company nobody identified in the registers — its
 // opposition to prospecting cannot be checked, so no message, letter or phone until it is identified (PR D2).
 export const isUnidentified=(p:Prospect)=>!/^\d{9}$/.test(String((p as Prospect&{siren?:string|null}).siren??''));
@@ -76,12 +86,25 @@ export function fitBadge(f:FitDisplay,e:FitEstimate,locale:Locale):FitBadge{
  const hint=kind==='document'?(locale==='fr'?'Aucune information documentée':'Nothing documented yet'):parts.length?parts.join(' · '):null;
  return {kind,label:FIT_LABEL[locale][kind],hint};
 }
+const IDENTIFY:Record<Locale,string>={fr:'Identifier l’entreprise',en:'Identify the company'};
 const initialOf=(name:string)=>(name.trim()[0]??'?').toUpperCase();
+// A company nobody identified, found on a directory: its page is not the company's site, so it has no name to show yet
+// (src/domain/shown-name.ts). Where it was found tells two of them apart.
+const foundOn=(p:Prospect,locale:Locale):string|null=>{
+ if(p.name!==TO_IDENTIFY.fr)return null;
+ try{const host=new URL(p.website).hostname.replace(/^www\./,'');return locale==='fr'?`trouvée sur ${host}`:`found on ${host}`}catch{return null}
+};
+export const placeOf=(p:Prospect,locale:Locale):string|null=>[p.city?.trim(),foundOn(p,locale)].filter(Boolean).join(' · ')||null;
 
 // One row per prospect the legacy list shows (same `visible` array: same search, same status filter, same order).
-export function prospectRows(visible:readonly Prospect[],criteria:Criterion[],locale:Locale,now:Date):ProspectRow[]{
- return visible.map(p=>({id:p.id,name:p.name,initial:initialOf(p.name),place:p.city?.trim()||null,status:p.status,statusLabel:statusLabel(p.status,locale),
-  fit:(e=>fitBadge(fitDisplay(e),e,locale))(estimateFit(criteria,p.evidence,now)),toIdentify:isUnidentified(p)}));
+// events: the confirmed events of the project (GET projects/:id/why-calls); null while they are read, when they cannot be,
+// in the demo without an account and in English — the card then says nothing about them.
+export function prospectRows(visible:readonly Prospect[],locale:Locale,events:RowEvents|null):ProspectRow[]{
+ return visible.map(p=>{
+  const e=events?.[p.id]??null,toIdentify=isUnidentified(p);
+  return {id:p.id,name:p.name,initial:initialOf(p.name),place:placeOf(p,locale),status:p.status,statusLabel:chosenStatus(p.status,locale),toIdentify,
+   event:e?[e.move??e.event,e.date].filter(Boolean).join(' · '):null,why:e?.why_now??null,todo:events&&!e?(toIdentify?IDENTIFY[locale]:FIND_PHONE_TEXT[locale].label):null};
+ });
 }
 
 // ── The record ─────────────────────────────────────────────────────────────────────────────────────────────────────

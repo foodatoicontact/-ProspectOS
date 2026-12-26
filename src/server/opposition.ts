@@ -11,9 +11,11 @@
 // already reads under the database's own rules. No migration: nothing here changes the database.
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {REGISTRY_OPPOSITION,UNIDENTIFIED_COMPANY,isIdentifiedCompany} from '../outreach/workflow.ts';
+import {shownName} from '../domain/shown-name.ts';
 
 export type Refusal='OPPOSED'|'SOLE_TRADER'|'CEASED';
-export type RegisterFact={reason:Refusal|null;fetched_at:string};
+// name: the company's legal name in the register; absent for a sole trader (it would be a person's name) or when not read.
+export type RegisterFact={reason:Refusal|null;fetched_at:string;name?:string};
 export type RegisterFacts=Map<string,RegisterFact>;
 export type ReadFacts=(sirens:string[])=>Promise<RegisterFacts>;
 export type Listed={siren?:string|null;registry_exclusion?:string|null;registry_excluded_at?:string|null;registry_opposition_at?:string|null};
@@ -32,9 +34,10 @@ export function registerFacts(admin:()=>SupabaseClient):ReadFacts{
   if(!wanted.length)return out;
   const db=admin();
   for(let i=0;i<wanted.length;i+=CHUNK){
-   const {data,error}=await db.from('company_cache').select('siren,opposition,individual,active,fetched_at').in('siren',wanted.slice(i,i+CHUNK));
+   const {data,error}=await db.from('company_cache').select('siren,name,opposition,individual,active,fetched_at').in('siren',wanted.slice(i,i+CHUNK));
    if(error)throw Error('DATABASE_REQUEST_FAILED');
-   for(const c of (data??[]) as {siren:string;opposition:boolean;individual:boolean;active:boolean;fetched_at:string}[])out.set(c.siren,{reason:refusalOf(c),fetched_at:c.fetched_at});
+   for(const c of (data??[]) as {siren:string;name?:string|null;opposition:boolean;individual:boolean;active:boolean;fetched_at:string}[])
+    out.set(c.siren,{reason:refusalOf(c),fetched_at:c.fetched_at,...(c.name&&!c.individual?{name:c.name}:{})});
   }
   return out;
  };
@@ -56,6 +59,14 @@ export async function markedNow<T extends Listed>(rows:T[],read:ReadFacts):Promi
  const ask=rows.filter(p=>!isRefused(p)&&p.siren).map(p=>p.siren!);
  if(!ask.length)return rows;
  try{return markedWith(rows,await read(ask))}catch{return rows}
+}
+
+// The Prospects screen and its export: the marks, and the name each company is shown under (src/domain/shown-name.ts).
+// A company set apart keeps the name the team knows. A register that cannot be read leaves the known names in place.
+export async function shownNow<T extends Listed&{name:string;website?:string|null}>(rows:T[],read:ReadFacts):Promise<T[]>{
+ const ask=rows.map(p=>p.siren).filter((s):s is string=>!!s);let facts:RegisterFacts=new Map();
+ if(ask.length)try{facts=await read(ask)}catch{/* names and marks already known */}
+ return markedWith(rows,facts).map(p=>isRefused(p)?p:{...p,name:shownName(p,facts.get(p.siren??'')?.name)});
 }
 
 // Rows that point to a record (recommendations…): those of a refused company are dropped. The records are read as the

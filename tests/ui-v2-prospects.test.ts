@@ -9,8 +9,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execSync} from 'node:child_process';
 import {withoutSelfOutreach} from './self-outreach-strip.ts';
-import {setApart,prospectRows,fitBadge,criteriaView,situationOf,advancedOf,criterionStateLabel,outreachDescriptionKey} from '../src/ui/v2/prospects/model.ts';
-import {BENCH_CRITERIA,benchProspects} from '../src/ui/v2/prospects/fixture.ts';
+import {setApart,prospectRows,chosenStatus,fitBadge,criteriaView,situationOf,advancedOf,criterionStateLabel,outreachDescriptionKey} from '../src/ui/v2/prospects/model.ts';
+import {BENCH_CRITERIA,BENCH_EVENTS,benchProspects} from '../src/ui/v2/prospects/fixture.ts';
 import {scoreProspect,type Prospect} from '../src/domain/core.ts';
 import {estimateFit} from '../src/domain/fit-estimate.ts';
 import {fitDisplay} from '../src/domain/score-display.ts';
@@ -28,23 +28,27 @@ const READY=(id:string):ReviewSummary=>({criteria:{},linkedEvidenceIds:[],contex
 const record=(id:string,summary:ReviewSummary=READY(id))=>{const p=by(id);return criteriaView(scoreProspect(BENCH_CRITERIA,p.evidence,NOW).breakdown,estimateFit(BENCH_CRITERIA,p.evidence,NOW),summary,p,'fr')};
 
 test('list — empty: no row',()=>{
- assert.deepEqual(prospectRows([],BENCH_CRITERIA,'fr',NOW),[]);
+ assert.deepEqual(prospectRows([],'fr',BENCH_EVENTS),[]);
 });
-test('list — one row per visible prospect, same order; name, place, human status, FIT in words',()=>{
- const rows=prospectRows(LISTED,BENCH_CRITERIA,'fr',NOW);
+// Owner decisions (22-23 Dec. 2026): the card says who, why and what to do. « À documenter », « Aucune information » and the
+// default « À analyser » are gone; how the FIT is known stays in the record, folded.
+test('list — one row per visible prospect, same order; name, place, chosen status, event and reason, or the one action',()=>{
+ const rows=prospectRows(LISTED,'fr',BENCH_EVENTS);
  assert.deepEqual(rows.map(r=>r.id),LISTED.map(p=>p.id));
  const k=rows[0]!;
  assert.deepEqual([k.name,k.initial,k.place,k.statusLabel],['Kantina','K','Toulouse','À contacter']);
  assert.equal(rows.find(r=>r.id==='crousti')!.place,null,'no city: shown as "Localisation à confirmer", never invented');
- const fit=Object.fromEntries(rows.map(r=>[r.id,[r.fit.kind,r.fit.label,r.fit.hint]]));
- assert.deepEqual(fit,{
-  kantina:['estimated','Estimé','1 source à vérifier · déclaré par vous'],
-  mojo:['estimated','Estimé','déclaré par vous'],
-  crousti:['document','À documenter','Aucune information documentée'],
-  pausa:['verified','Vérifié',null],
-  brasserie:['estimated','Estimé','1 source à vérifier'],
+ assert.deepEqual(Object.fromEntries(rows.map(r=>[r.id,[r.statusLabel,r.event,!!r.why,r.todo]])),{
+  kantina:['À contacter','A transféré son siège de Blagnac à Toulouse · 18 décembre 2026',true,null],
+  mojo:[null,null,false,'Identifier l’entreprise'],
+  crousti:['Contacté','Création · 21 décembre 2026',true,null],
+  pausa:['Intéressé','Reprise d’un fonds (repreneur) · 16 décembre 2026',true,null],
+  brasserie:[null,null,false,'Trouver le numéro'],
  });
- for(const r of rows)assert.doesNotMatch(JSON.stringify(r),/\/100|\bscore\b/i,'no /100 in the list');
+ assert.equal(chosenStatus('À analyser','fr'),null);assert.equal(chosenStatus('Ignoré','fr'),'Ignoré');
+ // Not read yet, not readable, demo without an account, English: nothing is said about events, and nothing is claimed missing.
+ for(const r of prospectRows(LISTED,'fr',null))assert.deepEqual([r.event,r.why,r.todo],[null,null,null]);
+ for(const {status:_,...r} of rows)assert.doesNotMatch(JSON.stringify(r),/\/100|\bscore\b|À analyser|À documenter|Aucune information|manque/i,'no /100, no empty state in the list');
 });
 test('list — search and status filter: the legacy filter, untouched (the component only renders `visible`)',()=>{
  assert.deepEqual(legacyVisible(ALL,'PAU','Tous').map(p=>p.id),['pausa']);
@@ -101,10 +105,11 @@ test('record — situation in one sentence; scores only in the advanced details'
  assert.doesNotMatch(hero,/score|\/100|coverage|fit\.main/i,'no score in the hero');
  assert.ok(ui.indexOf('advancedOf(')>ui.indexOf('data-testid="record-advanced"'),'the numbers live in "Détails avancés"');
 });
-test('record — hierarchy: company, situation, signals & context, evidence, human action, details on demand',()=>{
+// Owner decision (22 Dec. 2026): three lines, then the follow-up, then everything else folded.
+test('record — hierarchy: company, the three lines, follow-up, then folded: message, evidence, details',()=>{
  const ui=read('../src/ui/v2/prospects/ProspectsV2.tsx');
  const at=(n:string)=>{const i=ui.indexOf(n,ui.indexOf('function Record('));assert.ok(i>0,n);return i};
- const order=[at('className="pos-prec__hero"'),at('id="pos-prec-situation"'),at('id="pos-prec-context"'),at('id="pos-prec-evidence"'),at('<Outreach '),at('id="pos-prec-decision"'),at('data-testid="record-history"'),at('data-testid="record-advanced"')];
+ const order=[at('className="pos-prec__hero"'),at('{r.whyCall}'),at('id="pos-prec-decision"'),at('id="record-message-fold"'),at('<Outreach '),at('id="record-proof-fold"'),at('id="pos-prec-situation"'),at('id="pos-prec-context"'),at('id="pos-prec-evidence"'),at('data-testid="record-history"'),at('data-testid="record-advanced"')];
  assert.deepEqual(order,[...order].sort((a,b)=>a-b));
 });
 test('colours — declared never borrows the verified green; the commercial status is neutral',()=>{
@@ -183,11 +188,8 @@ test('mobile polish — export quieter than add, unknown place quieter, compact 
  assert.match(css,/\.pos-ui \.pos-prow__meta--unknown\{color:var\(--pos-text-3\);font-size:var\(--pos-text-xs\)\}/);
  // Owner request (26 Dec. 2026): « deux étiquettes ne se chevauchent jamais, elles passent à la ligne » — no label is cut or squeezed any more.
  assert.match(css,/\.pos-ui \.pos-prow__facts\{flex-wrap:wrap;min-width:0\}/);
- assert.match(css,/\.pos-ui \.pos-prow \.pos-fit\{flex-wrap:wrap;min-width:0;max-width:100%\}/);
- assert.match(css,/\.pos-ui \.pos-prow \.pos-fit__hint\{min-width:0;overflow-wrap:anywhere\}/);
- assert.doesNotMatch(css,/\.pos-prow__facts\{[^}]*(nowrap|overflow:hidden)/);assert.doesNotMatch(css,/\.pos-prow \.pos-fit[^{]*\{[^}]*nowrap/);
- assert.match(css,/@media \(max-width:359px\)\{\.pos-ui \.pos-prow \.pos-fit__hint\{display:none\}\}/);
- assert.match(ui,/<small className="pos-fit__hint" title=\{hint\}>/,'the full hint stays available');
+ assert.doesNotMatch(css,/\.pos-prow__facts\{[^}]*(nowrap|overflow:hidden)/);
+ assert.match(css,/\.pos-prow__say\{[^}]*overflow-wrap:anywhere/);assert.doesNotMatch(css,/\.pos-prow__say[^{]*\{[^}]*(nowrap|overflow:hidden)/);
 });
 test('evidence excerpt — the quoted source takes its background AND its text from the theme (readable in dark mode)',()=>{
  const css=read('../src/ui/v2/prospects/prospects.css');

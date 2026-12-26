@@ -117,13 +117,22 @@ test('banner — with no company on the screen, it never says « Voici les entre
 test('one line above the companies (owner decision, 22 Dec. 2026) — the offer folded, open by itself on the last two days, the verification always said',async()=>{
  const {trialLine}=await import('../src/trial/model.ts');
  assert.deepEqual([7,5,2,1,0].map(trialLine),['Essai · encore 7 jours','Essai · encore 5 jours','Essai · encore 2 jours','Essai · se termine demain','Essai · se termine aujourd’hui']);
+ // Calendar days in Paris; the last two days open by themselves, not the third.
+ const ends=(iso:string,now:string)=>{const b=trialBanner(st({trial_ends_at:iso}),IDF,Date.parse(now))!;return [b.line,b.ending]};
+ assert.deepEqual(ends('2026-12-24T17:00:00Z','2026-12-24T07:00:00Z'),['Essai · se termine aujourd’hui',true]);
+ assert.deepEqual(ends('2026-12-24T17:00:00Z','2026-12-23T22:30:00Z'),['Essai · se termine demain',true],'23 h 30 in Paris is still the day before');
+ assert.deepEqual(ends('2026-12-24T17:00:00Z','2026-12-23T23:30:00Z'),['Essai · se termine aujourd’hui',true],'after midnight in Paris');
+ assert.deepEqual(ends('2026-12-24T17:00:00Z','2026-12-22T07:00:00Z'),['Essai · encore 2 jours',true]);
+ assert.deepEqual(ends('2026-12-24T17:00:00Z','2026-12-21T20:00:00Z'),['Essai · encore 3 jours',false]);
  const ui=read('../src/ui/v2/today/TrialBanner.tsx'),jsx=ui.slice(ui.indexOf(' return <section'));
  assert.match(jsx,/<details className="pos-trial" key=\{`\$\{projectId\}\|\$\{b\.ending\}`\} open=\{b\.ending\|\|undefined\}>/);
  assert.match(jsx,/<summary><span><b>\{b\.line\}<\/b><\/span>/);
  const folded=jsx.slice(jsx.indexOf('</summary>'),jsx.indexOf('</details>'));
  for(const x of ['{b.body}','{b.cta}','{b.secondary}'])assert.ok(folded.includes(x),`${x} is inside the fold`);
  assert.ok(jsx.indexOf('data-testid="today-trial-fill"')>jsx.indexOf('</details>'),'what the verification is doing stays visible');
+ assert.match(jsx,/<div role="status">\{b\.fill_text&&/,'said to a screen reader when it changes');
  assert.match(read('../src/ui/v2/today/today.css'),/\.pos-trial>summary\{[^}]*min-height:44px/);
+ assert.match(read('../src/ui/v2/today/today.css'),/\.pos-trial>summary:focus-visible\{outline:2px solid/);
  // « Recalculer »: only once the server said there is no trial; a banner that could not be read does not take it away.
  assert.match(read('../src/ui/v2/today/TodayV2.tsx'),/\{trial===false&&<Button[^>]*data-testid="today-recompute"/);
  assert.match(ui,/onTrial\?\.\(!!next\)/);assert.match(ui,/catch\(\(\)=>\{if\(live&&tick===0\)onTrial\?\.\(false\)\}\)/);

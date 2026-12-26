@@ -154,7 +154,7 @@ test('Today card — a move row shows the move sentence under « Transfert de si
  assert.notEqual(v2CardOf(cardOf(row),row,'fr').signal?.place,card.signal?.place);
 });
 
-test('guard (owner, 12 Dec. 2026) — the FIVE elements, on the card AND in the email, from the same formatter, in the same order',async()=>{
+test('guard (owner, 12 and 22 Dec. 2026) — the FIVE elements on the card; the recap says three of them, from the same formatter',async()=>{
  const {CANARY_ROWS}=await import('../src/ui/v2/today/fixture.ts');
  const {cardOf}=await import('../src/nba/today.ts');
  const {v2CardOf}=await import('../src/ui/v2/today/model.ts');

@@ -13,12 +13,13 @@ import type {Prospectable} from './prospectable.ts';
 
 export type Rpc=(name:string,args:Record<string,unknown>)=>Promise<unknown>;
 // A (owner decision, 12 Dec. 2026, migration 086): a move to a group's or a domiciliation's address comes last in the
-// recap, its explanation in place of the « pourquoi maintenant » (the card's formatter). A failed read leaves it as before.
+// recap, its explanation in place of the « pourquoi maintenant » (the card's formatter). A failed read: the addresses are not
+// known, so no company of this recap is said « à appeler ».
 export async function withAddressFlags(rpc:Rpc,signals:DigestSignal[]):Promise<DigestSignal[]>{
  const ids=[...new Set(signals.map(s=>noticeIdOf(s.source_url)).filter((x):x is string=>!!x))];
  if(!ids.length)return signals;
  let map:Record<string,unknown>={};
- try{const m=await rpc('address_flags',{p_notice_ids:ids});if(m&&typeof m==='object'&&!Array.isArray(m))map=m as Record<string,unknown>}catch{return signals}
+ try{const m=await rpc('address_flags',{p_notice_ids:ids});if(m&&typeof m==='object'&&!Array.isArray(m))map=m as Record<string,unknown>}catch{return signals.map(s=>({...s,address_unread:true}))}
  const out=signals.map(s=>{const id=noticeIdOf(s.source_url);const f=id?map[id]:undefined;return isAddressFlag(f)?{...s,address_flag:f}:s});
  return [...out.filter(s=>!s.address_flag),...out.filter(s=>s.address_flag)];
 }

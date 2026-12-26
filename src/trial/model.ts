@@ -5,6 +5,7 @@
 // elsewhere the region « ouvre bientôt », with the same button. Until the self-service watch (#177) is live, the button is
 // « Activer la veille <région> » / « Demander la veille de ma région » → /demande-veille with the zone's department prefilled.
 import {CREATIONS_DEPARTMENTS,departmentSaleState} from '../domain/company-creations.ts';
+import {dayNumber,parisDay} from '../domain/paris-day.ts';
 
 // Owner decision (20 Dec. 2026): the automatic fill (at « C'est bon » and the nightly top-up) runs only with
 // TRIAL_AUTOFILL_ENABLED. Absent: no fill at all; the raw register columns and the trial texts stay active.
@@ -19,7 +20,6 @@ export type TrialBanner={days_left:number;ending:boolean;fill:FillState;price:bo
  cta:string;secondary:string;
  // 094: the screen reads the banner again every few seconds while the verification runs, then refreshes « Aujourd'hui ».
  refresh?:true};
-const DAY=86_400_000;
 // Fewer than this and the screen says so honestly; under this share of the zone already read, « lecture en cours ».
 export const FEW=10,READ_SHARE=0.7;
 
@@ -76,7 +76,8 @@ export function trialLine(days:number){return `Essai · ${days<=0?'se termine au
 
 export function trialBanner(s:TrialStatus,read:readonly string[],now:number):TrialBanner|null{
  if(!s.trial||!s.trial_ends_at)return null;
- const left=Math.max(0,Math.ceil((Date.parse(s.trial_ends_at)-now)/DAY));
+ // Calendar days in Paris: a trial that ends this evening « se termine aujourd’hui », not « demain ».
+ const left=Math.max(0,dayNumber(parisDay(new Date(s.trial_ends_at)))-dayNumber(parisDay(new Date(now))));
  const ending=left<=2,price=priceShown(s.departments,read),fill=fillState(s,read);
  const dep=s.departments[0];
  const title=ending?endingTitle(left):`Votre essai de la veille · encore ${left} jour${plural(left)}`;

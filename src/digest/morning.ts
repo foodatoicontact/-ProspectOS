@@ -41,7 +41,8 @@ export type DigestSignal={project_name:string;prospect_name:string;signal_type:s
  // 22 Dec. 2026): the verification CONFIRMED this very notice — only then is the company said « à appeler ».
  signal_id?:string;lead?:LeadLines;confirmed?:boolean;age?:string;
  // address_flag (A, migration 086): the notice's address is a group's administrative move or a probable domiciliation.
- address_flag?:'GROUP'|'DOMICILIATION'};
+ // address_unread: that reading failed. company_key: the company's SIREN, or its record without one (src/digest/prospectable.ts).
+ address_flag?:'GROUP'|'DOMICILIATION';address_unread?:boolean;company_key?:string};
 // One line, no control characters: the subject and every value stay single-line text (no header injection).
 const line=(v:unknown,max:number)=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g,' ').replace(/\s+/g,' ').trim().slice(0,max):'';
 const safeUrl=(v:string)=>/^https?:\/\/[^\s]+$/.test(v)?v:'';
@@ -52,33 +53,45 @@ const safeUrl=(v:string)=>/^https?:\/\/[^\s]+$/.test(v)?v:'';
 // the others come after, « à regarder ensuite », and the subject never counts them as companies to call.
 export const MAX_SIGNALS_IN_EMAIL=15;
 const official=(s:DigestSignal)=>s.source_url.startsWith('https://www.bodacc.fr/');
-const toCall=(s:DigestSignal)=>!!s.confirmed&&!s.address_flag;
-const company=(s:DigestSignal)=>`${line(s.project_name,80)}\u0000${line(s.prospect_name,120).toLowerCase()}`;
+const toCall=(s:DigestSignal)=>!!s.confirmed&&!s.address_flag&&!s.address_unread;
+const company=(s:DigestSignal)=>s.company_key||`${line(s.project_name,80)}\u0000${line(s.prospect_name,120).toLowerCase()}`;
 const companies=(n:number)=>`${n} entreprise${n>1?'s':''}`;
-// What happened, in a few words: the confirmed event as the card says it, the notice's own title otherwise.
+// The heads of the official register that say nothing to a reader (« Modifications diverses »), and every page outside it (its
+// title may name a person): the kind of news in plain words instead.
+const KIND:Record<string,string>={hiring_role:'Recrutement',leadership_change:'Changement de dirigeant',funding:'Augmentation de capital',acquisition:'Vente ou reprise d’un fonds',
+ new_site:'Création ou changement d’adresse',expansion:'Développement',product_launch:'Lancement',partnership:'Partenariat',certification:'Certification',tech_change:'Changement d’outil',
+ public_contract_won:'Marché public remporté',headcount_growth:'Croissance des effectifs',incident_cyber:'Incident',event:'Événement'};
+const VAGUE=/^(modifications? diverses?|ventes? et cessions?|cr[ée]ations?|immatriculations?|annonce bodacc|annonce publiée au bodacc)$/i;
+function officialHead(title:string):string|null{
+ const head=title.split(' — ')[0]!.replace(/ \(BODACC [A-C]\)$/i,'');
+ return !head||VAGUE.test(head)?null:head.replace(/ publiée? au BODACC$/i,'');
+}
+// What happened, in a few words: the confirmed event as the card says it, else the notice's own head, else the kind of news.
 function eventOf(s:DigestSignal):string{
  const said=s.lead?.move??(s.move?moveSentence(s.move):null);
  if(said)return line(said,200);
- const title=line(s.title,200),what=s.lead?.event??(official(s)?title.split(' — ')[0]!.replace(/ publiée? au BODACC$/i,''):title);
+ const what=s.lead?.event??(official(s)?officialHead(line(s.title,200)):null)??KIND[s.signal_type]??'Actualité';
  return [line(what,200),s.age].filter(Boolean).join(' · ');
 }
 export function digestEmail(signals:readonly DigestSignal[],o:{siteUrl:string;unsubscribe:string;contact:string}):{subject:string;text:string}|null{
  const usable=signals.filter(s=>safeUrl(s.source_url)),seen=new Set<string>();
- // One block per company, those to call first; a company announced twice is said once.
+ // One block per company, those to call first; a company announced twice, or followed in two projects, is said once.
  const all=[...usable.filter(toCall),...usable.filter(s=>!toCall(s))].filter(s=>!seen.has(company(s))&&!!seen.add(company(s)));
  if(!all.length)return null;// nothing new: no email
  const shown=all.slice(0,MAX_SIGNALS_IN_EMAIL),call=all.filter(toCall).length,rest=all.length-shown.length;
- const several=new Set(shown.map(s=>line(s.project_name,80))).size>1;
- const block=(s:DigestSignal,i:number)=>[`${i+1}. ${line(s.prospect_name,120)}${several?` (${line(s.project_name,80)})`:''} · ${eventOf(s)}`,
+ const projects=(s:DigestSignal)=>[...new Set(usable.filter(x=>company(x)===company(s)).map(x=>line(x.project_name,80)))];
+ const several=new Set(shown.flatMap(projects)).size>1;
+ const block=(s:DigestSignal,i:number)=>[`${i+1}. ${line(s.prospect_name,120)}${several?` (${projects(s).join(', ')})`:''} · ${eventOf(s)}`,
   ...(s.lead?.whyNow?[`   ${line(s.lead.whyNow,400)}`]:[]),
   `   ${official(s)?'Voir l’annonce':'Voir la source'} : ${safeUrl(s.source_url)}`,''];
- const first=shown.filter(toCall),then=shown.filter(s=>!toCall(s));
+ const first=shown.filter(toCall),then=shown.filter(s=>!toCall(s)),left=call-first.length,look=rest-left;
+ const others=(n:number,what:string)=>`${n} autre${n>1?'s':''}${what}`;
  const text=[
   'Bonjour,',
   '',
-  ...(first.length?[`Voici ${call===1?'l’entreprise':`les ${call} entreprises`} à appeler aujourd’hui, et pourquoi maintenant.`,'',...first.flatMap(block)]:[]),
+  ...(first.length?[`Voici ${call===1?'l’entreprise':left?`${first.length} des ${call} entreprises`:`les ${call} entreprises`} à appeler aujourd’hui, et pourquoi maintenant.`,'',...first.flatMap(block)]:[]),
   ...(then.length?[first.length?'À regarder ensuite : ouvrez l’annonce avant d’appeler.':`${companies(all.length)} à regarder : ouvrez l’annonce avant d’appeler.`,'',...then.flatMap((s,i)=>block(s,first.length+i))]:[]),
-  ...(rest?[`Et ${rest} autre${rest>1?'s':''} dans ProspectOS.`,'']:[]),
+  ...(rest?[`Et ${call?[left?others(left,' à appeler'):'',look?others(look,' à regarder'):''].filter(Boolean).join(' et '):others(rest,'')} dans ProspectOS.`,'']:[]),
   `Les ouvrir dans ProspectOS : ${o.siteUrl}/`,
   '',
   '—',

@@ -104,7 +104,9 @@ test('flag ON — same screens, banners and dialogs; no sidebar, topbar, marketi
  // form behind « Réglages avancés »; the legacy form of the shared workspace is not rendered on that view (withoutLegacyForm: removed from the tree, never a CSS mask); the
  // display name moved to the account dialog (AccountDisplayName, a portal into that dialog, mounted at the end of the shell so
  // the overlays line stays the same). Nothing else is added.
- assert.match(v2,/<div className=\{contentClass\}>\{banners\}\{view==='icp'&&project&&<v2\.TargetScreen [\s\S]*?\/>\}\/>\}\{view==='icp'\?<>\{v2\.withoutLegacyForm\(workspace\)\}<\/>:workspace\}<\/div>\{mode==='live'&&auth&&<v2\.AccountDisplayName [\s\S]*?\/>\}<\/Shell>\{overlays\}\{productTracker\}\{trialEnded\}<\/>\}/);
+ // Owner decision (23 Dec. 2026): a new account coming with the trade it chose on the home page first sees that trade; without
+ // one, HomeTradeStart renders the same workspace, untouched.
+ assert.match(v2,/<div className=\{contentClass\}>\{banners\}\{view==='icp'&&project&&<v2\.TargetScreen [\s\S]*?\/>\}\/>\}\{view==='icp'\?<>\{v2\.withoutLegacyForm\(workspace,notice===tr\('project\.createdNotice'\)\)\}<\/>:showQuickStart\?<v2\.HomeTradeStart api=\{api\} busy=\{busy\} onStart=\{[^]*?\}\}>\{workspace\}<\/v2\.HomeTradeStart>:workspace\}<\/div>\{mode==='live'&&auth&&<v2\.AccountDisplayName [\s\S]*?\/>\}<\/Shell>\{overlays\}\{productTracker\}\{trialEnded\}<\/>\}/);
  assert.match(v2,/internal:entitlementPlan==='INTERNAL'/);
  assert.match(v2,/onSignOut:\(\)=>work\(logout\)/);
  assert.match(v2,/onSelect:selectProject/);

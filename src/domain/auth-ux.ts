@@ -3,6 +3,7 @@
 // non-technical user knowing what happened and what to do next, without revealing whether an address already has
 // an account (Supabase's own anti-enumeration behaviour is kept: a sign-up for an existing confirmed address
 // answers like a new one, and the screen says "already have an account? sign in" to everybody).
+import {homeTradeQuery} from '../onboarding/home-trade.ts';
 export type AuthView='signup'|'login';
 // Seconds before the confirmation e-mail can be sent again from this screen. Supabase Auth applies its own
 // server-side limit on top of it (over_email_send_rate_limit), which stays the real authority.
@@ -26,8 +27,12 @@ export function authOutcome(error:unknown):AuthOutcome{
 // Where the confirmation link brings the user back: the very site they signed up on. Supabase only honours it
 // when it is in the project's allowed redirect URLs, and falls back to the configured Site URL otherwise — so a
 // production sign-up comes back to production, never to localhost or another Preview.
-export function confirmationRedirect(origin:string):string|undefined{
- try{const u=new URL(origin);return u.protocol==='https:'||u.hostname==='localhost'?`${u.origin}/`:undefined}catch{return undefined}
+// `search` (owner decision, 23 Dec. 2026): the trade chosen on the home page (?metier=…, in the address of the sign-up page)
+// comes back with the link, even when it is opened on another device. Nothing else of the address is ever carried
+// (src/onboarding/home-trade.ts).
+const addressSearch=()=>typeof window==='undefined'?'':window.location.search;
+export function confirmationRedirect(origin:string,search=addressSearch()):string|undefined{
+ try{const u=new URL(origin);return u.protocol==='https:'||u.hostname==='localhost'?`${u.origin}/${homeTradeQuery(search)}`:undefined}catch{return undefined}
 }
 export const resendSecondsLeft=(lastSentAt:number,now:number)=>Math.max(0,Math.ceil((lastSentAt+RESEND_COOLDOWN_SECONDS*1000-now)/1000));
 

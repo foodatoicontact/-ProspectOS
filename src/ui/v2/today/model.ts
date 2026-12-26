@@ -119,6 +119,7 @@ export const PANEL_TEXT={
  zone:(place:string|null)=>`Adresse du siège (annonce officielle) : ${place??'adresse de l’annonce'} — dans votre zone`,
  event:(label:string)=>`Événement officiel : ${label}`,
  eventNote:'Ce type d’événement intéresse souvent votre métier',
+ // A trade outside our list (OTHER_TRADE): nothing is known of what interests it, so nothing is said.
  activity:(label:string|null)=>label?`Activité (registre officiel) : ${label} — dans vos cibles`:'Activité (registre officiel) — dans vos cibles',
  toVerify:'Reste à vérifier : le besoin réel et le bon interlocuteur',
 } as const;
@@ -132,7 +133,8 @@ function panelItems(r:TodayRow,lead:boolean,fav:FavItem[],miss:MissItem[]):{favo
   if(f.label===ZONE)out.push({...f,text:PANEL_TEXT.zone(r.lead?.place??null)});
   // A: a move to a group's or a domiciliation's address says so, in place of « intéresse souvent votre métier ».
   else if(f.label===EVENT){const flagged=isAddressFlag(r.primary_detail?.address_flag)?addressFlagSentence(r.primary_detail!.address_flag as AddressFlag,true):null;
-   out.push({...f,text:PANEL_TEXT.event(event)});out.push({label:EVENT,basis:'note',text:flagged??PANEL_TEXT.eventNote})}
+   const note=flagged??(r.lead?.trade_key==='autre'?null:PANEL_TEXT.eventNote);
+   out.push({...f,text:PANEL_TEXT.event(event)});if(note)out.push({label:EVENT,basis:'note',text:note})}
   else if(f.label===ACTIVITY)out.push({...f,text:PANEL_TEXT.activity(nafLabel(r.lead?.naf??null))});
   else out.push(f);
  }

@@ -8,6 +8,9 @@ import {TABLE,OTHER_TRADE,tradeByKey,tradeOrOther} from '../src/onboarding/targe
 import {previewNaf} from '../src/onboarding/preview-naf.ts';
 import {whyNowOf,leadLines} from '../src/transfer-origin/lead.ts';
 import {eventShown} from '../src/onboarding/event-sources.ts';
+import {completeDepartment,isDepartment,stepOf,zoneWords} from '../src/onboarding/cible-step.ts';
+import {PANEL_TEXT} from '../src/ui/v2/today/model.ts';
+import {MAX_PROPOSALS} from '../src/onboarding/recognise.ts';
 
 const w=readFileSync(new URL('../src/ui/v2/onboarding/WatchSetup.tsx',import.meta.url),'utf8');
 const json=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status});
@@ -17,7 +20,8 @@ const ID='00000000-0000-4000-8000-000000000001';
 
 test('close: asked, never announced — three proposals at most and « Aucun des trois »',()=>{
  assert.match(w,/const NONE_OF=\['','Non, autre chose','Aucun des deux','Aucun des trois'\];/);
- assert.match(w,/if\(ps\.length===1&&\(a\.reading\?\.kind!=='CLOSE'\|\|src==='PHRASE'\)\)choose\(ps\[0\]!\);else\{setPick\(null\);if\(!ps\.length\)setFallback\(1\)\}/);
+ // Second review (26 Dec. 2026): the rule lives in src/onboarding/cible-step.ts, tested below on every kind of answer.
+ assert.match(w,/const next=stepOf\(a,src\);if\(next\.pick\)choose\(next\.pick\);else setPick\(null\);setFallback\(next\.step\)/);
  assert.match(w,/<button onClick=\{ask\}>\{NONE_OF\[answer\.proposals\.length\]/);
  // The words of the site are shown as text, never as HTML.
  assert.equal(w.match(/« \{answer\.reading\.passage\} »/g)!.length,2);assert.doesNotMatch(w,/dangerouslySetInnerHTML/);
@@ -49,7 +53,8 @@ test('a trade that is not in the list is saved like any other',async()=>{
 });
 test('the company found on the site is kept when the trade is then typed: its number and its zone',()=>{
  assert.match(w,/if\(a\.client\)setFound\(\{client:a\.client,zone:a\.zone\?\?null\}\)/);
- assert.match(w,/const p=!known\(q\.zone\)&&known\(found\?\.zone\)\?\{\.\.\.q,zone:found!\.zone!,sentence:undefined\}:q;/);
+ // … and so is the zone of a saved target whose trade is being changed (`kept`, second review, 26 Dec. 2026).
+ assert.match(w,/const own=known\(found\?\.zone\)\?found!\.zone:kept,p=!known\(q\.zone\)&&known\(own\)\?\{\.\.\.q,zone:own!,sentence:undefined\}:q;/);
  assert.match(w,/client_siren:found\?\.client\.siren\?\?savedSiren/);
 });
 test('the confirmation: one total, the split folded, one main action',()=>{
@@ -62,4 +67,42 @@ test('none of the candidates keeps the trade read on the site; too many sites op
  const w=readFileSync(new URL('../src/ui/v2/onboarding/WatchSetup.tsx',import.meta.url),'utf8');
  assert.match(w,/if\(answer\.none\?\.proposals\?\.length\)receive\(answer\.none,'SITE'\);else\{setAnswer\(null\);setFallback\(1\)\}/);
  assert.match(w,/code==='SITE_LIMIT'\)setFallback\(1\)/);
+});
+
+test('one question at a time: what each answer opens',()=>{
+ const p=(n:number)=>Array.from({length:n},(_,i)=>({trade_key:`t${i}`,sentence:'Vous êtes un métier.'}));
+ // Companies to choose from: their question alone, whatever was read on the site (it waits in `none`).
+ assert.deepEqual(stepOf({candidates:[{}]},'SITE'),{pick:null,step:0});assert.deepEqual(stepOf({candidates:[{}],proposals:p(1)},'SITE'),{pick:null,step:0});
+ // Recognised on the site: announced. Close, or several: asked. Nothing: the free field.
+ assert.equal(stepOf({reading:{kind:'RECOGNISED'},proposals:p(1)},'SITE').pick?.sentence,'Vous êtes un métier.');
+ assert.deepEqual(stepOf({reading:{kind:'CLOSE'},proposals:p(1)},'SITE'),{pick:null,step:0});assert.deepEqual(stepOf({reading:{kind:'CLOSE'},proposals:p(3)},'NAME'),{pick:null,step:0});
+ assert.deepEqual(stepOf({reading:{kind:'UNKNOWN'},proposals:[]},'SITE'),{pick:null,step:1});assert.deepEqual(stepOf({},'SITE'),{pick:null,step:1});
+ // Typed by the person: straight to the confirmation, never « Vous êtes … » on a word or two.
+ const typed=stepOf({reading:{kind:'CLOSE'},proposals:p(1)},'PHRASE');assert.equal((typed.pick as {trade_key:string}).trade_key,'t0');assert.equal(typed.pick!.sentence,undefined);
+ assert.deepEqual(stepOf({reading:{kind:'CLOSE'},proposals:p(2)},'PHRASE'),{pick:null,step:0});
+ assert.equal(MAX_PROPOSALS,3);
+});
+test('the zone: always said, always editable; « 6 » is not a department yet',()=>{
+ for(const d of ['01','06','69','95','2A','2B','971','976'])assert.ok(isDepartment(d),d);for(const d of ['','6','00','20','96','99','2C','975X','977'])assert.ok(!isDepartment(d),d);
+ assert.equal(completeDepartment('6'),'06');assert.equal(completeDepartment('69'),'69');assert.equal(completeDepartment('0'),'0');
+ assert.equal(zoneWords({departments:['69'],radius_km:0,centre_label:null}),'dans le département 69');assert.equal(zoneWords({departments:['69','01','38'],radius_km:0,centre_label:null}),'dans les départements 69, 01 et 38');
+ assert.equal(zoneWords({departments:['77'],radius_km:30,centre_label:'Claye-Souilly'}),'à 30 km autour de Claye-Souilly et dans le département 77');assert.equal(zoneWords({departments:[],radius_km:0,centre_label:null}),null);assert.equal(zoneWords({departments:[],radius_km:0,centre_label:'Annet-sur-Marne'}),'autour d’Annet-sur-Marne');
+ assert.match(w,/onClick=\{\(\)=>\{setZoneEdit\(true\);setDep\(''\);change\(\)\}\}>Changer de zone/);
+});
+test('a trade outside the list: nothing is invented about it, on the target nor on « Aujourd’hui »',()=>{
+ assert.ok(PANEL_TEXT.eventNote.includes('votre métier'));
+ assert.match(readFileSync(new URL('../src/ui/v2/today/model.ts',import.meta.url),'utf8'),/flagged\?\?\(r\.lead\?\.trade_key==='autre'\?null:PANEL_TEXT\.eventNote\)/);
+ assert.match(w,/pick\.trade_key!==OTHER&&c&&c\.second!=null/,'no first and second targets for it');
+ // « Lu sur votre site » is only said of words read on a site.
+ assert.equal(w.match(/source!=='PHRASE'&&answer\??\.reading\?\.(passage|kind)/g)!.length,2);
+});
+test('no dead end: back to the site, not my company, not in the list; a late answer never takes the screen over',()=>{
+ for(const x of ['Partir de mon site','Ce n’est pas mon entreprise','Mon métier n’est pas dans la liste','Revenir en arrière','Garder ma zone'])assert.ok(w.includes(x),x);
+ assert.equal(w.match(/if\(!live\(\)(\|\|!l\.other)?\)return/g)!.length,5);assert.match(w,/const leave=\(\)=>\{turn\.current\+\+;setBusy\(false\);setError\(null\)\};/);
+ assert.doesNotMatch(w,/Failed to fetch/);assert.match(w,/Connexion impossible pour le moment\. Vérifiez votre réseau et réessayez\./);
+ assert.ok(w.includes('Cochez au moins une case dans chaque liste.'));
+ // « mon-site.fr » without https:// is accepted: the browser's own check of the field is off.
+ assert.match(w,/<form className="row" noValidate onSubmit/);
+ // Nothing ticked: no figure of before.
+ assert.match(w,/if\(!pick\|\|!targets\.length\|\|!events\.length\|\|!hasZone\(z\)\)\{setCounts\(null\);return\}/);
 });

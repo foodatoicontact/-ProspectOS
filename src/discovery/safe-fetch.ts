@@ -18,6 +18,19 @@ export interface SafeFetchOptions {
   registrableDomain?: string;
   // Refuse a redirect from https: to http:.
   forbidHttpsDowngrade?: boolean;
+  // Owner decision (23 Dec. 2026), the client's own site only: a redirect to another PUBLIC domain is still refused here,
+  // but the error names where it went (OutsideRedirect), so the caller may start again there, once, with every check.
+  reportOutsideRedirect?: boolean;
+  // Same decision: a page heavier than maxBytes is read up to maxBytes instead of being refused (its title and headings come
+  // first). Never more than maxBytes is kept.
+  truncate?: boolean;
+}
+
+// The page moved to another registrable domain. `target` passed validateUrl (no private address, no credentials, no
+// social network); nothing was requested there.
+export class OutsideRedirect extends Error {
+  target: string;
+  constructor(target: string) { super('Redirected to another domain'); this.target = target; }
 }
 
 export interface TransportResponse {
@@ -93,12 +106,17 @@ function header(response: TransportResponse, name: string): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-async function readBody(response: TransportResponse, maxBytes: number): Promise<string> {
+async function readBody(response: TransportResponse, maxBytes: number, truncate = false): Promise<string> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of response.body) {
     size += chunk.byteLength;
-    if (size > maxBytes) throw new Error('Response is too large');
+    if (size > maxBytes) {
+      if (!truncate) throw new Error('Response is too large');
+      chunks.push(Buffer.from(chunk).subarray(0, chunk.byteLength - (size - maxBytes)));
+      destroyBody(response);
+      break;
+    }
     chunks.push(Buffer.from(chunk));
   }
   return Buffer.concat(chunks).toString('utf8');
@@ -207,6 +225,11 @@ export function createSafeFetch(dependencies: SafeFetchDependencies) {
           if (redirects >= maxRedirects) throw new Error('Maximum redirects exceeded');
           const location = header(response, 'location');
           if (!location) throw new Error('Redirect response has no location');
+          if (options.reportOutsideRedirect && options.registrableDomain !== undefined) {
+            const next = validateUrl(new URL(location, current).toString());
+            const domain = registrableDomainOf(next.hostname);
+            if (domain && domain !== options.registrableDomain && !(current.protocol === 'https:' && next.protocol !== 'https:')) throw new OutsideRedirect(next.toString());
+          }
           current = enforcePolicy(validateUrl(new URL(location, current).toString(), options.allowedHosts), current);
           continue;
         }
@@ -229,7 +252,7 @@ export function createSafeFetch(dependencies: SafeFetchDependencies) {
           throw new Error(`Unsupported robots content type: ${contentType || 'missing'}`);
         }
         try {
-          return {url: current, response, body: await beforeDeadline(readBody(response, maxBytes))};
+          return {url: current, response, body: await beforeDeadline(readBody(response, maxBytes, options.truncate === true && expected === 'html'))};
         } catch (error) {
           destroyBody(response, error instanceof Error ? error : undefined);
           throw error;
@@ -247,6 +270,8 @@ export function createSafeFetch(dependencies: SafeFetchDependencies) {
         // answer other than an explicit "allowed" blocks.
         if (robots.response.statusCode !== 404 && robots.response.statusCode !== 410 && robotsParser(robotsUrl.toString(), robots.body).isAllowed(target.toString(), ROBOTS_TOKEN) !== true) throw new Error('Blocked by robots.txt');
       } catch (error) {
+        // The whole site moved (its robots.txt too): the page is asked again on the new domain, under that domain's rules.
+        if (error instanceof OutsideRedirect) throw new OutsideRedirect(new URL(target.pathname, error.target).toString());
         if (error instanceof Error && /robots\.txt$|Blocked by robots/.test(error.message)) throw error;
         throw new Error(`Robots check failed: ${error instanceof Error ? error.message : String(error)}`);
       }

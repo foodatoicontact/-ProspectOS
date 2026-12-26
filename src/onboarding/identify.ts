@@ -7,18 +7,22 @@
 //  - several numbers → each is a candidate; the person chooses, with one click;
 //  - no number → the name the site displays and the postal code or city it shows narrow a register search: 2–3 candidates,
 //    the person chooses. Never chosen for them.
-// The words of the site (title, meta description, headings) are returned folded, for the trade decision (trade.ts).
-import {registryNumbers,pageText,isDirectorySite,type Page} from '../discovery/legal-notice.ts';
+// The words of the site (title, meta description, headings) are returned folded; what it says of its trade (`said`,
+// src/onboarding/recognise.ts) is returned whatever the register answers: a trade read on the site is never lost (owner
+// decision, 23 Dec. 2026).
+import {registryNumbers,pageText,isDirectorySite} from '../discovery/legal-notice.ts';
 import {SIRENE_SEARCH,type SireneCompany} from '../discovery/public-records.ts';
 import {siteWords} from './trade.ts';
+import {passages,type Passage} from './recognise.ts';
+import type {ReadPage} from './site-reader.ts';
 
 export type Establishment={commune:string|null;postal_code:string|null;department:string|null;lat:number|null;lon:number|null};
 export type ClientIdentity={siren:string;name:string;naf:string|null;city:string|null;department:string|null;establishments:Establishment[];source_url:string|null;excerpt:string|null};
 export type Identify=
- |{outcome:'IDENTIFIED';client:ClientIdentity;words:string}
- |{outcome:'CANDIDATES';reason:'SEVERAL_NUMBERS'|'NAME_ONLY';candidates:ClientIdentity[];words:string;hint:{name:string|null;place:string|null}}
- |{outcome:'NOT_FOUND';reason:'DIRECTORY_SITE'|'SITE_UNREADABLE'|'NO_MATCH';words:string};
-export type IdentifyDeps={readPages:(website:string)=>Promise<Page[]>;fetch:typeof fetch};
+ |{outcome:'IDENTIFIED';client:ClientIdentity;words:string;said:Passage[]}
+ |{outcome:'CANDIDATES';reason:'SEVERAL_NUMBERS'|'NAME_ONLY';candidates:ClientIdentity[];words:string;said:Passage[];hint:{name:string|null;place:string|null}}
+ |{outcome:'NOT_FOUND';reason:'DIRECTORY_SITE'|'SITE_UNREADABLE'|'NO_MATCH';words:string;said:Passage[]};
+export type IdentifyDeps={readPages:(website:string)=>Promise<ReadPage[]>;fetch:typeof fetch};
 
 type Loose=SireneCompany&{siege?:SireneCompany['siege']&{latitude?:string|number|null;longitude?:string|number|null};
  matching_etablissements?:Array<{libelle_commune?:string|null;code_postal?:string|null;departement?:string|null;latitude?:string|number|null;longitude?:string|number|null;etat_administratif?:string|null}>|null};
@@ -54,26 +58,26 @@ export function siteHint(html:string):{name:string|null;place:string|null;postal
 }
 
 export async function identifyClient(website:string,d:IdentifyDeps):Promise<Identify>{
- if(isDirectorySite(website))return {outcome:'NOT_FOUND',reason:'DIRECTORY_SITE',words:''};
- let pages:Page[]=[];try{pages=await d.readPages(website)}catch{/* unreadable */}
- if(!pages.length)return {outcome:'NOT_FOUND',reason:'SITE_UNREADABLE',words:''};
- const words=siteWords(pages[0]!.html);
+ if(isDirectorySite(website))return {outcome:'NOT_FOUND',reason:'DIRECTORY_SITE',words:'',said:[]};
+ let pages:ReadPage[]=[];try{pages=await d.readPages(website)}catch{/* unreadable */}
+ if(!pages.length)return {outcome:'NOT_FOUND',reason:'SITE_UNREADABLE',words:'',said:[]};
+ const words=siteWords(pages[0]!.html),said=passages(pages);
  const numbers=new Map<string,{url:string;excerpt:string}>();
  for(const p of pages)for(const f of registryNumbers(pageText(p.html)).found)if(!numbers.has(f.siren))numbers.set(f.siren,{url:p.url,excerpt:f.excerpt});
  if(numbers.size){
   const found:ClientIdentity[]=[];
   for(const [siren,src] of [...numbers].slice(0,3)){const hit=(await registry(siren,d.fetch)).find(c=>c.siren===siren);if(hit)found.push(identityOf(hit,src))}
-  if(found.length===1)return {outcome:'IDENTIFIED',client:found[0]!,words};
-  if(found.length>1)return {outcome:'CANDIDATES',reason:'SEVERAL_NUMBERS',candidates:found,words,hint:{name:null,place:null}};
+  if(found.length===1)return {outcome:'IDENTIFIED',client:found[0]!,words,said};
+  if(found.length>1)return {outcome:'CANDIDATES',reason:'SEVERAL_NUMBERS',candidates:found,words,said,hint:{name:null,place:null}};
  }
  // No usable number: the name displayed by the site, narrowed by its postal code (or city), 2–3 candidates.
  const hint=siteHint(pages[0]!.html);
- if(!hint.name)return {outcome:'NOT_FOUND',reason:'NO_MATCH',words};
+ if(!hint.name)return {outcome:'NOT_FOUND',reason:'NO_MATCH',words,said};
  const extra:Record<string,string>={etat_administratif:'A'};if(hint.postal_code)extra.code_postal=hint.postal_code;
  let hits=await registry(hint.name,d.fetch,extra);
  if(!hits.length&&hint.postal_code)hits=await registry(`${hint.name} ${hint.place??''}`.trim(),d.fetch,{etat_administratif:'A'});
  const candidates=hits.slice(0,3).map(c=>identityOf(c,null));
- return candidates.length?{outcome:'CANDIDATES',reason:'NAME_ONLY',candidates,words,hint:{name:hint.name,place:hint.place}}:{outcome:'NOT_FOUND',reason:'NO_MATCH',words};
+ return candidates.length?{outcome:'CANDIDATES',reason:'NAME_ONLY',candidates,words,said,hint:{name:hint.name,place:hint.place}}:{outcome:'NOT_FOUND',reason:'NO_MATCH',words,said};
 }
 // A candidate the person clicked: read again from the register by its SIREN (never trusted from the browser).
 export async function identityBySiren(siren:string,f:typeof fetch):Promise<ClientIdentity|null>{

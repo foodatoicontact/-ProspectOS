@@ -64,7 +64,7 @@ function fakeDb(o:{orgOf?:string|null;siren?:string|null;zone?:Record<string,unk
 }
 const json=(b:unknown,s=200)=>new Response(JSON.stringify(b),{status:s});
 const P='11111111-1111-4111-8111-111111111111';
-const deps=(dep:string|null)=>({readPages:async()=>[],readWords:async()=>'',communes:async()=>[],
+const deps=(dep:string|null)=>({readPages:async()=>[],communes:async()=>[],
  fetch:(async()=>new Response(JSON.stringify({results:dep?[{siren:'123456789',nom_complet:'X',siege:{departement:dep,libelle_commune:'Meaux',code_postal:'77100'},activite_principale:'43.21A',matching_etablissements:[]}]:[]}),{status:200})) as any});
 
 test('home preview: the organization’s department from its confirmed SIREN, three events summed; unknown → nothing',async()=>{

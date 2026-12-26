@@ -114,7 +114,7 @@ test('2. no « … » nor empty number on screen',()=>{
 });
 
 const json=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers:{'content-type':'application/json'}});
-const deps:OnboardingDeps={readPages:async()=>[],fetch:(async()=>json({results:[]})) as unknown as typeof fetch,readWords:async()=>'',communes:async()=>[]};
+const deps:OnboardingDeps={readPages:async()=>[],fetch:(async()=>json({results:[]})) as unknown as typeof fetch,communes:async()=>[]};
 async function run(body:object,db:unknown){
  const id='00000000-0000-4000-8000-000000000001';const path=`projects/${id}/watch-preview`;
  const r=await handleOnboarding(new Request(`https://x/api/v1/${path}`,{method:'POST',body:JSON.stringify({trade_key:'securite-incendie',targets:['restaurants'],departments:['77'],communes:[],...body})}),

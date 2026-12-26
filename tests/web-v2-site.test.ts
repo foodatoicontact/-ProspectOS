@@ -120,7 +120,8 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // contrats à renégocier, matériel à choisir, vérifications à programmer » (validated text), and its date is that day.
   // Owner decision (23 Dec. 2026): a sentence about what a client does says « souvent » (« souvent, elle choisit », « revoit
   // souvent », « remet souvent à plat »…); a transfer is no longer said to mean new premises. Guarded by need-wording.
-  'src/domain/seo-content.ts':'ec0ca45ecee494d8cc3adeab86bc4f6ff83b471333de735a48c3cc8cbb3578c6',
+  // Owner decision (26 Dec. 2026): the public demonstration shows fictional examples; the pages that describe it say so.
+  'src/domain/seo-content.ts':'95f94b342e04088212c76aaf862f3a7fc5a14dead8351e96c65a6b294c250e16',
   // Owner decision (11 nov. 2026, SEO): prospectos.fr as the default site address, robots closing the connected and
   // technical routes, the LinkedIn pages of ProspectOS and of its founder as sameAs.
   // Owner request (13 nov. 2026, demo links, migration 042): robots also closes /d/ (private demo pages) — that one entry only.

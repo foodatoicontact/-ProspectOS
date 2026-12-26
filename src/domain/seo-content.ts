@@ -228,14 +228,14 @@ export const seoPages:SeoPage[]=[
         {type:'p',text:'La prospection de professionnels reste soumise aux règles applicables, notamment en matière de données personnelles et de démarchage. Voir les [conditions d’utilisation](/cgu).'},
       ]},
       {h2:'À propos de la démonstration publique',blocks:[
-        {type:'callout',title:'Démonstration, pas référence client',text:'La démonstration accessible depuis l’accueil utilise une verticale restauration pour illustrer la méthode. Les établissements qui y figurent sont des entreprises réelles dont les données publiques sont à vérifier : ce ne sont ni des clients, ni des partenaires de ProspectOS. Les exemples de cette page utilisent une entreprise TEST fictive.'},
+        {type:'callout',title:'Démonstration, pas référence client',text:'La démonstration accessible depuis l’accueil utilise une verticale restauration pour illustrer la méthode. Les établissements qui y figurent sont des exemples fictifs : ils n’existent pas, et personne n’est à contacter. Les exemples de cette page utilisent aussi une entreprise fictive.'},
       ]},
     ],
     faq:[
       {q:'Cette méthode ne fonctionne-t-elle que pour la restauration ?',a:'Non. Les critères sont propres à chaque projet. La restauration est un bon exemple car beaucoup de signaux utiles (modes de commande, livraison) sont visibles publiquement.'},
       {q:'Peut-on se fier à une information trouvée sur une plateforme ?',a:'Elle compte dans le score estimé selon la fiabilité de la plateforme, mais dans le score vérifié seulement après vérification, et tant qu’elle est récente. Une observation de plus de 90 jours ne compte plus dans aucun des deux.'},
     ],
-    cta:{title:'Explorer la démonstration restauration',text:'Des établissements, leurs sources publiques et un score expliqué, accessibles sans compte.'},
+    cta:{title:'Explorer la démonstration restauration',text:'Cinq exemples fictifs et leur analyse expliquée, accessibles sans compte.'},
     related:['qualifier-un-prospect-b2b','lead-scoring','prospection-b2b'],
   },
   {
@@ -666,10 +666,10 @@ export const seoPages:SeoPage[]=[
           'L’export complet des données du compte et sa suppression se font en libre-service.',
           'Une clé API Anthropic personnelle peut être enregistrée pour vos propres analyses ; elle n’est jamais réaffichée.',
         ]},
-        {type:'callout',title:'Ce que ProspectOS ne publie pas',text:'Aucun client, aucun avis, aucune note et aucun résultat chiffré ne sont annoncés sur ce site tant qu’ils ne sont pas vérifiables. La démonstration publique montre le produit sur des exemples d’entreprises construits à partir de données publiques ; ces entreprises ne sont ni des clientes ni des partenaires de ProspectOS.'},
+        {type:'callout',title:'Ce que ProspectOS ne publie pas',text:'Aucun client, aucun avis, aucune note et aucun résultat chiffré ne sont annoncés sur ce site tant qu’ils ne sont pas vérifiables. La démonstration publique montre le produit sur des exemples fictifs : ces entreprises n’existent pas.'},
       ]},
       {h2:'Essayer ProspectOS et choisir une offre',blocks:[
-        {type:'p',text:`La démonstration publique se parcourt sans compte : elle montre une mission de prospection et des exemples d’entreprises issus de données publiques, avec pour chacune la recommandation expliquée, les preuves et leurs sources, et ce qui reste à vérifier. Pour lancer de vraies recherches, l’essai gratuit dure 7 jours, sans carte bancaire, dans la limite des places ouvertes.`},
+        {type:'p',text:`La démonstration publique se parcourt sans compte : elle montre une mission de prospection et des exemples d’entreprises fictifs, avec pour chacun la recommandation expliquée, les preuves, et ce qui reste à vérifier. Pour lancer de vraies recherches, l’essai gratuit dure 7 jours, sans carte bancaire, dans la limite des places ouvertes.`},
         {type:'p',text:`Ensuite, ProspectOS Solo coûte ${SOLO_EUR} € par mois et ProspectOS Pro ${PRO_EUR} € par mois pour une personne ; ProspectOS Équipe coûte ${TEAM_EUR} € par mois pour ${TEAM_INCL} comptes, + ${TEAM_EXTRA_EUR} € par compte supplémentaire, jusqu’à ${TEAM_MAX} comptes, avec une base de prospects et des quotas partagés. Le détail des volumes et des règles de décompte figure sur la page des [tarifs](/tarifs).`},
       ]},
     ],
@@ -678,7 +678,7 @@ export const seoPages:SeoPage[]=[
       {q:'Comment contacter ProspectOS ?',a:'Par e-mail à contact@prospectos.fr, y compris pour l’offre Entreprise / White Label.'},
       {q:'Où sont décrits les prix ?',a:'Sur la page des [tarifs](/tarifs) : essai gratuit de 7 jours, offres Solo, Pro et Équipe, offre Entreprise sur devis.'},
     ],
-    cta:{title:'Découvrir ProspectOS',text:'La démonstration publique est accessible sans compte, sur des exemples issus de données publiques.'},
+    cta:{title:'Découvrir ProspectOS',text:'La démonstration publique est accessible sans compte, sur des exemples fictifs.'},
     related:['logiciel-prospection-b2b','tarifs','prospection-b2b'],
   },
 ];

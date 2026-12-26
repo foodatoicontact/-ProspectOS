@@ -142,8 +142,9 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon in the interface (« votre cible », « vos critères »), the
   // « Information de contexte… » sentence withdrawn, and the phone card titled « Numéro de téléphone publié sur le site ».
   // Owner decision (22 Dec. 2026, v9): no « fusion » in the interface — « Aucun regroupement automatique », « Rachat ou cession ».
-  'src/i18n/fr.ts':'f941728e80ed8013e9859e8f67cb7e1f2ec3a414fcc0e23f8c10e8e27bf097d5',
-  'src/i18n/en.ts':'25cb0d20853b231f45923fb052a868859af81acedec70b60aebf033cb2b33ca1',
+  // Owner request (26 Dec. 2026): one new text, auth.mailNotSent — said when no confirmation e-mail left.
+  'src/i18n/fr.ts':'9bc9611dcd2db076d9b06138fad535efd91e6b2ae039a1c64a6f51b41a74c0ab',
+  'src/i18n/en.ts':'b9e07978a21e82120349a8556f943420208a0aae6deb8716a9aa0dc9cefcf179',
   'src/domain/demo.ts':'70a67774e17b28d664f696846572febeac3c64ecaa320e7a85d8ecc9235e84ee',
  };
  // Self-Outreach (035) adds its own i18n keys: the frozen texts are compared without them (tests/self-outreach-strip.ts).

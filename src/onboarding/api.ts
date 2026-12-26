@@ -2,7 +2,7 @@
 // watch profile itself is protected by the database (migration 072: members of the project's organization only).
 //   POST onboarding/site        {website}           the client's site → identity (or 2–3 candidates) + proposal(s)
 //   POST onboarding/candidate   {siren,website?}    the candidate the person clicked → identity + proposal(s)
-//   POST onboarding/phrase      {text}              secours n°1 « Je vends … à … dans … » → proposal(s)
+//   POST onboarding/phrase      {text,clients?}     « Que vendez-vous ? » in a few words, and the customers → proposal(s)
 //   GET  onboarding/trades                          secours n°2: the trades and their targets, for the three questions
 //   POST projects/<id>/watch-preview {…}            counts of contactable companies per event (30 days), counts only
 //   GET  projects/<id>/watch-profile                the saved profile
@@ -13,10 +13,10 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {TABLE,TABLE_VERSION,EVENT_KEYS,EVENT_LABEL,tradeByKey,type Trade} from './target-table.ts';
 import {eventShown} from './event-sources.ts';
 import {previewNaf} from './preview-naf.ts';
-import {decideTrade,tradesByWords,fold,type TradeVerdict} from './trade.ts';
-import {isNeighbour} from './neighbours.ts';
+import {fold} from './trade.ts';
+import {recognise,typed,type Passage,type Reading} from './recognise.ts';
 import {proposalSentence,defaultProposal,zoneLabel,type Zone} from './proposal.ts';
-import {identifyClient,identityBySiren,type ClientIdentity,type IdentifyDeps} from './identify.ts';
+import {identifyClient,identityBySiren,siteFacts,type ClientIdentity,type IdentifyDeps} from './identify.ts';
 import {communesWithin,ZONE_RADIUS_KM,type Commune} from './zone.ts';
 import {placeNamed} from '../geo/gazetteer.ts';
 import {phraseDepartment} from './phrase-place.ts';
@@ -31,7 +31,7 @@ type Preview={days:number;total?:number;events:Record<string,{contactable:number
 // (22 Dec. 2026): a merger is never counted nor shown.
 export const HOME_EVENTS=['TRANSFERT','REPRISE'];
 class Refusal extends Error{response:Response;constructor(r:Response){super('refused');this.response=r}}
-export type OnboardingDeps=IdentifyDeps&{readWords:(website:string)=>Promise<string>;communes:(departments:string[])=>Promise<Commune[]>;arrondissements?:()=>Promise<Commune[]>;
+export type OnboardingDeps=IdentifyDeps&{mayRead?:(website:string)=>Promise<boolean>;communes:(departments:string[])=>Promise<Commune[]>;arrondissements?:()=>Promise<Commune[]>;
  // Anonymous product measurement (src/server/product-events.ts): « cible_confirmee » once the profile is saved. Best effort.
  event?:(kind:'cible_confirmee',projectId:string)=>Promise<unknown>;
  // Migration 094 (owner, 20 Dec. 2026): once the trial is filled, its companies are verified in the background (after the
@@ -40,7 +40,7 @@ export type OnboardingDeps=IdentifyDeps&{readWords:(website:string)=>Promise<str
 const uuid=z.string().uuid();
 const Site=z.object({website:z.string().trim().min(4).max(300)}).strict();
 const Candidate=z.object({siren:z.string().regex(/^\d{9}$/),website:z.string().trim().min(4).max(300).optional()}).strict();
-const Phrase=z.object({text:z.string().trim().min(3).max(400)}).strict();
+const Phrase=z.object({text:z.string().trim().min(2).max(400),clients:z.string().trim().max(200).optional()}).strict();
 const Dep=z.string().trim().toUpperCase().regex(/^(\d{2,3}|2[AB])$/);
 const Commune_=z.string().regex(/^(\d{2,3}|2[AB])\|[a-z0-9 ]{1,120}$/);
 const Choice=z.object({trade_key:z.string().regex(/^[a-z0-9-]{1,40}$/),targets:z.array(z.string().regex(/^[a-z-]{1,30}$/)).min(1).max(30),
@@ -76,7 +76,15 @@ export function proposalFor(trade:Trade,client:ClientIdentity|null,zone:Zone){
   events:trade.events.map(e=>({key:e.key,label:EVENT_LABEL[e.key],why:e.why})),
   zone:{...zone,label:zoneLabel(zone)}};
 }
-const tradesOf=(v:TradeVerdict):Trade[]=>v.kind==='AGREED'||v.kind==='CONFIRM'?[v.trade]:v.kind==='CHOOSE'?v.options:[];
+// Owner decisions (23 Dec. 2026): what the screen says of the trade. RECOGNISED → the person confirms it; CLOSE → up to three
+// proposals and « Aucun des trois »; UNKNOWN → asked. With the exact words of the site and the customers it names.
+const readingOf=(r:Reading)=>({kind:r.kind,passage:r.passage,customers:r.customers});
+const decisionOf=(r:Reading)=>r.kind==='RECOGNISED'?'AGREED':r.kind==='UNKNOWN'?'UNKNOWN':r.trades.length>1?'CHOOSE':'CONFIRM';
+const FREE_ZONE:Zone={departments:[],radius_km:0,centre_label:null,communes:[],postal_codes:[]};
+// The customers named (« aux restaurants et hôtels ») tick the targets of the trade that carry those words.
+export const targetsNamed=(trade:Trade,customers:string|null|undefined):string[]=>{const who=` ${fold(customers??'')} `;
+ return who.trim()?trade.targets.filter(t=>t.words.some(w=>who.includes(' '+w+' '))).map(t=>t.key):[]};
+const withNamed=<P extends {targets:{key:string;by_default:boolean}[]}>(p:P,named:string[]):P=>named.length?{...p,targets:p.targets.map(x=>({...x,by_default:named.includes(x.key)}))}:p;
 // BOAMP (owner decision, 12 Dec. 2026): for a BTP client, the trades of the building pre-selected from its activity code and
 // its site (src/tenders/corps-naf.ts), shown on the confirmation screen and editable. Nothing deduced → nothing ticked.
 export function withBoamp<P extends {trade_key:string}>(p:P,naf:string|null|undefined,words:string){
@@ -84,24 +92,24 @@ export function withBoamp<P extends {trade_key:string}>(p:P,naf:string|null|unde
  const {preselected,from}=preselectCorps(naf,words);
  return {...p,boamp:{options:corpsOptions(),preselected,from}};
 }
-async function answer(client:ClientIdentity|null,words:string,deps:OnboardingDeps,extra:Record<string,unknown>={}){
- const verdict=decideTrade(client?.naf??null,words);
- const zone=await zoneFor(client,[],deps);
+async function answer(client:ClientIdentity|null,words:string,said:Passage[],deps:OnboardingDeps,extra:Record<string,unknown>={}){
+ const reading=recognise(client?.naf??null,said);
+ const zone=client?await zoneFor(client,[],deps):FREE_ZONE;
  return {...extra,client:client&&{siren:client.siren,name:client.name,city:client.city,department:client.department,source_url:client.source_url,excerpt:client.excerpt},
-  trade:{decision:verdict.kind,...(verdict.kind==='CHOOSE'?{reason:verdict.reason}:verdict.kind==='CONFIRM'?{from:verdict.from}:{})},
-  proposals:tradesOf(verdict).map(t=>withBoamp(proposalFor(t,client,zone),client?.naf,words))};
+  trade:{decision:decisionOf(reading)},reading:readingOf(reading),
+  proposals:reading.trades.map(t=>withBoamp(proposalFor(t,client,zone),client?.naf,words))};
 }
 // Secours n°1: « Je vends [quoi] à [qui] dans [où] » — the same dictionary; the targets named, the department named.
 export function readPhrase(text:string){
  const f=fold(text);
- const [, what='', who='', where='']=/^(?:je\s+)?(?:vends|propose|fais|suis)?\s*(.*?)(?:\s+(?:a|aux|pour)\s+(?:des\s+|les\s+)?(.*?))?(?:\s+(?:dans|en|sur|a)\s+(?:le\s+|la\s+|les\s+)?([a-z0-9 ]+))?$/.exec(f)??[];
- // The business next door is never announced from a phrase either (src/onboarding/neighbours.ts): only what the person SELLS
- // counts, never the customers it names (« … à des sociétés de gardiennage »).
- const trades=tradesByWords(what||f).filter(x=>!isNeighbour(x.trade,null,what||f,true)).filter((x,_,a)=>x.hits===a[0]!.hits).map(x=>x.trade);
+ const [, , who='', where='']=/^(?:je\s+)?(?:vends|propose|fais|suis)?\s*(.*?)(?:\s+(?:a|aux|pour)\s+(?:des\s+|les\s+)?(.*?))?(?:\s+(?:dans|en|sur|a)\s+(?:le\s+|la\s+|les\s+)?([a-z0-9 ]+))?$/.exec(f)??[];
+ // Only what the person SELLS counts, never the customers it names (src/onboarding/recognise.ts); the business next door is
+ // never proposed (src/onboarding/neighbours.ts).
+ const reading=recognise(null,typed(text)),trades=reading.trades;
  const place=where?placeNamed(where):null;
  const dep=place?.admin_area_level_2?.replace(/^FR-/,'')??(/^\d{2}$/.test(where.trim())?where.trim():null);
  const named=(trade:Trade)=>who?trade.targets.filter(t=>t.words.some(w=>(' '+who+' ').includes(' '+w+' '))).map(t=>t.key):[];
- return {trades,department:dep&&/^(\d{2,3}|2[AB])$/.test(dep)?dep:null,named};
+ return {trades,reading,department:dep&&/^(\d{2,3}|2[AB])$/.test(dep)?dep:null,named};
 }
 
 export async function handleOnboarding(request:Request,path:string[],db:SupabaseClient,json:Json,deps:OnboardingDeps):Promise<Response|null>{
@@ -116,17 +124,22 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   if(request.method!=='POST')return null;
   if(b==='site'){
    const p=Site.safeParse(body);if(!p.success)return json({error:'Indiquez l’adresse de votre site.',code:'INVALID'},422);
+   if(deps.mayRead&&!await deps.mayRead(p.data.website))return json({error:'Vous avez déjà essayé plusieurs sites. Dites-nous plutôt ce que vous vendez, en quelques mots.',code:'SITE_LIMIT'},429);
    const r=await identifyClient(p.data.website,deps);
-   if(r.outcome==='IDENTIFIED')return json(await answer(r.client,r.words,deps,{outcome:'IDENTIFIED'}));
-   if(r.outcome==='CANDIDATES')return json({outcome:'CANDIDATES',reason:r.reason,hint:r.hint,
-    candidates:r.candidates.map(x=>({siren:x.siren,name:x.name,city:x.city,department:x.department}))});
-   return json({outcome:'NOT_FOUND',reason:r.reason});
+   if(r.outcome==='IDENTIFIED')return json(await answer(r.client,r.words,r.said,deps,{outcome:'IDENTIFIED'}));
+   // The company was not found, or is none of the candidates (`none`): the trade read on the site stays proposed (owner
+   // decision, 23 Dec. 2026).
+   const reason=r.outcome==='CANDIDATES'?'NO_MATCH':r.reason;
+   const none=recognise(null,r.said).trades.length?{...await answer(null,r.words,r.said,deps,{outcome:'NOT_FOUND'}),reason}:{outcome:'NOT_FOUND',reason};
+   return json(r.outcome==='CANDIDATES'?{outcome:'CANDIDATES',reason:r.reason,hint:r.hint,none,
+    candidates:r.candidates.map(x=>({siren:x.siren,name:x.name,city:x.city,department:x.department}))}:none);
   }
   if(b==='candidate'){
    const p=Candidate.safeParse(body);if(!p.success)return json({error:'Choix invalide.',code:'INVALID'},422);
    const client=await identityBySiren(p.data.siren,deps.fetch);if(!client)return json({error:'Entreprise introuvable au registre.',code:'NOT_FOUND'},404);
-   let words='';if(p.data.website)try{words=await deps.readWords(p.data.website)}catch{/* site unreadable: the register only */}
-   return json(await answer(client,words,deps,{outcome:'IDENTIFIED'}));
+   let words='',said:Passage[]=[];
+   if(p.data.website)try{if(!deps.mayRead||await deps.mayRead(p.data.website)){const site=await siteFacts(p.data.website,deps);if(site){words=site.words;said=site.said}}}catch{/* site unreadable: the register only */}
+   return json(await answer(client,words,said,deps,{outcome:'IDENTIFIED'}));
   }
   if(b==='phrase'){
    const p=Phrase.safeParse(body);if(!p.success)return json({error:'Écrivez une phrase comme « Je vends … à … dans … ».',code:'INVALID'},422);
@@ -138,9 +151,8 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
    const placed=phraseDepartment(p.data.text,communes);
    const department=placed.department??(placed.ambiguous?null:r.department);
    const zone:Zone={departments:department?[department]:[],radius_km:0,centre_label:null,communes:[],postal_codes:[]};
-   return json({outcome:r.trades.length?'UNDERSTOOD':'NOT_UNDERSTOOD',trade:{decision:r.trades.length===1?'CONFIRM':r.trades.length?'CHOOSE':'UNKNOWN'},
-    proposals:r.trades.map(t=>{const base=withBoamp(proposalFor(t,null,zone),null,p.data.text);const named=r.named(t);
-     return named.length?{...base,targets:base.targets.map(x=>({...x,by_default:named.includes(x.key)}))}:base})});
+   return json({outcome:r.trades.length?'UNDERSTOOD':'NOT_UNDERSTOOD',trade:{decision:r.trades.length===1?'CONFIRM':r.trades.length?'CHOOSE':'UNKNOWN'},reading:readingOf(r.reading),
+    proposals:r.trades.map(t=>withNamed(withBoamp(proposalFor(t,null,zone),null,p.data.text),p.data.clients?targetsNamed(t,p.data.clients):r.named(t)))});
   }
   return null;
  }

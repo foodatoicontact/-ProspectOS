@@ -11,7 +11,7 @@ const DETEC={siren:'989875547',nom_raison_sociale:'DETEC INCENDIE',activite_prin
  siege:{libelle_commune:'ANNET-SUR-MARNE',code_postal:'77410',departement:'77',latitude:'48.9247',longitude:'2.7203'}};
 const PROTEC={siren:'523383396',nom_raison_sociale:'PROTEC-MINERAL',activite_principale:'81.29B',statut_diffusion:'O',siege:{libelle_commune:'MARTILLAC',code_postal:'33650',departement:'33'}};
 const registry=(rows:unknown[])=>(async(url:string)=>{const q=new URL(url).searchParams.get('q')??'';return json({results:rows.filter((r:any)=>/^\d{9}$/.test(q)?r.siren===q:true)})}) as unknown as typeof fetch;
-const deps=(pages:{url:string;html:string}[],rows:unknown[]):OnboardingDeps=>({readPages:async()=>pages,fetch:registry(rows),readWords:async()=>'',
+const deps=(pages:{url:string;html:string}[],rows:unknown[]):OnboardingDeps=>({readPages:async()=>pages,fetch:registry(rows),
  communes:async()=>[{nom:'Meaux',codeDepartement:'77',centre:{coordinates:[2.8877,48.9601]}},{nom:'Noisy-le-Grand',codeDepartement:'93',centre:{coordinates:[2.5532,48.8366]}},{nom:'Provins',codeDepartement:'77',centre:{coordinates:[3.2995,48.5594]}}]});
 const post=(path:string,body:unknown,method='POST')=>new Request(`https://x/api/v1/${path}`,{method,body:JSON.stringify(body)});
 const nodb={} as never;

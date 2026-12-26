@@ -5,8 +5,9 @@
 import {useState} from 'react';
 import {AppShell} from '../shell/AppShell.tsx';
 import {ProspectsV2} from './ProspectsV2.tsx';
-import {setApart} from './model.ts';
-import {BENCH_CRITERIA,benchProspects} from './fixture.ts';
+import {setApart,isUnidentified} from './model.ts';
+import {BENCH_CRITERIA,BENCH_EVENTS,benchProspects} from './fixture.ts';
+import {WhyCallBlock} from './WhyCallBlock.tsx';
 import {scoreProspect} from '../../../domain/core.ts';
 import {estimateFit} from '../../../domain/fit-estimate.ts';
 import {fitDisplay} from '../../../domain/score-display.ts';
@@ -18,6 +19,7 @@ import type {ReviewSummary} from '../../../components/evidence-presentation.ts';
 
 const PROJECTS=[{id:'bench',name:'Banc Prospects 2.0'},{id:'empty',name:'Projet sans prospect'}];
 const api=async()=>({});
+const whyApi=async(path:string)=>{const e=BENCH_EVENTS[path.split('/')[1]!];return {why:e?{...e,source_url:'https://www.bodacc.fr/',activity:'Restauration traditionnelle',verified:'Vérifiée dans les registres officiels le 22 décembre 2026'}:null}};
 
 export function ProspectsBench(){
  const [now]=useState(()=>new Date());
@@ -41,11 +43,12 @@ export function ProspectsBench(){
   screen={<>
    <ProspectsV2 locale="fr" busy={false} visible={visible} total={kept.listed.length} apart={kept.apart} criteria={BENCH_CRITERIA} statuses={STATUSES}
     query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} focusId={focus} onOpen={id=>{if(id!==open){setDraft('');setDraftStatus('DRAFT')}setOpen(id)}}
-    hasProject onAdd={()=>did('add')} onExport={()=>did('export')} activation={null} top={null} notice="" onDismissNotice={()=>{}} paywall={null} listFooter={null}
+    hasProject onAdd={()=>did('add')} onExport={()=>did('export')} events={{project:projectId,key:projectId,load:async()=>projectId==='bench'?BENCH_EVENTS:{}}} activation={null} top={null} notice="" onDismissNotice={()=>{}} paywall={null} listFooter={null}
     record={current&&scored?{prospect:current,criteria:BENCH_CRITERIA,scored,estimate:estimateFit(BENCH_CRITERIA,current.evidence,now),
      fit:fitDisplay(estimateFit(BENCH_CRITERIA,current.evidence,now)),summary,intent:null,statuses:STATUSES,back:{label:'Retour aux prospects',onBack:()=>{setFocus(current.id);setOpen('')}},
      badge:null,note:null,onStatus:v=>{did(`status:${v}`);setProspects(ps=>ps.map(p=>p.id===current.id?{...p,status:v}:p))},
      onAddEvidence:()=>did('evidence'),onAnalyze:()=>did('analyze'),onAddChannel:()=>did('channel'),onVerify:e=>did(`verify:${e.id}`),onReview:a=>did(`review:${a}`),
+     whyCall:<WhyCallBlock key={`w:${current.id}`} prospectId={current.id} api={whyApi} locale="fr" company={isUnidentified(current)?null:current.name} city={current.city} identify={isUnidentified(current)?{disabled:false,onBusyChange:()=>{},onSaved:async()=>{}}:null}/>,
      observations:<ObservationsReview key={current.id} prospect={current} criteria={BENCH_CRITERIA} onReviewSummary={setSummary} mode="demo" api={api} locale="fr" disabled={false} onBusyChange={()=>{}} onChanged={async()=>{}}/>,
      signals:<SignalsPanel key={`s:${current.id}`} prospect={current} mode="demo" api={api} locale="fr" disabled={false} onBusyChange={()=>{}} onIntentChange={()=>{}}/>,
      publicContent:<PublicContentPanel key={`p:${current.id}`} prospect={current} mode="demo" api={api} locale="fr" disabled={false} onBusyChange={()=>{}} onRowsChange={()=>{}}/>,

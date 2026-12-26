@@ -151,7 +151,7 @@ export function AppShell({locale,current,onNavigate,project,account,title,action
 export {TodayV2} from '../today/TodayV2.tsx';
 export {ProspectsV2} from '../prospects/ProspectsV2.tsx';
 export {ContactSheet} from '../prospects/ContactSheet.tsx';
-export {outreachDescriptionKey,setApart,isUnidentified} from '../prospects/model.ts';
+export {outreachDescriptionKey,setApart,isUnidentified,hasAnswers,matchesName} from '../prospects/model.ts';
 export {saveProspectsCsv} from '../prospects/export.ts';
 export {SearchV2} from '../search/SearchV2.tsx';
 export {SearchNative} from '../search/SearchNative.tsx';

@@ -20,7 +20,7 @@ import {notifyAcceptance} from '../../../../src/dedicated/send';
 import {handleNotifications} from '../../../../src/notifications/api';
 import {handleLeads} from '../../../../src/leads/api';
 import {handleNotices} from '../../../../src/notices/api';
-import {handleWhyCall} from '../../../../src/whycall/api';
+import {handleWhyCall,handleWhyCalls} from '../../../../src/whycall/api';
 import {handleTrial} from '../../../../src/trial/api';
 import {handleOnboarding} from '../../../../src/onboarding/api';
 import {onboardingDeps} from '../../../../src/onboarding/server';
@@ -74,7 +74,7 @@ import {DEFAULT_CRITERIA,OUTREACH_STATUSES,validateCriteria,generateOutreach,sco
 import {STATUSES} from '../../../../src/domain/statuses';
 import {handleOutreachIntelligence,PUBLIC_CONTENT_COLUMNS} from '../../../../src/outreach/api';
 import {handleNextBestActions,nextBestActionEnabled} from '../../../../src/nba/api';
-import {registerFacts,markedNow,isRefused,keepProspectable,withoutRefusedResults,contactStatusRefusal} from '../../../../src/server/opposition';
+import {registerFacts,markedNow,shownNow,isRefused,keepProspectable,withoutRefusedResults,contactStatusRefusal} from '../../../../src/server/opposition';
 import {TO_IDENTIFY,hasSiren} from '../../../../src/domain/to-identify';
 import {refreshNow} from '../../../../src/collect/refresh';
 import {composeRuleBased,withOptOut,withRegistrySource,registrySourceSentence} from '../../../../src/outreach/compose';
@@ -208,7 +208,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // « Confirmer l'entreprise » (migration 075, src/notices/api.ts): the register read live, written to the cache by the server,
  // then the database confirms (or refuses with the reason) and audits; « Annuler » adds a journal row, nothing is deleted.
  // « Pourquoi l'appeler » (owner decision, 20 Dec. 2026, src/whycall/api.ts): read-only, as the member.
- const whyCallResponse=await handleWhyCall(request,path,db,json);if(whyCallResponse)return whyCallResponse;
+ const whyCallResponse=await handleWhyCall(request,path,db,json)??await handleWhyCalls(request,path,db,json);if(whyCallResponse)return whyCallResponse;
  const noticesResponse=await handleNotices(request,path,body,db,json,{registerFacts:readRegisterFacts,writeCompanyCache:async rows=>{const {error}=await createAdminClient().rpc('upsert_company_cache',{p_rows:rows});if(error)throw Error('COMPANY_CACHE_UNAVAILABLE')},
   log:event=>console.info(JSON.stringify(event))});if(noticesResponse)return noticesResponse;
  // The watch's trial banner on « Aujourd'hui » (migration 093, src/trial/api.ts): read as the member, nothing outside a trial.
@@ -287,7 +287,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // Q1 (audit): every prospect of the project, page by page (src/server/paged.ts) — never cut silently at 1 000 rows.
  if(request.method==='GET'){const pid=new URL(request.url).searchParams.get('project_id');if(!pid)return json({error:'Projet requis'},400);
   const all=await readAllPages((from,to)=>db.from('prospects').select('*,evidence(*),channels(*)').eq('project_id',pid).order('created_at',{ascending:false}).order('id').range(from,to));
-  return Response.json(await attachEvidenceSources(db,await markedNow(all.rows,readRegisterFacts)),{headers:{'Cache-Control':'no-store',...(all.truncated?{'X-ProspectOS-Truncated':String(all.rows.length)}:{})}})}
+  return Response.json(await attachEvidenceSources(db,await shownNow(all.rows,readRegisterFacts)),{headers:{'Cache-Control':'no-store',...(all.truncated?{'X-ProspectOS-Truncated':String(all.rows.length)}:{})}})}
  if(request.method==='POST'){
  if(typeof body.name!=='string'||!body.name.trim()||body.name.length>160||!safeLink(String(body.website??'')))return json({error:'Nom et URL HTTP(S) requis'},400);
  const project=await checked(db.from('projects').select('*').eq('id',body.project_id).single());
@@ -320,7 +320,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  }
  if(resource==='outreach'&&request.method==='POST'){
  await requireActiveEntitlement(db,user.id);
- const [p]=await markedNow(withSystemVerifier([await checked(db.from('prospects').select('*,evidence(*)').eq('id',body.prospect_id).single())]),readRegisterFacts);
+ // Under the name of the screen: a message never greets « l'équipe » of a page title (src/domain/shown-name.ts).
+ const [p]=await shownNow(withSystemVerifier([await checked(db.from('prospects').select('*,evidence(*)').eq('id',body.prospect_id).single())]),readRegisterFacts);
  // Owner rule (5 Dec. 2026, migration 063): no message for a company that refused prospecting — nothing generated, no cost.
  if(p.registry_opposition_at)return json({error:REGISTRY_OPPOSITION.error,code:REGISTRY_OPPOSITION.code},409);
  // Owner decision (5 Dec. 2026, PR D1): no SIREN, the opposition is not checked — nothing generated, no cost.
@@ -636,7 +637,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  if(resource==='export'&&request.method==='GET'){
  const pid=new URL(request.url).searchParams.get('project_id');const project=await checked(db.from('projects').select('*,icps(*)').eq('id',pid??'').single());const rows=(await readAllPages((from,to)=>db.from('prospects').select('*,evidence(*)').eq('project_id',project.id).order('created_at').order('id').range(from,to))).rows.map((p:any)=>withSystemVerifier([p])[0]);
  // Owner request (25 Dec. 2026): a company that refused prospecting is never exported, checked again now.
- const listed=(await markedNow(rows as any[],readRegisterFacts)).filter((p:any)=>!isRefused(p));
+ const listed=(await shownNow(rows as any[],readRegisterFacts)).filter((p:any)=>!isRefused(p));
  return new Response(csv([['Nom','Ville','Statut','Score','Couverture','URL','À savoir'],...listed.map((p:any)=>{const s=scoreProspect(projectCriteria(project.icps),p.evidence);return [p.name,p.city,p.status,s.score,s.coverage,p.website,hasSiren(p)?'':TO_IDENTIFY.fr]})]),{headers:{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="prospectos.csv"','Cache-Control':'no-store'}});
  }
  return json({error:'Route ou action non disponible'},404);

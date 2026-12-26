@@ -47,7 +47,7 @@ if(what==='outlines'&&region&&extra){
  const rows:NoticeRow[]=[];
  const worker=async()=>{for(let j=jobs.shift();j;j=jobs.shift()){
   const r=await fetch(exportUrl(j.day,j.family),{signal:AbortSignal.timeout(60000)});if(!r.ok)throw Error(`${j.day} ${j.family} ${r.status}`);
-  for(const e of parseBodacc(await r.json() as Record<string,unknown>[],j.family).events)rows.push({department:e.department,commune:e.commune,kind:e.kind,published_on:e.published_on});
+  for(const e of parseBodacc(await r.json() as Record<string,unknown>[],j.family).events)rows.push({department:e.department,commune:e.commune,kind:e.kind,published_on:e.published_on,postal_code:e.postal_code});
  }};
  await Promise.all([worker(),worker(),worker()]);
  const of=(departments:readonly string[])=>{const p=buildNotices(rows,'recorded',departments);if(!p)throw Error('NO_NOTICE');return p};

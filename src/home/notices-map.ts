@@ -14,7 +14,13 @@ export const MAP_DAYS=30;
 export const MIN_LIVE_NOTICES=1000;
 export const minLive=(recorded:NoticesPayload)=>Math.min(MIN_LIVE_NOTICES,Math.round(totalNotices(recorded)/7));
 
-export type NoticeRow={department:string|null;commune:string|null;kind:string;published_on:string};
+export type NoticeRow={department:string|null;commune:string|null;kind:string;published_on:string;postal_code?:string|null};
+// A notice carries the department of its commercial court, not always that of the commune: Montbéliard (Doubs) is published in
+// Belfort, Dinan (Côtes-d'Armor) in Saint-Malo, Sélestat (Bas-Rhin) in Colmar. The postal code of the address says the department;
+// without one, or outside the region (Corsica's « 20 » included), the court's is kept.
+export function departmentOf(r:NoticeRow,departments:readonly string[]):string|null{
+ const p=/^\d{5}$/.test(r.postal_code??'')?r.postal_code!.slice(0,2):null;return p&&departments.includes(p)?p:r.department;
+}
 // towns: « 77|meaux » → [day, kind, count, day, kind, count…], day 0 being the oldest of the window; `to` is its last day.
 export type NoticesPayload={to:string;days:number;source:'live'|'recorded';towns:Record<string,number[]>};
 
@@ -25,7 +31,7 @@ export function townKey(department:string,commune:string):string{
  if(department==='75')return '75|paris';
  // « Lyon 3e Arrondissement » is Lyon; Lomme and Hellemmes are parts of Lille. The whole name, never its first word: a notice of
  // transfer may give two communes in one name, the old one then the new one.
- if(department==='69'||department==='13'){const city=/^(lyon|marseille)(?: e| er)?(?: arrondissement)?$/.exec(fold(commune));if(city)return `${department}|${city[1]}`}
+ if(department==='69'||department==='13'){const city=/^(lyon|marseille)(?: e| er| eme| ere| nd)?(?: arrondissement)?$/.exec(fold(commune));if(city)return `${department}|${city[1]}`}
  if(department==='59'&&/^(lille|lomme|hellemmes)(?: lille)?$/.test(fold(commune)))return '59|lille';
  const n=fold(commune).replace(/\s*\bcedex\b.*$/,'').replace(/^st /,'saint ').replace(/^ste /,'sainte ').replace(/^(le|la|les|l) /,'');
  return `${department}|${RENAMED[n]??n}`;
@@ -43,7 +49,7 @@ export function buildNotices(rows:readonly NoticeRow[],source:NoticesPayload['so
  const n=new Map<string,Map<number,number>>();
  for(const r of kept){
   const day=(Date.parse(`${r.published_on}T00:00:00Z`)-start)/DAY;if(day<0)continue;
-  const key=townKey(r.department!,r.commune!);const code=day*3+(MAP_KINDS as readonly string[]).indexOf(r.kind);
+  const key=townKey(departmentOf(r,departments)!,r.commune!);const code=day*3+(MAP_KINDS as readonly string[]).indexOf(r.kind);
   const t=n.get(key)??new Map<number,number>();t.set(code,(t.get(code)??0)+1);n.set(key,t);
  }
  const towns:Record<string,number[]>={};

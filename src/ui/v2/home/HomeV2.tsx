@@ -56,7 +56,8 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
  const reason=whyNow(trade,kindNow,locale)??'';const plans=homePlans(locale);
  const trades=(id:string)=><select id={id} value={tradeAt} onChange={e=>setTrade(Number(e.target.value))}>{tradeOrder(locale).map(i=><option key={HOME_TRADES[i]!.key} value={i}>{HOME_TRADES[i]!.label[locale]}</option>)}</select>;
  // One choice, shown twice on a phone: in the first screen, and above the map it changes.
- const zones=(id:string)=><select id={id} value={zoneValue(region,zone)} onChange={e=>{const p=zoneChoice(e.target.value,region);if(p)setPlace(p)}}>{zoneGroups(region,locale,copy.hero).map(g=><optgroup key={g.label} label={g.label}>{g.options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</optgroup>)}</select>;
+ const zones=(id:string)=><select id={id} value={zoneValue(region,zone)} onChange={e=>{const p=zoneChoice(e.target.value,region);if(p)setPlace(p)}}>{zoneGroups(region,locale,copy.hero).map(g=><optgroup key={g.key} label={g.label}>{g.options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</optgroup>)}</select>;
+ // Never inside the map, which starts afresh with each region: the list would lose the keyboard at every change.
  const onMap=<label className="pos-home__where" htmlFor="pos-home-zone-2">{copy.map.region}{zones('pos-home-zone-2')}</label>;
  const demo=<a className="pos-home__textlink" href={demoHref(zone)} data-testid="home-demo-cta">{copy.hero.demo}</a>;
  const header=<PublicHeader labels={{...copy.nav,login:loginLabel,creations:locale==='en'?'New businesses (FR)':'Créations d’entreprises'}} locale={localeSwitch}
@@ -77,14 +78,14 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
       <b>{copy.map.counts.map((w,k)=>`${count(week.n[k]!,locale)} ${plural(week.n[k]!,w,locale)}`).join(', ')}</b>.</>}{soon&&<>{copy.soon.title(inZone(region,'',locale))}.</>}</p>
      {/* Owner decision (22 Dec. 2026): the trial is the main button again; the demo of one's zone becomes a secondary link. */}
      <div className="pos-home__ctas"><a className="pos-btn pos-btn--primary pos-btn--lg" href="#inscription" data-testid="home-cta">{copy.hero.trial(BETA_OFFER.trialDays)}</a>
-      {demo}</div>
+      {!soon&&demo}</div>
      {cta.sub&&<p className="pos-home__cta-sub">{cta.sub}</p>}
      <a className="pos-home__textlink pos-home__barometer" href="/creations-entreprises">{copy.hero.barometer}</a>
     </div>
-    <div className={soon?'pos-home__map pos-home__map--soon':'pos-home__map'} ref={mapRef}>{soon?<div className="pos-home__stage" data-testid="home-soon"><div className="pos-home__tools">{onMap}</div>
+    <div className={soon?'pos-home__map pos-home__map--soon':'pos-home__map'} ref={mapRef}>{onMap}{soon?<div className="pos-home__stage" data-testid="home-soon">
       <article className="pos-home__card pos-home__light"><h3>{copy.soon.title(inZone(region,'',locale))}</h3><p className="pos-home__card-why">{copy.soon.body}</p>
        <a className="pos-btn pos-btn--primary pos-btn--full" href={demoHref('')}>{copy.soon.ask}</a></article></div>
-     :near&&<NoticesMap key={region.slug} locale={locale} trade={trade} region={region} zone={zone} zones={onMap} notices={notices} demoHref={demoHref}/>}</div>
+     :near&&<NoticesMap key={region.slug} locale={locale} trade={trade} region={region} zone={zone} notices={notices} demoHref={demoHref}/>}</div>
    </section>
 
    <section className="pos-home__band pos-home__wrap" aria-labelledby="pos-home-call">

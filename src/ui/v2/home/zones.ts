@@ -1,6 +1,7 @@
 // What the visitor has chosen on the homepage: a region, and one of its departments or the whole of it ('' ). Words of
-// src/home/map-regions.ts; one list for both choices (HomeV2.tsx, NoticesMap.tsx): the departments of the region on
-// display, then the other regions open to sale, then the others under « Bientôt ».
+// src/home/map-regions.ts; one list for both choices (HomeV2.tsx, NoticesMap.tsx): the regions open to
+// sale in alphabetical order, the one on display opened in its place with its departments, then the others under « Bientôt ».
+// The order never changes with the choice: the arrow keys reach every region.
 import type {Locale} from '../../../i18n/locale.ts';
 import {MAP_REGIONS,mapRegion,regionOpen,type MapRegion} from '../../../home/map-regions.ts';
 
@@ -15,12 +16,13 @@ export function zoneChoice(value:string,region:MapRegion):{region:MapRegion;zone
  if(!value.startsWith(REGION))return region.departments.some(d=>d[0]===value)?{region,zone:value}:null;
  const r=mapRegion(value.slice(REGION.length));return r&&{region:r,zone:''};
 }
-export type ZoneGroup={label:string;options:{value:string;label:string}[]};
+export type ZoneGroup={key:string;label:string;options:{value:string;label:string}[]};
 export function zoneGroups(region:MapRegion,locale:Locale,words:{others:string;soon:string}):ZoneGroup[]{
- const option=(r:MapRegion)=>({value:REGION+r.slug,label:r.name}),open=regionOpen(region);
+ const option=(r:MapRegion)=>({value:REGION+r.slug,label:r.name}),open=MAP_REGIONS.filter(regionOpen),at=open.indexOf(region);
+ const others=(key:string,r:MapRegion[])=>({key,label:words.others,options:r.map(option)});
  return [
-  ...(open?[{label:region.name,options:[{value:REGION+region.slug,label:wholeOf(region,locale)},...region.departments.map(d=>({value:d[0],label:`${d[1]} (${d[0]})`}))]}]:[]),
-  {label:words.others,options:MAP_REGIONS.filter(r=>regionOpen(r)&&(r!==region||!open)).map(option)},
-  {label:words.soon,options:MAP_REGIONS.filter(r=>!regionOpen(r)).map(option)},
+  others('before',at<0?open:open.slice(0,at)),
+  ...(at<0?[]:[{key:'shown',label:region.name,options:[{value:REGION+region.slug,label:wholeOf(region,locale)},...region.departments.map(d=>({value:d[0],label:`${d[1]} (${d[0]})`}))]},others('after',open.slice(at+1))]),
+  {key:'soon',label:words.soon,options:MAP_REGIONS.filter(r=>!regionOpen(r)).map(option)},
  ].filter(g=>g.options.length);
 }

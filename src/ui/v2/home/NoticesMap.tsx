@@ -1,7 +1,7 @@
 'use client';
 // The homepage map: official notices per commune of the region chosen, over the last 30 published days. Loaded on its own, once
 // the visitor is close to it (HomeV2.tsx), so the text of the page never waits for it. The drawing is map-canvas.ts.
-import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Locale} from '../../../i18n/locale.ts';
 import {HOME_REGION,type MapRegion} from '../../../home/map-regions.ts';
 import {dayBefore,showcaseTown,sumNotices,type MapKind} from '../../../home/notices-map.ts';
@@ -14,8 +14,8 @@ import {inZone,zoneName} from './zones.ts';
 
 const label=(t:Town,twins:Set<string>)=>twins.has(t.name)?`${t.name} (${t.code.slice(0,2)})`:t.name;
 
-// `zones`: the list of regions and departments, the same as in the first screen (HomeV2.tsx).
-export default function NoticesMap({locale,trade,region,zone,zones,notices,demoHref}:{locale:Locale;trade:HomeTrade;region:MapRegion;zone:string;zones:ReactNode;notices:Notices;demoHref:(zone:string)=>string}){
+// The list of regions and departments stays in HomeV2.tsx: this component starts afresh with each region.
+export default function NoticesMap({locale,trade,region,zone,notices,demoHref}:{locale:Locale;trade:HomeTrade;region:MapRegion;zone:string;notices:Notices;demoHref:(zone:string)=>string}){
  const c=HOME_COPY[locale].map,data=notices.data,last=(data?.days??30)-1;
  const [towns,setTowns]=useState<Town[]|null>(null);const [failed,setFailed]=useState(false);
  const [kind,setKind]=useState<MapKind|null>(null);const [range,setRange]=useState<[number,number]>([last-6,last]);
@@ -64,7 +64,6 @@ export default function NoticesMap({locale,trade,region,zone,zones,notices,demoH
  const any=!!got&&got.some(Boolean),lost=failed||notices.state==='failed';
  return <div className="pos-home__stage" data-testid="home-map" data-ready={towns?'':undefined}>
   <div className="pos-home__tools">
-   {zones}
    <div className="pos-home__kinds" role="group" aria-label={c.filter}>{c.kinds.map((k,i)=><button key={k} type="button" aria-pressed={kind===(i?i-1:null)} onClick={()=>{setPlaying(false);setKind(i?(i-1) as MapKind:null)}}>{k}</button>)}</div>
    <label className="pos-home__find"><span className="pos-public__sr">{c.town}</span>
     <input type="search" list="pos-home-towns" placeholder={c.town} autoComplete="off" disabled={!towns} onChange={e=>find(e.target.value)}/></label>

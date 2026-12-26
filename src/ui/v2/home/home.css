@@ -49,7 +49,7 @@
 /* ── The map ────────────────────────────────────────────────────────────────────────────────────────── */
 .pos-ui .pos-home__stage{position:relative;display:flex;flex-direction:column}
 .pos-ui .pos-home__tools{display:grid;gap:10px;padding:0 var(--pos-home-gutter) 6px}
-.pos-ui .pos-home__where{display:grid;gap:6px;margin:0;font-size:var(--pos-text-sm);font-weight:600}
+.pos-ui .pos-home__where{display:grid;gap:6px;margin:0;padding:0 var(--pos-home-gutter) 10px;font-size:var(--pos-text-sm);font-weight:600}
 .pos-ui .pos-home__kinds{display:grid;grid-template-columns:1fr 1fr;gap:3px}
 .pos-ui .pos-home__kinds button,.pos-ui .pos-home__zoom button{min-height:44px;padding:0 13px;border:0;border-radius:var(--pos-radius-md);background:var(--pos-surface-card);color:var(--pos-text-1);font:inherit;font-size:var(--pos-text-sm);font-weight:600;cursor:pointer}
 .pos-ui .pos-home__kinds button[aria-pressed=true]{background:var(--pos-accent);color:var(--pos-on-accent)}

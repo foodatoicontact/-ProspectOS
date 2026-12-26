@@ -59,7 +59,7 @@ test('commercial behaviour — CTA, sign-up card, demo link and footer come unch
  assert.match(home,/const demoHref=\(zone:string\)=>zone\?`\/demande-veille\?departement=\$\{zone\}`:'\/demande-veille';/);
  assert.equal(HOME_COPY.fr.hero.demo,'Recevoir une démo de ma zone');assert.equal(HOME_COPY.fr.hero.trial(7),'Essai gratuit 7 jours');
  assert.match(home,/<a className="pos-btn pos-btn--primary pos-btn--lg" href="#inscription" data-testid="home-cta">\{copy\.hero\.trial\(BETA_OFFER\.trialDays\)\}<\/a>/,'the trial is the main button, same destination');
- assert.ok(home.indexOf('data-testid="home-cta"')>0&&home.indexOf('data-testid="home-cta"')<home.indexOf('\n      {demo}</div>'),'the trial first');
+ assert.ok(home.indexOf('data-testid="home-cta"')>0&&home.indexOf('data-testid="home-cta"')<home.indexOf('\n      {!soon&&demo}</div>'),'the trial first; no demo of a region not open yet (26 Dec. 2026)');
  assert.match(home,/\{cta\.sub&&<p className="pos-home__cta-sub">\{cta\.sub\}<\/p>\}/);
  assert.doesNotMatch(home+copySrc,/fetch\(|\/api\/|stripe|checkout|supabase|localStorage/i,'presentation only: no call, no payment, no storage');
 });

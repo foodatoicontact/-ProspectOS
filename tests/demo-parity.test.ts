@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import {FICTIONAL,isFictional} from '../src/domain/to-identify.ts';
 import {isUnidentified,prospectRows,prospectsCsv} from '../src/ui/v2/prospects/model.ts';
 import {scoreProspect,FOODATOI_CRITERIA,NO_UNAUTHORIZED_LINKEDIN_AUTOMATION} from '../src/domain/core.ts';
-import {FIXTURE_COMPANIES,FIXTURE_LABEL} from '../src/discovery/providers/fixture.ts';
+import {FIXTURE_COMPANIES,GENERIC_FIXTURE_COMPANIES,FIXTURE_LABEL} from '../src/discovery/providers/fixture.ts';
 import {fr} from '../src/i18n/fr.ts';
 import {evidenceStatusLabel} from '../src/i18n/labels.ts';
 
@@ -177,11 +177,12 @@ test('I — « Exemple fictif » on every record, its links closed, nothing to c
  assert.match(ui,/\{row\.fictional&&<span className="pos-pstatus pos-pstatus--muted" data-testid="prospect-row-fictional">\{t\.fictional\}/);
  assert.match(ui,/const unidentified=isUnidentified\(pr\)\|\|fictional/);assert.match(ui,/site=fictional\?null:safeLink\(pr\.website\)/);
  assert.ok(isFictional({website:FIXTURE_COMPANIES[0]!.website}),'the TEST companies of the demo search as well');
+ for(const c of [...FIXTURE_COMPANIES,...GENERIC_FIXTURE_COMPANIES]){assert.match(c.name,/^TEST — (Société fictive (Alpha|Nova|Horizon)|(Burger|Boulangerie|Snack) Démonstration)$/);assert.match(c.address,/rue fictive — TEST$/)}
  for(const w of ['https://exemple-fictif.fr/','https://exemple-fictif.example.com/','https://client.example/','https://fixture.example/','',null,undefined])assert.equal(isFictional({website:w}),false,String(w));
 });
 test('I — a device that kept the former demo forgets it once; what was done in the new one is kept',()=>{
- const store=(v:string|null)=>{let kept=v;return {getItem:()=>kept,removeItem:()=>{kept=null},get kept(){return kept}}};
- const old=store(JSON.stringify({projects:[{id:'foodatoi-demo'}],prospects:[{id:'newschool'}]}));assert.equal(forgetRealDemo(old),true);assert.equal(old.kept,null);
+ const store=(v:string|null)=>{let kept=v;const gone:string[]=[];return {gone,getItem:()=>kept,removeItem:(k:string)=>{gone.push(k);if(k==='prospectos-demo-v1')kept=null},get kept(){return kept}}};
+ const old=store(JSON.stringify({projects:[{id:'foodatoi-demo'}],prospects:[{id:'newschool'}]}));assert.equal(forgetRealDemo(old),true);assert.equal(old.kept,null);assert.ok(old.gone.includes('prospectos-signals:newschool')&&old.gone.includes('prospectos-observations:bapz'),'what quoted a real name as well');
  const copied=store(JSON.stringify({projects:[{id:'x'}],prospects:[{id:'bapz'}]}));assert.equal(forgetRealDemo(copied),true);
  const broken=store('{');assert.equal(forgetRealDemo(broken),true);
  const now=store(JSON.stringify({projects:[DEMO_PROJECT],prospects:DEMO_PROSPECTS}));assert.equal(forgetRealDemo(now),false);assert.ok(now.kept);

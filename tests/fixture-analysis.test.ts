@@ -115,7 +115,7 @@ test('after human review of a valid proposal, the evidence contributes to the sc
  // in isolation from any specific extraction rule (the real phone -> contactability rule is covered
  // end-to-end, from the actual fixture page, by the next test below).
  const criteria:Criterion[]=[{key:'contactability',label:'Canal de contact professionnel documenté',weight:40},...SAAS_CRITERIA.filter(c=>c.key!=='contactability').map(c=>({...c,weight:20}))];
- const observation:Observation={criterion:'contactability',observation_type:'CONTACT_CHANNEL',claim:'Téléphone, email et formulaire de contact explicitement proposés',value:true,status:'OBSERVED',source_url:'https://alpha.fixture.example/',source_title:'TEST — Alpha Services',source_excerpt:'Notre équipe traite les demandes reçues par téléphone au 05 00 00 00 11, par email et par formulaire de contact.',source_type:'test_fixture',confidence:.9,collected_at:new Date().toISOString(),expires_at:new Date(Date.now()+86400000).toISOString(),content_hash:'hash-contact'};
+ const observation:Observation={criterion:'contactability',observation_type:'CONTACT_CHANNEL',claim:'Téléphone, email et formulaire de contact explicitement proposés',value:true,status:'OBSERVED',source_url:'https://alpha.fixture.example/',source_title:'TEST — Société fictive Alpha',source_excerpt:'Notre équipe traite les demandes reçues par téléphone au 05 00 00 00 11, par email et par formulaire de contact.',source_type:'test_fixture',confidence:.9,collected_at:new Date().toISOString(),expires_at:new Date(Date.now()+86400000).toISOString(),content_hash:'hash-contact'};
  const proposed=new EvidenceProposalService().propose([observation],criteria);
  assert.equal(proposed.length,1);
  assert.equal(scoreProspect(criteria,proposed).score,0,'not verified yet');
@@ -124,7 +124,7 @@ test('after human review of a valid proposal, the evidence contributes to the sc
 });
 
 // --- The real, non-hardcoded phone -> contactability rule, end-to-end from the actual fixture page ---
-test('a real PHONE_PUBLISHED extracted from the Alpha Services fixture page is proposed as contactability evidence, never auto-verified',()=>{
+test('a real PHONE_PUBLISHED extracted from the Société fictive Alpha fixture page is proposed as contactability evidence, never auto-verified',()=>{
  const alpha=GENERIC_FIXTURE_COMPANIES.find(c=>c.name.includes('Alpha'))!;
  const observations=new ObservationService().extract(alpha.homepage,alpha.website,SAAS_CRITERIA,'test_fixture');
  const phoneObservation=observations.find(o=>o.observation_type==='PHONE_PUBLISHED');
@@ -151,7 +151,7 @@ test('without a contactability-like criterion in the ICP, the same phone number 
 });
 
 // --- The real, non-hardcoded explicit-event -> commercial_signal rule, from the actual fixture page ---
-test('a real recruiting event extracted from the Nova Assistance fixture page is proposed as commercial_signal evidence, never auto-verified',()=>{
+test('a real recruiting event extracted from the Société fictive Nova fixture page is proposed as commercial_signal evidence, never auto-verified',()=>{
  const nova=GENERIC_FIXTURE_COMPANIES.find(c=>c.name.includes('Nova'))!;
  const observations=new ObservationService().extract(nova.homepage,nova.website,SAAS_CRITERIA,'test_fixture');
  const signalObservation=observations.find(o=>o.observation_type==='RECRUITING_SIGNAL');

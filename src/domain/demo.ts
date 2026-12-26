@@ -23,7 +23,9 @@ export function forgetRealDemo(given?:Pick<Storage,'getItem'|'removeItem'>):bool
  try{const storage=given??window.localStorage;const raw=storage.getItem('prospectos-demo-v1');if(!raw)return false;
   let kept:{projects?:{id?:string}[];prospects?:{id?:string}[]}|null=null;try{kept=JSON.parse(raw)}catch{/* unreadable: forgotten too */}
   if(kept&&!kept.projects?.some(p=>p.id==='foodatoi-demo')&&!kept.prospects?.some(p=>REAL_BEFORE.includes(String(p.id))))return false;
-  storage.removeItem('prospectos-demo-v1');return true;
+  storage.removeItem('prospectos-demo-v1');
+  for(const id of REAL_BEFORE)for(const kind of ['observations','signals'])storage.removeItem(`prospectos-${kind}:${id}`);// they quote the real names
+  return true;
  }catch{return false}// no storage on this device: nothing was kept
 }
 // Shown once when a visitor enters the demo — explains the evidence-first mechanics before they see a

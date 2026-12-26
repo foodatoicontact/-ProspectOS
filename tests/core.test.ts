@@ -27,7 +27,7 @@ test('LinkedIn final actions are human',()=>{assert.equal(allowedAction('linkedi
 // DEFAULT_CRITERIA (target_fit/need_fit/commercial_signal/contactability) — generic, not Foodatoi —
 // to also prove the engine carries no restaurant-specific special-casing.
 const nowMsg=new Date('2026-09-18T12:00:00Z');
-const recruitingExcerpt='Nova Assistance recrute actuellement plusieurs conseillers pour renforcer son équipe suite à une forte croissance de son activité.';
+const recruitingExcerpt='Société fictive Nova recrute actuellement plusieurs conseillers pour renforcer son équipe suite à une forte croissance de son activité.';
 function novaEvidence(overrides={}){return {id:'e1',criterion:'commercial_signal',value:true,status:'VERIFIED',verified_by:'human-1',source_url:'https://nova.fixture.example/',excerpt:recruitingExcerpt,observed_at:'2026-09-17',...overrides};}
 test('A — a single VERIFIED recruiting-style signal produces a natural message quoting the verified fact, never the internal criterion label',()=>{
  const r=generateOutreach('Nova','Notre offre',DEFAULT_CRITERIA,[novaEvidence()],nowMsg);

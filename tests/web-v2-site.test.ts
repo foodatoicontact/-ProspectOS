@@ -146,7 +146,7 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner decision (26 Dec. 2026): the demo without an account shows fictional examples only (two sentences, and demo.ts below).
   'src/i18n/fr.ts':'c32bb2c24eef8b4a63601cf655a30c5da7b6406ce33966909ee28af010bb73b2',
   'src/i18n/en.ts':'4eaf49d2fd46aa14b6aec77831d297472c031af1043f366fd039f39da852fe5e',
-  'src/domain/demo.ts':'bde18ccf31db4f77cb797b025c115f61178cce992481ec74d8511100e81d7f52',
+  'src/domain/demo.ts':'28c30042ebbc95826ef75cda7595f52c07001f3e45840985a370eb3d8343166a',
  };
  // Self-Outreach (035) adds its own i18n keys: the frozen texts are compared without them (tests/self-outreach-strip.ts).
  for(const [f,h] of Object.entries(FROZEN))assert.equal(sha(f.startsWith('src/i18n/')?withoutSelfOutreach(read(f)):read(f)),h,`${f} changed — WEB-2 must not touch it`);

@@ -9,6 +9,7 @@
 //    closed table published on the page itself: it is labelled "indicative", never presented as an official NAF code.
 //  - One fixed host, bounded time and size, redirects refused. An unanswered or malformed answer is an error, never "0".
 import {DEPARTMENTS} from '../discovery/geo-fr.ts';
+import {SALE_OPEN_REGIONS} from './sale-regions.ts';
 import {purchaseOf,buyerSiren,dedupePurchases} from './bodacc-purchase.ts';
 import {previousNoticeId} from './bodacc-notice.ts';
 
@@ -421,7 +422,7 @@ export const watchCtaHref=(dep:{code:string})=>`/demande-veille?departement=${en
 // ≥ 80 %, no department under 70 %, over 14 days) on three consecutive measures (20, 21, 22 Dec.).
 // Owner decision (24 Dec. 2026): Auvergne-Rhône-Alpes and Occitanie, on condition that the measures of 24, 25 and 26 Dec.
 // hold the rule in force since 23 Dec. (region ≥ 80 %, no department under 75 %, three days in a row).
-export const SALE_OPEN_REGIONS:readonly string[]=['Île-de-France','Normandie','Nouvelle-Aquitaine','Bourgogne-Franche-Comté','Auvergne-Rhône-Alpes','Occitanie'];
+export {SALE_OPEN_REGIONS};
 export type RegionSaleState='OPEN'|'OPENING'|'SOON';
 export const WATCH_EXAMPLE_HREF='/veille-entreprises#exemple';
 export function regionCovered(region:Pick<CreationsRegion,'departments'>,read:readonly string[]):boolean{

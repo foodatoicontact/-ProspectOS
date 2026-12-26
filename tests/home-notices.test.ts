@@ -41,7 +41,8 @@ test('what goes out — counts per commune only: no company, SIREN, address or p
  assert.deepEqual(Object.keys(recorded).sort(),['days','source','to','towns']);
  for(const [k,e] of Object.entries(recorded.towns)){assert.match(k,/^\d{2}\|[a-z ]+$/);assert.ok(e.every(Number.isInteger))}
  const server=read('src/server/home-notices.ts'),route=read('app/api/public/carte/route.ts');
- assert.match(server,/\.from\('public_events'\)\.select\('department,commune,kind,published_on'\)/,'four columns');
+ // Owner decision (26 Dec. 2026, the map by region): the postal code is read too, only to tell the department; it never goes out.
+ assert.match(server,/\.from\('public_events'\)\.select\('department,commune,kind,published_on,postal_code'\)/,'five columns');
  assert.match(server,/\.eq\('status','ACTIVE'\)/,'cancelled and corrected notices are not counted, as everywhere in the product');
  assert.doesNotMatch(server+route,/fetch\(|siren|address|\.insert|\.update|\.upsert|\.rpc\(/i,'no outside call, no write');
  assert.match(server,/revalidate:3600/);assert.match(server,/catch\{return RECORDED\}/,'the page always has figures');

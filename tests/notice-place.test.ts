@@ -1,7 +1,7 @@
 // The real place of a notice (owner decision, 26 Dec. 2026): the shop taken over, the true department, never at random.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {noticePlace,SHARED_COURTS} from '../src/collect/notice-place.ts';
+import {establishmentAddress,noticePlace,SHARED_COURTS} from '../src/collect/notice-place.ts';
 import {parseBodacc} from '../src/collect/bodacc.ts';
 
 test('a takeover naming two towns is placed where the shop is, not where its buyer is',()=>{
@@ -9,6 +9,15 @@ test('a takeover naming two towns is placed where the shop is, not where its buy
  assert.deepEqual(noticePlace({ville:'Barr, Paris 5e Arrondissement',cp:'67140, 75005',numerodepartement:'75'},{codePostal:'75005',ville:'PARIS'}),{department:'75',commune:'Paris 5e Arrondissement',postal_code:'75005'});
  // One town for two postal codes: the town of the header, else the address's own.
  assert.deepEqual(noticePlace({ville:'Rennes',cp:'35000, 35200',numerodepartement:'35'},{codePostal:'35200',ville:'RENNES'}),{department:'35',commune:'Rennes',postal_code:'35200'});
+ // Two towns for one postal code: the address's name tells which; the same town written twice is written once.
+ assert.deepEqual(noticePlace({ville:'Runan, Pontrieux',cp:'22260',numerodepartement:'22'},{codePostal:'22260',ville:'PONTRIEUX'}),{department:'22',commune:'Pontrieux',postal_code:'22260'});
+ assert.equal(noticePlace({ville:'La Baule-Escoublac, La Baule Escoublac',cp:'44500',numerodepartement:'44'},{codePostal:'44500',ville:'La Baule Escoublac'}).commune,'La Baule-Escoublac');
+});
+
+test('several establishments: their address counts only when they share one postal code',()=>{
+ const at=(codePostal:string,ville='X')=>({adresse:{codePostal,ville}});
+ assert.deepEqual(establishmentAddress([at('06590','Théoule-sur-Mer'),at('06590','Théoule-sur-Mer')]),{codePostal:'06590',ville:'Théoule-sur-Mer'});
+ for(const x of [[at('06590'),at('95400')],[],null,{},[{}]])assert.deepEqual(establishmentAddress(x),{},JSON.stringify(x));
 });
 
 test('the three courts that cover a neighbouring department: the postal code says the department',()=>{
@@ -35,4 +44,7 @@ test('the night’s collection stores that place: the sale’s establishment, th
  assert.deepEqual([sale.department,sale.commune,sale.postal_code],['35','Bain-de-Bretagne','35470']);
  const creation=parseBodacc([{...base,id:'A2',ville:'Saint-Malo, Dinard',cp:'35400, 35800',numerodepartement:'35',listeetablissements:{etablissement:{activite:'Conseil'}}}],'creation').events[0]!;
  assert.deepEqual([creation.department,creation.commune,creation.postal_code],['35','Saint-Malo','35400']);
+ // A new establishment of a company seated elsewhere: where it opens, never the head office.
+ const opened=parseBodacc([{...base,id:'A3',ville:'Saint-Malo, Dinard',cp:'35400, 35800',numerodepartement:'35',listeetablissements:{etablissement:{qualiteEtablissement:'Etablissement secondaire',adresse:{codePostal:'35800',ville:'Dinard'}}}}],'creation').events[0]!;
+ assert.deepEqual([opened.kind,opened.commune,opened.postal_code],['ETABLISSEMENT','Dinard','35800']);
 });

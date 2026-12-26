@@ -80,6 +80,15 @@ test('« recognised » needs the site AND the register; otherwise it is proposed
  assert.equal(recognise('81.21Z',said).passage,'Nettoyage de bureaux à Nantes','the exact words of the site');
  for(const s of SITES)assert.ok(recognise(s.naf,s.said).trades.length<=MAX_PROPOSALS);
 });
+// ProspectOS prospecting for itself (26 Dec. 2026): an office furniture seller whose notice says « restauration » (repair) was
+// announced as a restaurant supplier, with assurance.
+test('two words that only meet in a sentence never outweigh the trade named outright (Buro-Espace)',()=>{
+ const said=typed('négoce, restauration, fabrication du matériel et mobilier de bureau neuf et occasion');
+ for(const naf of ['46.66Z','46.69B']){const r=recognise(naf,said);assert.equal(r.kind,'CLOSE',naf);assert.equal(r.trades[0]?.key,'mobilier-bureau',naf)}
+ // A real supplier of restaurants is still announced: by its own words, or by the two words when no other trade is named.
+ for(const t of ['caisses enregistreuses et terminaux de paiement pour les restaurants','équipement et mobilier pour restaurants et hôtels','mobilier de restaurant, équipement de restaurant']){
+  const r=recognise('46.66Z',typed(t));assert.deepEqual([r.kind,r.trades[0]?.key],['RECOGNISED','fournisseurs-restauration'],t)}
+});
 test('the business next door: a weak word of the trade never cancels the rule (src/onboarding/neighbours.ts)',()=>{
  const P=(...t:string[]):Passage[]=>t.map((text,i)=>({text,weight:i?.7:1.5}));
  const cases:[string,Passage[],string][]=[['69.10Z',P('Avocat divorce Paris','Droit de la famille'),'avocat-affaires'],['71.20B',P('Diagnostic immobilier','Certification et conformité'),'controle-reglementaire'],

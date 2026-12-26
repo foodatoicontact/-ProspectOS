@@ -93,6 +93,8 @@ function categoryByEstablishments(o:{event:EventKey;head_office:Place;zone:Profi
 }
 // The office target of the trade table v1 (« bureaux et activités tertiaires »).
 export const OFFICE_TARGET='tertiaire';
+// « Toutes les sociétés »: saved without any code, or with the list of every activity (src/onboarding/preview-naf.ts).
+const isOpen=(t:ProfileTarget)=>!t.naf.length||t.key==='toutes';
 // Which of the client's targets the company belongs to — by its exact activity code only (owner decision: no code
 // matching a target → no proof, never an approximate match). A head office only → the office target, when chosen.
 export function activityTarget(naf:string|null,targets:readonly ProfileTarget[],category:Category):string|null{
@@ -100,7 +102,7 @@ export function activityTarget(naf:string|null,targets:readonly ProfileTarget[],
  if(!naf||!/^\d{2}\.\d{2}[A-Z]$/.test(naf))return null;
  // Table v2 (owner decision, 7 Dec. 2026), for every trade: only the listed targets, in the table's order, else « toutes ».
  const reclass=category.kind==='DISTANCE_SELLING'?TABLE_RECLASS.secondary:TABLE_RECLASS.shop.naf.includes(naf)?TABLE_RECLASS.shop:null;
- if(reclass)return reclass.targets.find(k=>targets.some(t=>t.key===k))??targets.find(t=>!t.naf.length)?.key??null;
+ if(reclass)return reclass.targets.find(k=>targets.some(t=>t.key===k))??targets.find(isOpen)?.key??null;
  const hit=targets.find(t=>t.naf.length?t.naf.some(p=>naf.startsWith(p)):false)??targets.find(t=>!t.naf.length);
  return hit?.key??null;
 }

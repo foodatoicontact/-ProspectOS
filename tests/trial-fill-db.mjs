@@ -140,6 +140,22 @@ try {
     assert.equal((await asService(`select count(*) n from public.trial_topup_projects()`)).rows[0].n, 0);
     await sql(`delete from prospectos_private.test_accounts where organization_id=$1`, [ctx.T.org]);
   });
+  await check('G2_EVERY_COMPANY: « toutes les sociétés » saved with its list of activities brings companies; never a holding nor an SCI', async () => {
+    // Owner request (26 Dec. 2026): the profile kept by the application (src/onboarding/preview-naf.ts), read by the same function.
+    const { storedTargets } = await import('../src/onboarding/preview-naf.ts');
+    const { tradeByKey } = await import('../src/onboarding/target-table.ts');
+    await company(sir(60), { naf: '64.20Z' }); await notice('TRANSFERT_SIEGE', sir(60));
+    await company(sir(61), { naf: '68.20B' }); await notice('TRANSFERT_SIEGE', sir(61));
+    await company(sir(62), { naf: '70.10Z' }); await notice('TRANSFERT_SIEGE', sir(62));
+    await company(sir(63), { naf: '86.21Z' }); await notice('TRANSFERT_SIEGE', sir(63));
+    const save = async (targets, name) => { const id = await project(T, ctx.T.org, name); await sql(`insert into public.watch_profiles(project_id,organization_id,source,table_version,trade_key,targets,zone,events)
+      values($1,$2,'SITE','v10','protection-sociale',$3::jsonb,'{"departments":["77"],"communes":[],"postal_codes":[]}',array['TRANSFERT','REPRISE','CREATION'])`, [id, ctx.T.org, JSON.stringify(targets)]); return { user: T, project: id }; };
+    const before = await fill(await save([{ key: 'toutes', naf: [] }], 'Avant')); assert.equal(before.state, 'no_profile', 'the empty trial this repairs');
+    const c = await save(storedTargets(tradeByKey('protection-sociale').targets), 'Après'); const r = await fill(c);
+    assert.equal(r.state, 'done', JSON.stringify(r)); assert.equal(r.added, 20, JSON.stringify(r));
+    const got = (await sirens(c)).map(x => x.siren); for (const i of [43, 63]) assert.ok(got.includes(sir(i)), `${sir(i)}: any activity`);
+    for (const i of [60, 61, 62, 40, 41, 42, 44, 45, 46, 50, 51, 52, 53, 54, 55]) assert.ok(!got.includes(sir(i)), `${sir(i)} must be excluded`);
+  });
   await check('H_DAY6: claimed once in the window, with its notification kind; never for a test account; opt-out respected', async () => {
     await sql(`insert into public.user_app_settings(user_id,push_trial) values($1,true) on conflict(user_id) do update set push_trial=true`, [T]);
     await sql(`insert into public.push_subscriptions(user_id,endpoint,p256dh,auth) values($1,'https://push.example/1',$2,$3)`, [T, 'B'.repeat(87), 'a'.repeat(22)]);

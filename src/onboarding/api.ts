@@ -12,7 +12,7 @@ import {z} from 'zod';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {TABLE,TABLE_VERSION,EVENT_KEYS,EVENT_LABEL,tradeByKey,type Trade} from './target-table.ts';
 import {eventShown} from './event-sources.ts';
-import {previewNaf} from './preview-naf.ts';
+import {previewNaf,storedTargets} from './preview-naf.ts';
 import {fold} from './trade.ts';
 import {recognise,typed,type Passage,type Reading} from './recognise.ts';
 import {proposalSentence,defaultProposal,zoneLabel,type Zone} from './proposal.ts';
@@ -244,7 +244,7 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   const {data:project,error:pe}=await db.from('projects').select('id,organization_id').eq('id',b).maybeSingle();
   if(pe)throw Error('DATABASE_REQUEST_FAILED');if(!project)return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);
   const row={project_id:b,organization_id:(project as {organization_id:string}).organization_id,source:p.data.source,client_siren:p.data.client_siren,
-   table_version:TABLE_VERSION,trade_key:trade.key,targets:targets.map(t=>({key:t.key,naf:t.naf})),
+   table_version:TABLE_VERSION,trade_key:trade.key,targets:storedTargets(targets),
    zone:{departments:p.data.departments,communes:p.data.communes,postal_codes:p.data.postal_codes,radius_km:p.data.radius_km,centre_label:p.data.centre_label},events,
    boamp_corps:trade.key==='btp-second-oeuvre'&&p.data.boamp_corps?[...new Set(p.data.boamp_corps)]:null,updated_at:new Date().toISOString()};
   const {error}=await db.from('watch_profiles').upsert(row,{onConflict:'project_id'});

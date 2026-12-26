@@ -219,6 +219,32 @@ test('guard: for every trade, distance selling is never a priority count; bakeri
  assert.equal(NO_CODE,'none');
 });
 
+// Owner request (26 Dec. 2026): six trades propose « toutes les sociétés » only. Their profile was saved without any activity
+// code, and the trial (migration 093, which selects by the saved codes) brought no company. The profile now keeps the list
+// of every activity, without the companies that have none of their own (holdings, property rental companies…).
+import {EVERY_ACTIVITY,NO_OWN_ACTIVITY,storedTargets} from '../src/onboarding/preview-naf.ts';
+test('« toutes les sociétés » alone: the profile keeps real codes, the count and the trial read the same list',()=>{
+ const six=TABLE.filter(t=>t.targets.every(x=>!x.naf.length)).map(t=>t.key).sort();
+ assert.deepEqual(six,['avocat-affaires','expert-comptable','gestion-patrimoine','immobilier-entreprise','integrateur-reseau','protection-sociale']);
+ // No trade can be saved with an empty selection any more, whatever the targets kept.
+ for(const trade of TABLE)for(const chosen of [trade.targets,...trade.targets.map(t=>[t])])
+  assert.ok(storedTargets(chosen).some(t=>t.naf.length),`${trade.key} ${chosen.map(t=>t.key)}: an empty trial`);
+ for(const key of six){const trade=tradeByKey(key)!,saved=storedTargets(trade.targets);
+  assert.deepEqual(saved,[{key:'toutes',naf:[...EVERY_ACTIVITY]}]);assert.deepEqual(previewNaf(trade,['toutes'],'all'),saved[0]!.naf);
+  // The automatic verification answers as before: every activity of the list belongs to « toutes ».
+  for(const naf of ['56.10A','43.22A','62.01Z','86.21Z','68.31Z','70.22Z','10.71C','01.11Z','96.09Z'])assert.equal(activityTarget(naf,saved,cat(naf)),'toutes',naf);
+  for(const naf of ['47.91A','47.91B'])assert.equal(activityTarget(naf,saved,cat(naf)),'toutes',naf);
+  // Never a holding, a fund manager, a property rental company nor a group head office.
+  for(const naf of ['64.20Z','66.30Z','68.20A','68.20B','70.10Z']){assert.ok(!covers([...EVERY_ACTIVITY],naf),naf);assert.equal(activityTarget(naf,saved,cat(naf)),null,naf)}
+ }
+ assert.deepEqual([...NO_OWN_ACTIVITY],['64.2','66.3','68.2','70.10']);
+ // Every existing division is covered, but the four codes above.
+ for(const c of ['01.1','35.1','49.4','64.1','64.9','66.2','68.1','68.3','70.2','85.5','99.0'])assert.ok(covers([...EVERY_ACTIVITY],c+'9Z'),c);
+ // With precise targets beside it, the profile is saved as before: the trial keeps the precise ones.
+ const web=tradeByKey('agence-web-seo')!;assert.deepEqual(storedTargets(web.targets),web.targets.map(t=>({key:t.key,naf:t.naf})));
+ assert.deepEqual(previewNaf(web,web.targets.map(t=>t.key),'all'),[],'and its count too');
+});
+
 // Owner decision (12 Dec. 2026, audit of the « Pourquoi cette recommandation ? » panel) — table v3:
 //  - every sentence says the need as frequent (« souvent »), never as certain (« doit », « doivent », « il faut », « il lui faut »);
 //  - a head-office transfer never asserts a move: no « déménag… », no « s’installe », and premises (« locaux », « local »)

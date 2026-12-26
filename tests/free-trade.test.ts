@@ -81,12 +81,16 @@ test('« recognised » needs the site AND the register; otherwise it is proposed
  for(const s of SITES)assert.ok(recognise(s.naf,s.said).trades.length<=MAX_PROPOSALS);
 });
 // ProspectOS prospecting for itself (26 Dec. 2026): an office furniture seller whose notice says « restauration » (repair) was
-// announced as a restaurant supplier, with assurance.
-test('two words that only meet in a sentence never outweigh the trade named outright (Buro-Espace)',()=>{
- const said=typed('négoce, restauration, fabrication du matériel et mobilier de bureau neuf et occasion');
- for(const naf of ['46.66Z','46.69B']){const r=recognise(naf,said);assert.equal(r.kind,'CLOSE',naf);assert.equal(r.trades[0]?.key,'mobilier-bureau',naf)}
- // A real supplier of restaurants is still announced: by its own words, or by the two words when no other trade is named.
- for(const t of ['caisses enregistreuses et terminaux de paiement pour les restaurants','équipement et mobilier pour restaurants et hôtels','mobilier de restaurant, équipement de restaurant']){
+// announced as a restaurant supplier, with assurance. Only that sense of the word is set aside.
+test('« restauration » meaning repair names no trade (Buro-Espace); meaning meals, nothing changes',()=>{
+ const buro=typed('négoce, restauration, fabrication du matériel et mobilier de bureau neuf et occasion');
+ for(const naf of ['46.66Z','46.69B']){const r=recognise(naf,buro);assert.equal(r.kind,'CLOSE',naf);assert.equal(r.trades[0]?.key,'mobilier-bureau',naf)}
+ for(const t of ['vente et restauration de matériel industriel','Vente, réparation, restauration de mobilier ancien','Négoce et restauration de mobilier','restauration et rénovation de matériel'])
+  assert.notEqual(recognise('46.66Z',typed(t)).kind,'RECOGNISED',t);
+ // A real supplier of restaurants is announced as before.
+ for(const t of ['matériel pour la restauration','équipement de restauration collective','matériel de restauration et de cuisine','équipement pour la restauration d’entreprise','équipement pour la restauration de rue',
+  'fabrication et vente de matériel pour la restauration','matériel pour hôtellerie et restauration, fabrication française','vente de matériel pour la restauration des hôtels',
+  'mobilier professionnel et équipement pour restaurants','caisses enregistreuses et terminaux de paiement pour les restaurants']){
   const r=recognise('46.66Z',typed(t));assert.deepEqual([r.kind,r.trades[0]?.key],['RECOGNISED','fournisseurs-restauration'],t)}
 });
 test('the business next door: a weak word of the trade never cancels the rule (src/onboarding/neighbours.ts)',()=>{

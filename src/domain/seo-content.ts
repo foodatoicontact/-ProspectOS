@@ -73,7 +73,7 @@ export const seoPages:SeoPage[]=[
       {q:'Faut-il beaucoup de critères pour qualifier un prospect ?',a:'Non. Quatre à six critères bien choisis suffisent souvent. L’important est que chacun soit observable dans une source publique et que son poids reflète son importance réelle pour votre offre.'},
       {q:'Peut-on prospecter sans preuve ?',a:'On peut contacter sans preuve, mais on ne peut alors pas expliquer pourquoi ce prospect plutôt qu’un autre. La méthode décrite ici vise justement à pouvoir répondre à cette question.'},
     ],
-    cta:{title:'Voir la méthode appliquée',text:'La démonstration publique montre, sans créer de compte, des recommandations expliquées : pourquoi maintenant, sur quelles preuves, avec leurs sources visibles, et toujours sous votre validation.'},
+    cta:{title:'Voir la méthode appliquée',text:'La démonstration publique montre, sans créer de compte, des recommandations expliquées : pourquoi maintenant, sur quelles preuves, et toujours sous votre validation.'},
     related:['logiciel-prospection-b2b','qualifier-un-prospect-b2b','lead-scoring','prospection-ia'],
   },
   {
@@ -187,7 +187,7 @@ export const seoPages:SeoPage[]=[
       {q:'Comment une observation non vérifiée est-elle comptée ?',a:'Dans le score estimé seulement, pondérée par la fiabilité de sa source : site officiel 90 %, annuaire 80 %, extrait de recherche 60 %, simple déduction 30 %. Le score vérifié ne compte que les preuves confirmées : c’est lui qui rend chaque point défendable, et la vérification prend quelques secondes.'},
       {q:'Pourquoi une limite de 90 jours ?',a:'Une information publique change : horaires, offre, organisation. Au-delà de 90 jours, une observation doit être revérifiée avant de compter à nouveau.'},
     ],
-    cta:{title:'Voir un score expliqué critère par critère',text:'Dans la démonstration publique, chaque point du score renvoie à sa preuve et à sa source.'},
+    cta:{title:'Voir un score expliqué critère par critère',text:'Dans la démonstration publique, chaque point du score renvoie à sa preuve.'},
     related:['prioriser-liste-prospects','qualifier-un-prospect-b2b','prospection-ia'],
   },
   {
@@ -291,7 +291,7 @@ export const seoPages:SeoPage[]=[
       {q:'Quelle différence entre qualifier et scorer ?',a:'Qualifier, c’est établir le statut de chaque critère à partir de preuves. Le score résume ensuite cette qualification en un chiffre ; il n’a de sens que si la qualification est lisible.'},
       {q:'Combien de temps faut-il pour qualifier un prospect ?',a:'Cela dépend du nombre de critères et de la disponibilité des sources. L’essentiel du temps se passe à vérifier des extraits, ce qui est rapide quand chaque observation arrive avec sa source.'},
     ],
-    cta:{title:'Voir une qualification complète',text:'La démonstration publique montre chaque critère avec son statut, sa preuve et sa source.'},
+    cta:{title:'Voir une qualification complète',text:'La démonstration publique montre chaque critère avec son statut et sa preuve.'},
     related:['lead-scoring','prioriser-liste-prospects','prospection-b2b'],
   },
   {
@@ -387,7 +387,7 @@ export const seoPages:SeoPage[]=[
       {h2:'Choisir entre Solo, Pro et Équipe',blocks:[
         {type:'p',text:'Les offres Solo et Pro concernent une seule personne qui prospecte : dirigeant, indépendant ou commercial unique ; Pro triple les volumes de Solo. L’offre Équipe sert aux équipes de 2 à 5 comptes qui prospectent les mêmes marchés ; le nombre de comptes se choisit sur la page de paiement : chacun voit les recherches des autres, les prospects sont partagés, et une même requête n’est pas payée deux fois.'},
         {type:'callout',title:'Comment fonctionne l’offre Équipe',text:'Le titulaire de l’abonnement Équipe invite ses coéquipiers par un lien personnel, valable 7 jours et utilisable une seule fois. L’invitation n’est acceptée que par le compte dont l’adresse e-mail confirmée correspond à celle invitée. Si l’abonnement Équipe prend fin, les membres gardent l’accès en lecture aux données de l’équipe.'},
-        {type:'p',text:'Avant de choisir, la démonstration publique permet de parcourir des prospects de test, leurs sources et un score expliqué, sans créer de compte. Pour comprendre la place exacte de l’IA dans le produit, voir la page sur la [prospection assistée par IA](/prospection-ia).'},
+        {type:'p',text:'Avant de choisir, la démonstration publique permet de parcourir des exemples fictifs et un score expliqué, sans créer de compte. Pour comprendre la place exacte de l’IA dans le produit, voir la page sur la [prospection assistée par IA](/prospection-ia).'},
       ]},
     ],
     faq:[
@@ -463,7 +463,7 @@ export const seoPages:SeoPage[]=[
       {q:'Quelle différence avec Sales Navigator ?',a:'Sales Navigator vous montre qui contacter, ProspectOS vous montre quand. Une entreprise qui vient d’être créée ou reprise apparaît au registre officiel dès la publication de son annonce, souvent bien avant d’avoir une page LinkedIn à jour, au moment où, souvent, elle choisit ses prestataires. Les deux outils se complètent.'},
       {q:'Quelles entreprises peut-on trouver ?',a:'Les entreprises françaises inscrites au registre, filtrables par activité, zone et effectif, celles qui apparaissent dans les annonces du BODACC (créations, reprises, changements de dirigeant), et les acheteurs publics qui publient des appels d’offres au BOAMP.'},
     ],
-    cta:{title:'Essayer le logiciel sur votre cible',text:'La démonstration publique montre, sans compte, des prospects de test avec leurs sources ; l’essai de 7 jours lance de vraies recherches sur vos critères.'},
+    cta:{title:'Essayer le logiciel sur votre cible',text:'La démonstration publique montre, sans compte, des exemples fictifs ; l’essai de 7 jours lance de vraies recherches sur vos critères.'},
     related:['prospection-b2b','tarifs','qualifier-un-prospect-b2b','a-propos'],
   },
   {

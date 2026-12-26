@@ -272,6 +272,10 @@ test('11 — commercial copy is NOT changed by ZF1 (the trial stays as on main u
    // its closing call to action and its date).
    .replace("navLabel:'Prospecter des restaurants',\n    updated:'2026-12-26'","navLabel:'Prospecter des restaurants',\n    updated:'2026-10-06'")
    .replace('Les établissements qui y figurent sont des exemples fictifs : ils n’existent pas, et personne n’est à contacter. Les exemples de cette page utilisent aussi une entreprise fictive.','Les établissements qui y figurent sont des entreprises réelles dont les données publiques sont à vérifier : ce ne sont ni des clients, ni des partenaires de ProspectOS. Les exemples de cette page utilisent une entreprise TEST fictive.')
+   // The same demonstration, on /lead-scoring, /qualifier-un-prospect-b2b and the software comparison: it shows no source link.
+   .replace("chaque point du score renvoie à sa preuve.'","chaque point du score renvoie à sa preuve et à sa source.'")
+   .replace("chaque critère avec son statut et sa preuve.'","chaque critère avec son statut, sa preuve et sa source.'")
+   .replace('de parcourir des exemples fictifs et un score expliqué, sans créer de compte.','de parcourir des prospects de test, leurs sources et un score expliqué, sans créer de compte.')
    .replace("text:'Cinq exemples fictifs et leur analyse expliquée, accessibles sans compte.'","text:'Des établissements, leurs sources publiques et un score expliqué, accessibles sans compte.'")
    .replace(`intro:'${P} Commencez`,"intro:'ProspectOS vous aide à décider quelles entreprises contacter, pourquoi maintenant, et sur la base de quelles preuves. Commencez");
   // Owner decision (19 Dec. 2026): the two « Appels d’offres ouverts » lines are removed from the public pages (that block is

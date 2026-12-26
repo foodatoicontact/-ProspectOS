@@ -44,10 +44,19 @@ export function authReturnFromUrl(href:string):AuthReturn{
  const type=params.get('type');
  return type==='signup'||type==='email'?'CONFIRMED':null;
 }
+// Owner request (26 Dec. 2026): no confirmation e-mail left — the project's hourly limit is reached (same code as the per-address wait, which
+// did send one: see isEmailRateLimitError), or the mail service refused it. Said as it is, with a way out: never « déjà envoyé ».
+export function mailNotSent(error:unknown):boolean{
+ if(!error||typeof error!=='object')return false;
+ const e=error as AuthErrorLike;const message=typeof e.message==='string'?e.message:'';
+ if(/only request this after/i.test(message))return false;
+ return e.code==='over_email_send_rate_limit'||/email rate limit/i.test(message)||(e.status===429&&/e-?mail/i.test(message))||/error sending (confirmation )?e-?mail/i.test(message);
+}
 // The words for an auth error no specific rule translated: a connection problem says so; anything else is a plain
 // French sentence — never Supabase's raw English message, code or stack.
-export function authErrorKey(error:unknown):'auth.networkError'|'auth.unknownError'{
+export function authErrorKey(error:unknown):'auth.networkError'|'auth.unknownError'|'auth.mailNotSent'{
  if(!error||typeof error!=='object')return 'auth.unknownError';
+ if(mailNotSent(error))return 'auth.mailNotSent';
  const e=error as {name?:unknown;status?:unknown;message?:unknown};
  const message=typeof e.message==='string'?e.message:'';
  if(e.name==='AuthRetryableFetchError'||e.status===0||/failed to fetch|networkerror|network request failed|load failed|fetch failed/i.test(message))return 'auth.networkError';

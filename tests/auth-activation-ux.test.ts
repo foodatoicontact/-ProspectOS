@@ -8,6 +8,7 @@ import {readFile} from 'node:fs/promises';
 import {authOutcome,confirmationRedirect,initialAuthView,resendSecondsLeft,RESEND_COOLDOWN_SECONDS,KNOWN_ACCOUNT_KEY} from '../src/domain/auth-ux.ts';
 import {fr} from '../src/i18n/fr.ts';
 import {en} from '../src/i18n/en.ts';
+import {CONTACT_EMAIL} from '../src/domain/contact.ts';
 
 const page=await readFile(new URL('../app/page.tsx',import.meta.url),'utf8');
 const welcome=[legacyWelcome(page)]![0];
@@ -121,6 +122,13 @@ test('#11 E/F — unknown auth error → generic French message; network error �
  assert.equal(authUx.authErrorKey({status:0,message:'Load failed'}),'auth.networkError');
  assert.equal(authUx.authErrorKey({code:'weak_password',status:422,message:'Password should contain…'}),'auth.unknownError');
  assert.equal(authUx.authErrorKey(null),'auth.unknownError');
+ // Owner request (26 Dec. 2026): the e-mail did not leave — said as it is, with a delay and an address, in both languages.
+ for(const e of [{code:'over_email_send_rate_limit',status:429,message:'email rate limit exceeded'},{status:429,message:'Email rate limit exceeded'},{code:'unexpected_failure',status:500,message:'Error sending confirmation email'},{code:'over_email_send_rate_limit',status:429}])
+  assert.equal(authUx.authErrorKey(e),'auth.mailNotSent');
+ assert.equal(authUx.authErrorKey({code:'over_email_send_rate_limit',status:429,message:'For security purposes, you can only request this after 42 seconds.'}),'auth.unknownError','a first e-mail left: the page says so before asking for these words');
+ for(const other of [{code:'over_request_rate_limit',status:429,message:'Request rate limit reached'},{code:'unexpected_failure',status:500,message:'Database error saving new user'}])assert.equal(authUx.authErrorKey(other),'auth.unknownError');
+ assert.equal(fr['auth.mailNotSent'],'L’e-mail de confirmation n’est pas parti. Réessayez dans une heure, ou écrivez-nous : contact@prospectos.fr.');
+ for(const t of [fr['auth.mailNotSent'],en['auth.mailNotSent']]){assert.ok(t.includes(CONTACT_EMAIL));assert.doesNotMatch(t,/déjà|already|supabase|smtp/i)}
  assert.match(fr['auth.unknownError'],/Une erreur est survenue/);assert.match(fr['auth.networkError'],/connexion/);
  assert.doesNotMatch(page,/throw result\.error|throw r\.error/,'no raw Supabase error reaches the screen');
  assert.match(loginFn,/setNotice\(tr\(authErrorKey\(result\.error\)\)\);return\}/);

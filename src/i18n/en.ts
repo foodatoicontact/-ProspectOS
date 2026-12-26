@@ -60,6 +60,7 @@ export const en={
  'auth.emailConfirmed':'Address confirmed — welcome to ProspectOS',
  'auth.linkInvalid':'This confirmation link is no longer valid (expired or already used). Sign in: if your address is not confirmed yet, you will be able to resend the confirmation email.',
  'auth.unknownError':'Something went wrong. Please try again in a moment.',
+ 'auth.mailNotSent':'The confirmation email did not leave. Try again in an hour, or write to us: contact@prospectos.fr.',
  'auth.networkError':'Connection problem: the operation could not complete. Check your internet access and try again.',
  'landing.legalPrefix':'I have read and accept the ',
  'landing.legalCgu':'Terms of use',

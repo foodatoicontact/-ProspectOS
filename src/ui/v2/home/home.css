@@ -43,10 +43,13 @@
 .pos-ui .pos-home__cta-sub{margin:4px 0 6px;font-size:var(--pos-text-sm);color:var(--pos-text-2)}
 .pos-ui.pos-home .pos-home__barometer{font-weight:500;font-size:var(--pos-text-sm);color:var(--pos-text-2)}
 .pos-ui .pos-home__map{position:relative;min-height:1010px}
+.pos-ui .pos-home__map--soon{min-height:0}
+.pos-ui .pos-home__map--soon .pos-home__card{min-height:0;margin-top:14px}
 
 /* ── The map ────────────────────────────────────────────────────────────────────────────────────────── */
 .pos-ui .pos-home__stage{position:relative;display:flex;flex-direction:column}
 .pos-ui .pos-home__tools{display:grid;gap:10px;padding:0 var(--pos-home-gutter) 6px}
+.pos-ui .pos-home__where{display:grid;gap:6px;margin:0;padding:0 var(--pos-home-gutter) 10px;font-size:var(--pos-text-sm);font-weight:600}
 .pos-ui .pos-home__kinds{display:grid;grid-template-columns:1fr 1fr;gap:3px}
 .pos-ui .pos-home__kinds button,.pos-ui .pos-home__zoom button{min-height:44px;padding:0 13px;border:0;border-radius:var(--pos-radius-md);background:var(--pos-surface-card);color:var(--pos-text-1);font:inherit;font-size:var(--pos-text-sm);font-weight:600;cursor:pointer}
 .pos-ui .pos-home__kinds button[aria-pressed=true]{background:var(--pos-accent);color:var(--pos-on-accent)}
@@ -195,7 +198,11 @@
  .pos-ui .pos-home__map{display:flex;min-height:790px}
  .pos-ui .pos-home__stage{flex:1;min-width:0}
  .pos-ui .pos-home__tools{grid-template-columns:minmax(0,1fr) 220px;gap:8px 12px;padding:4px 24px 10px 0}
+ .pos-ui .pos-home__where{display:none}/* « Ma zone » is right beside the map */
  .pos-ui .pos-home__kinds button{padding:0 8px}
+ .pos-ui .pos-home__map--soon .pos-home__stage{justify-content:center}
+ .pos-ui .pos-home__map--soon .pos-home__card{grid-template-columns:minmax(0,1fr);padding:28px}
+ .pos-ui .pos-home__map--soon .pos-home__card-why{margin:6px 0 16px}
  .pos-ui .pos-home__find input{min-height:44px}
  .pos-ui .pos-home__hint{grid-column:1/-1}
  .pos-ui .pos-home__view{flex:1;height:auto;min-height:340px}

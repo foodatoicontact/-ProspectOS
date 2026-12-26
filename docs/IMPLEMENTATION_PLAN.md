@@ -39,10 +39,7 @@ Fichiers : app/page.tsx, app/layout.tsx, app/globals.css, src/domain/demo.ts.
 - [ ] État démo conservé uniquement dans le navigateur et annoncé ; données authentifiées en Supabase.
 
 ## 5. Démo et vérification
-Fichiers : docs/DEMO_SOURCES.md, README.md, docs/VERIFICATION.md.
-- [ ] New School Tacos Minimes : téléphone et Uber Eats, commande en ligne existante ; pas d’absence de click & collect inventée.
-- [ ] O’Fuzion : plateformes et offre directe ; audience, livraison interne et commandes sociales à confirmer.
-- [ ] La Lombezienne : téléphone/SMS et interface panier existante ; ne pas prétendre absence de solution.
+Fichiers : README.md, docs/VERIFICATION.md.
 - [ ] Tests domaine, compilation Next.js et test responsive si dépendances disponibles.
 - [ ] Fournir ZIP source et documents, avec statut exact de chaque intégration et commande de démarrage.
 
@@ -53,7 +50,7 @@ Recherche paginée par API autorisée et déduplication, fetcher sécurisé, que
 - Domaine et extraction : réalisés, 20 tests unitaires réussis.
 - Schéma et RLS : réalisés et exécutés sous PostgreSQL PGlite, y compris rôles A/B/anonyme.
 - API et interface : implémentées, build Next.js/TypeScript réussie.
-- Trois établissements réels sourcés : intégrés en démo.
+- Démo : cinq restaurants fictifs depuis le 26 décembre 2026.
 - Vérification navigateur : bloquée par l’accès distant à localhost.
 - Auth Supabase réelle et Vercel : préparés mais non connectés ; cible à identifier.
 - Recherche automatique, collecte URL seule, ICP IA et DM IA : prochains incréments explicités dans README.

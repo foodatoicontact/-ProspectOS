@@ -325,6 +325,13 @@ export const TABLE:readonly Trade[]=Object.freeze([
 ] satisfies Trade[]);
 
 export const tradeByKey=(key:string)=>TABLE.find(x=>x.key===key)??null;
+// Owner decision (23 Dec. 2026) — a trade that is not in the list: the person chooses its customers, its events and its zone,
+// and sees the companies WITHOUT a sentence « pourquoi maintenant » (whyNowOf reads the table above, this one is not in it).
+// Kept apart on purpose: never proposed as a trade, never counted among the trades, never sold as one.
+export const OTHER_TRADE:Trade=Object.freeze({key:'autre',label:'Autre métier',who:'',status:'VALIDE',recognise:{naf:[],keywords:[]},
+ targets:[t(T.toutes),...[T.commerces,T.restauration,T.tertiaire,T.artisans,T.industrie,T.btp,T.medical,T.transport].map(x=>t(x,1,false))],
+ events:(['TRANSFERT','REPRISE','CREATION'] as const).map(key=>({key,why:''}))} satisfies Trade);
+export const tradeOrOther=(key:string)=>key===OTHER_TRADE.key?OTHER_TRADE:tradeByKey(key);
 // The targets proposed by default, priority first (the order of the table inside a priority).
 export const defaultTargets=(trade:Trade)=>trade.targets.filter(x=>x.byDefault).sort((a,b)=>a.priority-b.priority);
 // The priority of a company's target (owner decision, 7 Dec. 2026): distance selling (category DISTANCE_SELLING, codes

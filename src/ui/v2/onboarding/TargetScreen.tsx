@@ -17,6 +17,8 @@ type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
 const TEXT={fr:{advanced:'Réglages avancés',hide:'Masquer les réglages avancés',saved:'Votre cible est enregistrée.'},en:{advanced:'Advanced settings',hide:'Hide advanced settings',saved:'Your target is saved.'}} as const;
 const CSS=`
 .pos-cible{display:grid;gap:12px;min-width:0}
+.pos-cible:has(.confirm-bar) .watch{padding-bottom:0}
+@media (max-width:1023px){.pos-cible:has(.confirm-bar){padding-bottom:92px}}
 .pos-cible__more{justify-self:start;background:none;border:0;padding:8px 0;min-height:44px;color:var(--pos-text-3,#56655a);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
 `;
 

@@ -9,6 +9,7 @@ import {leadLines} from '../transfer-origin/lead.ts';
 import type {LeadFact} from '../transfer-origin/facts.ts';
 import {isAddressFlag} from '../nba/address-flags.ts';
 import {ageInParisDays} from '../domain/paris-day.ts';
+import type {Prospectable} from './prospectable.ts';
 
 export type Rpc=(name:string,args:Record<string,unknown>)=>Promise<unknown>;
 // A (owner decision, 12 Dec. 2026, migration 086): a move to a group's or a domiciliation's address comes last in the
@@ -50,7 +51,9 @@ export async function withLeads(facts:DigestFacts|undefined,signals:DigestSignal
  });
 }
 
-export async function runMorningDigest(d:{rpc:Rpc;facts?:DigestFacts;transport:()=>Promise<MailTransport>;secret:string;siteUrl:string;contact:string;messageDomain:string;
+// prospectable (owner request, 25 Dec. 2026): the refusal of prospecting checked again just before the e-mail is written. A check
+// that fails sends nothing and records nothing: the same signals are offered again the next morning.
+export async function runMorningDigest(d:{rpc:Rpc;facts?:DigestFacts;prospectable?:Prospectable;transport:()=>Promise<MailTransport>;secret:string;siteUrl:string;contact:string;messageDomain:string;
  now:()=>Date;batch?:number;budgetMs?:number;log?:(e:Record<string,string|number|null>)=>void}):Promise<DigestSummary>{
  const started=Date.now(),budget=d.budgetMs??45000;
  const claimed=await d.rpc('claim_morning_digests',{p_limit:d.batch??50,p_day_start:parisDayStart(d.now()).toISOString()}) as Claimed[]|null;
@@ -61,7 +64,9 @@ export async function runMorningDigest(d:{rpc:Rpc;facts?:DigestFacts;transport:(
  try{
   for(const r of rows){
    if(Date.now()-started>=budget){summary.stopped='TIME_BUDGET_REACHED';break}
-   const signals=await withLeads(d.facts,await withAddressFlags(d.rpc,await withMoves(d.rpc,(await d.rpc('morning_digest_signals',{p_user:r.user_id,p_since:r.since,p_limit:30}) as DigestSignal[]|null)??[])),d.now());
+   let fresh=(await d.rpc('morning_digest_signals',{p_user:r.user_id,p_since:r.since,p_limit:30}) as DigestSignal[]|null)??[];
+   if(d.prospectable&&fresh.length)try{fresh=await d.prospectable(fresh)}catch{summary.failed++;d.log?.({event:'morning_digest_check_failed'});continue}
+   const signals=await withLeads(d.facts,await withAddressFlags(d.rpc,await withMoves(d.rpc,fresh)),d.now());
    const mail=EMAIL.test(r.email)?digestEmail(signals,{siteUrl:d.siteUrl,unsubscribe:unsubscribeUrl(d.siteUrl,d.secret,r.user_id),contact:d.contact}):null;
    // Nothing new (or no usable address): checked, no email.
    if(!mail){await d.rpc('mark_morning_digest',{p_user:r.user_id,p_checked_at:r.claimed_at,p_sent:false});summary.nothing_new++;continue}

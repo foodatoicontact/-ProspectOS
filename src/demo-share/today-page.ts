@@ -29,8 +29,8 @@ export function deadlineText(iso:string,now=Date.now()){const n=daysLeft(iso,now
 
 const link=(u:string|null,label:string)=>u?`<a class="src" href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow">${esc(label)} ↗</a>`:'';
 function card(c:DemoTodayCard):string{
- const l=c.lead;
- const body=l?`<div class="lead"><p class="ev">${esc(l.event)}</p>${l.activity?`<p>${esc(l.activity)}</p>`:''}${l.move?`<p>${esc(l.move)}</p>`:''}${l.whyNow?`<p class="why">${esc(l.whyNow)}</p>`:''}${l.verified?`<p class="ok">${esc(l.verified)}</p>`:''}</div>`
+ const l=c.lead;// a move says its age in its own sentence; another event says it next to its name (098)
+ const body=l?`<div class="lead"><p class="ev">${esc(l.event)}${!l.move&&c.age?` · ${esc(c.age)}`:''}</p>${l.activity?`<p>${esc(l.activity)}</p>`:''}${l.move?`<p>${esc(l.move)}</p>`:''}${l.whyNow?`<p class="why">${esc(l.whyNow)}</p>`:''}${l.verified?`<p class="ok">${esc(l.verified)}</p>`:''}</div>`
   :`<p class="act">${esc(c.explanation)}</p>`;
  return `<article class="card" data-testid="demo-today-card" data-section="${c.section}"><div class="top"><div class="name">${esc(l?.name??c.name)}</div></div>${body}${link(c.url,'Voir l’annonce officielle')}</article>`;
 }

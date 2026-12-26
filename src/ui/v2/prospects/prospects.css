@@ -52,6 +52,14 @@
 .pos-ui .pos-fit--document{color:var(--pos-status-verify-fg)}
 .pos-ui .pos-fit__hint{font-weight:var(--pos-weight-regular);color:var(--pos-text-3);font-size:var(--pos-text-xs)}
 .pos-ui .pos-plist__footer{margin-top:var(--pos-space-5)}
+/* Companies set apart (owner request, 25 Dec. 2026): closed by default, out of every list. */
+.pos-ui .pos-plist__apart{margin-top:var(--pos-space-5)}
+.pos-ui .pos-papart{list-style:none;margin:var(--pos-space-3) 0 0;padding:0;display:grid;gap:var(--pos-space-2)}
+.pos-ui .pos-papart__row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:var(--pos-size-target);padding:var(--pos-space-2) var(--pos-space-3);
+ text-align:left;font:inherit;font-size:var(--pos-text-sm);color:var(--pos-text-1);background:var(--pos-surface-muted);border:1px solid var(--pos-border);border-radius:var(--pos-radius-lg);cursor:pointer;overflow-wrap:anywhere}
+.pos-ui .pos-papart__row span{color:var(--pos-text-2)}
+.pos-ui .pos-papart__message{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--pos-text-2)}
+.pos-ui .pos-prec__refused{margin:0;padding:var(--pos-space-3) var(--pos-space-4);border:1px solid var(--pos-border-strong);border-radius:var(--pos-radius-lg);background:var(--pos-surface-muted);color:var(--pos-text-1)}
 
 /* ── Record ───────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .pos-ui .pos-prec{display:flex;flex-direction:column;gap:var(--pos-space-4);min-width:0}
@@ -165,17 +173,17 @@
 
 /* ── Mobile polish (≤ 640 px) ──────────────────────────────────────────────────────────────────────────────────────
    "Ajouter un prospect" leads; "Exporter en CSV" stays one tap away as a quiet action after it. Cards stay compact:
-   status and FIT on one line, the FIT hint on one line (full text in its title). */
+   the labels wrap onto the next line, never over one another (owner request, 26 Dec. 2026). */
 @media (max-width:640px){
  .pos-ui .pos-plist__actions{align-items:center;gap:var(--pos-space-1) var(--pos-space-2)}
  .pos-ui .pos-btn.pos-plist__export{order:1;background:transparent;border-color:transparent;color:var(--pos-text-2);font-weight:var(--pos-weight-medium)}
  .pos-ui .pos-btn.pos-plist__export:hover{background:var(--pos-accent-soft);color:var(--pos-text-1)}
  .pos-ui .pos-prow{padding:var(--pos-space-2) var(--pos-space-2) var(--pos-space-2) var(--pos-space-3);gap:2px var(--pos-space-3)}
- .pos-ui .pos-prow__facts{flex-wrap:nowrap;min-width:0;overflow:hidden}
- .pos-ui .pos-prow__facts .pos-pstatus{flex:none}
- .pos-ui .pos-prow .pos-fit{flex-wrap:nowrap;min-width:0}
- .pos-ui .pos-prow .pos-fit>span{flex:none}
- .pos-ui .pos-prow .pos-fit__hint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .pos-ui .pos-prow__facts{flex-wrap:wrap;min-width:0}
+ .pos-ui .pos-prow__facts .pos-pstatus{flex:none;max-width:100%}
+ .pos-ui .pos-prow .pos-fit{flex-wrap:wrap;min-width:0;max-width:100%}
+ .pos-ui .pos-prow .pos-fit>span{flex:none;max-width:100%}
+ .pos-ui .pos-prow .pos-fit__hint{min-width:0;overflow-wrap:anywhere}
 }
 /* Below 360 px a truncated hint says nothing: the FIT word stays, its detail is in the title and in the record. */
 @media (max-width:359px){.pos-ui .pos-prow .pos-fit__hint{display:none}}

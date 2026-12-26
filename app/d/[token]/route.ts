@@ -10,6 +10,8 @@ import {renderDemoPage,renderDemoUnavailable} from '../../../src/demo-share/page
 import {notifyFirstView} from '../../../src/demo-share/notify';
 import {demoTodayView} from '../../../src/demo-share/today';
 import {renderDemoTodayPage,demoTodayCtaPath} from '../../../src/demo-share/today-page';
+import {demoListNow,demoTodayNow} from '../../../src/demo-share/prospectable';
+import {registerFacts} from '../../../src/server/opposition';
 import {boampWatchEnabled} from '../../../src/tenders/watch-api';
 import {smtpConfig} from '../../../src/mail/config';
 import {smtpTransportFrom} from '../../../src/mail/transport';
@@ -41,7 +43,10 @@ export async function GET(request:Request,context:{params:Promise<{token:string}
  // revocation, kind) — a revoked link shows « Lien expiré ou invalide » at once: nothing is cached (no-store).
  const {data:today,error:todayError}=await admin.rpc('read_demo_today',{p_token_hash:hash,p_with_tenders:boampWatchEnabled(process.env)});
  if(todayError)return html(renderDemoUnavailable('unavailable'),503,null);
- const todayView=today?demoTodayView(today):null;
+ // Owner request (25 Dec. 2026): the refusal of prospecting is checked again when the link is opened.
+ const facts=registerFacts(()=>admin);
+ let todayView:ReturnType<typeof demoTodayView>=null;
+ try{if(today)todayView=demoTodayView(await demoTodayNow(admin,hash,today,facts))}catch{return html(renderDemoUnavailable('unavailable'),503,null)}
  if(today&&!todayView)return unavailable();
  let view:ReturnType<typeof DemoViewSchema.safeParse>|null=null;
  if(!todayView){
@@ -49,6 +54,7 @@ export async function GET(request:Request,context:{params:Promise<{token:string}
   if(error)return html(renderDemoUnavailable('unavailable'),503,null);
   view=DemoViewSchema.safeParse(data);
   if(!data||!view.success)return unavailable();
+  try{view={...view,data:await demoListNow(admin,hash,view.data,facts)}}catch{return html(renderDemoUnavailable('unavailable'),503,null)}
  }
  // A person opening the link: counted once per load, after the page is sent. A preview robot or a prefetch: not counted.
  if(!isPreviewBot(request.headers.get('user-agent'))&&!isPrefetch(request.headers)){

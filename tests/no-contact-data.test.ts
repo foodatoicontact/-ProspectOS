@@ -3,7 +3,7 @@
 //   sur le site » (PHONE_PUBLISHED, the number masked), every text is masked before it is written (and again by the
 //   database, migration 065 — tests/no-contact-data-db.mjs), and « Afficher le téléphone » (B2) is the only way to see one.
 // - A phone number or an e-mail address is never a contact channel.
-// - A record without a SIREN reads « Entreprise non identifiée : opposition à la prospection non vérifiée »: no message,
+// - A record without a SIREN reads « Entreprise à identifier » (owner request, 26 Dec. 2026): no message,
 //   no letter, no phone until the company is identified (D2) — in the interface and in the API.
 // - No « ICP » jargon in the interface; the « Information de contexte… » sentence is withdrawn.
 import test from 'node:test';
@@ -116,7 +116,8 @@ test('channels — the API never records a phone number or an e-mail address as 
  assert.ok(channels.indexOf("code:'CONTACT_DATA_NOT_STORED'")<channels.indexOf("db.from('channels').insert"),'refused before any write');
 });
 
-test('unidentified company — « Entreprise non identifiée : opposition à la prospection non vérifiée »; no message, letter nor phone',()=>{
+// Owner request (26 Dec. 2026): the label is « Entreprise à identifier », with one plain sentence; the refusal of the API is unchanged.
+test('unidentified company — « Entreprise à identifier »; no message, letter nor phone',()=>{
  const p=(siren:string|null)=>({id:'p',name:'X',siren} as unknown as Prospect);
  assert.equal(isUnidentified(p(null)),true);assert.equal(isUnidentified(p('12345')),true);assert.equal(isUnidentified(p('829791268')),false);
  assert.equal(isIdentifiedCompany({siren:'829791268'}),true);assert.equal(isIdentifiedCompany({siren:null}),false);assert.equal(isIdentifiedCompany(null),false);
@@ -124,12 +125,12 @@ test('unidentified company — « Entreprise non identifiée : opposition à la 
  // The record: the sentence shown, the message section replaced by it (no « Préparer le message »), the contact sheet
  // (executive, letter, phone) not rendered.
  const ui=read('../src/ui/v2/prospects/ProspectsV2.tsx');
- assert.ok(ui.includes("unidentifiedNote:'Entreprise non identifiée : opposition à la prospection non vérifiée."));
- assert.match(ui,/ const unidentified=!opposed&&isUnidentified\(pr\);/);
+ assert.ok(ui.includes("unidentified:TO_IDENTIFY.fr,unidentifiedNote:'Entreprise à identifier : tant que son numéro SIREN n’est pas connu, on ne peut pas vérifier si elle accepte la prospection. Le contact reste fermé.'"));
+ assert.match(ui,/ const unidentified=isUnidentified\(pr\);/);
  assert.match(ui,/ if\(unidentified\)return <Section id="pos-prec-message" title=\{t\.message\}><p className="pos-psec__muted" role="note" data-testid="record-outreach-unidentified">\{t\.unidentifiedNote\}<\/p><\/Section>;/);
  const outreach=ui.slice(ui.indexOf('function Outreach('),ui.indexOf('function Record('));
  assert.ok(outreach.indexOf('if(unidentified)return')<outreach.indexOf('onClick={o.onGenerate}'),'no « Préparer le message » button');
- assert.match(ui,/\{!opposed&&!unidentified&&r\.contact\}/);
+ assert.match(ui,/\{!unidentified&&r\.contact\}/);
  assert.match(ui,/\{unidentified&&<p className="pos-psec__muted" role="note" data-testid="record-unidentified-note"><b>\{t\.unidentifiedNote\}<\/b><\/p>\}/);
  // The API: nothing generated for an unidentified company, and none of its messages approved or copied.
  const route=read('../app/api/v1/[...path]/route.ts');

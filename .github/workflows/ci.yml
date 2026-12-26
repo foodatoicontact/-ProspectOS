@@ -95,4 +95,5 @@ jobs:
       - run: npm run test:boamp-watch-db
       - run: npm run test:group-rule-db
       - run: npm run test:demo-today-db
+      - run: npm run test:demo-today-reason-db
       - run: npm run test:admin-refusals-db

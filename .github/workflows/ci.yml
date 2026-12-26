@@ -46,6 +46,7 @@ jobs:
       - run: npm run test:stripe-billing-db
       - run: npm run test:trial-fill-db
       - run: npm run test:trial-verify-db
+      - run: npm run test:data-runner-db
       - run: npm run test:public-records-db
       - run: npm run test:bodacc-sales-db
       - run: npm run test:morning-digest-db

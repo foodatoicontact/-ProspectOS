@@ -11,6 +11,7 @@ import {attribute,elements} from '../discovery/html-scan.ts';
 import {isDirectorySite,legalNoticeLinks,pageText,type Page} from '../discovery/legal-notice.ts';
 
 export const SITE_LIMITS=Object.freeze({homeBytes:4_000_000,pageBytes:1_500_000,homeMs:6_000,totalMs:7_000,redirects:3});
+const MARGIN_MS=400;
 export type SitePage=Page&{role:'home'|'services'|'legal'};
 // What the recognition reads: without a role, the first page is the home page and the others are its legal notice.
 export type ReadPage=Page&{role?:SitePage['role']};
@@ -36,8 +37,9 @@ export function servicesLink(html:string,base:string):string|null{
 const decodeSafe=(s:string)=>{try{return decodeURIComponent(s)}catch{return s}};
 
 export function siteReader(safeFetch:SafeFetch,now=Date.now){
- return async(website:string):Promise<SitePage[]>=>{
-  const end=now()+SITE_LIMITS.totalMs;
+ // ms: what is left for the answer; the site stops a little before, so that the pages already read are kept.
+ return async(website:string,ms=Infinity):Promise<SitePage[]>=>{
+  const end=now()+Math.min(SITE_LIMITS.totalMs,ms-MARGIN_MS);
   const policy=(domain:string,maxBytes:number=SITE_LIMITS.homeBytes):SafeFetchOptions=>({allowedHosts:[domain],registrableDomain:domain,forbidHttpsDowngrade:true,respectRobots:true,truncate:true,
    maxBytes,maxRedirects:SITE_LIMITS.redirects,timeoutMs:Math.max(1,Math.min(SITE_LIMITS.homeMs,end-now()))});
   const start=new URL(/^https?:\/\//i.test(website.trim())?website.trim():`https://${website.trim()}`);

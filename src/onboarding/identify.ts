@@ -26,7 +26,7 @@ export type Identify=
 // What is kept of a site: its words and its company numbers, never its pages.
 export type SiteFacts={words:string;said:Passage[];numbers:{siren:string;url:string;excerpt:string}[];hint:ReturnType<typeof siteHint>};
 // remember: the facts of a site read a moment ago (src/onboarding/site-reader.ts) — the same site is neither read nor cut up twice.
-export type IdentifyDeps={readPages:(website:string)=>Promise<ReadPage[]>;remember?:(website:string,read:()=>Promise<SiteFacts|null>)=>Promise<SiteFacts|null>;fetch:typeof fetch};
+export type IdentifyDeps={readPages:(website:string,ms?:number)=>Promise<ReadPage[]>;remember?:(website:string,read:()=>Promise<SiteFacts|null>)=>Promise<SiteFacts|null>;fetch:typeof fetch};
 export function factsOf(pages:ReadPage[]):SiteFacts|null{
  const home=pages[0];if(!home)return null;
  const numbers:SiteFacts['numbers']=[];

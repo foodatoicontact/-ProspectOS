@@ -23,20 +23,26 @@ const PARENT=new Map<string,Set<string>>([['td','tr tbody thead tfoot table temp
  ['tbody','table template'],['thead','table template'],['tfoot','table template'],['caption','table template'],['colgroup','table template'],['col','colgroup table template']].map(([k,v])=>[k!,words(v!)]));
 const END=words(SCOPE.replace('html ','')),PART=words('table template'),TEMPLATE=words('template');
 // Inside a drawing, these tags end it (HTML rules), unless one of INSIDE holds ordinary content.
-const LEAVES=words('b big blockquote body br center code dd div dl dt em embed h1 h2 h3 h4 h5 h6 head hr i img li listing menu meta nobr ol p pre ruby s small span strong strike sub sup table tt u ul var');
+const LEAVES=words('font b big blockquote body br center code dd div dl dt em embed h1 h2 h3 h4 h5 h6 head hr i img li listing menu meta nobr ol p pre ruby s small span strong strike sub sup table tt u ul var');
 const INSIDE=words('foreignobject desc title annotation-xml mi mo mn ms mtext');
-const HEADING=/^h[1-6]$/,NAME=/<(\/?)([a-z][^\s/>]*)/giy,COMMENT_END=/--!?>/g;
+// Bold, italic… around a block: their end does not close the block (« <b><h1>Plomberie</b> et chauffage</h1> »).
+const FORMAT=words('b big code em font i s small strike strong tt u');
+const HEADING=/^h[1-6]$/,NAME=/<(\/?)([a-z][^\t\n\f\r />]*)/giy,COMMENT_END=/--!?>/g;
 
 // The end of a tag: a « > » inside a quoted value does not count. -1 when it never ends.
 function endOf(html:string,from:number):number{
- let quote=0,value=false;// value: the next character opens an attribute's value
+ let quote=0,at=0;// 0 before a name, 1 in a name, 2 after a name, 3 before a value, 4 in a value without quotes
  for(let i=from;i<html.length;i++){
   const c=html.charCodeAt(i);
-  if(quote){if(c===quote)quote=0;continue}
+  if(quote){if(c===quote){quote=0;at=0}continue}
   if(c===62)return i+1;
-  if(c===61)value=true;
-  else if(value&&(c===34||c===39)){quote=c;value=false}
-  else if(c>32)value=false;
+  const blank=c===32||c===9||c===10||c===12||c===13;
+  if(at===3){if(blank)continue;if(c===34||c===39)quote=c;else at=4}
+  else if(at===4){if(blank)at=0}
+  else if(c===47)at=0;
+  else if(blank)at=at?2:0;
+  else if(c===61&&at)at=3;
+  else at=1;
  }
  return -1;
 }
@@ -64,25 +70,30 @@ export function boundedPage(source:string,limits:PageLimits=PAGE_LIMITS):string{
   if(html.startsWith('<!--',at)){COMMENT_END.lastIndex=at+2;const e=COMMENT_END.exec(html);if(!e)break;from=COMMENT_END.lastIndex;out.push(html.slice(at,from));continue}
   NAME.lastIndex=at;const m=NAME.exec(html);
   if(!m){// « 1 < 2 », « <!doctype …> », « <?xml …> »
-   if(/[!?/]/.test(html[at+1]??'')){const e=html.indexOf('>',at);if(e<0)break;from=e+1;if(e-at<=limits.tag)out.push(html.slice(at,from));continue}
+   if(/[!?/]/.test(html[at+1]??'')){const e=html.indexOf('>',at);if(e<0)break;from=e+1;if(e-at<=limits.tag&&!html.startsWith('<![CDATA[',at))out.push(html.slice(at,from));continue}
    out.push('&lt;');from=at+1;continue}
   const end=endOf(html,NAME.lastIndex);if(end<0||++tags>limits.tags)break;
-  const name=m[2]!.toLowerCase(),tag=end-at<=limits.tag?html.slice(at,end):`<${m[1]}${name}>`;from=end;
+  const name=m[2]!.replace(/[A-Z]/g,c=>c.toLowerCase()),tag=end-at<=limits.tag?html.slice(at,end):`<${m[1]}${name}>`;from=end;
   if(m[1]){
    // An end crosses neither a cell nor an embedded object; the end of a part of a table stays within its table.
    const stop=PARENT.has(name)?PART:name==='table'?TEMPLATE:END;let i=open.length-1;while(i>=0&&open[i]!==name&&!(HEADING.test(name)&&HEADING.test(open[i]!)))i=stop.has(open[i]!)?-1:i-1;
    // Of the ends without a beginning, a browser keeps these two.
+   if(i>=0&&FORMAT.has(name)&&open.slice(i+1).some(n=>RULES.get(n)?.ends.has('p')))continue;
    if(i>=0)closeTo(i);else if(name==='br')out.push('<br>');else if(name==='p')out.push('<p></p>');
    continue}
+  // A mark in the page (« <a name="bas"> »), not a link: often never closed, it would hold what follows.
+  if(name==='a'&&!/\shref\s*=/i.test(tag))continue;
   if(ONCE.has(name)){if(seen.has(name))continue;seen.add(name)}
-  if(foreign&&tag.endsWith('/>')){out.push(tag);continue}
   if(foreign&&LEAVES.has(name)){let i=open.length-1;while(open[i]!=='svg'&&open[i]!=='math'&&!INSIDE.has(open[i]!))i--;if(!INSIDE.has(open[i]!)){while(open[i-1]==='svg'||open[i-1]==='math')i--;closeTo(i)}}
+  if(foreign&&name!=='br'&&(tag.endsWith('/>')||VOID.has(name))){out.push(tag.replace(/\/?>$/,''),'></',name,'>');continue}
   const parent=foreign?undefined:PARENT.get(name),r=RULES.get(name);
   if(parent){let i=open.length-1;while(i>=0&&!parent.has(open[i]!))i--;if(i<0)continue;closeTo(i+1)}
   else if(r){let to=open.length;for(let i=open.length-1;i>=0&&!r.stop.has(open[i]!);i--)if(r.ends.has(open[i]!))to=i;closeTo(to)}
   if(HEADING.test(name)&&HEADING.test(open.at(-1)??''))close();
   if(VOID.has(name)){out.push(tag);continue}
   if(RAW.has(name)&&!foreign){const last=name==='script'?scriptEnd(html,end):rawEnd(html,name,end),stop=last<0?-1:html.indexOf('>',last);if(stop<0)break;from=stop+1;
+   // Where the parser does not take such a tag, its content would be read as tags.
+   if(open.includes('template')||open.includes('frameset')||name!=='script'&&open.includes('select'))continue;
    // Neither « <!-- » nor « </script » inside a script changes where the parser ends it.
    out.push(tag,html.slice(end,last).replaceAll('<!--','< !--').replace(/<\/(?=script)/gi,'<\\/'),`</${name}>`);continue}
   if(open.length>=limits.depth)close();

@@ -112,14 +112,15 @@ export function extractPageItems(html:string,opts:{careersPage:boolean;now:Date}
   }
  }
  const $=loadPage(html);$('script,style,noscript,template,svg,nav,footer').remove();
- const read=new Set<unknown>();// one item a block, however many dates it shows
+ const read=new Set<unknown>();let left=1_500_000;// one item a block, however many dates it shows; so many characters of blocks in all
  $('time[datetime]').slice(0,1000).each((_,el)=>{
   if(read.size>=100)return false;
   const when=asDateTime($(el).attr('datetime'),opts.now);if(!when)return;
   const box=$(el).closest('article,li,.post,.news,.actualite,div');if(read.has(box[0]))return;read.add(box[0]);
+  const full=box.text();if((left-=full.length)<0)return false;
   const heading=box.find('h1,h2,h3,h4,a').first().text().replace(/\s+/g,' ').trim();
   if(!heading||heading.length<12)return;
-  const text=box.text().replace(/\s+/g,' ').trim();
+  const text=full.replace(/\s+/g,' ').trim();
   push({kind:'news',title:clip(heading,300),excerpt:clip(text.length<=600?text:heading,500),published_at:when,event_date:null,source:'time'});
  });
  if(opts.careersPage){

@@ -24,7 +24,7 @@ export const allArrondissements=(f:typeof fetch=fetch,now=Date.now)=>geoList(GEO
 // `allowed`: ten sites read an hour and per account (owner decision, 23 Dec. 2026), counted by the database; a site read a
 // moment ago is not read again and does not count.
 const sites=shortMemory<SiteFacts>();
-// At most eight small requests on the client's own site, at its request: three tenths of a second apart, so that they fit in the
+// A few small requests on the client's own site, at its request: three tenths of a second apart, so that they fit in the
 // seven seconds of src/onboarding/site-reader.ts.
 const SITE_INTERVAL_MS=300;
 export function onboardingDeps(allowed?:()=>Promise<boolean>):OnboardingDeps{

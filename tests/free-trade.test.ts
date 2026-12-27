@@ -202,7 +202,7 @@ test('a site: 4 MB for its home page, 1.5 MB for each other page, seven seconds 
 });
 const SAID='<title>Extincteurs Martin</title><p>SIREN 552 100 554</p>',never=()=>new Promise<never>(()=>{});
 const row=(siren:string)=>({siren,nom_raison_sociale:'X',activite_principale:'43.21A',etat_administratif:'A',siege:{departement:'31',code_postal:'31000',libelle_commune:'TOULOUSE',latitude:'43.6',longitude:'1.4'}});
-const quickly=async(path:string,body:unknown,d:OnboardingDeps)=>{const t=performance.now();const r=await call(path,body,{...d,answerMs:80});assert.ok(performance.now()-t<1000);return r};
+const quickly=async(path:string,body:unknown,d:OnboardingDeps)=>{const t=performance.now();const r=await call(path,body,{...d,answerMs:250});assert.ok(performance.now()-t<1000);return r};
 test('ten seconds at most for the answer: whatever does not answer, the person goes on, and what was read stays',async()=>{
  assert.equal(ANSWER_MS,10_000);const site={website:'https://a.fr'},known=deps(SAID,[row('552100554')]);
  for(const d of [{...known,readPages:never},{...known,mayRead:never}]){const r=await quickly('onboarding/site',site,d);assert.equal(r.status,200);assert.deepEqual(r.body,{outcome:'NOT_FOUND',reason:'SITE_UNREADABLE'})}
@@ -216,6 +216,16 @@ test('ten seconds at most for the answer: whatever does not answer, the person g
  }
  const c=await quickly('onboarding/candidate',{siren:'552100554',...site},{...known,readPages:never});assert.equal(c.body.outcome,'IDENTIFIED','the company chosen is confirmed without its site');
  assert.equal((await quickly('onboarding/phrase',{text:'extincteurs aux restaurants dans le 31'},{...known,communes:never})).body.outcome,'UNDERSTOOD');
+});
+test('a slow register or a slow counter loses nothing of what was already read',async()=>{
+ const slow=<T>(ms:number,v:()=>T):Promise<T>=>new Promise<void>(r=>setTimeout(r,ms)).then(v),known=deps(SAID,[row('552100554')]),site={website:'https://a.fr'};
+ // The register takes longer than the counter's share: the trade read on the site is still there.
+ const c=await call('onboarding/candidate',{siren:'552100554',...site},{...known,answerMs:1500,mayRead:async()=>true,fetch:(()=>slow(500,()=>json({results:[row('552100554')]}))) as unknown as typeof fetch});
+ assert.deepEqual(c.body.proposals.map((p:any)=>p.trade_key),['securite-incendie']);
+ // The other pages never come: the site stops before its share ends, and the home page is kept.
+ const home=siteReader((async(url:string,o:SafeFetchOptions={})=>{if(new URL(url).pathname==='/')return {url,html:SAID+'<a href="/services">Services</a>',contentType:'text/html'};return slow(o.timeoutMs!,()=>{throw Error('timed out')})}) as ReturnType<typeof createSafeFetch>);
+ const r=await call('onboarding/site',site,{...known,readPages:home,answerMs:2500,mayRead:()=>slow(300,()=>true)});
+ assert.equal(r.body.outcome,'IDENTIFIED');assert.deepEqual(r.body.proposals.map((p:any)=>p.trade_key),['securite-incendie']);
 });
 test('two numbers on the site and the register silent on one: the person chooses, nothing is decided for them',async()=>{
  const two=deps('<title>Extincteurs Martin</title><p>SIREN 552 100 554</p><p>RCS Paris 542 107 651</p>');

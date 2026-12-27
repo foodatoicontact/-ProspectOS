@@ -26,7 +26,7 @@ export type PhoneAnswer=
 export const PHONE_REFUSALS={
  REGISTRY_IDENTITY_REQUIRED:['Identifiez d’abord l’entreprise au registre (bouton « Registres publics ») : le téléphone n’est cherché que pour une entreprise identifiée.',409],
  NOT_PROSPECTABLE:['Aucun téléphone pour cette entreprise : données non publiques, entreprise fermée ou entreprise individuelle.',409],
- CONSENT_UNKNOWN:['Le registre n’a pas confirmé que cette entreprise accepte la prospection. Réessayez plus tard.',503],
+ CONSENT_UNKNOWN:['Le registre ne dit pas si cette entreprise s’est opposée à la prospection. Par prudence, nous ne cherchons pas son numéro.',503],
  PUBLIC_RECORDS_UNAVAILABLE:['Registre public momentanément indisponible. Réessayez dans un instant.',503],
  COMPANY_NOT_FOUND:['Aucune entreprise ne porte ce SIREN dans le registre.',404],
  PHONE_QUOTA_REACHED:['Plafond du jour atteint : vous avez affiché tous les numéros autorisés aujourd’hui. Réessayez demain.',429],

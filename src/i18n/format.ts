@@ -51,7 +51,7 @@ export function runDateLabel(locale:Locale,iso:string):string{
  const d=new Date(iso);if(Number.isNaN(d.getTime()))return '';
  const f=new Intl.DateTimeFormat(locale==='fr'?'fr-FR':'en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(d);
  const t=new Intl.DateTimeFormat(locale==='fr'?'fr-FR':'en-GB',{hour:'2-digit',minute:'2-digit'}).format(d);
- return `${f} — ${t}`;
+ return locale==='fr'?`${f} à ${t}`:`${f}, ${t}`;
 }
 export function runCountsLabel(locale:Locale,results:number,accepted:number,ignored:number):string{
  if(locale==='fr')return [`${results} résultat${results>1?'s':''}`,accepted?`${accepted} ajouté${accepted>1?'s':''} au projet`:'',ignored?`${ignored} ignoré${ignored>1?'s':''}`:''].filter(Boolean).join(' · ');

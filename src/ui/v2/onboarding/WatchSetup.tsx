@@ -259,7 +259,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
     {pick.trade_key!==OTHER&&c&&c.second!=null&&c.second>0&&<span className="note">dont {c.first} parmi les entreprises que vous visez en premier, puis {c.second} parmi les suivantes</span>}
     {c&&!!c.domiciliation&&<span className="note">{c.domiciliation} {c.domiciliation>1?'s’installent':'s’installe'} probablement dans une domiciliation : {c.domiciliation>1?'elles passent':'elle passe'} après les autres.</span>}
     {e.why&&<span className="why">{e.why}</span>}</li>})}</ul></details>}
-   <p className="note">Nous ne vous proposons que des sociétés actives qui acceptent d’être contactées, jamais une entreprise individuelle.</p>
+   <p className="note">Nous vous proposons seulement des sociétés actives qui ne se sont pas opposées à la prospection. Jamais une entreprise individuelle.</p>
    {editing&&<><h3>Les entreprises proposées</h3>{[...pick.targets].sort((a,b)=>(a.priority??1)-(b.priority??1)).map(t=><label className="check" key={t.key}><input type="checkbox" checked={targets.includes(t.key)} onChange={()=>toggleTarget(t.key)}/>{t.label}{t.priority===2&&t.by_default&&<span className="tag">ensuite</span>}{!t.by_default&&pick.trade_key!==OTHER&&<span className="tag">en option</span>}</label>)}
     <h3>Ce qui vient de leur arriver</h3>{pick.events.filter(e=>eventShown(e.key)).map(e=><label className="check" key={e.key}><input type="checkbox" checked={events.includes(e.key)} onChange={()=>{change();toggle(events,setEvents,e.key)}}/>{e.label}</label>)}</>}
    {pick.trade_key===BTP&&<div className="corps" data-testid="boamp-corps"><h3>Marchés publics : vos corps d’état</h3>

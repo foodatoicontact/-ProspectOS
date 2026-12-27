@@ -1,92 +1,56 @@
-/* Prospects 2.0 (UI-5A), the LIST (the record: record.css). Scoped to .pos-ui, tokens only. Mobile first: touch cards, one
-   column. ≥ 641 px: dense rows. ≥ 1024 px: the same workspace as Today.
-   No score leads anywhere: the FIT is a word (Vérifié / Estimé / À documenter); the numbers are in "Détails avancés". */
+/* Prospects 2.0 (UI-5A), the LIST (the record: record.css), one style with the homepage (owner request, 27 Dec. 2026). Scoped to
+   .pos-ui, tokens only. Mobile first. Companies are lines separated by a rule, as on Today: the name, what has just changed
+   and since when, where, why to call, and what the person noted. No card, no initial, no label in a box, no score. */
 
 .pos-ui .pos-prospects{min-width:0}
-.pos-ui .pos-prospects__main{padding:var(--pos-space-4) var(--pos-space-4) var(--pos-space-7);min-width:0}
+.pos-ui .pos-prospects__main{padding:var(--pos-space-5) var(--pos-space-4) var(--pos-space-7);min-width:0}
 
-/* ── List ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
-.pos-ui .pos-plist__head{display:flex;flex-direction:column;align-items:flex-start;gap:var(--pos-space-3);margin-bottom:var(--pos-space-4)}
-.pos-ui .pos-plist__title{margin:0;font-size:var(--pos-text-3xl);font-weight:var(--pos-weight-heavy)}
-.pos-ui .pos-plist__count{margin:2px 0 0;font-size:var(--pos-text-sm);color:var(--pos-text-2)}
-.pos-ui .pos-plist__actions{display:flex;flex-wrap:wrap;gap:var(--pos-space-2)}
-.pos-ui .pos-plist__tools{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--pos-space-2);margin-bottom:var(--pos-space-3)}
+/* ── Title, the main button, the search ──────────────────────────────────────────────────────────────── */
+.pos-ui .pos-plist__head{display:grid;justify-items:start;gap:var(--pos-space-4);margin-bottom:var(--pos-space-5)}
+.pos-ui .pos-plist__title{margin:0;font-size:var(--pos-text-3xl)}
+.pos-ui .pos-plist__count{margin:var(--pos-space-1) 0 0;color:var(--pos-text-2)}
+.pos-ui .pos-plist__actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--pos-space-2) var(--pos-space-3)}
+.pos-ui .pos-btn.pos-plist__export{color:var(--pos-text-1);text-decoration:underline;text-underline-offset:4px}
+.pos-ui .pos-plist__tools{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--pos-space-2);margin-bottom:var(--pos-space-2)}
 .pos-ui .pos-psearch,.pos-ui .pos-pfilter{position:relative;display:flex;align-items:center;margin:0;min-width:0}
-.pos-ui .pos-psearch>.pos-icon{position:absolute;left:12px;color:var(--pos-text-3);pointer-events:none}
-.pos-ui .pos-pfilter>.pos-icon{position:absolute;right:12px;color:var(--pos-text-3);pointer-events:none}
-.pos-ui .pos-psearch input,.pos-ui .pos-pfilter select{width:100%;min-height:var(--pos-size-target);margin:0;border:1px solid var(--pos-border-strong);border-radius:var(--pos-radius-md);
+.pos-ui .pos-pfilter>.pos-icon{position:absolute;right:12px;color:var(--pos-text-2);pointer-events:none}
+.pos-ui .pos-psearch input,.pos-ui .pos-pfilter select{width:100%;min-height:var(--pos-size-target);margin:0;padding:0 var(--pos-space-3);border:1px solid var(--pos-border-strong);border-radius:var(--pos-radius-md);
  background:var(--pos-surface-card);color:var(--pos-text-1);font:inherit;font-size:var(--pos-text-base)}
-.pos-ui .pos-psearch input{padding:0 var(--pos-space-3) 0 40px}
-.pos-ui .pos-psearch input::placeholder{color:var(--pos-text-3)}
-.pos-ui .pos-pfilter select{appearance:none;padding:0 40px 0 var(--pos-space-3);cursor:pointer}
-.pos-ui .pos-psearch input:focus-visible,.pos-ui .pos-pfilter select:focus-visible{outline:2px solid var(--pos-accent);outline-offset:1px}
-.pos-ui .pos-plist__rows{list-style:none;margin:0;padding:0;display:grid;gap:var(--pos-space-2)}
+.pos-ui .pos-psearch input::placeholder{color:var(--pos-text-2);opacity:1}
+.pos-ui .pos-pfilter select{appearance:none;padding-right:40px;cursor:pointer}
+.pos-ui .pos-psearch input:focus-visible,.pos-ui .pos-pfilter select:focus-visible{outline:3px solid var(--pos-focus);outline-offset:1px}
 
-/* A row is one button: the whole card is the hit area (≥ 44 px), the chevron says it opens. */
-.pos-ui .pos-prow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"initial main chevron" "initial facts chevron";align-items:center;
- gap:var(--pos-space-1) var(--pos-space-3);width:100%;min-height:var(--pos-size-target);padding:var(--pos-space-3) var(--pos-space-3) var(--pos-space-3) var(--pos-space-4);
- text-align:left;font:inherit;color:var(--pos-text-1);background:var(--pos-surface-card);border:1px solid var(--pos-border);border-radius:var(--pos-radius-lg);
- box-shadow:var(--pos-shadow-card);cursor:pointer;transition:border-color var(--pos-dur-fast) var(--pos-ease-standard),background-color var(--pos-dur-fast) var(--pos-ease-standard)}
-.pos-ui .pos-prow:hover{border-color:var(--pos-border-strong);background:var(--pos-accent-soft)}
+/* ── The companies: one line each, the whole line opens the record ───────────────────────────────────── */
+.pos-ui .pos-plist__rows{list-style:none;margin:0;padding:0}
+.pos-ui .pos-prow__line{border-bottom:1px solid var(--pos-hairline)}
+.pos-ui .pos-prow{display:grid;justify-content:stretch;justify-items:start;gap:3px;width:100%;min-height:var(--pos-size-target);padding:var(--pos-space-4) 0;border:0;border-radius:0;background:none;color:var(--pos-text-1);
+ font:inherit;text-align:left;cursor:pointer}
 .pos-ui .pos-prow:disabled{cursor:wait;opacity:.6}
-.pos-ui .pos-prow__initial{grid-area:initial;width:36px;height:36px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;
- background:var(--pos-surface-muted);color:var(--pos-text-2);font-family:var(--pos-font-display);font-weight:var(--pos-weight-heavy);font-size:var(--pos-text-base)}
-.pos-ui .pos-prow__main{grid-area:main;display:flex;flex-direction:column;min-width:0}
-.pos-ui .pos-prow__name{font-weight:var(--pos-weight-bold);font-size:var(--pos-text-md);overflow-wrap:anywhere}
-.pos-ui .pos-prow__meta{font-size:var(--pos-text-sm);color:var(--pos-text-2);overflow-wrap:anywhere}
-.pos-ui .pos-prow__facts{grid-area:facts;display:flex;flex-wrap:wrap;align-items:center;gap:var(--pos-space-1) var(--pos-space-2);min-width:0}
-.pos-ui .pos-prow__chevron{grid-area:chevron;color:var(--pos-text-3)}
-/* What happened and why to call, on the card itself; or the one action possible in the record. */
-.pos-ui .pos-prow__say{display:grid;gap:2px;margin-top:var(--pos-space-1);font-size:var(--pos-text-sm);line-height:var(--pos-leading-snug);overflow-wrap:anywhere}
-.pos-ui .pos-prow__say b{font-weight:var(--pos-weight-semibold)}
-.pos-ui .pos-prow__say span{color:var(--pos-text-2)}
-.pos-ui .pos-prow__say .pos-prow__todo{color:var(--pos-signal);font-weight:var(--pos-weight-semibold)}
-/* No known place: said, but quieter than a real one. */
-.pos-ui .pos-prow__meta--unknown{color:var(--pos-text-3);font-size:var(--pos-text-xs)}
-
-/* Commercial status: a neutral label (green stays for the CONTACT action). */
-.pos-ui .pos-pstatus{display:inline-flex;align-items:center;min-height:24px;padding:0 var(--pos-space-2);border-radius:var(--pos-radius-pill);
- background:var(--pos-surface-muted);color:var(--pos-text-1);font-size:var(--pos-text-xs);font-weight:var(--pos-weight-semibold)}
-.pos-ui .pos-pstatus--muted{background:transparent;border:1px solid var(--pos-border);color:var(--pos-text-2)}
+.pos-ui .pos-plist .pos-prow:focus-visible{outline:3px solid var(--pos-focus);outline-offset:2px}
+.pos-ui .pos-prow__name{font-family:var(--pos-font-display);font-size:var(--pos-text-xl);line-height:var(--pos-leading-title);overflow-wrap:anywhere}
+.pos-ui .pos-prow:hover .pos-prow__name,.pos-ui .pos-prow__todo{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px}
+.pos-ui .pos-prow__say{display:grid;gap:3px;font-size:var(--pos-text-base);line-height:var(--pos-leading-snug);overflow-wrap:anywhere}
+.pos-ui .pos-prow__event{font-weight:var(--pos-weight-bold)}
+.pos-ui .pos-prow__place,.pos-ui .pos-prow__noted{color:var(--pos-text-2);font-size:var(--pos-text-sm)}
+.pos-ui .pos-prow__todo{font-size:var(--pos-text-sm);font-weight:var(--pos-weight-semibold)}
 
 .pos-ui .pos-plist__footer{margin-top:var(--pos-space-5)}
 /* Companies set apart (owner request, 25 Dec. 2026): closed by default, out of every list. */
 .pos-ui .pos-plist__apart{margin-top:var(--pos-space-5)}
-.pos-ui .pos-papart{list-style:none;margin:var(--pos-space-3) 0 0;padding:0;display:grid;gap:var(--pos-space-2)}
-.pos-ui .pos-papart__row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:var(--pos-size-target);padding:var(--pos-space-2) var(--pos-space-3);
- text-align:left;font:inherit;font-size:var(--pos-text-sm);color:var(--pos-text-1);background:var(--pos-surface-muted);border:1px solid var(--pos-border);border-radius:var(--pos-radius-lg);cursor:pointer;overflow-wrap:anywhere}
+.pos-ui .pos-papart{list-style:none;margin:var(--pos-space-2) 0 0;padding:0}
+.pos-ui .pos-papart li{border-top:1px solid var(--pos-hairline)}
+.pos-ui .pos-papart__row{display:grid;gap:2px;width:100%;min-height:var(--pos-size-target);padding:var(--pos-space-3) 0;border:0;border-radius:0;background:none;
+ text-align:left;font:inherit;font-size:var(--pos-text-sm);color:var(--pos-text-1);cursor:pointer;overflow-wrap:anywhere}
 .pos-ui .pos-papart__row span{color:var(--pos-text-2)}
 
-
-/* ── Mobile polish (≤ 640 px) ──────────────────────────────────────────────────────────────────────────────────────
-   "Ajouter un prospect" leads; "Exporter en CSV" stays one tap away as a quiet action after it. Cards stay compact:
-   the labels wrap onto the next line, never over one another (owner request, 26 Dec. 2026). */
-@media (max-width:640px){
- .pos-ui .pos-plist__actions{align-items:center;gap:var(--pos-space-1) var(--pos-space-2)}
- .pos-ui .pos-btn.pos-plist__export{order:1;background:transparent;border-color:transparent;color:var(--pos-text-2);font-weight:var(--pos-weight-medium)}
- .pos-ui .pos-btn.pos-plist__export:hover{background:var(--pos-accent-soft);color:var(--pos-text-1)}
- .pos-ui .pos-prow{padding:var(--pos-space-2) var(--pos-space-2) var(--pos-space-2) var(--pos-space-3);gap:2px var(--pos-space-3)}
- .pos-ui .pos-prow__facts{flex-wrap:wrap;min-width:0}
- .pos-ui .pos-prow__facts .pos-pstatus{flex:none;max-width:100%}
-}
-
-/* ── Tablet / desktop ─────────────────────────────────────────────────────────────────────────────────────────────── */
 @media (min-width:641px){
  .pos-ui .pos-prospects__main{padding:var(--pos-space-6) var(--pos-space-6) var(--pos-space-8)}
- .pos-ui .pos-plist__head{flex-direction:row;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
- .pos-ui .pos-plist__tools{grid-template-columns:minmax(0,1fr) 220px}
- /* Dense rows: one line — name and place, then status and FIT, then the chevron. */
- .pos-ui .pos-plist__rows{gap:0;border:1px solid var(--pos-border);border-radius:var(--pos-radius-lg);overflow:hidden;background:var(--pos-surface-card);box-shadow:var(--pos-shadow-card)}
- .pos-ui .pos-plist__rows li+li .pos-prow{border-top:1px solid var(--pos-hairline)}
- .pos-ui .pos-prow{grid-template-columns:auto minmax(0,1fr) minmax(0,auto) auto;grid-template-areas:"initial main facts chevron";border:0;border-radius:0;box-shadow:none;
-  padding:var(--pos-space-2) var(--pos-space-3) var(--pos-space-2) var(--pos-space-4)}
- .pos-ui .pos-prow__facts{justify-content:flex-end}
+ .pos-ui .pos-plist__title{font-size:var(--pos-text-4xl)}
+ .pos-ui .pos-plist__tools{grid-template-columns:minmax(0,1fr) 300px}
 }
 @media (min-width:1024px){
  .pos-ui .pos-prospects{min-height:100dvh}
- .pos-ui .pos-prospects__main{max-width:1120px;margin:0 auto;padding:var(--pos-space-8)}
+ .pos-ui .pos-prospects__main{max-width:1120px;margin:0 auto;padding:var(--pos-space-7) var(--pos-space-8) var(--pos-space-8)}
+ .pos-ui .pos-plist{max-width:720px;margin:0 auto}
 }
-@media (prefers-reduced-motion:reduce){
- .pos-ui .pos-prow{transition:none}
-}
-@media (forced-colors:active){.pos-ui .pos-prow{border:1px solid CanvasText}}
+@media (forced-colors:active){.pos-ui .pos-prow__line{border-bottom-color:CanvasText}}

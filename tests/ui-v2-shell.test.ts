@@ -125,7 +125,7 @@ test('flag ON — Recherche keeps the Discovery history behaviour; nothing in th
 const shell=read('../src/ui/v2/shell/AppShell.tsx');
 test('shell — current entry is aria-current="page"; navigations are labelled landmarks; skip link',()=>{
  assert.match(shell,/aria-current=\{on\?'page':undefined\}/);
- assert.match(shell,/<nav className="pos-bottomnav pos-glass" aria-label=\{SHELL_TEXT\[locale\]\.primary\}>/);
+ assert.match(shell,/<nav className="pos-bottomnav" aria-label=\{SHELL_TEXT\[locale\]\.primary\}>/);
  assert.match(shell,/<nav className="pos-sidenav__nav" aria-label=\{t\.primary\}>/);
  assert.match(shell,/<nav className="pos-sidenav__nav" aria-label=\{t\.secondary\}>/);
  assert.match(shell,/<a className="pos-skip" href="#pos-main">/);
@@ -147,7 +147,7 @@ test('shell — menus: Sheet on mobile, Popover on desktop; triggers announce th
 test('user menu — every required entry; Bêta Analytics only for INTERNAL; theme switcher reused',()=>{
  const m=read('../src/ui/v2/shell/UserMenu.tsx');
  for(const k of ['account','team','offer','sources','privacy','language','theme','signOut'])assert.match(m,new RegExp(`t\\.${k}`),k);
- assert.match(m,/\{live&&p\.internal&&<Item icon="activity" label=\{t\.beta\}/);
+ assert.match(m,/\{live&&p\.internal&&<Item label=\{t\.beta\}/);
  assert.match(m,/<ThemeSwitcher locale=\{p\.locale\}\/>/);
  assert.match(m,/const act=\(fn:\(\)=>void\)=>\(\)=>\{p\.onDone\(\);fn\(\)\}/,'the menu closes before acting');
 });

@@ -154,7 +154,7 @@ test('Today — NOT_ENOUGH rows already stored are read from their stored FIT st
  const m=buildTodayModel([legacy(UNKNOWN_ROW),legacy(INCOMPLETE_ROW),legacy(LOW_ROW)]);
  assert.deepEqual(m.hidden,{wait:0,dismiss:1,document:2});assert.equal(m.total,0);
 });
-test('Today 2.0 — "À documenter · N": a plain count, no card in the default view nor in "en veille", no filter',()=>{
+test('Today 2.0 — what is still to document: counted, never a card, a line nor a state of the screen',()=>{
  const rows=[UNKNOWN_ROW,legacy(INCOMPLETE_ROW),LOW_ROW,WAIT_ROW,WATCH_ROW,CONTACT_ROW];
  const v=todayV2(rows,'fr');
  assert.equal(v.counts.document,2);
@@ -162,8 +162,7 @@ test('Today 2.0 — "À documenter · N": a plain count, no card in the default 
  for(const r of [UNKNOWN_ROW,legacy(INCOMPLETE_ROW)])assert.ok(!ids.has(r.id),'never a card, default view or "en veille"');
  assert.equal(v.counts.watched,v.watched.length);
  const tsx=readFileSync(new URL('src/ui/v2/today/TodayV2.tsx',ROOT),'utf8');
- assert.match(tsx,/\{model&&model\.counts\.document>0&&<p className="pos-today__document" data-testid="today-document">\{t\.toDocument\} · \{model\.counts\.document\}<\/p>\}/,
-  'a paragraph, not a button or a chip');
- assert.match(tsx,/toDocument:'À documenter'/);assert.match(tsx,/toDocument:'To document'/);
- assert.doesNotMatch(tsx,/type Filter='contact'\|'verify'\|'watch'\|'document'|toggle\('document'\)/,'no new filter');
+ // Owner request (27 Dec. 2026, one style for ProspectOS): « Un état ne s'affiche que s'il change ce que le client doit faire ».
+ // Nothing is to do for these companies on this screen: the count is not said any more, and there are no filters.
+ assert.doesNotMatch(tsx,/counts\.document|À documenter|To document|<ChipGroup/);
 });

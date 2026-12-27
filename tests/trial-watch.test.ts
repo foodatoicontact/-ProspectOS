@@ -25,7 +25,7 @@ test('banner — the validated text during the trial, the price only in a region
  assert.equal(bre.price,false);assert.doesNotMatch(bre.body,/€/,'no price outside the regions open to sale');
  assert.equal(bre.cta,CTA_ASK);assert.equal(CTA_ASK,'Demander la veille de ma région');assert.equal(bre.cta_href,'/demande-veille?departement=35');
  // Owner decision (24 Dec. 2026): Occitanie and Auvergne-Rhône-Alpes are open: price and named button, both regions.
- for(const [d,region] of [['31','Occitanie'],['69','Auvergne-Rhône-Alpes']]){const b2=trialBanner(st({departments:[d]}),[d],NOW)!;
+ for(const [d,region] of [['31','Occitanie'],['69','Auvergne-Rhône-Alpes'],['67','Grand Est'],['13','Provence-Alpes-Côte d’Azur']]){const b2=trialBanner(st({departments:[d]}),[d],NOW)!;
   assert.equal(b2.price,true);assert.equal(b2.cta,`Activer la veille ${region}`);assert.match(b2.body,/179 € par mois par région, sans engagement\.$/)}
  assert.equal(priceShown(['31','69'],['31','69']),true,'a zone across two open regions');
  assert.equal(watchCta(['77','35'],[...IDF,...BRE]),CTA_ASK,'a zone across an open and a closed region: no « Activer »');
@@ -98,7 +98,8 @@ test('Today — the trial banner is read from the server and the offers open fro
  const t=read('../src/ui/v2/today/TodayV2.tsx');
  // Owner decision (20 Dec. 2026, trial PR 094): the banner also reloads Today once the trial's companies are verified.
  // Owner decision (22 Dec. 2026): it also tells the screen a trial is running, so that « Recalculer » is not offered then.
- assert.match(t,/<TrialBanner projectId=\{projectId\} api=\{api\} onOffers=\{onOffers\} onTrial=\{setTrial\} onVerified=\{\(\)=>\{setVerifiedTick\(n=>n\+1\);void load\('data_changed'\)\}\}\/>/);
+ // Owner request (27 Dec. 2026, one style for ProspectOS): and that it already says why the list is empty, so the screen adds nothing.
+ assert.match(t,/<TrialBanner projectId=\{projectId\} api=\{api\} onOffers=\{onOffers\} onTrial=\{\(on,said\)=>\{setTrial\(on\);setExplains\(!!said\)\}\} onVerified=\{\(\)=>\{setVerifiedTick\(n=>n\+1\);void load\('data_changed'\)\}\}\/>/);
  assert.match(read('../src/ui/v2/today/TrialBanner.tsx'),/api\(`projects\/\$\{projectId\}\/trial-banner`\)/);
  assert.match(read('../app/page.tsx'),/onOffers=\{\(\)=>setModal\('pricing'\)\}\/>/);
  assert.match(read('../vercel.json'),/"\/api\/cron\/trial-reminders"/);
@@ -136,8 +137,10 @@ test('one line above the companies (owner decision, 22 Dec. 2026) — the offer 
  assert.ok(jsx.indexOf('data-testid="today-trial-fill"')>jsx.indexOf('</details>'),'what the verification is doing stays visible');
  assert.match(jsx,/<div role="status">\{b\.fill_text&&/,'said to a screen reader when it changes');
  assert.match(read('../src/ui/v2/today/today.css'),/\.pos-trial>summary\{[^}]*min-height:44px/);
- assert.match(read('../src/ui/v2/today/today.css'),/\.pos-trial>summary:focus-visible\{outline:2px solid/);
+ // The focus ring is the one of the whole application (src/ui/v2/shell/shell.css); nothing here takes it away.
+ assert.match(read('../src/ui/v2/shell/shell.css'),/\.pos-ui\.pos-app :focus-visible:not\(\.pos-legacy \*\)\{outline:3px solid var\(--pos-focus\)/);
+ assert.doesNotMatch(read('../src/ui/v2/today/today.css'),/\.pos-trial>summary:focus/);
  // « Recalculer »: only once the server said there is no trial; a banner that could not be read does not take it away.
- assert.match(read('../src/ui/v2/today/TodayV2.tsx'),/\{trial===false&&<Button[^>]*data-testid="today-recompute"/);
- assert.match(ui,/onTrial\?\.\(!!next\)/);assert.match(ui,/catch\(\(\)=>\{if\(live&&tick===0\)onTrial\?\.\(false\)\}\)/);
+ assert.match(read('../src/ui/v2/today/TodayV2.tsx'),/\{trial===false&&model&&<button[^>]*data-testid="today-recompute"/);
+ assert.match(ui,/onTrial\?\.\(!!next,!!next\?\.fill_text\)/);assert.match(ui,/catch\(\(\)=>\{if\(live&&tick===0\)onTrial\?\.\(false\)\}\)/);
 });

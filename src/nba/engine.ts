@@ -416,7 +416,7 @@ function actionReason(c:Ctx,rule:RuleId):string{
  const offZone=outside?` Le signal récent (${named(outside)}) concerne ${outside.geo.place??'un lieu'}, hors de ${zoneName(c.zone)} : il ne compte pas pour votre cible.`:'';
  const fresh_=(x:ClassifiedSignal)=>Math.round(x.freshness*100);
  switch(rule){
-  case 'ADMIN_MOVE':return 'Le transfert de siège est probablement administratif (domiciliation ou regroupement de groupe) : il ne dit pas que l’entreprise change de locaux. À surveiller ; vous pouvez tout de même préparer un message.';
+  case 'ADMIN_MOVE':return 'Le transfert de siège est probablement administratif (domiciliation ou regroupement de groupe). À surveiller ; vous pouvez tout de même préparer un message.';
   case 'CLOSED_PROSPECT':return `Le prospect est déjà clos dans le pipeline (statut ${input.prospect.status}) : aucune nouvelle action.`;
   case 'OFF_TARGET':return counting?`Un signal récent existe (${named(counting)}), mais ${lowFit(fp).replace(/^D/,'d')}.`:`${lowFit(fp)}.${tooOld}${offZone}`;
   case 'EXPLICIT_RECENT_NEED':{const x=bestContact(c,'VERIFIED')!;return `Le besoin est écrit dans une source vérifiée et récent (${named(x)}, fraîcheur ${fresh_(x)} %) : une prise de contact directe est plus pertinente qu’une surveillance.`}

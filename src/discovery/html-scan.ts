@@ -1,6 +1,6 @@
-// Cutting up a page whose author is not trusted. A pattern such as /<!--[\s\S]*?-->/ or /<[^>]+>/ takes four times longer each
-// time a hostile page doubles (« <!-- » repeated over 4 MB kept the server busy for minutes): everything here reads the page
-// once, from left to right, and stops looking for an end that does not exist. Pure; same result as those patterns on a page.
+// Cutting up a page whose author is not trusted. A pattern such as /<!--[\s\S]*?-->/ or /<[^>]+>/ takes longer
+// and longer on a long page; here the reading time follows the size of the page: it is read once, from left to right, and an
+// end that does not exist is looked for once. Pure; same result as those patterns on a page.
 const DROPPED='script|style|noscript|template|svg';
 const closing=(name:string)=>new RegExp(`</${name}\\s*>`,'gi');
 

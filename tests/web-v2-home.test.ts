@@ -114,7 +114,8 @@ test('trades and zones — the frozen table and the public pages, word for word'
   assert.equal(t.label.fr,TABLE[i]!.label.replace(/ \(.*\)$/,''));
   for(const k of [0,1,2]){const e=TABLE[i]!.events.find(e=>e.key===event[k]);
    if(!e){assert.equal(t.why[k],null,`${t.key}: ${event[k]} is not an event of this trade`);assert.equal(whyNow(t,k,'en'),null);continue}
-   const said=e.why.split(' : ').slice(1).join(' : ');assert.equal(t.why[k],said[0]!.toUpperCase()+said.slice(1),`${t.key} ${event[k]}`);
+   // Owner request (27 Dec. 2026): a sentence that does not start with the event (« Quand une entreprise transfère son siège, … ») is shown whole.
+   const said=e.why.split(' : ').slice(1).join(' : ')||e.why;assert.equal(t.why[k],said[0]!.toUpperCase()+said.slice(1),`${t.key} ${event[k]}`);
    assert.match(t.why[k]!,/souvent/,'a need is frequent, never certain')}
  }
  assert.equal(HOME_TRADES[DEFAULT_TRADE]!.key,'nettoyage');
@@ -154,7 +155,7 @@ test('contrast — every text role of the page passes AA on paper, on night and 
  for(const [name,g] of [['paper',PAPER],['night',NIGHT]] as const){
   for(const under of [g.bg,g.card,g.inset]){over(g.ink,under,7,`${name} ink`);over(g.soft,under,4.5,`${name} soft`)}
   over(g.bg,g.ink,7,`${name} button`);over(g.bg,g.hover,4.5,`${name} button hover`);
-  over(g.soft,g.card,3,`${name} field border`);over(HOT.focus,g.bg,2.6,`${name} focus ring`);
+  over(g.soft,g.card,3,`${name} field border`);over(HOT.focus,g.bg,3,`${name} focus ring`);over(HOT.focus,g.card,3,`${name} focus ring on a card`);
  }
  over(HOT.on,HOT.fill,4.5,'ink on pink');
  for(const c of [MAP_RAMP[3],MAP_RAMP[4]])over(HOT.on,c,4.5,`town name on ${c}`);
@@ -196,7 +197,14 @@ test('accessibility guards — reduced motion, forced colours, 44 px, labels, th
 // The page must stay quick: its text never waits for the map, whose code and outlines are fetched when it comes near.
 test('speed — the map is a separate file, loaded when near; the page itself reads one small route',()=>{
  assert.match(home,/const NoticesMap=dynamic\(\(\)=>import\('\.\/NoticesMap\.tsx'\),\{ssr:false\}\);/);
- assert.match(home,/new IntersectionObserver\(/);assert.match(home,/:near&&<NoticesMap key=\{region\.slug\} /);
+ assert.match(home,/new IntersectionObserver\([\s\S]{0,120}\{rootMargin:'0px 0px -15% 0px'\}\)/,'loaded once the map is in the screen, not at opening');assert.match(home,/:near&&<NoticesMap key=\{region\.slug\} /);
+ const canvas=read('../src/ui/v2/home/map-canvas.ts');
+ // Owner request (27 Dec. 2026): the first drawing is there at once, in its colours and on its zone; only later choices move.
+ const zoneAt=map.indexOf('setZone(zone,drawn.current?700:0)'),colourAt=map.indexOf('recolour(playing?180:drawn.current?420:0);drawn.current=true');
+ assert.ok(zoneAt>0&&colourAt>zoneAt,'the zone first, then the colours, both without a movement the first time');
+ assert.match(canvas,/if\(first\)this\.dirty\(\);else this\.draw\(\);/,'the first drawing is made once');
+ // The page does not move when the map arrives: its height is kept from the start, at every width under 1100 px.
+ assert.match(css,/\.pos-home__map\{position:relative;min-height:1320px\}\s*@media \(min-width:480px\)\{\.pos-ui \.pos-home__map\{min-height:1200px\}\}\s*@media \(min-width:768px\)\{\.pos-ui \.pos-home__map\{min-height:1280px\}\}/);
  assert.doesNotMatch(home+copySrc,/map-canvas|communes-idf|target-table/,'neither the drawing, the outlines nor the whole trade table in the first load');
  assert.ok(gzipSync(readFileSync(new URL('../public/geo/communes-idf.json',import.meta.url))).length<72_000,'outlines under 72 kB compressed');
  const hook=read('../src/ui/v2/home/use-notices.ts');

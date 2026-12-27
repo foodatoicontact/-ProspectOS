@@ -128,7 +128,7 @@ test('unidentified company — « Entreprise à identifier »; no message, lette
  assert.ok(ui.includes("unidentified:TO_IDENTIFY.fr,unidentifiedNote:'Entreprise à identifier : tant que son numéro SIREN n’est pas connu, on ne peut pas vérifier si elle accepte la prospection. Le contact reste fermé.'"));
  // Owner decision (26 Dec. 2026): a fictional example is closed the same way, with its own sentence.
  assert.match(ui,/ const unidentified=isUnidentified\(pr\)\|\|fictional,closedNote=fictional\?t\.fictionalNote:t\.unidentifiedNote,/);
- assert.match(ui,/busy=\{busy\} closed=\{unidentified\?closedNote:null\}\/>/);
+ assert.match(ui,/busy=\{busy\} closed=\{unidentified\?closedNote:null\} main=\{!simple\}\/>/);
  assert.match(ui,/ if\(closed\)return <Section id="pos-prec-message" title=\{t\.message\}><p className="pos-psec__muted" role="note" data-testid="record-outreach-unidentified">\{closed\}<\/p><\/Section>;/);
  const outreach=ui.slice(ui.indexOf('function Outreach('),ui.indexOf('function Record('));
  assert.ok(outreach.indexOf('if(closed)return')<outreach.indexOf('onClick={o.onGenerate}'),'no « Préparer le message » button');

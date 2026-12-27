@@ -15,12 +15,13 @@ export const REFRESH_MS=5000,REFRESH_MAX=24;
 // Owner decision (22 Dec. 2026, audit of the screens): ONE line above the companies — « Essai · encore 5 jours · Voir l'offre » —
 // the offer (what the watch does, its price where the region is open, the two buttons) one tap away. Open by itself on the last two
 // days, when the trial's end is the news. What the verification is doing stays said under the line: never an unexplained empty
-// screen. onTrial tells the screen whether a trial is running (« Recalculer » is not offered then).
-export function TrialBanner({projectId,api,onOffers,onVerified,onTrial}:{projectId:string;api:Api;onOffers?:()=>void;onVerified?:()=>void;onTrial?:(on:boolean)=>void}){
+// screen. onTrial tells the screen whether a trial is running (« Recalculer » is not offered then) and whether this line explains
+// the list, so that the screen adds nothing that would contradict it.
+export function TrialBanner({projectId,api,onOffers,onVerified,onTrial}:{projectId:string;api:Api;onOffers?:()=>void;onVerified?:()=>void;onTrial?:(on:boolean,explains?:boolean)=>void}){
  const [b,setB]=useState<Banner|null>(null);const [tick,setTick]=useState(0);const tries=useRef(0);const last=useRef<string|null>(null);
  useEffect(()=>{tries.current=0;last.current=null;setTick(0)},[projectId]);
  useEffect(()=>{let live=true;if(tick===0)setB(null);
-  api(`projects/${projectId}/trial-banner`).then(r=>{if(!live)return;const next=(r?.banner??null) as Banner|null;setB(next);onTrial?.(!!next);
+  api(`projects/${projectId}/trial-banner`).then(r=>{if(!live)return;const next=(r?.banner??null) as Banner|null;setB(next);onTrial?.(!!next,!!next?.fill_text);
    const key=next?`${next.fill}|${next.fill_text??''}`:null;
    if(last.current!==null&&key!==last.current)onVerified?.();
    last.current=key;
@@ -28,12 +29,12 @@ export function TrialBanner({projectId,api,onOffers,onVerified,onTrial}:{project
   return()=>{live=false}},[projectId,tick]);// eslint-disable-line react-hooks/exhaustive-deps
  useEffect(()=>{if(!b?.refresh||tries.current>=REFRESH_MAX)return;const t=setTimeout(()=>{tries.current++;setTick(x=>x+1)},REFRESH_MS);return()=>clearTimeout(t)},[b]);
  if(!b)return null;
- return <section className="pos-banner pos-banner--verify pos-banner--trial" data-testid="today-trial-banner">
+ return <section className="pos-banner pos-banner--trial" data-testid="today-trial-banner">
   <details className="pos-trial" key={`${projectId}|${b.ending}`} open={b.ending||undefined}>
    <summary><span><b>{b.line}</b></span><span className="pos-trial__open">Voir l’offre <Icon name="chevron-down" size={16}/></span></summary>
    <p>{b.body}</p>
-   <div className="pos-banner__actions"><a className="pos-btn pos-btn--primary pos-btn--sm" href={b.cta_href}>{b.cta}</a>
-   {onOffers&&<Button size="sm" variant="secondary" onClick={onOffers}>{b.secondary}</Button>}</div>
+   <div className="pos-banner__actions"><a className="pos-btn pos-btn--secondary pos-btn--sm" href={b.cta_href}>{b.cta}</a>
+   {onOffers&&<button type="button" className="pos-textlink" onClick={onOffers}>{b.secondary}</button>}</div>
   </details>
   <div role="status">{b.fill_text&&<p data-testid="today-trial-fill">{b.fill_text}</p>}</div>
  </section>;

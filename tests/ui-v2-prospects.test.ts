@@ -96,9 +96,9 @@ test('record — situation in one sentence; scores only in the advanced details'
  assert.equal(situationOf(record('kantina'),'fr'),'1 critère sur 4 vérifié · 1 déclaré par vous · 1 à vérifier · 1 à documenter.');
  assert.equal(situationOf(record('pausa'),'en'),'2 of 4 criteria verified · 2 to document.');
  const p=by('pausa');const s=scoreProspect(BENCH_CRITERIA,p.evidence,NOW);
- assert.deepEqual(advancedOf(s,fitDisplay(estimateFit(BENCH_CRITERIA,p.evidence,NOW)),'fr').map(f=>f.value),['50/100','—','0','50%','50/100']);
+ assert.deepEqual(advancedOf(s,fitDisplay(estimateFit(BENCH_CRITERIA,p.evidence,NOW)),'fr').map(f=>f.value),['50/100','non établi','0','50%','50/100'],'one style (owner request, 27 Dec. 2026): a word, not a long dash');
  assert.deepEqual(advancedOf(s,fitDisplay(estimateFit(BENCH_CRITERIA,p.evidence,NOW)),'fr',{score:20,estimated:{score:45}}).slice(0,2).map(f=>f.value),['20/100','45/100'],'INTENT in the details');
- assert.match(read('../src/ui/v2/prospects/prospects.css'),/\.pos-ui \.pos-island \.intent-pill\{display:none\}/,'no INTENT pill in the context section');
+ assert.match(read('../src/ui/v2/prospects/record.css'),/\.pos-ui \.pos-island \.intent-pill\{display:none\}/,'no INTENT pill in the context section');
  assert.match(read('../app/page.tsx'),/summary:reviewSummary,intent:detailIntent,/);
  const ui=read('../src/ui/v2/prospects/ProspectsV2.tsx');
  const hero=ui.slice(ui.indexOf('<header className="pos-prec__hero">'),ui.indexOf('</header>',ui.indexOf('<header className="pos-prec__hero">')));
@@ -113,9 +113,11 @@ test('record — hierarchy: company, the three lines, follow-up, then folded: me
  assert.deepEqual(order,[...order].sort((a,b)=>a-b));
 });
 test('colours — declared never borrows the verified green; the commercial status is neutral',()=>{
- const css=read('../src/ui/v2/prospects/prospects.css');
+ // Owner request (27 Dec. 2026, one style for ProspectOS): the record has its own file; how a criterion is known is said in words, the icon is gone.
+ const css=read('../src/ui/v2/prospects/prospects.css')+read('../src/ui/v2/prospects/record.css');
  assert.match(css,/\.pos-pev--declared\{border-left-color:var\(--pos-status-declared-dot\)/);
- assert.match(css,/\.pos-pcrit__icon--declared\{color:var\(--pos-status-declared-fg\)\}/);
+ assert.match(css,/\.pos-pcrit\[data-state="verified"\] \.pos-pcrit__label small\{color:var\(--pos-status-verified-fg\)\}/);
+ assert.doesNotMatch(css,/data-state="declared"/,'declared stays neutral');
  for(const [,sel,body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g))if(/declared/.test(sel!))assert.doesNotMatch(body!,/verified/,`no verified colour on ${sel!.trim()}`);
  assert.match(css,/\.pos-pstatus\{[^}]*background:var\(--pos-surface-muted\)/);
  assert.doesNotMatch(css,/action-contact/,'the CONTACT green is not used on this screen');
@@ -162,9 +164,12 @@ test('accessibility — labelled controls, keyboard rows, 44 px targets, reduced
  assert.match(ui,/aria-live="polite"/);
  const css=read('../src/ui/v2/prospects/prospects.css');
  assert.match(css,/\.pos-prow\{[^}]*min-height:var\(--pos-size-target\)/);
- assert.match(css,/@media \(prefers-reduced-motion:reduce\)\{\n \.pos-ui \.pos-prow,\.pos-ui \.pos-pdetails>summary \.pos-icon\{transition:none\}/);
+ assert.match(css,/@media \(prefers-reduced-motion:reduce\)\{\n \.pos-ui \.pos-prow\{transition:none\}/);
  assert.match(css,/@media \(forced-colors:active\)/);
- for(const rule of css.match(/^\.pos-ui[^{]*\{/gm)??[])assert.ok(rule.startsWith('.pos-ui '),rule);
+ const rec=read('../src/ui/v2/prospects/record.css');
+ assert.match(rec,/@media \(prefers-reduced-motion:reduce\)\{\.pos-ui \.pos-pdetails>summary \.pos-icon\{transition:none\}\}/);
+ assert.match(rec,/@media \(forced-colors:active\)/);assert.match(rec,/\.pos-pdetails>summary\{[^}]*min-height:52px/);
+ for(const rule of (css+rec).match(/^\.pos-ui[^{]*\{/gm)??[])assert.ok(rule.startsWith('.pos-ui '),rule);
 });
 test('flag OFF — the legacy Prospects screen is unchanged (its markup is byte-identical to main)',()=>{
  const before=execSync('git show 8a927c4:app/page.tsx',{cwd:new URL('..',import.meta.url),encoding:'utf8'});
@@ -193,8 +198,9 @@ test('mobile polish — export quieter than add, unknown place quieter, compact 
  assert.match(css,/\.pos-prow__say\{[^}]*overflow-wrap:anywhere/);assert.doesNotMatch(css,/\.pos-prow__say[^{]*\{[^}]*(nowrap|overflow:hidden)/);
 });
 test('evidence excerpt — the quoted source takes its background AND its text from the theme (readable in dark mode)',()=>{
- const css=read('../src/ui/v2/prospects/prospects.css');
- assert.match(css,/\.pos-ui \.pos-island \.observations blockquote\{background:var\(--pos-surface-card\);border-left-color:var\(--pos-border-strong\);color:var\(--pos-text-1\)\}/);
+ const css=read('../src/ui/v2/prospects/record.css');
+ // Owner request (27 Dec. 2026, one style for ProspectOS): no box around the quote; its text and the ground under it both come from the theme.
+ assert.match(css,/\.pos-ui \.pos-island \.observations blockquote\{background:none;border-left:2px solid var\(--pos-border-strong\);border-radius:0;color:var\(--pos-text-1\)\}/);
  // The legacy light rule stays as is for the legacy screen (flag OFF); only the v2 island overrides it.
  assert.match(read('../app/globals.css'),/\.observations blockquote\{margin:10px 0;padding:8px 12px;border-left:3px solid #bad498;background:#f7f9f3;/);
 });

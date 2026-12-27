@@ -46,8 +46,8 @@ export function benchProspects(now:Date):Prospect[]{
 }
 
 // The confirmed events of these companies, as GET projects/:id/why-calls gives them (dates fixed: nothing is computed from them).
-export const BENCH_EVENTS:RowEvents={
- kantina:{event:'Transfert de siège',date:'18 décembre 2026',move:'A transféré son siège de Blagnac à Toulouse',why_now:'Elle a transféré son siège : une entreprise qui change de locaux revoit souvent ses prestataires.'},
- crousti:{event:'Création',date:'21 décembre 2026',move:null,why_now:'Elle vient d’être créée : elle choisit souvent ses premiers prestataires maintenant.'},
- pausa:{event:'Reprise d’un fonds (repreneur)',date:'16 décembre 2026',move:null,why_now:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les contrats en place.'},
+export const BENCH_EVENTS:Record<string,NonNullable<RowEvents[string]>&{days:number}>={
+ kantina:{event:'Transfert de siège',date:'18 décembre 2026',days:9,move:'A transféré son siège de Blagnac à Toulouse',why_now:'Quand une entreprise transfère son siège, elle revoit souvent ses prestataires.'},
+ crousti:{event:'Création',date:'21 décembre 2026',days:6,move:null,why_now:'Elle vient d’être créée : elle choisit souvent ses premiers prestataires maintenant.'},
+ pausa:{event:'Reprise d’un fonds (repreneur)',date:'16 décembre 2026',days:11,move:null,why_now:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les contrats en place.'},
 };

@@ -2,7 +2,6 @@
 // each entry maps to an existing view of app/page.tsx, nothing new is created. Where no screen matches exactly, the
 // closest existing one is reused (ZF-UI0 CURRENT_COMPONENT_REUSE_MAP).
 import type {Locale} from '../../../i18n/locale.ts';
-import type {IconName} from '../icons.ts';
 
 export type NavKey='today'|'prospects'|'search'|'activity'|'sources'|'settings';
 // The views app/page.tsx already renders (its `view` state).
@@ -14,7 +13,6 @@ export const PRIMARY_NAV:readonly NavKey[]=['today','prospects','search','activi
 export const SECONDARY_NAV:readonly NavKey[]=['sources','settings'];
 export const NAV_ORDER:readonly NavKey[]=[...PRIMARY_NAV,...SECONDARY_NAV];
 
-export const NAV_ICON:Record<NavKey,IconName>={today:'today',prospects:'prospects',search:'search',activity:'activity',sources:'sources',settings:'settings'};
 export const NAV_LABEL:Record<Locale,Record<NavKey,string>>={
  fr:{today:'Aujourd’hui',prospects:'Prospects',search:'Recherche',activity:'Activité',sources:'Sources',settings:'Paramètres'},
  en:{today:'Today',prospects:'Prospects',search:'Search',activity:'Activity',sources:'Sources',settings:'Settings'},
@@ -56,7 +54,7 @@ export function viewTitle(view:AppView,locale:Locale):string{
   case 'icp':return fr?'Offre & cible':'Offer & target';
   case 'beta-analytics':return 'Bêta Analytics';
   case 'outreach':return fr?'Outreach ProspectOS':'ProspectOS outreach';
-  case 'dedicated':return fr?'Veille dédiée — suivi':'Dedicated watch — tracking';
-  case 'dedicated-admin':return fr?'Veille dédiée — clients':'Dedicated watch — clients';
+  case 'dedicated':return fr?'Veille dédiée, suivi':'Dedicated watch, tracking';
+  case 'dedicated-admin':return fr?'Veille dédiée, clients':'Dedicated watch, clients';
  }
 }

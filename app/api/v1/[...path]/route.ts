@@ -21,6 +21,7 @@ import {handleNotifications} from '../../../../src/notifications/api';
 import {handleLeads} from '../../../../src/leads/api';
 import {handleNotices} from '../../../../src/notices/api';
 import {handleWhyCall,handleWhyCalls} from '../../../../src/whycall/api';
+import {handleLastReading} from '../../../../src/nba/last-reading';
 import {handleTrial} from '../../../../src/trial/api';
 import {handleOnboarding} from '../../../../src/onboarding/api';
 import {onboardingDeps} from '../../../../src/onboarding/server';
@@ -209,6 +210,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // « Confirmer l'entreprise » (migration 075, src/notices/api.ts): the register read live, written to the cache by the server,
  // then the database confirms (or refuses with the reason) and audits; « Annuler » adds a journal row, nothing is deleted.
  // « Pourquoi l'appeler » (owner decision, 20 Dec. 2026, src/whycall/api.ts): read-only, as the member.
+ const lastReadingResponse=await handleLastReading(request,path,db,json,{admin:createAdminClient,now:()=>new Date()});if(lastReadingResponse)return lastReadingResponse;
  const whyCallResponse=await handleWhyCall(request,path,db,json)??await handleWhyCalls(request,path,db,json);if(whyCallResponse)return whyCallResponse;
  const noticesResponse=await handleNotices(request,path,body,db,json,{registerFacts:readRegisterFacts,writeCompanyCache:async rows=>{const {error}=await createAdminClient().rpc('upsert_company_cache',{p_rows:rows});if(error)throw Error('COMPANY_CACHE_UNAVAILABLE')},
   log:event=>console.info(JSON.stringify(event))});if(noticesResponse)return noticesResponse;

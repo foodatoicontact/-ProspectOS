@@ -77,7 +77,8 @@ test('profile: the events the trade does not use are dropped, the table version 
  // Owner decision (12 Dec. 2026): table v3 (sentences « pourquoi maintenant »). The organisation check, swallowed by a
  // comment since v2, is restored.
  // Owner decision (23 Dec. 2026): table v10 (ten new trades).
- assert.equal(row.table_version,'v10-2026-12-23'); // Owner decision (22 Dec. 2026): table v8 (wording; establishment sentences removed).
+ // Owner request (27 Dec. 2026): table v11 (a transfer is never a change of premises).
+ assert.equal(row.table_version,'v11-2026-12-27'); // Owner decision (22 Dec. 2026): table v8 (wording; establishment sentences removed).
 assert.equal(row.organization_id,'org');
  assert.equal(r.body.criteria,'set');assert.deepEqual(written.criteria.map((c:any)=>[c.key,c.weight]),[['zone',40],['event',30],['activity',30]]);
  // Criteria a person wrote are never replaced.

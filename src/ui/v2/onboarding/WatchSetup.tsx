@@ -20,12 +20,15 @@ import {useEffect,useRef,useState} from 'react';
 import {eventShown} from '../../../onboarding/event-sources.ts';
 import {CORPS} from '../../../tenders/table.ts';
 import {homeTradeFrom,withHomeTrade,HOME_TRADE_PARAM} from '../../../onboarding/home-trade.ts';
-import {carryZone,completeDepartment,hasZone,isDepartment,stepOf,zoneWords} from '../../../onboarding/cible-step.ts';
+import {carryZone,completeDepartment,hasZone,isDepartment,stepOf,widened,zoneWords} from '../../../onboarding/cible-step.ts';
 
 // Owner decision (6 Dec. 2026): « Voir mes entreprises » on the empty « Aujourd'hui » opens this screen straight on the website
 // field. A one-shot request: the next WatchSetup to mount focuses the field, then forgets it.
 let focusSiteNext=false;
 export function requestSiteFocus(){focusSiteNext=true}
+// Owner request (27 Dec. 2026): « Agrandir ma zone » (the empty « Aujourd'hui ») opens the saved target on « Ajouter un département ».
+let widenNext=false;
+export function requestWiden(){widenNext=true}
 
 type Target={key:string;label:string;priority?:number;by_default:boolean};
 type Ev={key:string;label:string;why:string};
@@ -125,7 +128,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  // kept: the zone of the target just left (its trade is being changed). zoneEdit: the person types another department.
  // touched: the targets, the events or the zone are no longer those of the proposal, its sentence would be wrong. refused: a
  // trade was said not to be the right one, « Mon métier n'est pas dans la liste » is then one click away.
- const [kept,setKept]=useState<Zone|null>(null);const [zoneEdit,setZoneEdit]=useState(false);const [touched,setTouched]=useState(false);const [refused,setRefused]=useState(false);
+ const [kept,setKept]=useState<Zone|null>(null);const [zoneEdit,setZoneEdit]=useState(false);const [zoneAdd,setZoneAdd]=useState(false);const [touched,setTouched]=useState(false);const [refused,setRefused]=useState(false);
  const [corps,setCorps]=useState<string[]>([]);const [corpsFrom,setCorpsFrom]=useState<string|null>(null);
  const [previewFailed,setPreviewFailed]=useState(false);const [restored,setRestored]=useState(false);const [savedSiren,setSavedSiren]=useState<string|null>(null);
  // Owner decision (23 Dec. 2026): the trade chosen on the home page (?metier=…, src/onboarding/home-trade.ts) is already filled
@@ -143,7 +146,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
     setTrades(list);choose(chosen);setSource('QUESTIONS');setHomeTrade('shown');return}
    if(homeTrade!=='none'){inAddress(null);setHomeTrade('none')}
    const {trades:all,other:free}=await call('onboarding/trades') as {trades:Proposal[];other?:Proposal};const t=[...all,...(free?[free]:[])].find(x=>x.trade_key===profile.trade_key);if(!t||!live||turn.current)return;// the person has already started something else
-   setPick({...t,sentence:undefined,zone:profile.zone});setTargets(profile.targets.map(x=>x.key));setEvents(profile.events.filter(eventShown));setSource(profile.source);setSavedSiren(profile.client_siren);setCorps(profile.boamp_corps??[]);setCorpsFrom(profile.boamp_corps?.length?'saved':null);setSaved(true);setRestored(true)})().catch(()=>{if(live)setHomeTrade('none')});
+   setPick({...t,sentence:undefined,zone:profile.zone});setTargets(profile.targets.map(x=>x.key));setEvents(profile.events.filter(eventShown));setSource(profile.source);setSavedSiren(profile.client_siren);setCorps(profile.boamp_corps??[]);setCorpsFrom(profile.boamp_corps?.length?'saved':null);setSaved(true);setRestored(true);if(widenNext){widenNext=false;setDep('');setZoneAdd(true)}})().catch(()=>{if(live)setHomeTrade('none')});
   return ()=>{live=false};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[projectId]);
@@ -157,7 +160,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  // The screen is left (another tab, another project): what was asked is dropped.
  useEffect(()=>()=>{turn.current++},[]);
  const choose=(q:Proposal)=>{const p=carryZone(q,kept,found?.zone);setPick(p);setTargets(p.targets.filter(t=>t.by_default).map(t=>t.key));setEvents(p.events.map(e=>e.key));
-  setCorps(p.boamp?.preselected??[]);setCorpsFrom(p.boamp?.from??null);setSaved(false);setCounts(null);setTouched(false);setZoneEdit(false)};
+  setCorps(p.boamp?.preselected??[]);setCorpsFrom(p.boamp?.from??null);setSaved(false);setCounts(null);setTouched(false);setZoneEdit(false);setZoneAdd(false)};
  const change=()=>{leave();setTouched(true);setSaved(false)};
  // From the site: « recognised » is shown to be confirmed, « close » is asked even when there is one proposal only. Typed by
  // the person: one match goes straight to the confirmation, several are asked.
@@ -172,7 +175,8 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  const chooseOther=(p:Proposal)=>{choose(p);setEditing(true)};
  const openOther=()=>run(async live=>{const l=await call('onboarding/trades') as {other?:Proposal};if(!live()||!l.other)return;setAnswer(null);setSource('QUESTIONS');chooseOther(l.other)});
  const typedZone=zoneEdit||!hasZone(pick?.zone);
- const zone=():Zone=>typedZone?{departments:isDepartment(dep)?[dep]:[],communes:[],postal_codes:[],radius_km:0,centre_label:null}:pick!.zone!;
+ // zoneAdd: the zone is kept and one more department is added to it.
+ const zone=():Zone=>typedZone?{departments:isDepartment(dep)?[dep]:[],communes:[],postal_codes:[],radius_km:0,centre_label:null}:zoneAdd?widened(pick!.zone!,dep):pick!.zone!;
  useEffect(()=>{
   const z=zone();if(!pick||!targets.length||!events.length||!hasZone(z)){setCounts(null);return}
   let live=true;setPreviewFailed(false);
@@ -183,7 +187,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  },[pick,targets.join(),events.join(),dep,zoneEdit]);
  const save=()=>run(async live=>{const z=zone();
   await call(`projects/${projectId}/watch-profile`,{method:'PUT',body:JSON.stringify({source,client_siren:found?.client.siren??savedSiren,trade_key:pick!.trade_key,targets,
-   departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events,radius_km:z.radius_km,centre_label:z.centre_label,...(pick!.trade_key===BTP?{boamp_corps:corps}:{})})});if(homeTrade!=='none'){inAddress(null);setHomeTrade('none')}markTargetConfirmed(projectId);if(!live())return;setSaved(true);setEditing(false);onConfirmed?.()});
+   departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events,radius_km:z.radius_km,centre_label:z.centre_label,...(pick!.trade_key===BTP?{boamp_corps:corps}:{})})});if(homeTrade!=='none'){inAddress(null);setHomeTrade('none')}if(live()&&zoneAdd&&!typedZone){setPick(p=>p&&{...p,zone:z,sentence:undefined});setZoneAdd(false);setDep('')}markTargetConfirmed(projectId);if(!live())return;setSaved(true);setEditing(false);onConfirmed?.()});
  const toggle=(list:string[],set:(v:string[])=>void,k:string)=>set(list.includes(k)?list.filter(x=>x!==k):[...list,k]);
  // « Toutes les sociétés » and one kind of company cannot both be ticked for a trade outside the list.
  const toggleTarget=(k:string)=>{change();if(pick?.trade_key!==OTHER)return toggle(targets,setTargets,k);if(k===EVERY)return setTargets([EVERY]);toggle(targets.filter(x=>x!==EVERY),setTargets,k)};
@@ -240,11 +244,14 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
    {!said&&!restored&&!editing&&homeTrade!=='shown'&&pick.trade_key!==OTHER&&<p className="sentence">Votre métier : <b>{pick.label}</b>.</p>}
    {!saved&&source!=='PHRASE'&&answer?.reading?.kind==='RECOGNISED'&&answer.reading.passage&&<p className="quote">Lu sur votre site : « {answer.reading.passage} »</p>}
    {restored&&!editing&&<p className="sentence">{touched||!saved?'Votre cible':'Votre cible enregistrée'} : <b>{pick.label}</b>.</p>}
-   {!typedZone&&<p className="where">{!said&&zoneWords(pick.zone!)&&<>Nous cherchons {zoneWords(pick.zone!)}. </>}<button type="button" className="link" onClick={()=>{setZoneEdit(true);setDep('');change()}}>Changer de zone</button></p>}
+   {!typedZone&&<p className="where">{!said&&zoneWords(pick.zone!)&&<>Nous cherchons {zoneWords(pick.zone!)}. </>}<button type="button" className="link" onClick={()=>{setZoneEdit(true);setDep('');change()}}>Changer de zone</button>{!zoneAdd&&<> <button type="button" className="link" onClick={()=>{setDep('');setZoneAdd(true)}}>Ajouter un département</button></>}</p>}
+   {!typedZone&&zoneAdd&&<><div className="row" data-testid="cible-widen"><label>Département à ajouter<input maxLength={3} autoFocus value={dep} onChange={e=>{setDep(e.target.value.trim().toUpperCase());setCounts(null);change()}} onBlur={()=>setDep(completeDepartment(dep))} placeholder="69"/></label>
+    <button type="button" className="link" onClick={()=>{setDep('');setZoneAdd(false)}}>Garder ma zone</button></div>
+    {dep.length>1&&!isDepartment(dep)&&<p className="note">Écrivez le numéro du département, par exemple 69.</p>}</>}
    {total!==null&&<p className="total" data-testid="cible-total"><b>{total}</b> {total>1?'entreprises':'entreprise'} à contacter <span className="nb">ce mois-ci</span></p>}
    {pick.status==='A_VALIDER'&&<p className="note">Ce métier est nouveau dans nos propositions : dites-nous si elles vous conviennent.</p>}
    {typedZone&&<div className="row"><label>Votre département<input maxLength={3} autoFocus={zoneEdit} value={dep} onChange={e=>{setDep(e.target.value.trim().toUpperCase());setCounts(null);change()}} onBlur={()=>setDep(completeDepartment(dep))} placeholder="69"/></label>
-    {zoneEdit&&hasZone(pick.zone)&&<button type="button" className="link" onClick={()=>setZoneEdit(false)}>Garder ma zone</button>}</div>}
+    {zoneEdit&&hasZone(pick.zone)&&<button type="button" className="link" onClick={()=>{setZoneEdit(false);setZoneAdd(false)}}>Garder ma zone</button>}</div>}
    {!hasZone(zone())?<p className="note">{dep.length>1&&!isDepartment(dep)?'Écrivez le numéro du département, par exemple 69.':'Indiquez votre département pour voir vos entreprises.'}</p>
     :!targets.length||!events.length?<p className="note">Cochez au moins une case dans chaque liste.</p>
     :<>{!counts&&<p className="note">{previewFailed?'Les chiffres de votre zone ne sont pas disponibles pour le moment.':'Nous comptons les entreprises de votre zone.'}</p>}</>}
@@ -259,7 +266,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
     <p className="note">{corps.length?(corpsFrom==='saved'?'Vous recevez les appels d’offres publics de ces corps d’état.':'Cochés d’après votre activité'+(source!=='PHRASE'&&(corpsFrom==='site'||corpsFrom==='code+site')?' et votre site':'')+' : modifiez si besoin.')
      :'Cochez vos corps d’état pour recevoir les appels d’offres publics de votre zone.'}</p>
     {CORPS.map(c=><label className="check" key={c.key}><input type="checkbox" checked={corps.includes(c.key)} onChange={()=>{leave();toggle(corps,setCorps,c.key);setSaved(false)}}/>{c.label}</label>)}</div>}
-   <div className={saved?'row':'row confirm-bar'} data-testid="cible-confirm"><button className="primary" disabled={busy||!targets.length||!events.length||!hasZone(zone())} onClick={save}>{saved?'Enregistré':'C’est bon'}</button>
+   <div className={saved?'row':'row confirm-bar'} data-testid="cible-confirm"><button className="primary" disabled={busy||!targets.length||!events.length||!hasZone(zone())||(zoneAdd&&dep!==''&&!isDepartment(dep))} onClick={save}>{saved?'Enregistré':'C’est bon'}</button>
     <button onClick={()=>setEditing(!editing)}>{editing?'Fermer':'Modifier'}</button></div>
    <div className="links">{homeTrade!=='shown'&&<button type="button" className="link" onClick={()=>{const z=zone();if(hasZone(z))setKept(z);setRestored(false);setSaved(false);ask()}}>{pick.trade_key===OTHER?'Décrire autrement mon métier':'Ce n’est pas mon métier'}</button>}
    {said&&answer?.client&&<button type="button" className="link" onClick={()=>{forgetCompany();ask()}}>Ce n’est pas mon entreprise</button>}</div>

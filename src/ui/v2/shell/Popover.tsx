@@ -24,6 +24,6 @@ export function Popover({open,onClose,label,anchor,className,children}:{open:boo
   };
  },[open,anchor]);
  if(!open)return null;
- return <div ref={ref} role="dialog" aria-modal="false" aria-label={label} className={`pos-popover pos-glass${className?` ${className}`:''}`}
+ return <div ref={ref} role="dialog" aria-modal="false" aria-label={label} className={`pos-popover${className?` ${className}`:''}`}
   onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();onClose()}}}>{children}</div>;
 }

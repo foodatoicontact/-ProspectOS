@@ -3,7 +3,7 @@
 **Les entreprises à appeler cette semaine dans votre zone, et pourquoi maintenant.**
 
 ProspectOS lit chaque jour les registres officiels (BODACC, registre national des entreprises, BOAMP) et
-propose à une entreprise B2B les sociétés qui viennent de se créer, de déménager, d'être reprises ou de
+propose à une entreprise B2B les sociétés qui viennent de se créer, de transférer leur siège, d'être reprises ou de
 publier un marché public dans sa zone, avec la raison d'appeler propre à son métier et la source de chaque
 fait. L'IA propose, l'utilisateur vérifie et contacte.
 

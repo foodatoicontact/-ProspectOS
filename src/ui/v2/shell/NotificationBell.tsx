@@ -36,30 +36,21 @@ export function NotificationBell({api,onOpen,variant='top'}:{api:Api;onOpen:(tar
   // Opening the centre reads it: the badge goes back to 0 here and on the account's other devices.
   if(next&&s.unread>0){void api('notifications/seen','POST',{}).catch(()=>{});set({...state,unread:0})}};
  const label=s.unread?`Notifications : ${s.unread} non lue${s.unread>1?'s':''}`:'Notifications';
- return <span style={{position:'relative',display:'inline-flex'}}>
-  <button ref={btn} type="button" aria-haspopup="dialog" aria-expanded={open} aria-label={label} onClick={toggle} className="pos-bell"
-   style={{position:'relative',display:'inline-grid',placeItems:'center',width:44,height:44,borderRadius:999,border:'1px solid var(--pos-border)',background:'var(--pos-surface-card)',
-    color:'var(--pos-text-1)',cursor:'pointer',flex:'none',marginLeft:variant==='top'?'auto':0}}>
-   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={BELL}/></svg>
-   {s.unread>0&&<span aria-hidden="true" style={{position:'absolute',top:-3,right:-3,minWidth:18,height:18,padding:'0 5px',borderRadius:999,background:'var(--pos-status-excluded-fg)',color:'var(--pos-on-accent)',
-    fontSize:11,fontWeight:800,lineHeight:'18px',textAlign:'center',boxShadow:'0 0 0 2px var(--pos-bg)'}}>{s.unread>9?'9+':s.unread}</span>}
+ return <span className={`pos-bell pos-bell--${variant}`}>
+  <button ref={btn} type="button" aria-haspopup="dialog" aria-expanded={open} aria-label={label} onClick={toggle} className="pos-iconbtn">
+   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={BELL}/></svg>
+   {s.unread>0&&<span className="pos-bell__count" aria-hidden="true">{s.unread>9?'9+':s.unread}</span>}
   </button>
-  {open&&<div ref={panel} role="dialog" aria-modal="false" aria-label="Notifications"
-   style={variant==='top'?{position:'fixed',top:68,right:12,left:12,marginLeft:'auto',maxWidth:400,zIndex:70}:{position:'absolute',top:0,left:'calc(100% + 10px)',width:380,zIndex:70}}>
-   <div style={{background:'var(--pos-surface-card)',color:'var(--pos-text-1)',border:'1px solid var(--pos-border)',borderRadius:16,boxShadow:'var(--pos-shadow-sheet)',overflow:'hidden'}}>
-    <p style={{margin:0,padding:'12px 16px',fontWeight:800,fontSize:16,borderBottom:'1px solid var(--pos-border)'}}>Notifications</p>
-    {!s.loaded?<p style={{margin:0,padding:16,fontSize:14,color:'var(--pos-text-2)'}}>Chargement…</p>
-     :s.items.length===0?<p style={{margin:0,padding:16,fontSize:14,color:'var(--pos-text-2)'}}>Aucune notification pour l’instant.</p>
-     :<ul style={{listStyle:'none',margin:0,padding:0,maxHeight:'min(70vh,520px)',overflowY:'auto'}}>{s.items.map(i=><li key={i.id} style={{borderBottom:'1px solid var(--pos-border)'}}>
-      <button type="button" onClick={()=>{setOpen(false);onOpen(i.target)}} style={{display:'grid',gap:3,width:'100%',textAlign:'left',padding:'12px 16px',border:0,
-       background:i.unread?'var(--pos-accent-soft)':'transparent',color:'inherit',font:'inherit',cursor:'pointer'}}>
-       <span style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'baseline'}}>
-        <b style={{fontSize:14}}>{i.unread&&<span aria-label="non lue" style={{display:'inline-block',width:8,height:8,borderRadius:999,background:'var(--pos-accent)',marginRight:6}}/>}{i.title}</b>
-        <span style={{fontSize:12,color:'var(--pos-text-3)',whiteSpace:'nowrap'}}>{when(i.at)}</span></span>
-       <span style={{fontSize:13,color:'var(--pos-text-2)',lineHeight:1.4}}>{i.body}</span>
-       {i.pending&&<span style={{justifySelf:'start',fontSize:11,fontWeight:800,color:'var(--pos-on-accent)',background:'var(--pos-accent)',borderRadius:999,padding:'2px 8px'}}>À faire</span>}
-      </button></li>)}</ul>}
-   </div>
+  {open&&<div ref={panel} role="dialog" aria-modal="false" aria-label="Notifications" className="pos-bell__panel">
+   <p className="pos-bell__title">Notifications</p>
+   {!s.loaded?<p className="pos-bell__empty">Chargement…</p>
+    :s.items.length===0?<p className="pos-bell__empty">Aucune notification pour l’instant.</p>
+    :<ul className="pos-bell__list">{s.items.map(i=><li key={i.id}>
+     <button type="button" className="pos-bell__item" data-unread={i.unread||undefined} onClick={()=>{setOpen(false);onOpen(i.target)}}>
+      <b>{i.title}{i.unread&&<span className="pos-visually-hidden"> (non lue)</span>}</b>
+      <span>{i.body}</span>
+      <span className="pos-bell__when">{when(i.at)}{i.pending&&<>, <b>à faire</b></>}</span>
+     </button></li>)}</ul>}
   </div>}
  </span>;
 }

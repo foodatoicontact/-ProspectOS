@@ -88,11 +88,12 @@ test('Prospects — the record apart: the sentence, the history kept, nothing to
  const html=render(pr);
  assert.ok(html.includes(SENTENCE)&&html.includes('data-testid="prospect-record-apart"'));
  for(const kept of ['Le Verger des Halles rouvre après travaux.','Statut : Réponse','Bonjour, mon ancien message.','Le Verger des Halles'])assert.ok(html.includes(kept),kept);
- for(const gone of ['FICHE CONTACT','TROUVER LE NUMERO','04 00 00 00 00','linkedin.com','verger.example','Marquer contacté','Préparer le message','Régénérer','Copier','Ajouter un canal','textarea',pr.website!])assert.ok(!html.includes(gone),gone);
+ for(const gone of ['FICHE CONTACT','TROUVER LE NUMERO','04 00 00 00 00','linkedin.com','verger.example','Je l’ai contactée','Préparer le message','Régénérer','Copier','Ajouter un canal','textarea',pr.website!])assert.ok(!html.includes(gone),gone);
  assert.doesNotMatch(html,/<option value="(À contacter|Contacté)"/,'no new contact as a status');
  assert.deepEqual(apartStatuses(STATUSES,'Contacté').includes('Contacté'),true,'the status it had is kept');
  const usual=render({...pr,registry_exclusion:null,registry_excluded_at:null,registry_opposition_at:null} as Prospect);
- assert.ok(usual.includes('Marquer contacté')&&usual.includes('FICHE CONTACT')&&usual.includes('TROUVER LE NUMERO'),'any other company keeps its tools');
+ // Owner request (27 Dec. 2026): two buttons, « Je l'ai contactée » and « Pas pour moi ».
+ assert.ok(usual.includes('Je l’ai contactée')&&usual.includes('FICHE CONTACT')&&usual.includes('TROUVER LE NUMERO'),'any other company keeps its tools');
  assert.equal(registryExclusionOf(pr,'fr')!.note,SENTENCE);
 });
 
@@ -311,18 +312,19 @@ test('26 Dec., 3 — no SIREN: on no public link, neither shown nor counted; « 
  const row=render(null,[lost]);assert.match(row,/data-testid="prospect-row-to-identify">Entreprise à identifier</);
  assert.ok(!render(null,[found]).includes('Entreprise à identifier'));
  const record=render(lost,[lost]);assert.match(record,/data-testid="record-unidentified"[^>]*>Entreprise à identifier</);
- for(const gone of ['FICHE CONTACT','Marquer contacté','Préparer le message','Ajouter un canal','04 00 00 00 00','linkedin.com'])assert.ok(!record.includes(gone),gone);
+ for(const gone of ['FICHE CONTACT','Je l’ai contactée','Préparer le message','Ajouter un canal','04 00 00 00 00','linkedin.com'])assert.ok(!record.includes(gone),gone);
  // Neither the menu nor the server lets it be marked as contacted; an identified company still can be.
  const menu=(h:string)=>[...h.slice(h.indexOf('data-testid="record-status"'),h.indexOf('</select>',h.indexOf('data-testid="record-status"'))).matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]);
  const {contactStatusRefusal}=await import('../src/server/opposition.ts');
  const refuse=(p:object,status:string)=>contactStatusRefusal(db({prospects:[{id:NONE,status:'À analyser',siren:null,registry_exclusion:null,registry_excluded_at:null,registry_opposition_at:null,...p}]}),NONE,status,readFacts);
  for(const s of ['À contacter','Contacté']){
-  if(lost.status!==s)assert.ok(!menu(record).includes(s),s);assert.ok(menu(render(found,[found])).includes(s),s);
+  // Owner request (27 Dec. 2026): « Contacté » is the button « Je l'ai contactée »; « Plus » keeps the other states.
+  const usual=render(found,[found]);if(lost.status!==s)assert.ok(!menu(record).includes(s),s);assert.ok(s==='Contacté'?usual.includes('Je l’ai contactée'):menu(usual).includes(s),s);
   assert.equal((await refuse({},s))?.code,'UNIDENTIFIED_COMPANY');assert.equal((await refuse({siren:OPP},s))?.error,SENTENCE);assert.equal(await refuse({siren:OK},s),null);
  }
  assert.equal(await refuse({},'Ignoré'),null);assert.equal(await refuse({status:'Contacté'},'Contacté'),null);
  assert.match(read('app/api/v1/[...path]/route.ts'),/const no=await contactStatusRefusal\(db,id,body\.status,readRegisterFacts\);if\(no\)return json\(no,409\);const updated=/);
- const usual=render(found,[found]);assert.ok(usual.includes('Marquer contacté')&&usual.includes('FICHE CONTACT'),'an identified company keeps its tools');
+ const usual=render(found,[found]);assert.ok(usual.includes('Je l’ai contactée')&&usual.includes('FICHE CONTACT'),'an identified company keeps its tools');
  const out=prospectsCsv([lost,{...found,id:'z',name:'Connue'} as Prospect],BENCH_CRITERIA,'fr',scoreProspect,csv).split('\n');
  assert.match(out[1]!,/Entreprise à identifier/);assert.doesNotMatch(out[2]!,/identifier/);
  assert.match(read('app/api/v1/[...path]/route.ts'),/p\.website,hasSiren\(p\)\?'':TO_IDENTIFY\.fr\]/);

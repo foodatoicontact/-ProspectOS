@@ -98,7 +98,8 @@ test('Today — the trial banner is read from the server and the offers open fro
  const t=read('../src/ui/v2/today/TodayV2.tsx');
  // Owner decision (20 Dec. 2026, trial PR 094): the banner also reloads Today once the trial's companies are verified.
  // Owner decision (22 Dec. 2026): it also tells the screen a trial is running, so that « Recalculer » is not offered then.
- assert.match(t,/<TrialBanner projectId=\{projectId\} api=\{api\} onOffers=\{onOffers\} onTrial=\{setTrial\} onVerified=\{\(\)=>\{setVerifiedTick\(n=>n\+1\);void load\('data_changed'\)\}\}\/>/);
+ // Owner request (27 Dec. 2026, one style for ProspectOS): and that it already says why the list is empty, so the screen adds nothing.
+ assert.match(t,/<TrialBanner projectId=\{projectId\} api=\{api\} onOffers=\{onOffers\} onTrial=\{\(on,said\)=>\{setTrial\(on\);setExplains\(!!said\)\}\} onVerified=\{\(\)=>\{setVerifiedTick\(n=>n\+1\);void load\('data_changed'\)\}\}\/>/);
  assert.match(read('../src/ui/v2/today/TrialBanner.tsx'),/api\(`projects\/\$\{projectId\}\/trial-banner`\)/);
  assert.match(read('../app/page.tsx'),/onOffers=\{\(\)=>setModal\('pricing'\)\}\/>/);
  assert.match(read('../vercel.json'),/"\/api\/cron\/trial-reminders"/);
@@ -136,8 +137,10 @@ test('one line above the companies (owner decision, 22 Dec. 2026) — the offer 
  assert.ok(jsx.indexOf('data-testid="today-trial-fill"')>jsx.indexOf('</details>'),'what the verification is doing stays visible');
  assert.match(jsx,/<div role="status">\{b\.fill_text&&/,'said to a screen reader when it changes');
  assert.match(read('../src/ui/v2/today/today.css'),/\.pos-trial>summary\{[^}]*min-height:44px/);
- assert.match(read('../src/ui/v2/today/today.css'),/\.pos-trial>summary:focus-visible\{outline:2px solid/);
+ // The focus ring is the one of the whole application (src/ui/v2/shell/shell.css); nothing here takes it away.
+ assert.match(read('../src/ui/v2/shell/shell.css'),/\.pos-ui\.pos-app :focus-visible:not\(\.pos-legacy \*\)\{outline:3px solid var\(--pos-focus\)/);
+ assert.doesNotMatch(read('../src/ui/v2/today/today.css'),/\.pos-trial>summary:focus/);
  // « Recalculer »: only once the server said there is no trial; a banner that could not be read does not take it away.
- assert.match(read('../src/ui/v2/today/TodayV2.tsx'),/\{trial===false&&<Button[^>]*data-testid="today-recompute"/);
- assert.match(ui,/onTrial\?\.\(!!next\)/);assert.match(ui,/catch\(\(\)=>\{if\(live&&tick===0\)onTrial\?\.\(false\)\}\)/);
+ assert.match(read('../src/ui/v2/today/TodayV2.tsx'),/\{trial===false&&model&&<button[^>]*data-testid="today-recompute"/);
+ assert.match(ui,/onTrial\?\.\(!!next,!!next\?\.fill_text\)/);assert.match(ui,/catch\(\(\)=>\{if\(live&&tick===0\)onTrial\?\.\(false\)\}\)/);
 });

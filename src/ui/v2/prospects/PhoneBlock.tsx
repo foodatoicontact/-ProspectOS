@@ -33,7 +33,7 @@ export function PhoneBlock({api,prospectId,locale,disabled}:{api:Api;prospectId:
  const [answer,setAnswer]=useState<PhoneAnswer|null>(null);const [loading,setLoading]=useState(false);const [error,setError]=useState('');
  async function load(){setLoading(true);setError('');try{setAnswer(await api(`prospects/${prospectId}/phone`) as PhoneAnswer)}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setLoading(false)}}
  if(!answer)return <div className="pos-pactions" data-testid="phone-block">
-  <Button variant="secondary" size="md" iconStart="contact" disabled={disabled||loading} onClick={load}>{loading?t.loading:error?t.retry:t.show}</Button>
+  <Button variant="secondary" size="md" disabled={disabled||loading} onClick={load}>{loading?t.loading:error?t.retry:t.show}</Button>
   {error&&<p className="pos-perror" role="alert" data-testid="phone-error">{error}</p>}
  </div>;
  if(answer.status==='FOUND')return <div data-testid="phone-block">

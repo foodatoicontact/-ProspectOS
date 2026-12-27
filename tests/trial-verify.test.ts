@@ -131,7 +131,9 @@ const get=(db:any)=>handleWhyCall(new Request('https://x/api/v1/prospects/'+P+'/
 
 test('« Pourquoi l’appeler » — event, date, source and the trade’s reason; exactly these fields, never a person',async()=>{
  const {why}=await get(whyDb({}));
- assert.deepEqual(Object.keys(why).sort(),['activity','date','event','move','source_url','verified','why_now']);
+ // Owner request (27 Dec. 2026): « annoncé il y a 9 jours » — the age of the notice on the day of the visit, in Paris; the exact date stays.
+ assert.deepEqual(Object.keys(why).sort(),['activity','date','days','event','move','source_url','verified','why_now']);
+ assert.equal((await handleWhyCall(new Request('https://x'),['prospects',P,'why-call'],whyDb({}),json,new Date('2026-12-18T23:30:00Z')).then(r=>r!.json())).why.days,9);
  assert.equal(why.event,'Reprise d’un fonds (repreneur)');
  assert.equal(why.date,'10 décembre 2026');
  assert.match(why.source_url,/^https:\/\/www\.bodacc\.fr\//);
@@ -149,7 +151,7 @@ test('the block is the first section of the record, live mode only, and has no p
  const r=read('../src/ui/v2/prospects/ProspectsV2.tsx');
  assert.ok(r.indexOf('{r.whyCall}')>0&&r.indexOf('{r.whyCall}')<r.indexOf('id="pos-prec-situation"'));
  const b=read('../src/ui/v2/prospects/WhyCallBlock.tsx');
- assert.match(b,/export type WhyCall=\{event:string;date:string\|null;source_url:string;why_now:string\|null;activity:string\|null;move:string\|null;verified:string\|null\}/);
+ assert.match(b,/export type WhyCall=\{event:string;date:string\|null;days:number\|null;source_url:string;why_now:string\|null;activity:string\|null;move:string\|null;verified:string\|null\}/);
  assert.match(read('../app/page.tsx'),/whyCall:mode==='live'\?<v2\.WhyCallBlock/);
 });
 
@@ -158,7 +160,8 @@ test('the block is the first section of the record, live mode only, and has no p
 test('the block fetches once per record: its effect does not depend on the page api function',()=>{
  const b=read('../src/ui/v2/prospects/WhyCallBlock.tsx');
  const deps=[...b.matchAll(/\},\[([^\]]*)\]\);/g)].map(m=>m[1].replace(/\s/g,''));
- assert.deepEqual(deps,['prospectId,locale']);
+ // The second effect hands what was read to the record's fold: it never fetches (tell is the record's own stable setter).
+ assert.deepEqual(deps,['prospectId,locale','w,tell']);assert.match(b,/useEffect\(\(\)=>\{tell\?\.\(w&&w!=='excluded'\?factsOf\(w\):\[\]\)\},\[w,tell\]\)/);
  assert.match(b,/apiRef\.current\(`prospects\/\$\{prospectId\}\/why-call`\)/);
 });
 

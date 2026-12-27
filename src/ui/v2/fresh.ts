@@ -18,9 +18,9 @@ export function eventSince(label:string,days:number|null):string{
  const said=saidEvent(KEY_OF[label]??'FUSION');
  return days===null?said??label:said?`${said} ${since(days)}`:`${label}, ${since(days)}`;
 }
-// The same words for a line of Activité, which knows its event by the type of the signal: a head-office move or a takeover that
-// the verification confirmed. Any other event has no short words here (null).
-const KEY_OF_TYPE:Record<string,EventKey>={TRANSFERT_SIEGE:'TRANSFERT',REPRISE_FONDS:'REPRISE'};
+// The same words for a line of Activité, which knows its event by the type of the signal: a head-office move, a takeover or
+// a creation that the verification confirmed. Any other event has no short words here (null).
+const KEY_OF_TYPE:Record<string,EventKey>={TRANSFERT_SIEGE:'TRANSFERT',REPRISE_FONDS:'REPRISE',CREATION:'CREATION'};
 export function confirmedSince(type:string|null,days:number|null):string|null{
  const said=type?saidEvent(KEY_OF_TYPE[type]??'FUSION'):null;
  return said?(days===null?said:`${said} ${since(days)}`):null;

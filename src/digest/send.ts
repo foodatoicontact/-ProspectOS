@@ -9,6 +9,7 @@ import {leadLines,ageFr} from '../transfer-origin/lead.ts';
 import type {LeadFact} from '../transfer-origin/facts.ts';
 import {isAddressFlag} from '../nba/address-flags.ts';
 import {ageInParisDays} from '../domain/paris-day.ts';
+import {isCreationNotice} from '../domain/creation-notice.ts';
 import type {Prospectable} from './prospectable.ts';
 
 export type Rpc=(name:string,args:Record<string,unknown>)=>Promise<unknown>;
@@ -51,7 +52,8 @@ export async function withLeads(facts:DigestFacts|undefined,signals:DigestSignal
  return aged.map(s=>{
   const x=s.signal_id?f[s.signal_id]:undefined,confirmed=x?.event&&EVENT_LABEL[x.event]?x.event:null;
   // A move's places are read from the notices themselves (079); its card has always said them, confirmed or not.
-  const event=confirmed??(s.move?'TRANSFERT':null);if(!event)return s;
+  // An official creation notice says its trade's reason too (owner decision, 27 Dec. 2026); « à appeler » still needs the verification.
+  const event=confirmed??(s.move?'TRANSFERT':isCreationNotice(s)?'CREATION':null);if(!event)return s;
   const move=event==='TRANSFERT'?s.move??null:null;
   return {...s,...(confirmed?{confirmed:true}:{}),lead:leadLines({name:s.prospect_name,eventLabel:EVENT_LABEL[event]!,naf:x?.naf??null,move,ageDays:ageInParisDays(s.published_at,now),
    tradeKey:x?.trade_key??null,eventKey:event,verifiedAt:x?.verified_at??null,addressFlag:s.address_flag??null})};

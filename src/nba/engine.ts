@@ -176,6 +176,7 @@ export function classifySignal(s:NbaSignal,now:Date,config:NbaConfig=NBA_DEFAULT
  for(const e of REGISTRY){
   if(e.base&&!e.base.includes(s.signal_type))continue;
   if(e.sourceTypes&&!e.sourceTypes.includes(s.source_type))continue;
+  if(e.notice&&!e.notice(s))continue;
   if(e.manualOnly&&s.provider!=='user_provided')continue;
   if(e.terms){const m=e.terms.exec(text);if(!m)continue;matched=m[0];basis='explicit_terms'}
   else basis=e.manualOnly?'manual':e.base?'base_type':'fallback';

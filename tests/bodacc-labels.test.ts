@@ -20,8 +20,9 @@ test('a head-office move in a BODACC notice reads « Transfert de siège »',()=
  }
 });
 
-test('a creation stays « Nouvelle implantation »; the same words outside an official notice are not a BODACC move',()=>{
- assert.equal(classifySignal(bodacc({title:'Immatriculation — SOCIETE EXEMPLE',excerpt:'Création — Commerce de détail'}),NOW)!.commercial_type,'NEW_LOCATION');
+// Owner decision (27 Dec. 2026): an official creation notice reads « Création » (tests/creation-label.test.ts); before, « Nouvelle implantation ».
+test('a creation notice reads « Création d’entreprise »; the same words outside an official notice are not a BODACC move',()=>{
+ assert.equal(classifySignal(bodacc({title:'Immatriculation — SOCIETE EXEMPLE',excerpt:'Création — Commerce de détail'}),NOW)!.commercial_type,'CREATION');
  assert.equal(classifySignal(bodacc({source_type:'web_page',provider:'web_search'}),NOW)!.commercial_type,'NEW_LOCATION');
 });
 
@@ -33,7 +34,7 @@ test('a BODACC purchase (the buyer) reads « Reprise de fonds »; any other acqu
 });
 
 test('labels only: same timing weight, decay, affinity and need as the entry each notice fell into before',()=>{
- const pairs:[string,string][]=[['TRANSFERT_SIEGE','NEW_LOCATION'],['REPRISE_FONDS','OTHER']];
+ const pairs:[string,string][]=[['TRANSFERT_SIEGE','NEW_LOCATION'],['REPRISE_FONDS','OTHER'],['CREATION','NEW_LOCATION']];
  for(const [now,before] of pairs){
   const a=entryOf(now as never),b=entryOf(before as never);
   assert.equal(a.timingWeight,b.timingWeight,now);assert.equal(a.affinity,b.affinity,now);assert.equal(a.need,b.need,now);

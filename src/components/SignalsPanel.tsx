@@ -7,6 +7,7 @@ import {FixtureSignalProvider} from '../signals/providers/fixture';
 import {translate,type Locale,type TKey} from '../i18n';
 import {installMoment} from '../pwa/client';
 import {ageInParisDays} from '../domain/paris-day';
+import {isCreationNotice} from '../domain/creation-notice';
 // Signal Engine S6 — "INTENT — pourquoi maintenant ?" on the prospect card. Dated, sourced public facts that may make
 // the company relevant to contact NOW. A signal is never evidence: it never changes the FIT score. It counts for the
 // verified INTENT only once a person verified it; until then it only feeds the estimate. Nothing here decides a
@@ -14,6 +15,8 @@ import {ageInParisDays} from '../domain/paris-day';
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
 type Row=IntentSignal&{source_type?:string;provider?:string;rejection_reason?:string|null};
 type Profile={types:Partial<Record<SignalType,number>>;terms:string[]};
+// Owner decision (27 Dec. 2026): an official creation notice is a « Création », not a « Nouveau site ou agence ».
+const CREATION:Record<Locale,string>={fr:'Création d’entreprise',en:'New company'};
 const demoKey=(id:string)=>`prospectos-signals:${id}`;
 const domainOf=(url:string)=>{try{return new URL(url).hostname.replace(/^www\./,'')}catch{return null}};
 
@@ -77,7 +80,7 @@ export function SignalsPanel({prospect,mode,api,locale,disabled,onBusyChange,onI
  const pending=rows.filter(r=>r.status==='PENDING_REVIEW'),verified=rows.filter(r=>r.status==='VERIFIED'),rejected=rows.filter(r=>r.status==='REJECTED');
  const isTest=(r:Row)=>r.source_type==='test_fixture';
  const card=(r:Row)=>{const l=lineOf(r.id);return <article key={r.id} className={`evidence-card signal-card tone-${r.status==='VERIFIED'?'verified':r.status==='REJECTED'?'contradicted':'pending'}`}>
-  <header><div><h4>{r.title}</h4><small>{typeLabel(r.signal_type)} · {dateText(r)}</small></div>
+  <header><div><h4>{r.title}</h4><small>{isCreationNotice(r)?CREATION[locale]:typeLabel(r.signal_type)} · {dateText(r)}</small></div>
    <span className={`pill status-pill tone-${r.status==='VERIFIED'?'verified':r.status==='REJECTED'?'contradicted':'pending'}`}>{isTest(r)?'TEST · ':''}{tr(`signals.status.${r.status}` as TKey)}</span></header>
   <blockquote>{r.excerpt}</blockquote>
   <p className="evidence-source">{tr('evidence.sourceLabel')} {r.source_domain??r.source_url} · {!isTest(r)&&<><a href={r.source_url} target="_blank" rel="noopener noreferrer nofollow">{tr('evidence.openSource')} ↗</a> · </>}{tr('signals.confidence')} {Math.round(Number(r.confidence)*100)} %</p>

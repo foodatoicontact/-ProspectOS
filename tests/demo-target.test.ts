@@ -92,7 +92,7 @@ test('demo target: counts = the companies shown, three events only, the project 
  assert.match(ps({trade:t,city:null,targets:t.targets.slice(0,1),zone:{departments:['14'],radius_km:0,centre_label:null,communes:[],postal_codes:[]},events:['CREATION']}),/qui viennent d’être créées\.$/);
  assert.doesNotMatch(ps({trade:t,city:null,targets:t.targets.slice(0,1),zone:{departments:['14'],radius_km:0,centre_label:null,communes:[],postal_codes:[]},events:['CREATION']}),/de être/);
  // The card's event comes from its notice: never « Nouvel établissement » for a creation or a transfer.
- assert.equal(demoEventOf({signal_type:'new_site',title:'Création d’entreprise publiée au BODACC'}),'CREATION');
+ assert.equal(demoEventOf({signal_type:'new_site',title:'Création d’entreprise publiée au BODACC',source_url:'https://www.bodacc.fr/x'}),'CREATION');// official source: owner decision, 27 Dec. 2026
  assert.equal(demoEventOf({signal_type:'new_site',title:'Transfert de siège publié au BODACC'}),'TRANSFERT');
  assert.equal(demoEventOf({signal_type:'acquisition',title:'Reprise de fonds de commerce publiée au BODACC'}),'REPRISE');
 });
@@ -206,7 +206,7 @@ test('demo /d/: none of the forbidden words, whatever the trade, the project or 
  const FORBIDDEN=/fusion|absorb|déménag|établissement/i;
  const cards=[
   {signal_type:'acquisition',title:'Reprise de fonds de commerce publiée au BODACC'},
-  {signal_type:'new_site',title:'Création d’entreprise publiée au BODACC'},
+  {signal_type:'new_site',title:'Création d’entreprise publiée au BODACC',source_url:'https://www.bodacc.fr/x'},
   {signal_type:'new_site',title:'Transfert de siège publié au BODACC'}];
  const projects=[...Object.keys(PROJECT_WHO),'Démo, Autre'];
  let checked=0;

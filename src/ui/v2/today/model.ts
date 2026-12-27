@@ -114,6 +114,8 @@ function signalOf(r:TodayRow,locale:Locale):V2Signal|null{
 // Owner decision (20 Dec. 2026, trial PR): a repreneur's purchase and a creation get the same card once the automatic
 // verification CONFIRMED that very event (r.lead.event) — a seller, an absorbed company or an unverified notice keep the
 // generic card; the event is never guessed from the signal's label.
+// Owner decision (27 Dec. 2026): an official creation notice (type CREATION, src/domain/creation-notice.ts) gets this card as soon
+// as it arrives, like a move: « Création annoncée il y a N jours » and the trade's reason. « Vérifiée… » still needs the verification.
 const LEAD_EVENT:Record<string,{event:string;label:string}>={REPRISE_FONDS:{event:'REPRISE',label:'Reprise d’un fonds (repreneur)'},NEW_LOCATION:{event:'CREATION',label:'Création d’entreprise'}};
 export function leadOf(r:TodayRow,locale:Locale):LeadLines|null{
  if(locale!=='fr'||r.primary_kind!=='signal'||!eventSourceUrl(r))return null;
@@ -122,6 +124,8 @@ export function leadOf(r:TodayRow,locale:Locale):LeadLines|null{
   return leadLines({name:r.prospects?.name??'—',eventLabel:label,naf:r.lead?.naf??null,move:r.transfer??null,ageDays:r.signal_age_days,
    tradeKey:r.lead?.trade_key??null,eventKey:'TRANSFERT',verifiedAt:r.lead?.verified_at??null,addressFlag:r.primary_detail?.address_flag??null});
  }
+ if(r.primary_signal_type==='CREATION')return leadLines({name:r.prospects?.name??'—',eventLabel:'Création d’entreprise',naf:r.lead?.naf??null,move:null,ageDays:r.signal_age_days,
+  tradeKey:r.lead?.trade_key??null,eventKey:'CREATION',verifiedAt:r.lead?.verified_at??null,addressFlag:r.primary_detail?.address_flag??null});
  const other=LEAD_EVENT[r.primary_signal_type??''];
  if(!other||r.lead?.event!==other.event||!r.lead.verified_at)return null;
  return leadLines({name:r.prospects?.name??'—',eventLabel:other.label,naf:r.lead.naf??null,move:null,ageDays:r.signal_age_days,

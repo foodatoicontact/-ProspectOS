@@ -10,6 +10,7 @@
 import {dayNumber,parisDay} from '../domain/paris-day.ts';
 import {noticeIdOf} from '../transfer-origin/format.ts';
 import {TRADE_EVENT_V14} from './engine.ts';
+import {asCreation} from './creation-rows.ts';
 
 const DAY=86_400_000;
 type Statement={kind:string;text:string;refs:{kind:string;id?:string;source_url:string|null}[]};
@@ -45,7 +46,8 @@ export function ageLimit(r:AgedRow,tradeLimit:boolean):number|null{
  const trade=tradeLimit&&onNotice(r)?TRADE_EVENT_V14.decay.maxAgeDays:null;
  return stored===null?trade:trade===null?stored:Math.min(stored,trade);
 }
-export function rowToday<T extends AgedRow>(r:T,now:Date):T{
+export function rowToday<T extends AgedRow>(stored:T,now:Date):T{
+ const r=asCreation(stored);// its name too is the one of the day: « Création » for a creation notice
  const days=daysSinceComputed(r.computed_at,now);
  if(!days)return r;
  const explanation=r.explanation&&Object.fromEntries(Object.entries(r.explanation).map(([k,list])=>[k,Array.isArray(list)?list.map(s=>typeof s?.text==='string'?{...s,text:sentenceToday(s.text,days)}:s):list]));

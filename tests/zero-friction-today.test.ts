@@ -153,7 +153,11 @@ test('9 — NBA v1.3 decisions unchanged: registry, content and core identical t
  // entries for official BODACC notices, with the weight, decay and affinity of the entries they fell into before
  // (tests/bodacc-labels.test.ts proves no classification changes but the name). Remove exactly those and the file is
  // a54539d's, byte for byte.
- const unlabelled=(t:string)=>t.replace("'NEW_EXECUTIVE','TRANSFERT_SIEGE','REPRISE_FONDS','NEW_LOCATION',","'NEW_EXECUTIVE','NEW_LOCATION',")
+ // Owner decision (27 Dec. 2026, « Création » for an official creation notice): one more entry of the same kind, with the weight,
+ // decay and affinity of NEW_LOCATION, and the rule it shares with the screens (src/domain/creation-notice.ts).
+ const uncreated=(t:string)=>t.replace("'REPRISE_FONDS','CREATION',","'REPRISE_FONDS',").replace(/import \{isCreationNotice[^\n]*\n/,'')
+  .replace(/ \/\/ A rule shared with the screens[^\n]*\n notice\?:[^\n]*\n/,'').replace(/ \/\/ Owner decision \(27 Dec\. 2026\): an official creation notice[\s\S]*?label:\{fr:'Création d’entreprise',en:'New company'\}\},\n/,'');
+ const unlabelled=(t:string)=>uncreated(t).replace("'NEW_EXECUTIVE','TRANSFERT_SIEGE','REPRISE_FONDS','NEW_LOCATION',","'NEW_EXECUTIVE','NEW_LOCATION',")
   .replace(/ \/\/ Owner decision \(6 Dec\. 2026\): an official BODACC notice[\s\S]*?label:\{fr:'Reprise de fonds',en:'Business takeover'\}\},\n/,'');
  assert.equal(unlabelled(at('src/nba/registry.ts')),at('src/nba/registry.ts','a54539d'),'src/nba/registry.ts');
  // NBA date fix (docs/NEXT_BEST_ACTION.md): the only change to content.ts is that a source's stored date is also given

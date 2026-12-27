@@ -13,11 +13,13 @@
 //                                                        projects a link « Aujourd'hui » can be made for (migration 087)
 //   POST cockpit/demo-links {project_id}                 a link « Aujourd'hui », 7 days — its address is shown this once
 //   POST cockpit/demo-links/<id>/revoke                  the link stops at once (« Lien expiré ou invalide »)
+//   POST cockpit/test-alert                              one e-mail marked « Test » to the alerts' own address (27 Dec. 2026)
 import {z} from 'zod';
 import {newDemoToken,demoTokenHash,demoLink} from '../demo-share/token.ts';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {FEED_KINDS,PIPELINE_STAGES,TRIAL_REACTIVATION_DAYS} from './model.ts';
 import {stripeDashboard,type InvoiceReader} from './clients.ts';
+import type {TestAlert} from '../server/ops-alert.ts';
 type Json=(value:unknown,status?:number)=>Response;
 const day=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>!Number.isNaN(Date.parse(`${v}T00:00:00Z`)));
 const Feed=z.object({kinds:z.array(z.enum(FEED_KINDS)).max(FEED_KINDS.length),from:day.nullable(),to:day.nullable(),
@@ -44,7 +46,11 @@ const REQUEST_KINDS=['PROSPECTS','WATCH'] as const;
 // Étape 1 (migration 071): the indicator's periods and the test-account switch.
 export const ACTIVATION_DAYS=[7,30,90] as const;
 const TestAccount=z.object({test:z.boolean()}).strict();
-export async function handleCockpit(request:Request,path:string[],db:SupabaseClient,json:Json,deps:{invoices?:InvoiceReader}={}):Promise<Response|null>{
+const TEST_ALERT:Record<Exclude<TestAlert,'SENT'>,[string,number]>={
+ TOO_MANY:['Trois tests ont déjà été envoyés cette heure-ci. Réessayez plus tard.',429],
+ NOT_CONFIGURED:['L’envoi d’e-mails n’est pas réglé sur ce site.',503],
+ NOT_SENT:['L’alerte de test n’est pas partie. Réessayez dans quelques minutes.',502]};
+export async function handleCockpit(request:Request,path:string[],db:SupabaseClient,json:Json,deps:{invoices?:InvoiceReader;testAlert?:()=>Promise<TestAlert>}={}):Promise<Response|null>{
  if(path[0]!=='cockpit')return null;
  if(path[1]==='activation'&&request.method==='GET'&&path.length===2){
   const days=Number(new URL(request.url).searchParams.get('days')??'30');
@@ -80,6 +86,12 @@ export async function handleCockpit(request:Request,path:string[],db:SupabaseCli
    if(error){if(error.code==='P0002')return json({error:'Lien introuvable.',code:'NOT_FOUND'},404);return refusal(error,json)}
    return json({revoked:true});
   }
+ }
+ if(path[1]==='test-alert'&&request.method==='POST'&&path.length===2){
+  // The database says who the administrator is, before anything is sent: this read is refused to every other account.
+  const {error}=await db.rpc('admin_test_accounts');if(error)return refusal(error,json);
+  const sent=deps.testAlert?await deps.testAlert():'NOT_CONFIGURED';
+  return sent==='SENT'?json({sent:true}):json({error:TEST_ALERT[sent][0],code:sent},TEST_ALERT[sent][1]);
  }
  if(path[1]==='test-accounts'&&request.method==='GET'&&path.length===2){
   const {data,error}=await db.rpc('admin_test_accounts');

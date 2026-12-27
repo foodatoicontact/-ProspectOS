@@ -47,3 +47,26 @@ export async function alertListRefused(e:ListAlert,d:AlertDeps):Promise<{traced:
  }catch{d.log({component:'today-list',event:'alert_failed'})}
  return out;
 }
+
+// « Envoyer une alerte de test » (owner request, 27 Dec. 2026): the same address, configuration and transport as a real alert,
+// so that its arrival proves the alerts work. Sent only from the cockpit (src/cockpit/api.ts, administrator only), three an
+// hour at most. No figure, no project, no company. The address is never returned nor logged.
+export type TestAlert='SENT'|'TOO_MANY'|'NOT_CONFIGURED'|'NOT_SENT';
+export const TEST_ALERTS_AN_HOUR=3;
+export function testAlertMail(now:Date):{subject:string;text:string}{
+ const at=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(now);
+ return {subject:'Test : alerte ProspectOS',
+  text:`Bonjour,\n\nCeci est un test, demandé depuis le cockpit le ${at} (heure de Paris). Il n’y a aucun problème et rien à faire.\n\nSi vous lisez ce message, les alertes de ProspectOS arrivent bien à cette adresse.\n`};
+}
+export async function sendTestAlert(d:AlertDeps):Promise<TestAlert>{
+ const not=(event:string):TestAlert=>{d.log({component:'test-alert',event});return event==='not_configured'?'NOT_CONFIGURED':'NOT_SENT'};
+ try{
+  const admin=d.admin();
+  if(admin&&!(await hitForAddress((fn,args)=>admin.rpc(fn,args),{bucket:'test_alert',limit:TEST_ALERTS_AN_HOUR,windowSeconds:3600},'cockpit',d.log)).allowed)return 'TOO_MANY';
+  const cfg=smtpConfig(d.env);
+  const transport=d.transport?await d.transport():cfg?smtpTransportFrom(cfg,await import('nodemailer')):null;if(!transport)return not('not_configured');
+  try{const r=await transport.send({to:opsAddress(d.env),...testAlertMail(new Date((d.now??Date.now)())),messageId:`<test-alert-${randomUUID()}@${cfg?.fromEmail.split('@')[1]??'prospectos.fr'}>`});
+   return r.kind==='SENT'?'SENT':not('not_sent')}
+  finally{await transport.close().catch(()=>{})}
+ }catch{return not('failed')}
+}

@@ -85,7 +85,7 @@ import {handlePhone} from '../../../../src/contact/phone-api';
 import {googlePlacesConfig} from '../../../../src/contact/google-places';
 import {hasContactData} from '../../../../src/domain/contact-mask';
 import {recordProductEvent} from '../../../../src/server/product-events';
-import {alertListRefused} from '../../../../src/server/ops-alert';
+import {alertListRefused,sendTestAlert} from '../../../../src/server/ops-alert';
 import {generateOutreachWithAi,type AiGenerateResult} from '../../../../src/outreach/ai-generate';
 import {aiOutreachEnabled,withAiOutreachUsage} from '../../../../src/outreach/ai-switch';
 import {styleOf} from '../../../../src/outreach/style';
@@ -182,7 +182,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  const partnersResponse=await handlePartners(request,path,db,json,{enabled:partnersEnabledIn(process.env),origin:appOrigin(request)});
  if(partnersResponse)return partnersResponse;
  // Cockpit administrateur (migration 056, src/cockpit/api.ts): administrator only, checked by the database (INTERNAL + RLS).
- const cockpitResponse=await handleCockpit(request,path,db,json,{invoices:stripeInvoiceReader()});
+ const cockpitResponse=await handleCockpit(request,path,db,json,{invoices:stripeInvoiceReader(),
+  testAlert:()=>sendTestAlert({admin:uxAdmin,env:process.env,log:line=>console.error(JSON.stringify(line))})});
  if(cockpitResponse)return cockpitResponse;
  // ProspectOS installable (migration 057, src/pwa/api.ts): the account's own notification settings and install invitation.
  const appResponse=await handleApp(request,path,db,json,{vapidPublicKey:vapidConfig(process.env)?.publicKey??null});

@@ -145,8 +145,8 @@ chips `n à contacter · n à vérifier · n en veille` (ZF1.1 counts), not KPI 
 amber = to verify; blue-grey = watch; cyan = signal.
 
 **Actions (ZF1.1).** CONTACT → Préparer le message (record); ENGAGE → Voir la conversation (record); WATCH + signal not
-reviewed → Vérifier le signal (panel: source, confirm / reject → existing `signals/{id}/review`); WATCH + FIT incomplete
-→ Compléter les informations (panel); WATCH with nothing to do → "aucune action nécessaire".
+reviewed → « C'est bien vrai ? » (panel: source, confirm / reject → existing `signals/{id}/review`); WATCH + FIT incomplete
+→ « Voir ce qui manque » (panel); WATCH with nothing to do → "aucune action nécessaire".
 
 **Level 2** ("Voir pourquoi", Sheet on mobile / ContextDrawer on desktop): signal, source (link), freshness (age), place,
 what the source says, favourable criteria (verified), missing information — never a score. **Level 3** ("Détails

@@ -25,12 +25,12 @@ function row(o:{id:string;name:string;action:TodayRow['recommended_action'];type
 }
 
 export const CANARY_ROWS:TodayRow[]=[
- row({id:'quick',name:'Quick',action:'WATCH',type:'EXPANSION',place:'Hérault (34)',age:25,opp:45,fit:35,intent:10,timing:64,fresh:68,eq:50,cov:35,state:'INCOMPLETE',
-  url:'https://www.infoccitanie.fr/',rule:'INCOMPLETE_FIT_FRESH_SIGNAL'}),
- row({id:'mojo',name:'Mojo',action:'WATCH',type:'NEW_LOCATION',place:'Toulouse',age:6,opp:44,fit:35,intent:7,timing:55,fresh:91,eq:50,cov:35,state:'INCOMPLETE',
-  url:'https://www.ladepeche.fr/',rule:'INCOMPLETE_FIT_FRESH_SIGNAL'}),
- row({id:'ocrousti',name:'O’Crousti Poulet',action:'WATCH',type:'NEW_LOCATION',place:'Carcassonne',age:6,opp:44,fit:35,intent:7,timing:55,fresh:91,eq:50,cov:35,state:'INCOMPLETE',
-  url:'https://www.lindependant.fr/',rule:'INCOMPLETE_FIT_FRESH_SIGNAL'}),
+ row({id:'restauration',name:'Restauration Fictive',action:'WATCH',type:'EXPANSION',place:'Hérault (34)',age:25,opp:45,fit:35,intent:10,timing:64,fresh:68,eq:50,cov:35,state:'INCOMPLETE',
+  url:'https://example.org/article-1',rule:'INCOMPLETE_FIT_FRESH_SIGNAL'}),
+ row({id:'burger',name:'Burger Fictif',action:'WATCH',type:'NEW_LOCATION',place:'Toulouse',age:6,opp:44,fit:35,intent:7,timing:55,fresh:91,eq:50,cov:35,state:'INCOMPLETE',
+  url:'https://example.org/article-2',rule:'INCOMPLETE_FIT_FRESH_SIGNAL'}),
+ row({id:'rotisserie',name:'Rôtisserie Exemple',action:'WATCH',type:'NEW_LOCATION',place:'Carcassonne',age:6,opp:44,fit:35,intent:7,timing:55,fresh:91,eq:50,cov:35,state:'INCOMPLETE',
+  url:'https://example.org/article-3',rule:'INCOMPLETE_FIT_FRESH_SIGNAL'}),
 ];
 
 export const ALL_STATES_ROWS:TodayRow[]=[
@@ -74,9 +74,9 @@ export const EXAMPLE_ROWS:TodayRow[]=[
  example('e3','Hôtel Fictif','TRANSFERT_SIEGE','Annecy',12,'https://example.org/annonce-3',
   lead('TRANSFERT','55.10Z',{transfer:{status:'FOUND',former:place('Lyon','69003'),new:place('Annecy','74000')}}),80),
  example('e4','Boulangerie Modèle','NEW_LOCATION','Valence',15,'https://example.org/annonce-4',lead('CREATION','10.71C'),75),
- row({id:'e5',name:'Atelier Imaginaire',action:'WATCH',type:'NEW_LOCATION',place:'Chambéry',age:3,status:'INFERRED',opp:40,fit:50,intent:5,timing:60,fresh:97,eq:20,cov:60,
+ row({id:'e5',name:'Atelier Fictif',action:'WATCH',type:'NEW_LOCATION',place:'Chambéry',age:3,status:'INFERRED',opp:40,fit:50,intent:5,timing:60,fresh:97,eq:20,cov:60,
   state:'PARTIAL',missing:[],url:'https://example.org/annonce-5',rule:'INFERRED_SIGNAL_NEEDS_REVIEW',siren:'000000005'}),
- row({id:'e6',name:'Librairie Factice',action:'WATCH',type:'PRODUCT_LAUNCH',place:'Grenoble',age:25,opp:20,fit:70,intent:3,timing:20,fresh:30,eq:60,cov:90,
+ row({id:'e6',name:'Librairie Fictive',action:'WATCH',type:'PRODUCT_LAUNCH',place:'Grenoble',age:25,opp:20,fit:70,intent:3,timing:20,fresh:30,eq:60,cov:90,
   state:'SUFFICIENT',missing:[],url:'https://example.org/annonce-6',rule:'WEAK_TIMING_WATCH',siren:'000000006'}),
 ];
 // A day without a new company: the same companies, all arrived before today; and nobody left to call.

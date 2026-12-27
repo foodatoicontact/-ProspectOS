@@ -12,22 +12,22 @@ export const ACTIVITY_BENCH_STATES:readonly ActivityBenchState[]=['actions','emp
 const PROJECTS=[{id:'bench',name:'Banc Activité 2.0'}];
 const ref=(id:string,url:string)=>[{id,source_url:url}] as never;
 const row=(id:string,o:Partial<ActionRow>):ActionRow=>({id,prospect_id:`p-${id}`,recommended_action:'CONTACT',rule:'bench',state:'OPEN',opportunity_score:72,fit_score:80,fit_basis:'verified',
- intent_score:64,timing_score:70,freshness_score:88,evidence_quality_score:75,primary_kind:'signal',primary_signal_type:null,primary_evidence_status:'VERIFIED',signal_age_days:3,primary_detail:null,
+ intent_score:64,timing_score:70,freshness_score:88,evidence_quality_score:75,primary_kind:'signal',primary_signal_type:'TRANSFERT_SIEGE',primary_evidence_status:'VERIFIED',signal_age_days:3,primary_detail:null,
  target:{role:'Gérant',role_alternatives:[],person:null},
- explanation:{why_this_account:[{kind:'fact',text:'Restaurant indépendant à Toulouse, dans votre cible.',refs:ref(`${id}-a`,'https://kantina.example/')}],
-  why_now:[{kind:'fact',text:'Ouverture d’un second établissement annoncée cette semaine.',refs:ref(`${id}-n`,'https://presse.example/kantina')}],
+ explanation:{why_this_account:[{kind:'fact',text:'Restaurant indépendant à Toulouse, dans votre cible.',refs:ref(`${id}-a`,'https://cantine.example/')}],
+  why_now:[{kind:'fact',text:'Le siège passe de Blagnac à Toulouse.',refs:ref(`${id}-n`,'https://annonces.example/cantine')}],
   why_this_action:[{kind:'rule',text:'Un fait récent et vérifié sur un compte dans la cible : un premier message est pertinent.',refs:[]}],inferred:[],unknown:[]},
- prepared_content:{kind:'contact_draft',text:'Bonjour, j’ai vu l’annonce de votre second établissement…'},expires_at:new Date(Date.now()+7*864e5).toISOString(),
- prospects:{name:'Kantina',city:'Toulouse',website:'https://kantina.example'},...o} as ActionRow);
+ prepared_content:{kind:'contact_draft',text:'Bonjour, j’ai vu l’annonce du transfert de votre siège…'},expires_at:new Date(Date.now()+7*864e5).toISOString(),
+ prospects:{name:'Cantine Exemple',city:'Toulouse',website:'https://cantine.example'},...o} as ActionRow);
 const TODAY:ActionRow[]=[
  row('a',{}),
  row('b',{recommended_action:'ENGAGE',primary_kind:'conversation',signal_age_days:0,opportunity_score:58,primary_evidence_status:'INFERRED',
-  prospects:{name:'Le Comptoir des Halles de Montpellier et de sa région',city:'Montpellier',website:null},
-  explanation:{why_this_account:[],why_now:[{kind:'inference',text:'Le gérant discute publiquement de la commande en ligne.',refs:[]}],why_this_action:[],inferred:[{kind:'inference',text:'Rôle déduit du profil public.',refs:[]}],unknown:[{kind:'unknown',text:'Nombre de couverts inconnu.',refs:[]}]},
+  prospects:{name:'Le Comptoir Exemple de Montpellier et de sa région',city:'Montpellier',website:null},
+  explanation:{why_this_account:[],why_now:[{kind:'inference',text:'Le restaurant parle de commande en ligne.',refs:ref('b-n','https://reseau.example/comptoir')}],why_this_action:[],inferred:[{kind:'inference',text:'Rôle déduit du profil public.',refs:[]}],unknown:[{kind:'unknown',text:'Nombre de couverts inconnu.',refs:[]}]},
   prepared_content:{kind:'engage',suggested_comment:'Merci pour ce retour d’expérience !',suggested_dm_after_engagement:null}}),
 ];
-const QUEUE:ActionRow[]=[...TODAY,row('c',{recommended_action:'WATCH',signal_age_days:21,opportunity_score:41,prospects:{name:'Bistro Nîmois',city:'Nîmes',website:null}}),
- row('d',{recommended_action:'WAIT',signal_age_days:null,primary_kind:null,opportunity_score:22,prospects:{name:'La Pausa',city:'Nîmes',website:null}})];
+const QUEUE:ActionRow[]=[...TODAY,row('c',{recommended_action:'WATCH',primary_signal_type:'REPRISE_FONDS',signal_age_days:21,opportunity_score:41,explanation:{why_this_account:[],why_now:[{kind:'fact',text:'Un repreneur a pris le fonds de commerce.',refs:ref('c-n','https://annonces.example/bistrot')}],why_this_action:[],inferred:[],unknown:[]},prospects:{name:'Bistrot Fictif',city:'Nîmes',website:null}}),
+ row('d',{recommended_action:'WAIT',signal_age_days:null,primary_kind:null,opportunity_score:22,explanation:{why_this_account:[],why_now:[{kind:'unknown',text:'Aucun signal sur ce compte.',refs:[]}],why_this_action:[],inferred:[],unknown:[]},prospects:{name:'Pizzeria Exemple',city:'Nîmes',website:null}})];
 
 export function ActivityBench({initial}:{initial:ActivityBenchState}){
  const [state,setState]=useState<ActivityBenchState>(initial);

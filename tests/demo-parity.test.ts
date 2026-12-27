@@ -174,7 +174,7 @@ test('I — « Exemple fictif » on every record, its links closed, nothing to c
   const rows=prospectRows(DEMO_PROSPECTS,locale,null);assert.ok(rows.every(r=>r.fictional&&!r.toIdentify));
   assert.equal(prospectsCsv(DEMO_PROSPECTS,FOODATOI_CRITERIA,locale,scoreProspect,r=>JSON.stringify(r)).split(label).length-1,5,'in the export too')}
  const ui=readFileSync(new URL('../src/ui/v2/prospects/ProspectsV2.tsx',import.meta.url),'utf8');
- assert.match(ui,/\{row\.fictional&&<span className="pos-pstatus pos-pstatus--muted" data-testid="prospect-row-fictional">\{t\.fictional\}/);
+ assert.match(ui,/\{row\.fictional&&<span className="pos-prow__place" data-testid="prospect-row-fictional">\{t\.fictional\}/);
  assert.match(ui,/const unidentified=isUnidentified\(pr\)\|\|fictional/);assert.match(ui,/site=fictional\?null:safeLink\(pr\.website\)/);
  assert.ok(isFictional({website:FIXTURE_COMPANIES[0]!.website}),'the TEST companies of the demo search as well');
  for(const c of [...FIXTURE_COMPANIES,...GENERIC_FIXTURE_COMPANIES]){assert.match(c.name,/^TEST — (Société fictive (Alpha|Nova|Horizon)|(Burger|Boulangerie|Snack) Démonstration)$/);assert.match(c.address,/rue fictive — TEST$/)}

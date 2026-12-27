@@ -20,7 +20,7 @@ import {Button,Icon} from '../primitives.tsx';
 import {statusLabelV2} from '../status.ts';
 import {RecordFacts} from './WhyCallBlock.tsx';
 import {FICTIONAL,TO_IDENTIFY,isFictional} from '../../../domain/to-identify.ts';
-import {prospectRows,placeOf,nameOf,DEFAULT_STATUS,type RowEvents,isRegistryOpposed,registryExclusionOf,setApart,apartStatuses,isUnidentified,workingList,IGNORED_STATUS,fitBadge,criteriaView,keptEvidence,situationOf,advancedOf,type ProspectRow,type CriterionView,type EvidenceItem,type FitKind} from './model.ts';
+import {prospectRows,placeOf,nameOf,DEFAULT_STATUS,CALLED,notedWord,type RowEvents,isRegistryOpposed,registryExclusionOf,setApart,apartStatuses,isUnidentified,workingList,IGNORED_STATUS,fitBadge,criteriaView,keptEvidence,situationOf,advancedOf,type ProspectRow,type CriterionView,type EvidenceItem,type FitKind} from './model.ts';
 
 export const PROSPECTS_TEXT:Record<Locale,{
  title:string;export:string;add:string;createProject:string;search:string;searchPlaceholder:string;filter:string;all:string;hiddenIgnored:(n:number)=>string;showIgnored:string;count:(n:number,total:number)=>string;
@@ -47,7 +47,7 @@ export const PROSPECTS_TEXT:Record<Locale,{
   signalHint:'Les signaux récents et leur source.',
   apart:(n:number)=>`À part (${n})`,apartHint:'À ne plus contacter. Votre historique est conservé.',apartEvidence:'Ce que vous saviez',apartMessage:'Votre message',
   // Owner request (26 Dec. 2026): the label, and one plain sentence.
-  unidentified:TO_IDENTIFY.fr,unidentifiedNote:'Entreprise à identifier : tant que son numéro SIREN n’est pas connu, on ne peut pas vérifier si elle accepte la prospection. Le contact reste fermé.',
+  unidentified:TO_IDENTIFY.fr,unidentifiedNote:'Entreprise à identifier : tant que son numéro SIREN n’est pas connu, on ne peut pas savoir si elle s’est opposée à la prospection. Le contact reste fermé.',
   fictional:FICTIONAL.fr,fictionalNote:'Exemple fictif : cette entreprise n’existe pas, il n’y a personne à contacter.',
   // Owner request (27 Dec. 2026): « Deux boutons suffisent. Les autres états restent dans un menu « Plus ». »
   follow:'Suivi',called:'Je l’ai contactée',notForMe:'Pas pour moi',more:'Plus',moreStates:'Plus : les autres états',notYet:'Pas encore contactée',noted:s=>`Vous avez noté : ${s}.`,
@@ -68,7 +68,7 @@ export const PROSPECTS_TEXT:Record<Locale,{
   noEvidence:'No evidence listed here.',fitLabel:'FIT',channelToConfirm:'to confirm',noDraftIntro:'Prepared exclusively from your offer and the verified evidence available, never from an unsupported assumption.',suggestedNote:'Verified contact info, per ProspectOS’s preference order. Contact authorization should be assessed separately.',channelVerified:'verified',dismiss:'Dismiss message',
   signalHint:'Recent signals and their source.',
   apart:(n:number)=>`Set apart (${n})`,apartHint:'No longer to be contacted. Your history is kept.',apartEvidence:'What you knew',apartMessage:'Your message',
-  unidentified:TO_IDENTIFY.en,unidentifiedNote:'Company to identify: until its SIREN is known, we cannot check whether it accepts prospecting. Contact stays closed.',
+  unidentified:TO_IDENTIFY.en,unidentifiedNote:'Company to identify: until its SIREN is known, we cannot know whether it has refused prospecting. Contact stays closed.',
   fictional:FICTIONAL.en,fictionalNote:'Fictional example: this company does not exist, there is nobody to contact.',
   follow:'Follow-up',called:'I contacted them',notForMe:'Not for me',more:'More',moreStates:'More: the other states',notYet:'Not contacted yet',noted:s=>`You noted: ${s}.`,
   prepareFold:'Prepare a message',proofFold:'Where the information comes from'},
@@ -104,23 +104,19 @@ export type ProspectsV2Props={locale:Locale;busy:boolean;
 
 function Row({row,locale,busy,onOpen,refFor}:{row:ProspectRow;locale:Locale;busy:boolean;onOpen:(id:string)=>void;refFor:(id:string,el:HTMLButtonElement|null)=>void}){
  const t=PROSPECTS_TEXT[locale];const tag=row.toIdentify&&row.name!==t.unidentified;
- return <li><button ref={el=>refFor(row.id,el)} type="button" className="pos-prow" data-testid="prospect-row" data-id={row.id} disabled={busy}
-  aria-label={t.open(row.name)} aria-describedby={row.event||row.todo?`pos-prow-${row.id}`:undefined} onClick={()=>onOpen(row.id)}>
-  <span className="pos-prow__initial" aria-hidden="true">{row.initial}</span>
-  <span className="pos-prow__main">
-   <span className="pos-prow__name">{row.name}</span>
-   <span className={`pos-prow__meta${row.place?'':' pos-prow__meta--unknown'}`}>{row.place??t.placeUnknown}</span>
-   {(row.event||row.todo)&&<span id={`pos-prow-${row.id}`} className="pos-prow__say">
-    {row.event&&<b data-testid="prospect-row-event">{row.event}</b>}
-    {row.why&&<span data-testid="prospect-row-why">{row.why}</span>}
-    {row.todo&&<span className="pos-prow__todo" data-testid="prospect-row-todo">{row.todo}</span>}</span>}
+ const said=row.event||row.todo||row.noted||row.fictional||tag;
+ return <li className="pos-prow__line"><button ref={el=>refFor(row.id,el)} type="button" className="pos-prow" data-testid="prospect-row" data-id={row.id} disabled={busy}
+  aria-label={t.open(row.name)} aria-describedby={said?`pos-prow-${row.id}`:undefined} onClick={()=>onOpen(row.id)}>
+  <span className="pos-prow__name">{row.name}</span>
+  <span id={`pos-prow-${row.id}`} className="pos-prow__say">
+   {row.event&&<b className="pos-prow__event" data-testid="prospect-row-event">{row.event}</b>}
+   {row.place&&<span className="pos-prow__place">{row.place}</span>}
+   {row.why&&<span data-testid="prospect-row-why">{row.why}</span>}
+   {row.fictional&&<span className="pos-prow__place" data-testid="prospect-row-fictional">{t.fictional}</span>}
+   {tag&&<span className="pos-prow__place" data-testid="prospect-row-to-identify">{t.unidentified}</span>}
+   {row.noted&&<span className="pos-prow__noted" data-testid="prospect-row-noted">{t.noted(row.noted)}</span>}
+   {row.todo&&<span className="pos-prow__todo" data-testid="prospect-row-todo">{row.todo}</span>}
   </span>
-  {(row.statusLabel||tag||row.fictional)&&<span className="pos-prow__facts">
-   {row.statusLabel&&<span className="pos-pstatus">{row.statusLabel}</span>}
-   {row.fictional&&<span className="pos-pstatus pos-pstatus--muted" data-testid="prospect-row-fictional">{t.fictional}</span>}
-   {tag&&<span className="pos-pstatus pos-pstatus--muted" data-testid="prospect-row-to-identify">{t.unidentified}</span>}
-  </span>}
-  <Icon name="chevron-right" size={18} className="pos-prow__chevron"/>
  </button></li>;
 }
 
@@ -129,7 +125,7 @@ function Banners({p}:{p:ProspectsV2Props}){
  return <>
   {p.top}
   {p.paywall&&<div className="pos-banner pos-banner--verify" role="status"><p>{p.paywall.text}</p>
-   <Button variant="primary" size="sm" onClick={p.paywall.onAction}>{p.paywall.action}</Button>
+   <Button variant="secondary" size="sm" onClick={p.paywall.onAction}>{p.paywall.action}</Button>
    <Button variant="quiet" size="sm" aria-label={t.dismiss} onClick={p.paywall.onDismiss}><Icon name="close" size={16}/></Button></div>}
   {p.notice&&<div className="pos-banner" role="status"><p>{p.notice}</p>
    <Button variant="quiet" size="sm" aria-label={t.dismiss} onClick={p.onDismissNotice}><Icon name="close" size={16}/></Button></div>}
@@ -156,14 +152,15 @@ function List({p,events}:{p:ProspectsV2Props;events:RowEvents|null}){
  return <section className="pos-plist" aria-labelledby="pos-plist-title">
   <div className="pos-plist__head">
    <div className="pos-plist__titles"><h2 id="pos-plist-title" className="pos-plist__title">{t.title}</h2>
-    <p className="pos-plist__count" aria-live="polite">{t.count(rows.length,p.total)}</p></div>
-   <div className="pos-plist__actions">
-    <Button variant="secondary" size="sm" className="pos-plist__export" onClick={p.onExport}>{t.export}</Button>
-    <Button variant="primary" size="sm" iconStart="plus" disabled={p.busy} onClick={p.onAdd}>{p.hasProject?t.add:t.createProject}</Button>
-   </div>
+    {p.total>0&&<p className="pos-plist__count" aria-live="polite">{t.count(rows.length,p.total)}</p>}</div>
+   {/* An empty list has its own main button below: never two of them, and nothing to export. */}
+   {p.total>0&&<div className="pos-plist__actions">
+    <Button variant="primary" size="md" disabled={p.busy} onClick={p.onAdd}>{p.hasProject?t.add:t.createProject}</Button>
+    <Button variant="quiet" size="md" className="pos-plist__export" onClick={p.onExport}>{t.export}</Button>
+   </div>}
   </div>
   {p.total>0&&<div className="pos-plist__tools" role="search">
-   <label className="pos-psearch"><Icon name="search" size={18}/><span className="pos-visually-hidden">{t.search}</span>
+   <label className="pos-psearch"><span className="pos-visually-hidden">{t.search}</span>
     <input type="search" value={p.query} placeholder={t.searchPlaceholder} onChange={e=>p.onQuery(e.target.value)} data-testid="prospects-search"/></label>
    <label className="pos-pfilter"><span className="pos-visually-hidden">{t.filter}</span>
     <select value={p.filter} onChange={e=>p.onFilter(e.target.value)} data-testid="prospects-filter">
@@ -183,7 +180,7 @@ function List({p,events}:{p:ProspectsV2Props;events:RowEvents|null}){
     <Button variant="quiet" size="sm" disabled={p.busy} onClick={p.onAdd}>{translate(p.locale,'activation.addManually')}</Button></div>
    :<div className="pos-empty" data-testid="prospects-empty">
     <p className="pos-empty__title">{translate(p.locale,'prospects.emptyTitle')}</p><p className="pos-empty__body">{translate(p.locale,'prospects.emptyBody')}</p>
-    <Button variant="primary" size="md" iconStart="plus" disabled={p.busy} onClick={p.onAdd}>{p.hasProject?t.add:t.createProject}</Button></div>)}
+    <Button variant="primary" size="md" disabled={p.busy} onClick={p.onAdd}>{p.hasProject?t.add:t.createProject}</Button></div>)}
   {p.apart.length>0&&<details className="pos-pdetails pos-plist__apart" data-testid="prospects-apart">
    <summary>{t.apart(p.apart.length)}<Icon name="chevron-down" size={16}/></summary>
    <p className="pos-psec__muted">{t.apartHint}</p>
@@ -256,12 +253,9 @@ function Fold({id,title,open,children}:{id:string;title:string;open:boolean;chil
 
 // Follow-up (owner request, 27 Dec. 2026): two buttons, « Je l'ai contactée » and « Pas pour moi »; the other states behind « Plus »,
 // the phone's own menu. What the person noted is written under them, only once there is something to say.
-const CALLED='Contacté';
 function Follow({r,locale,busy,statuses,call}:{r:ProspectRecord;locale:Locale;busy:boolean;statuses:readonly string[];call:boolean}){
  const t=PROSPECTS_TEXT[locale];const now=r.prospect.status;const others=statuses.filter(s=>s!==CALLED&&s!==IGNORED_STATUS);
  const said=(s:string)=>s===DEFAULT_STATUS?t.notYet:statusLabel(s,locale);
- // « Vous avez noté : contactée. », in the words of the buttons.
- const word=now===CALLED&&locale==='fr'?'contactée':now===IGNORED_STATUS?t.notForMe:said(now);
  return <><div className="pos-pfollow">
    {call&&<Button variant="secondary" size="md" disabled={busy} aria-pressed={now===CALLED} onClick={()=>r.onStatus(CALLED)}>{t.called}</Button>}
    <Button variant="secondary" size="md" disabled={busy} aria-pressed={now===IGNORED_STATUS} onClick={()=>r.onStatus(IGNORED_STATUS)}>{t.notForMe}</Button>
@@ -270,7 +264,7 @@ function Follow({r,locale,busy,statuses,call}:{r:ProspectRecord;locale:Locale;bu
      <option value="" disabled hidden>{t.moreStates}</option>
      {others.map(s=><option key={s} value={s}>{said(s)}</option>)}</select></label>
   </div>
-  {now!==DEFAULT_STATUS&&<p className="pos-psec__muted" role="status" data-testid="record-noted">{t.noted(/^[A-ZÀ-Ý]{2}/.test(word)?word:word[0]!.toLowerCase()+word.slice(1))}</p>}</>;
+  {now!==DEFAULT_STATUS&&<p className="pos-psec__muted" role="status" data-testid="record-noted">{t.noted(notedWord(now,locale))}</p>}</>;
 }
 
 // Owner decision (22 Dec. 2026): « Fiche : trois lignes visibles (l'événement avec la preuve, la raison d'appeler

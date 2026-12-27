@@ -1,4 +1,5 @@
-import {load,type CheerioAPI} from 'cheerio';
+import type {CheerioAPI} from 'cheerio';
+import {loadPage} from './bounded-page.ts';
 import {createHash} from 'node:crypto';
 import type {Criterion,Evidence} from '../domain/core.ts';
 import {ObservationSchema,type Observation} from './types.ts';
@@ -13,12 +14,14 @@ const NOT_IDENTITY='nav,menu,a,button,li,footer,form,select,option,label,[role=n
 const INLINE=new Set(['span','strong','em','b','i','small','br','sup','sub','abbr']);
 function identityStatements($:CheerioAPI):string[]{
  const out:string[]=[];
- const add=(raw:string|undefined)=>{const t=(raw??'').replace(/\s+/g,' ').trim();if(t&&t.length<=300&&!out.includes(t))out.push(t)};
+ const short=(raw:string|undefined)=>{const t=(raw??'').replace(/\s+/g,' ').trim();return t.length<=300?t:''};
+ const add=(raw:string|undefined)=>{const t=short(raw);if(t&&!out.includes(t))out.push(t)};// sixteen are kept
  add($('head title').first().text());
  for(const meta of ['meta[name="description"]','meta[property="og:title"]','meta[property="og:site_name"]','meta[property="og:description"]'])add($(meta).first().attr('content'));
- const tagline=$('h1').map((_,h)=>$(h).next('h2,h3,p').get()).get();
- $('h1, header h2, header h3, header p, header span, header strong').add(tagline).each((_,el)=>{
-  const e=$(el);
+ const tagline=$('h1').slice(0,50).map((_,h)=>$(h).next('h2,h3,p').get()).get();
+ $('h1, header h2, header h3, header p, header span, header strong').slice(0,200).add(tagline).each((_,el)=>{
+  if(out.length>=16)return false;
+  const e=$(el);if(!short(e.text()))return;
   if(e.closest(NOT_IDENTITY).length||e.find(NOT_IDENTITY).length)return;
   // A text block only: a container of other blocks is read through them.
   if(e.children().toArray().some(c=>!INLINE.has(c.tagName.toLowerCase())))return;
@@ -30,7 +33,7 @@ export class ObservationService {
  // Generic pipeline driven by the project's own ICP: PROJECT -> CRITERIA -> OBSERVATIONS.
  // The restaurant preset only runs when the ICP itself carries one of its known keys — never from the project name.
  extract(html:string,url:string,criteria:Criterion[],sourceType:Observation['source_type']='official_website',now=new Date()):Observation[]{
- const $=load(html.slice(0,500000));$('script,style,noscript,template,svg').remove();const title=$('title').text().trim().slice(0,300)||'Page publique';
+ const $=loadPage(html);$('script,style,noscript,template,svg').remove();const title=$('title').text().trim().slice(0,300)||'Page publique';
  const identity=identityStatements($);
  $('br').replaceWith('\n');$('p,div,li,section,h1,h2,h3,footer,address').append('\n');
  const text=$('body').text().replace(/[ \t]+/g,' ').trim();const lines=text.split(/[\n]+|(?<=[.!?])\s+/).map(s=>s.trim()).filter(Boolean);

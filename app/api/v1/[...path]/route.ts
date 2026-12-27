@@ -84,6 +84,7 @@ import {handlePhone} from '../../../../src/contact/phone-api';
 import {googlePlacesConfig} from '../../../../src/contact/google-places';
 import {hasContactData} from '../../../../src/domain/contact-mask';
 import {recordProductEvent} from '../../../../src/server/product-events';
+import {alertListRefused} from '../../../../src/server/ops-alert';
 import {generateOutreachWithAi,type AiGenerateResult} from '../../../../src/outreach/ai-generate';
 import {aiOutreachEnabled,withAiOutreachUsage} from '../../../../src/outreach/ai-switch';
 import {styleOf} from '../../../../src/outreach/style';
@@ -253,7 +254,9 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // O1/O2 (src/outreach/api.ts): the caller's own style profile, and public content (pasted by a person, reviewed by a person).
  const outreachResponse=await handleOutreachIntelligence(request,path,body,db,json,{requireEntitlement:()=>requireActiveEntitlement(db,user.id)});if(outreachResponse)return outreachResponse;
  // Next Best Action (src/nba/api.ts, migration 031): decisions and drafts only — nothing is sent. Flag off = 404.
- const nbaResponse=await handleNextBestActions(request,path,body,db,json,{enabled:nextBestActionEnabled(process.env)||zeroFrictionTodayGate(process.env),now:()=>new Date(),requireEntitlement:()=>requireActiveEntitlement(db,user.id),registerFacts:readRegisterFacts});if(nbaResponse)return nbaResponse;
+ const nbaResponse=await handleNextBestActions(request,path,body,db,json,{enabled:nextBestActionEnabled(process.env)||zeroFrictionTodayGate(process.env),now:()=>new Date(),
+  alert:e=>after(async()=>{await alertListRefused(e,{admin:uxAdmin,env:process.env,log:line=>console.error(JSON.stringify(line))})}),
+  requireEntitlement:()=>requireActiveEntitlement(db,user.id),registerFacts:readRegisterFacts});if(nbaResponse)return nbaResponse;
  // Morning recap (src/digest/api.ts, migration 040): the member's own choice — nothing is enabled without it.
  const morningDigestResponse=await handleMorningDigest(request,path,body,db,json,{env:process.env,userId:user.id});if(morningDigestResponse)return morningDigestResponse;
  // Demo links (src/demo-share/api.ts, migration 042): owner-only create / list / revoke, and the copy after sign-up.

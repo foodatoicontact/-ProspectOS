@@ -15,7 +15,7 @@ const rowOf=(o:Partial<NbaInput>)=>{const e=buildOpportunity({prospect:{id:'p1',
  const p=e.primary as any;return {id:'a1',prospect_id:'p1',state:'ACTIVE',recommended_action:e.recommended_action,rule:e.rule,opportunity_score:1,fit_score:null,fit_basis:'unknown',intent_score:0,timing_score:0,freshness_score:0,evidence_quality_score:0,
   primary_kind:p?.kind??null,primary_signal_type:p?.kind==='signal'?p.commercial_type:null,primary_evidence_status:p?.evidence_status??null,signal_age_days:p?.age_days??null,primary_detail:null,target:{role:null,role_alternatives:[],person:null},
   explanation:e.explanation,prepared_content:{kind:'none'},expires_at:ago(-7),prospects:{name:'Entreprise Fictive',city:'Toulouse',website:null}} as any};
-const shown=(row:any,locale:'fr'|'en'='fr')=>{const html=renderToStaticMarkup(createElement(ActionsNative as any,{m:{locale,today:[],queue:[row],busy:false,error:'',note:'',filter:{signal_type:'',min_score:'',min_freshness:''},setFilter(){},compute(){},decide(){},onOpenProspect(){}}}));
+const shown=(row:any,locale:'fr'|'en'='fr')=>{const html=renderToStaticMarkup(createElement(ActionsNative as any,{m:{locale,today:[row],queue:[],busy:false,error:'',note:'',filter:{signal_type:'',min_score:'',min_freshness:''},setFilter(){},compute(){},decide(){},onOpenProspect(){}}}));
  const text=(x:string)=>x.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();const item=html.slice(html.indexOf('class="pos-aitem"'));
  return {what:text(/<p class="pos-aitem__what">(.*?)<\/p>/.exec(item)![1]!),why:/<p class="pos-aitem__why">(.*?)<\/p>/.exec(item)?.[1],all:text(item)}};
 

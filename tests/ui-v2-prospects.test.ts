@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execSync} from 'node:child_process';
 import {withoutSelfOutreach} from './self-outreach-strip.ts';
-import {setApart,prospectRows,chosenStatus,fitBadge,criteriaView,situationOf,advancedOf,criterionStateLabel,outreachDescriptionKey} from '../src/ui/v2/prospects/model.ts';
+import {setApart,prospectRows,chosenStatus,notedWord,fitBadge,criteriaView,situationOf,advancedOf,criterionStateLabel,outreachDescriptionKey} from '../src/ui/v2/prospects/model.ts';
 import {BENCH_CRITERIA,BENCH_EVENTS,benchProspects} from '../src/ui/v2/prospects/fixture.ts';
 import {scoreProspect,type Prospect} from '../src/domain/core.ts';
 import {estimateFit} from '../src/domain/fit-estimate.ts';
@@ -51,7 +51,7 @@ test('list — one row per visible prospect, same order; name, place, chosen sta
  assert.deepEqual(['Contacté','Intéressé','Gagné','Perdu'].map(s=>notedWord(s,'fr')),['contactée','intéressée','gagnée','perdue']);
  const quiet=LISTED.find(p=>p.id==='brasserie')!;const todo=(o:object)=>prospectRows([{...quiet,...o} as typeof quiet],'fr',{})[0]!.todo;
  assert.equal(todo({}),'Trouver le numéro');for(const status of ['Ignoré','Perdu','Gagné','Contacté'])assert.equal(todo({status}),null,status);
- assert.equal(todo({fictional:true}),null);
+ assert.equal(todo({website:'https://a.fixture.example'}),null);
  // Not read yet, not readable, demo without an account, English: nothing is said about events, and nothing is claimed missing.
  for(const r of prospectRows(LISTED,'fr',null))assert.deepEqual([r.event,r.why,r.todo],[null,null,null]);
  for(const {status:_,...r} of rows)assert.doesNotMatch(JSON.stringify(r),/\/100|\bscore\b|À analyser|À documenter|Aucune information|manque/i,'no /100, no empty state in the list');

@@ -90,6 +90,13 @@ test('examples — invented companies only, labelled as such; no real brand, log
  assert.doesNotMatch(css,/\burl\(/,'no background image either');
  assert.doesNotMatch(allCopy,/nos clients|utilise(nt)? ProspectOS|use ProspectOS|trust(ed)? by|our customers|nous font confiance/i,'no company presented as a customer');
 });
+// Owner request (27 Dec. 2026): the map says « Reprises », « Créations », « Transferts de siège », on its buttons and in its figures.
+test('map — the three words of the owner, singular and plural; the former ones are gone',()=>{
+ const m=HOME_COPY.fr.map;
+ assert.deepEqual(m.kinds,['Tout','Reprises','Créations','Transferts de siège']);
+ assert.deepEqual(m.counts,[['reprise','reprises'],['création','créations'],['transfert de siège','transferts de siège']]);
+ assert.doesNotMatch(JSON.stringify(m),/fonds repris|sociétés? créée|sièges? transféré/i);
+});
 test('copy — the texts the owner approved on 21 Dec. 2026; no generic SaaS claims, no promise the product does not keep',()=>{
  const fr=HOME_COPY.fr;
  // Owner decision (21 Dec. 2026): a title that speaks like a salesperson; the positioning sentence (14 Dec.) is right under it.

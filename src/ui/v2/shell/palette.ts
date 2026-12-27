@@ -3,6 +3,7 @@
 // all come from src/ui/v2/home/palette.ts. The main action is ink. The pink (--pos-hot) marks what has just changed, once per
 // screen, and nothing else. No halo, no glass, no soft shadow, no corner above 4 px. Contrasts: tests/ui-v2-app-palette.test.ts.
 import {PAPER,NIGHT,HOT,STATE,FONT_TEXT,FONT_TITLE,type Ground} from '../home/palette.ts';
+import {dialogCss} from './dialogs.ts';
 
 export type State={verified:string;verify:string;excluded:string};
 export const APP_LIGHT:Ground&State={...PAPER,...STATE.light};
@@ -69,5 +70,6 @@ export function appPaletteCss():string{
   // The document behind the application (overscroll, and the strip under the phone's status bar): the bar's night.
   `html:has(${APP}),html:has(${APP}) body{background:${NIGHT.bg}}`,
   oldScreens,
+  dialogCss(),
  ].join('\n');
 }

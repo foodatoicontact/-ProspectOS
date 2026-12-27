@@ -134,13 +134,14 @@
 .pos-ui .pos-home__points{list-style:none;margin:26px 0 0;padding:0;display:grid;gap:10px}
 .pos-ui .pos-home__points li{display:flex;align-items:center;gap:12px;font-weight:600}
 .pos-ui .pos-home__auth{min-width:0}
-.pos-ui .pos-home__auth .login{margin:0;padding:var(--pos-space-5);background:var(--pos-surface-card);border:1px solid var(--pos-border);border-radius:var(--pos-radius-xl);
- box-shadow:var(--pos-shadow-float);color:var(--pos-text-1)}
+.pos-ui .pos-home__auth .login{margin:0;padding:var(--pos-space-5);background:var(--pos-bg);border:0;border-radius:var(--pos-radius-xl);box-shadow:none;color:var(--pos-text-1)}
 .pos-ui.pos-home .pos-home__auth .login h2{margin:var(--pos-space-6) 0 var(--pos-space-2);font-size:36px}
-.pos-ui .pos-home__auth .login>p,.pos-ui .pos-home__auth .login form>p{font-size:var(--pos-text-sm);color:var(--pos-text-2)}
-.pos-ui .pos-home__auth label{display:block;margin:var(--pos-space-4) 0;font-size:var(--pos-text-sm);font-weight:var(--pos-weight-semibold);color:var(--pos-text-1)}
-.pos-ui .pos-home__auth input[type="email"],.pos-ui .pos-home__auth input[type="password"]{display:block;width:100%;min-height:var(--pos-size-target);margin-top:var(--pos-space-2);
- padding:0 var(--pos-space-3);border:1px solid var(--pos-border-strong);border-radius:var(--pos-radius-md);background:var(--pos-surface-card);color:var(--pos-text-1);font:inherit;font-size:16px}
+.pos-ui .pos-home__auth .login>p,.pos-ui .pos-home__auth .login form>p{font-size:var(--pos-text-base);color:var(--pos-text-2)}
+/* What the application answers (wrong password, mail sent): in ink, between two lines, never a coloured box. */
+.pos-ui .pos-home__auth .login>p[role=status]{margin:var(--pos-space-4) 0 0;padding:var(--pos-space-3) 0;border:solid var(--pos-border-strong);border-width:1px 0;color:var(--pos-text-1);text-wrap:pretty}
+.pos-ui .pos-home__auth label{display:block;margin:var(--pos-space-4) 0;font-size:var(--pos-text-base);font-weight:var(--pos-weight-semibold);color:var(--pos-text-1)}
+.pos-ui .pos-home__auth input[type="email"],.pos-ui .pos-home__auth input[type="text"],.pos-ui .pos-home__auth input[type="password"]{display:block;width:100%;min-height:var(--pos-size-target);margin-top:var(--pos-space-2);
+ padding:0 var(--pos-space-3);border:1px solid var(--pos-border-strong);border-radius:var(--pos-radius-md);background:var(--pos-surface-card);color:var(--pos-text-1);font:inherit;font-size:16px;font-weight:var(--pos-weight-regular)}
 .pos-ui .pos-home__auth input::placeholder{color:var(--pos-text-3);opacity:1}
 .pos-ui .pos-home__auth input:focus-visible{outline:2px solid var(--pos-accent);outline-offset:1px;border-color:var(--pos-accent)}
 /* One flowing sentence (its links are inline), the box in the margin: never split into columns. */
@@ -150,28 +151,32 @@
 .pos-ui .pos-home__auth button{font:inherit;cursor:pointer}
 .pos-ui .pos-home__auth .primary{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:var(--pos-space-2);padding:var(--pos-space-2) var(--pos-space-4);
  border:1px solid transparent;border-radius:var(--pos-radius-md);background:var(--pos-accent);color:var(--pos-on-accent);font-weight:var(--pos-weight-semibold);font-size:var(--pos-text-md);
- box-shadow:var(--pos-shadow-accent);white-space:normal;text-align:center}
+ box-shadow:none;white-space:normal;text-align:center}
 .pos-ui .pos-home__auth .primary:hover{background:var(--pos-accent-hover)}
 .pos-ui .pos-home__auth .primary:disabled{opacity:.55;box-shadow:none;cursor:not-allowed}
-.pos-ui .pos-home__auth .text-button{display:inline-flex;align-items:center;min-height:44px;padding:0 2px;border:0;background:transparent;color:var(--pos-accent);
- font-size:var(--pos-text-sm);font-weight:var(--pos-weight-semibold)}
-.pos-ui .pos-home__auth .text-button:hover{color:var(--pos-accent-hover);text-decoration:underline}
-.pos-ui .pos-home__auth .auth-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:var(--pos-radius-md);background:var(--pos-surface-inset);border:1px solid var(--pos-border)}
-.pos-ui .pos-home__auth .auth-switch button{min-height:44px;border:0;border-radius:9px;background:transparent;color:var(--pos-text-2);font-size:var(--pos-text-sm);font-weight:var(--pos-weight-semibold)}
+.pos-ui .pos-home__auth .text-button{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--pos-accent);
+ font-size:var(--pos-text-base);font-weight:var(--pos-weight-semibold);text-align:left;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.pos-ui .pos-home__auth .text-button:hover{text-decoration-thickness:2px}
+/* « Créer mon compte » or « Me connecter »: two words, the chosen one underlined. */
+.pos-ui .pos-home__auth .auth-switch{display:flex;flex-wrap:wrap;gap:0 var(--pos-space-5);padding:0;border-bottom:1px solid var(--pos-border);border-radius:0;background:none}
+.pos-ui .pos-home__auth .auth-switch button{min-height:44px;margin-bottom:-1px;padding:0;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--pos-text-2);font-size:var(--pos-text-base);font-weight:var(--pos-weight-regular)}
 .pos-ui .pos-home__auth .auth-switch button:hover{color:var(--pos-text-1)}
-.pos-ui .pos-home__auth .auth-switch button.active{background:var(--pos-surface-card);color:var(--pos-text-1);box-shadow:var(--pos-shadow-card);font-weight:var(--pos-weight-bold)}
-.pos-ui .pos-home__auth small,.pos-ui .pos-home__auth .muted{display:block;margin-top:var(--pos-space-2);font-size:var(--pos-text-xs);color:var(--pos-text-3);line-height:var(--pos-leading-normal)}
-.pos-ui .pos-home__auth .auth-hint{margin:var(--pos-space-3) 0 0;text-align:center;font-size:var(--pos-text-sm);color:var(--pos-text-2)}
-.pos-ui .pos-home__auth .pricing-offer{margin-top:var(--pos-space-4);padding:var(--pos-space-3) var(--pos-space-4);border-radius:var(--pos-radius-lg);background:var(--pos-surface-inset);
- border:1px solid var(--pos-border);font-size:var(--pos-text-sm);color:var(--pos-text-1)}
-.pos-ui .pos-home__auth .pricing-offer ul{margin:0 0 var(--pos-space-2);padding-left:18px;line-height:var(--pos-leading-normal)}
+.pos-ui .pos-home__auth .auth-switch button.active{border-bottom-color:currentColor;color:var(--pos-text-1);box-shadow:none;font-weight:var(--pos-weight-bold)}
+.pos-ui .pos-home__auth small,.pos-ui .pos-home__auth .muted{display:block;margin-top:var(--pos-space-2);font-weight:var(--pos-weight-regular);font-size:var(--pos-text-xs);color:var(--pos-text-3);line-height:var(--pos-leading-normal)}
+/* « (facultatif) » stays beside the name of its field. */
+.pos-ui .pos-home__auth label>small.muted:first-of-type{display:inline;margin:0;font-weight:var(--pos-weight-regular)}
+.pos-ui .pos-home__auth .auth-hint{margin:var(--pos-space-3) 0 0;text-align:left;font-size:var(--pos-text-base);color:var(--pos-text-2)}
+.pos-ui .pos-home__auth .pricing-offer{margin-top:var(--pos-space-4);padding:var(--pos-space-3) 0 0;border:0;border-top:1px solid var(--pos-border);border-radius:0;background:none;font-size:var(--pos-text-sm);color:var(--pos-text-1)}
+.pos-ui .pos-home__auth .pricing-offer ul{list-style:none;margin:0 0 var(--pos-space-2);padding:0;display:grid;gap:var(--pos-space-1);line-height:var(--pos-leading-normal)}
 .pos-ui .pos-home__auth .pricing-offer p.muted{margin:0}
-.pos-ui .pos-home__auth .note,.pos-ui .pos-home__auth .plan-intent{padding:var(--pos-space-3);border-radius:var(--pos-radius-md);background:var(--pos-status-verify-bg);
- color:var(--pos-status-verify-fg);border:0;font-size:var(--pos-text-sm)}
-.pos-ui .pos-home__auth .plan-intent{background:var(--pos-accent-soft);color:var(--pos-text-1);margin-bottom:var(--pos-space-4)}
-.pos-ui .pos-home__auth .pill{display:inline-block;padding:3px 8px;border-radius:var(--pos-radius-pill);background:var(--pos-accent-soft);color:var(--pos-accent);font-size:var(--pos-text-xs);font-weight:var(--pos-weight-bold)}
-.pos-ui .pos-home__auth .check-email ol{padding-left:20px;line-height:var(--pos-leading-normal)}
-.pos-ui .pos-home__auth .check-email-links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;margin:var(--pos-space-2) 0}
+.pos-ui .pos-home__auth .note,.pos-ui .pos-home__auth .plan-intent{margin-bottom:var(--pos-space-4);padding:var(--pos-space-3) 0;border:solid var(--pos-border);border-width:1px 0;border-radius:0;background:none;
+ color:var(--pos-text-1);font-size:var(--pos-text-base)}
+.pos-ui .pos-home__auth .plan-intent-actions{display:flex;flex-wrap:wrap;gap:0 var(--pos-space-4)}
+.pos-ui .pos-home__auth .pill{padding:0;border:0;border-radius:0;background:none;color:var(--pos-text-2);font-size:var(--pos-text-base);font-weight:var(--pos-weight-regular);letter-spacing:0;text-transform:none}
+.pos-ui.pos-home .pos-home__auth .pill+h2{margin-top:var(--pos-space-2)}
+.pos-ui .pos-home__auth .check-email :is(p,ol){margin:0 0 var(--pos-space-4);color:var(--pos-text-1);font-size:var(--pos-text-base);line-height:var(--pos-leading-normal)}
+.pos-ui .pos-home__auth .check-email ol{padding-left:20px}
+.pos-ui .pos-home__auth .check-email-links{display:flex;flex-wrap:wrap;gap:0 var(--pos-space-5);margin:var(--pos-space-2) 0}
 
 
 /* ── Larger screens ─────────────────────────────────────────────────────────────────────────────────── */

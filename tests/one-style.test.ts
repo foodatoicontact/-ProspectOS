@@ -1,8 +1,8 @@
 // Owner request (27 Dec. 2026): « Le style de l'accueil devient le seul style de ProspectOS. » What is refused, in the code:
 // decorative gradients, soft shadows, glass, corners above 4 px, pills, an initial in a square, small titles in spaced capitals,
 // decorative icons, emoji, long dashes, and any colour or typeface written outside src/ui/v2/home/palette.ts.
-// COVERED grows with each PR of the plan: 1. Aujourd'hui and the record (here); 2. Prospects, Recherche, Activité; 3. sign-up,
-// sign-in, « Votre cible »; 4. public pages; 5. e-mails and demo link. A file leaves the list only with the owner's word.
+// COVERED grows with each PR of the plan: 1. Aujourd'hui and the record; 2. Prospects, Recherche, Activité; 3. sign-up,
+// sign-in, « Votre cible », the end of the trial (here); 4. public pages; 5. e-mails and demo link. A file leaves the list only with the owner's word.
 import './helpers/tsx.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,7 +21,11 @@ const COVERED:Record<string,()=>string>={
  ...Object.fromEntries(['shell/shell.css','shell/palette.ts','shell/AppShell.tsx','shell/NotificationBell.tsx','shell/Popover.tsx','shell/ProjectSwitcher.tsx','shell/UserMenu.tsx','ThemeSwitcher.tsx','fresh.ts',
   'today/today.css','today/TodayV2.tsx','today/TrialBanner.tsx','today/RecapOffer.tsx','today/MorningDigestToggle.tsx','today/NoticesBlock.tsx','today/TendersBlock.tsx',
   'prospects/prospects.css','prospects/record.css','prospects/WhyCallBlock.tsx','prospects/PhoneBlock.tsx','prospects/ContactSheet.tsx','prospects/NoticeConfirm.tsx','prospects/IdentifiedNote.tsx',
-  'search/search.css','search/SearchV2.tsx','search/SearchNative.tsx','search/SaleOptions.tsx','search/model.ts','activity/activity.css','activity/ActivityV2.tsx'].map(f=>[f,()=>read(f)])),
+  'search/search.css','search/SearchV2.tsx','search/SearchNative.tsx','search/SaleOptions.tsx','search/model.ts','activity/activity.css','activity/ActivityV2.tsx',
+  'onboarding/setup.css','onboarding/WatchSetup.tsx','onboarding/HomeTradeStart.tsx','onboarding/TargetScreen.tsx','onboarding/AdvancedTarget.tsx','shell/TrialEnded.tsx',
+  '../../components/IcpImport.tsx','../../icp-import/messages.ts','../../partners/SignupCode.tsx'].map(f=>[f,()=>read(f)])),
+ 'home/home.css (sign-up and sign-in)':()=>between(read('home/home.css'),'.pos-ui .pos-home__auth{','/* ── Larger screens'),
+ 'i18n (the words of sign-up and sign-in)':()=>['fr','en'].flatMap(l=>read(`../../i18n/${l}.ts`).split('\n').filter(x=>/^ '(?:auth\.|landing\.(?:trial|login|legal|email|password|createAccount)|pricing\.(?:trialLimits|afterTrial|terms|seePricing))/.test(x))).join('\n'),
  'prospects/ProspectsV2.tsx (the record)':record,
  'prospects/ProspectsV2.tsx (the list)':()=>read('prospects/ProspectsV2.tsx').replace(record(),''),
  'prospects/model.ts':()=>read('prospects/model.ts'),
@@ -89,9 +93,31 @@ test('one main button — every covered file is known: the main buttons are wher
  // Today: the first company (secondary while a panel is open), then one per panel (declare, complete, verify) and one when there is nobody to call (the site to paste, or the area to widen).
  const main:Record<string,number>={'today/TodayV2.tsx':6,'prospects/WhyCallBlock.tsx':1,'prospects/ProspectsV2.tsx (the record)':1,
   // Prospects: « Ajouter un prospect », or the one of an empty list (never both). Recherche: « Lancer la recherche », gone once the form is folded. Activité: none, its lines are equal.
-  'prospects/ProspectsV2.tsx (the list)':3,'search/SearchNative.tsx':1};
+  'prospects/ProspectsV2.tsx (the list)':3,'search/SearchNative.tsx':1,
+  // The end of the trial: « Recevoir une démo et un devis ».
+  'shell/TrialEnded.tsx':1};
  for(const [file,source] of Object.entries(COVERED))if(!file.startsWith('shell/')&&!file.endsWith('.css'))
   assert.equal((code(source()).match(/variant=(?:"(?:primary|contact)"|\{[^}]*(?:primary|contact)[^}]*\})|pos-btn--(?:primary|contact)/g)??[]).length,main[file]??0,file);
+});
+// « Votre cible »: one question at a time (the site, the free field, the confirmation), each with one button in ink; the lists
+// of choices have none, nor a target already saved. « Réglages avancés » is on the same page as « C'est bon »: its forms keep
+// outlined buttons (setup.css), except the bar that applies an imported document.
+test('sign-up, « Votre cible », end of trial — one main button per step, choices are lines, nothing in a box',()=>{
+ const w=code(read('onboarding/WatchSetup.tsx')),css=code(read('onboarding/setup.css'));
+ const steps=w.slice(w.indexOf('return <section className="watch"')).split(/\n  \{/).slice(1);
+ for(const s of steps)assert.ok((s.match(/className="primary"/g)??[]).length<=1,s.slice(0,80));
+ assert.equal(w.match(/className="primary"/g)!.length,3);assert.match(w,/\{!saved&&<button className="primary"/,'nothing left to confirm once saved');
+ assert.equal(code(read('onboarding/HomeTradeStart.tsx')).match(/className="primary"/g)!.length,1);
+ assert.match(css,/\.pos-cible :is\(\.icp-import>\.card>\*:not\(\.icp-bar\),\.icp-import form,\.pos-adv\) button\.primary\{border-color:var\(--pos-border-strong\);background:var\(--pos-surface-card\);color:var\(--pos-text-1\)\}/);
+ assert.match(css,/:is\(\.card,section,form\.card\)\{min-width:0;padding:0;border:0;border-radius:0;background:none\}/,'no card');
+ assert.match(css,/\.watch \.choice button\{[^}]*border:0;border-top:1px solid var\(--pos-hairline\);border-radius:0;[^}]*background:none/);
+ const auth=code(COVERED['home/home.css (sign-up and sign-in)']!());
+ for(const c of ['.auth-switch{','.pricing-offer{','.plan-intent{','.pill{'])assert.match(auth.slice(auth.indexOf(c),auth.indexOf('}',auth.indexOf(c))),/border-radius:0;[^]*background:none|background:none/,c);
+});
+test('« Votre cible » — the event first, in the owner’s words, then its figure',()=>{
+ const w=read('onboarding/WatchSetup.tsx');
+ assert.ok(w.includes("{TRANSFERT:'Transferts de siège',REPRISE:'Reprises',CREATION:'Créations'}"));
+ assert.match(w,/<span>\{eventName\(e\)\} : <span className="count">\{n\}<\/span> \{n>1\?'entreprises':'entreprise'\} sur 30 jours<\/span>/);
 });
 test('Prospects, Recherche, Activité — lines, not cards: no box around a company, no label in a box, no coloured edge',()=>{
  for(const [f,line] of [['prospects/prospects.css','.pos-prow__line'],['search/search.css','.pos-sres'],['activity/activity.css','.pos-aitem']] as const){const c=code(read(f));

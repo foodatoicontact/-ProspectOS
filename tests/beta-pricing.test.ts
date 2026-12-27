@@ -51,9 +51,9 @@ test('N — the sign-up card: the trial volumes, then Solo 49 € / Pro 99 € p
  assert.match(page,/<div className="pricing-offer"><ul><li>\{tr\('pricing\.trialLimits'\)\}<\/li><li>\{tr\('pricing\.afterTrial'\)\}<\/li><\/ul><p className="muted">\{tr\('pricing\.terms'\)\}<\/p><a className="text-button see-offers" href="\/tarifs">\{tr\('pricing\.seePricing'\)\} →<\/a><\/div>/);
 });
 test('O — the CTA announces the 7 free days, no card, and that the beta needs one\'s own account',()=>{
- assert.equal(fr['landing.trialCta'],'Démarrer mon essai gratuit — 7 jours');
+ assert.equal(fr['landing.trialCta'],'Démarrer mon essai gratuit de 7 jours');// Owner rule (27 Dec. 2026): no long dash
  assert.equal(fr['landing.trialSub'],'Aucune carte bancaire requise pour commencer.');
- assert.equal(en['landing.trialCta'],'Start my free trial — 7 days');
+ assert.equal(en['landing.trialCta'],'Start my free 7-day trial');
  // While free-trial seats are open (or unknown) the sign-up promises the trial; once they are gone it offers the plans.
  assert.match(page,/onClick=\{\(\)=>login\(true\)\}>\{tr\(trialFull\?'landing\.createAccountCta':'landing\.trialCta'\)\}<\/button>\{trialFull\?<>[\s\S]*?<\/>:<><small className="muted">\{tr\('landing\.trialSub'\)\}<\/small><div className="pricing-offer">/);
 });

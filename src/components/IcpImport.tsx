@@ -15,59 +15,50 @@ import {DEPARTMENTS} from '../discovery/geo-fr';
 import {icpText,errorText,SIGNAL_LABELS,type IcpMessageKey} from '../icp-import/messages';
 
 const MAX_FILE=4*1024*1024;
+// One style with the homepage (owner request, 27 Dec. 2026): the fields, titles and buttons come from
+// src/ui/v2/onboarding/setup.css (this card is only shown in « Réglages avancés » of « Votre cible »); tokens only here.
 const CSS=`
-.icp-import{display:grid;gap:16px;min-width:0;margin-bottom:22px}
-.icp-import .card{min-width:0}
-.icp-import h2{margin-bottom:6px}
-.icp-import .icp-lead{margin:0 0 12px;color:#56655a;font-size:13px}
-.icp-tabs{display:flex;gap:6px;margin:8px 0 4px}
-.icp-tabs button{flex:1;min-height:44px;font-size:13px}
-.icp-tabs button[aria-pressed="true"]{background:var(--ink,#19342c);color:#fff;border-color:var(--ink,#19342c)}
-.icp-import input,.icp-import textarea{font-size:16px}
-.icp-count{text-align:right;margin:4px 0 0}
-.icp-error{background:#f6e3de;color:#8a3b2b;border-radius:8px;padding:10px 12px;font-size:13px;margin:10px 0;overflow-wrap:anywhere}
-.icp-info{background:#f3f7ec;color:#3d5a40;border-radius:8px;padding:10px 12px;font-size:13px;margin:10px 0}
+.icp-import{display:grid;gap:16px;min-width:0}
+.icp-import .icp-lead{margin:0 0 12px;color:var(--pos-text-2)}
+.icp-import .muted{color:var(--pos-text-2);font-size:var(--pos-text-sm)}
+.icp-tabs{display:flex;gap:var(--pos-space-4);margin:0 0 var(--pos-space-3);border-bottom:1px solid var(--pos-hairline)}
+.pos-ui.pos-app .pos-legacy .pos-cible .icp-tabs button{min-height:44px;padding:0;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--pos-text-2);font-weight:var(--pos-weight-regular)}
+.pos-ui.pos-app .pos-legacy .pos-cible .icp-tabs button[aria-pressed="true"]{border-bottom-color:currentColor;color:var(--pos-text-1);font-weight:var(--pos-weight-bold)}
+.icp-import label{display:grid;gap:6px}
+.icp-import form>.muted{margin:var(--pos-space-2) 0 0}
+.icp-count{text-align:right}
+.icp-error,.icp-info{margin:var(--pos-space-3) 0;padding:var(--pos-space-3) 0;border:solid var(--pos-hairline);border-width:1px 0;overflow-wrap:anywhere}
+.icp-error{border-color:var(--pos-status-excluded-fg);color:var(--pos-status-excluded-fg)}
 .icp-pending{display:grid;gap:10px}
 .icp-steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.icp-steps li{display:flex;gap:10px;align-items:center;font-size:14px;color:#7c8881}
-.icp-steps li.done{color:var(--green,#236c53)}.icp-steps li.now{color:var(--ink,#19342c);font-weight:600}
-.icp-steps i{width:10px;height:10px;border-radius:50%;background:#dce3dc;flex-shrink:0}
-.icp-steps li.done i{background:var(--green,#236c53)}
-.icp-steps li.now i{background:#d8b44a;animation:icp-pulse 1.2s ease-in-out infinite}
-@keyframes icp-pulse{50%{opacity:.35}}
-@media (prefers-reduced-motion:reduce){.icp-steps li.now i{animation:none}}
-.icp-section{border-top:1px solid var(--line,#e5e9e4);padding-top:12px;margin-top:12px}
-.icp-section>h3{margin:0 0 8px;font-size:15px}
-.icp-field{margin:0 0 12px;min-width:0}
-.icp-field>label{margin:0 0 4px;font-size:13px}
-.icp-field.is-empty input,.icp-field.is-empty textarea{border-color:#d8b44a;background:#fffbea}
-.icp-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
-.icp-badge{font-size:11px;font-weight:700;border-radius:5px;padding:3px 7px;white-space:nowrap}
-.icp-badge.high{background:#e4f0da;color:#2f6a3a}.icp-badge.medium{background:#faf1d8;color:#7a5d12}.icp-badge.low{background:#f6e3de;color:#8a3b2b}.icp-badge.empty{background:#fff3c4;color:#7a5d12}
-.icp-badge.unmonitored{background:#f1f3ee;color:#66725f}
-.icp-badge.figure{background:#e8f0fb;color:#1f4f8a;margin-left:4px}
-.icp-badge.partial{background:#fbeede;color:#8a4b12}
-.icp-import .text-button{font-size:13px;min-height:44px;padding:8px 6px}
-.icp-quote{margin:6px 0 0;padding:8px 10px;border-left:3px solid #bad498;background:#f7f9f3;font-size:13px;overflow-wrap:anywhere}
-.icp-item{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:start;border:1px solid var(--line,#e5e9e4);border-radius:10px;padding:10px;margin-bottom:8px;min-width:0}
+.icp-steps li{color:var(--pos-text-2)}
+.icp-steps li.now{color:var(--pos-text-1);font-weight:var(--pos-weight-bold)}
+.icp-steps i{display:none}
+.icp-section{margin-top:var(--pos-space-5)}
+.icp-field{margin:0 0 var(--pos-space-4);min-width:0}
+.icp-field h4,.icp-section h4{margin:var(--pos-space-3) 0 var(--pos-space-1);font-size:var(--pos-text-base);font-weight:var(--pos-weight-semibold);color:var(--pos-text-1)}
+.pos-ui.pos-app .pos-legacy .pos-cible .icp-field.is-empty input{border-color:var(--pos-status-verify-fg)}
+.icp-meta{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--pos-space-3)}
+.icp-badge{color:var(--pos-text-2);font-size:var(--pos-text-sm)}
+.icp-badge:is(.medium,.low,.empty,.partial){color:var(--pos-status-verify-fg)}
+.icp-quote{margin:var(--pos-space-1) 0 0;padding-left:var(--pos-space-3);border-left:2px solid var(--pos-border-strong);color:var(--pos-text-2);overflow-wrap:anywhere}
+.icp-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--pos-space-3);align-items:start;padding:var(--pos-space-3) 0;border-top:1px solid var(--pos-hairline);min-width:0}
 .icp-item>div{min-width:0}
-.icp-item p{margin:0;font-size:14px;overflow-wrap:anywhere}
-.icp-add{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:4px}
-.icp-add button{min-height:44px}
-.icp-question{border:1px solid #d6e4c9;background:#f3f7ec;border-radius:12px;padding:14px}
-.icp-question p{margin:4px 0 10px;font-size:15px;font-weight:600}
-.icp-question .row{display:flex;gap:8px;margin-top:8px}
-.icp-question .row button{flex:1;min-height:44px}
-.icp-bar{position:sticky;bottom:0;z-index:3;background:#fff;border-top:1px solid var(--line,#e5e9e4);padding:10px 0 calc(10px + env(safe-area-inset-bottom));margin-top:8px}
-.icp-choices{border-top:1px solid var(--line,#e5e9e4);margin-top:12px;padding-top:6px}
-.icp-choices .checkbox{margin:8px 0;font-size:14px;min-height:44px;align-items:center}
-.icp-bar .row{display:grid;grid-template-columns:1fr 2fr;gap:8px}
-.icp-bar button{min-height:48px;font-size:15px}
-.icp-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.icp-actions button{min-height:44px;flex:1 1 140px}
+.icp-item p{overflow-wrap:anywhere}
+.icp-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--pos-space-2);margin-top:var(--pos-space-2)}
+.icp-question{padding:var(--pos-space-3) 0;border:solid var(--pos-border-strong);border-width:1px 0}
+.icp-question small{color:var(--pos-text-2);font-size:var(--pos-text-sm)}
+.icp-question p{margin:4px 0 10px;font-weight:var(--pos-weight-semibold)}
+.icp-question .row{display:flex;gap:var(--pos-space-2);margin-top:var(--pos-space-2)}
+.icp-question .row button{flex:1}
+.icp-choices{margin-top:var(--pos-space-4)}
+.icp-choices .checkbox{display:flex;align-items:center;gap:var(--pos-space-3);min-height:44px;font-weight:var(--pos-weight-regular)}
+.icp-bar{position:sticky;bottom:0;z-index:3;margin-top:var(--pos-space-2);padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:var(--pos-bg);border-top:1px solid var(--pos-border-strong)}
+.icp-bar .row{display:grid;grid-template-columns:1fr 2fr;gap:var(--pos-space-2)}
+.icp-actions{display:flex;flex-wrap:wrap;gap:var(--pos-space-2) var(--pos-space-3);margin-top:var(--pos-space-3)}
 /* Inside the v2 shell on a phone, the bar sits just above the bottom navigation. */
 .pos-ui .icp-bar{bottom:calc(var(--pos-bottomnav-h,64px) + env(safe-area-inset-bottom,0px));padding-bottom:10px}
-@media(min-width:1024px){.icp-bar,.pos-ui .icp-bar{position:static;border-top:0;padding:0}.icp-bar .row{grid-template-columns:auto auto;justify-content:end}}
+@media(min-width:1024px){.icp-bar,.pos-ui .icp-bar{position:static;border-top:0;padding:0}.icp-bar .row{grid-template-columns:auto auto;justify-content:start}}
 `;
 
 // A broken render (should never happen: the profile is re-validated) falls back to the "to re-import" state.
@@ -222,7 +213,6 @@ export function IcpImport({locale,projectId,token,onValidated,onUnauthorized}:{l
  return <section className="icp-import" aria-labelledby="icp-import-title" data-state={running?'pending':view.kind}>
   <style href="icp-import" precedence="default">{CSS}</style>
   <div className="card">
-   <p className="eyebrow">{t('title').toUpperCase()}</p>
    <h2 id="icp-import-title">{view.kind==='review'?t('reviewTitle'):t('title')}</h2>
    <p className="icp-lead">{view.kind==='review'?t('reviewIntro'):t('intro')}</p>
    {offline}{errorBox}{noticeBox}{body}
@@ -322,7 +312,7 @@ function Meta({t,leaf,noBadge}:{t:ReviewProps['t'];leaf:Leaf;noBadge?:boolean}){
  const c=confidenceOf(leaf);
  const label:Record<typeof c,IcpMessageKey>={high:'cHigh',medium:'cMedium',low:'cLow',empty:'cEmpty'};
  return <><div className="icp-meta">
-  {!noBadge&&<span className={`icp-badge ${c}`}>{t(label[c])}</span>}
+  {!noBadge&&c!=='high'&&<span className={`icp-badge ${c}`}>{t(label[c])}</span>}
   {partialSource(leaf)&&<span className="icp-badge partial" data-partial-source title={t('partialSourceHint')}>{t('partialSource')}</span>}
   {leaf.value!==null&&<button type="button" className="text-button" aria-expanded={open} onClick={()=>setOpen(o=>!o)}>{t('source')}</button>}
  </div>{open&&<blockquote className="icp-quote">{leaf.source===MANUAL_SOURCE?t('sourceManual'):leaf.source?displaySource(leaf.source):t('noSource')}</blockquote>}</>;
@@ -352,7 +342,7 @@ function ListOf(props:ReviewProps&{label:string;items:Leaf[];path:Path;max?:numb
   {items.map((it,i)=><Item key={i} {...props} leaf={it} path={[...path,i]}>
    {readOnly?<p>{String(it.value)}{DEPARTMENTS.find(d=>d.code===it.value)?` · ${DEPARTMENTS.find(d=>d.code===it.value)!.name}`:''}</p>:<input aria-label={`${label} ${i+1}`} value={typeof it.value==='string'?it.value:''} maxLength={max} onChange={e=>onSet([...path,i],e.target.value)}/>}
   </Item>)}
-  <div className="icp-add"><input aria-label={`${t('add')} — ${label}`} placeholder={placeholder??t('addPlaceholder')} value={draft} maxLength={max} onChange={e=>setDraft(e.target.value)}/>
+  <div className="icp-add"><input aria-label={`${t('add')} : ${label}`} placeholder={placeholder??t('addPlaceholder')} value={draft} maxLength={max} onChange={e=>setDraft(e.target.value)}/>
    <button type="button" disabled={!draft.trim()} onClick={()=>{onAdd(path,draft);setDraft('')}}>{t('add')}</button></div>
  </div>;
 }

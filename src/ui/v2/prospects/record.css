@@ -5,7 +5,7 @@
 .pos-ui .pos-prec{display:flex;flex-direction:column;gap:var(--pos-space-4);min-width:0}
 .pos-ui .pos-prec__back{align-self:flex-start;margin-left:calc(-1 * var(--pos-space-2))}
 .pos-ui .pos-prec__name{margin:0;font-size:var(--pos-text-3xl);overflow-wrap:anywhere}
-.pos-ui .pos-prec__name:focus{outline:none}
+.pos-ui .pos-prec .pos-prec__hero .pos-prec__name:focus{outline:none}
 .pos-ui .pos-prec__name:focus-visible{outline:3px solid var(--pos-focus);outline-offset:4px}
 .pos-ui .pos-prec__meta{margin:var(--pos-space-1) 0 0;color:var(--pos-text-2);font-size:var(--pos-text-base);overflow-wrap:anywhere}
 .pos-ui .pos-prec a:not(.pos-btn){color:var(--pos-text-1);font-weight:var(--pos-weight-semibold);text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px}
@@ -110,7 +110,7 @@
 .pos-ui .pos-island :where(p,li){color:var(--pos-text-2)}
 .pos-ui .pos-island :where(h3,h4){font-family:var(--pos-font-ui);font-size:var(--pos-text-base);font-weight:var(--pos-weight-bold);letter-spacing:0;margin:0;color:var(--pos-text-1)}
 .pos-ui .pos-island .muted,.pos-ui .pos-island small{color:var(--pos-text-2)}
-.pos-ui .pos-island summary{display:list-item;padding:11px 0;cursor:pointer}
+.pos-ui .pos-island summary{display:list-item;padding:14px 0;cursor:pointer}
 .pos-ui .pos-island .section-title{margin:var(--pos-space-3) 0 var(--pos-space-2)}
 .pos-ui .pos-island button{min-height:var(--pos-size-target);border:1px solid var(--pos-border-strong);background:var(--pos-surface-card);color:var(--pos-text-1);border-radius:var(--pos-radius-md);
  font-size:var(--pos-text-sm);font-weight:var(--pos-weight-semibold)}

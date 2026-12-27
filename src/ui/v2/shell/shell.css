@@ -3,6 +3,8 @@
    from one markup: ≤ 1023 px TopBar + BottomNav (touch first; 641–1023 px only widens the workspace), ≥ 1024 px SideNav. */
 
 .pos-ui.pos-app{min-height:100vh;min-height:100dvh;background:var(--pos-bg);--pos-topbar-h:56px;--pos-bottomnav-h:60px;--pos-shell-gap:0px}
+/* The condensed face has one weight, as on the homepage: a title asked in bold is never thickened by the browser. */
+.pos-ui.pos-app{font-synthesis:none}
 .pos-ui.pos-app :is(b,strong){font-weight:var(--pos-weight-bold)}
 .pos-ui.pos-app :focus-visible:not(.pos-legacy *){outline:3px solid var(--pos-focus);outline-offset:2px}
 /* What has just changed: the pink, once per screen (the first company to call, the event of the record that is open). */
@@ -68,7 +70,7 @@
 
 /* ── Workspace ───────────────────────────────────────────────────────────────────────────────────────── */
 .pos-ui .pos-app__main{display:block;min-width:0;padding:calc(var(--pos-topbar-h) + env(safe-area-inset-top,0px)) 0 calc(var(--pos-bottomnav-h) + env(safe-area-inset-bottom,0px))}
-.pos-ui .pos-app__main:focus{outline:none}
+.pos-ui.pos-app .pos-app__main:focus{outline:none}
 .pos-ui .pos-app__toolbar{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--pos-space-2);padding:var(--pos-space-3) var(--pos-space-4) 0}
 /* The existing screens keep their own look in every theme until they are migrated (UI-3 / UI-5): their legacy paper,
    ink and type, never the v2 colours (the base rules of foundations.css skip .pos-legacy). */

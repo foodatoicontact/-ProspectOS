@@ -84,7 +84,7 @@ export const TODAY_TEXT:Record<Locale,{
   identifyHint:'Pick the right company among those of the register. Nothing is saved until you choose.',identifySearch:'See the companies of the register'},
 };
 
-// « Fonds repris il y a 4 jours, Lyon 3e »: the event and its date first, then the place. The pink only on the first company.
+// « Reprise de fonds annoncée il y a 4 jours, Lyon 3e »: the event and its date first, then the place. The pink only on the first company.
 function Event({c,first}:{c:V2Card;first?:boolean}){
  if(!c.fresh)return null;
  return <p className="pos-fresh" data-lead="event">{first?<mark>{c.fresh.event}</mark>:<b>{c.fresh.event}</b>}{c.fresh.place&&<span className="pos-fresh__place">, {c.fresh.place}</span>}</p>;
@@ -320,8 +320,8 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
    {current&&panel?.mode==='identify'&&<div className="pos-complete" data-testid="today-identify-panel">
     <p className="pos-panel__name">{current.name}</p>
     <p className="pos-complete__intro">{t.identifyHint}</p>
-    <PublicRecordsControl prospectId={current.prospectId} api={api} locale={locale} disabled={busy} onBusyChange={setBusy} buttonLabel={t.identifySearch} hideHint
-     onSaved={async()=>{track('ZF_FIRST_MEANINGFUL_ACTION');setPanel(null);await load('data_changed')}}/>
+    <div className="pos-island pos-pwhy__identify"><PublicRecordsControl prospectId={current.prospectId} api={api} locale={locale} disabled={busy} onBusyChange={setBusy} buttonLabel={t.identifySearch} hideHint
+     onSaved={async()=>{track('ZF_FIRST_MEANINGFUL_ACTION');setPanel(null);await load('data_changed')}}/></div>
    </div>}
    {current&&panel?.mode==='verify'&&<div className="pos-verify" data-testid="today-verify">
     <PanelTop card={current}/>

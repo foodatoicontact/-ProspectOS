@@ -115,12 +115,13 @@ export function leadOf(r:TodayRow,locale:Locale):LeadLines|null{
   tradeKey:r.lead.trade_key??null,eventKey:other.event,verifiedAt:r.lead.verified_at,addressFlag:r.primary_detail?.address_flag??null});
 }
 
-// « Fonds repris il y a 4 jours », Lyon 3e. The short words only for an event the verification confirmed (leadOf); a move says
-// where from and where to.
+// « Reprise de fonds annoncée il y a 4 jours », Lyon 3e. The short words only for an event the verification confirmed (leadOf);
+// a move says where from and where to. The company's own town stands for the place of a creation only: elsewhere it could be
+// another town than the event's, so an unknown place is not said.
 function freshOf(r:TodayRow,locale:Locale,s:V2Signal|null,lead:LeadLines|null):Fresh|null{
  if(!s)return null;
- const said=lead?saidEvent(r.primary_signal_type==='TRANSFERT_SIEGE'?'TRANSFERT':r.primary_signal_type==='REPRISE_FONDS'?'REPRISE':'CREATION'):null;
- const where=(r.primary_detail?.place?placeName(r.primary_detail.place):null)||r.prospects?.city?.trim()||null;
+ const key=!lead?null:r.primary_signal_type==='TRANSFERT_SIEGE'?'TRANSFERT':r.primary_signal_type==='REPRISE_FONDS'?'REPRISE':'CREATION',said=key&&saidEvent(key);
+ const where=(r.primary_detail?.place?placeName(r.primary_detail.place):null)||(key==='CREATION'&&r.prospects?.city?.trim())||null;
  return {event:said?[said,s.age].filter(Boolean).join(' '):[s.type,s.age].filter(Boolean).join(', '),
   place:s.kind==='conversation'?null:movePlaces(lead?.move??null)??where};
 }
@@ -131,11 +132,11 @@ function freshOf(r:TodayRow,locale:Locale,s:V2Signal|null,lead:LeadLines|null):F
 // register; that this kind of event interests the trade is a frequent pattern, never « Vérifié »; and what stays to verify
 // is always said. Each item keeps its criterion label (forms compare it): only the words shown change.
 export const PANEL_TEXT={
- zone:(place:string|null)=>`Adresse du siège (annonce officielle) : ${place??'adresse de l’annonce'} — dans votre zone`,
+ zone:(place:string|null)=>`Adresse du siège (annonce officielle) : ${place??'adresse de l’annonce'}, dans votre zone`,
  event:(label:string)=>`Événement officiel : ${label}`,
  eventNote:'Ce type d’événement intéresse souvent votre métier',
  // A trade outside our list (OTHER_TRADE): nothing is known of what interests it, so nothing is said.
- activity:(label:string|null)=>label?`Activité (registre officiel) : ${label} — dans vos cibles`:'Activité (registre officiel) — dans vos cibles',
+ activity:(label:string|null)=>label?`Activité (registre officiel) : ${label}, dans vos cibles`:'Activité (registre officiel) : dans vos cibles',
  toVerify:'Reste à vérifier : le besoin réel et le bon interlocuteur',
 } as const;
 type FavItem=V2Card['level2']['favourableItems'][number];type MissItem=V2Card['level2']['missingItems'][number];

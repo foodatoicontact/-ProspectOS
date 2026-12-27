@@ -26,7 +26,7 @@
 .pos-ui .pos-trow__name{margin:0;font-family:var(--pos-font-ui);font-size:var(--pos-text-md);font-weight:var(--pos-weight-bold);line-height:var(--pos-leading-snug)}
 .pos-ui .pos-trow__open{padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;overflow-wrap:anywhere;cursor:pointer}
 .pos-ui .pos-trow__open::after{content:'';position:absolute;inset:0}
-.pos-ui .pos-trow__open:focus-visible{outline:none}
+.pos-ui.pos-app .pos-trow .pos-trow__open:focus-visible{outline:none}
 .pos-ui .pos-trow:focus-within:has(.pos-trow__open:focus-visible){outline:3px solid var(--pos-focus);outline-offset:2px}
 .pos-ui .pos-trow:hover .pos-trow__open,.pos-ui .pos-trow__todo{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px}
 .pos-ui .pos-trow .pos-fresh{font-size:var(--pos-text-base)}

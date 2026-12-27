@@ -27,7 +27,7 @@ export const PROSPECTS_TEXT:Record<Locale,{
  situation:string;context:string;evidence:string;evidenceIntro:string;observations:string;publicContent:string;action:string;message:string;decision:string;
  channels:string;history:string;advanced:string;advancedNote:string;criteria:string;addEvidence:string;analyze:string;addChannel:string;review:string;source:string;
  verify:string;website:string;status:string;contacted:string;ignore:string;prepare:string;regenerate:string;save:string;approve:string;copy:string;linkedin:string;
- noEvidence:string;fitLabel:string;channelToConfirm:string;suggestedNote:string;channelVerified:string;dismiss:string;signalHint:string;apart:(n:number)=>string;apartHint:string;apartEvidence:string;apartMessage:string;unidentified:string;unidentifiedNote:string;fictional:string;fictionalNote:string;
+ noEvidence:string;fitLabel:string;channelToConfirm:string;suggestedNote:string;noDraftIntro:string;channelVerified:string;dismiss:string;signalHint:string;apart:(n:number)=>string;apartHint:string;apartEvidence:string;apartMessage:string;unidentified:string;unidentifiedNote:string;fictional:string;fictionalNote:string;
  follow:string;chooseStatus:string;prepareFold:string;proofFold:string}>={
  fr:{title:'Prospects',export:'Exporter en CSV',add:'Ajouter un prospect',createProject:'Créer un projet',search:'Rechercher un prospect',
   searchPlaceholder:'Rechercher par nom…',filter:'Filtrer par statut',all:'Tous les statuts (hors ignorés)',
@@ -38,11 +38,11 @@ export const PROSPECTS_TEXT:Record<Locale,{
   situation:'Situation',context:'Signaux et contexte',evidence:'Preuves par critère',
   evidenceIntro:'Une preuve vérifiée a une source relue par une personne. Une information déclarée par vous aide l’estimation, sans être une preuve.',
   observations:'Observations à vérifier',publicContent:'Contenu public',action:'Votre action',message:'Message',decision:'Statut commercial',
-  channels:'Canaux de contact',history:'Historique de la session',advanced:'Détails avancés',advancedNote:'Chiffres du moteur — pour auditer, jamais nécessaires pour décider.',
+  channels:'Canaux de contact',history:'Historique de la session',advanced:'Détails avancés',advancedNote:'Chiffres du moteur, pour auditer, jamais nécessaires pour décider.',
   criteria:'Critères',addEvidence:'Ajouter une preuve',analyze:'Analyser un texte public',addChannel:'Ajouter un canal',review:'Revoir les observations',source:'Source',
   verify:'J’ai vérifié la source : valider',website:'Site',status:'Statut du prospect',contacted:'Marquer contacté',ignore:'Ignorer',
   prepare:'Préparer le message',regenerate:'Régénérer',save:'Enregistrer',approve:'Approuver',copy:'Copier',linkedin:'Ouvrir le profil LinkedIn',
-  noEvidence:'Aucune preuve listée ici.',fitLabel:'FIT',channelToConfirm:'à confirmer',suggestedNote:'Coordonnée vérifiée, selon l’ordre de préférence de ProspectOS. Autorisation de contact à apprécier séparément.',channelVerified:'vérifié',dismiss:'Fermer le message',
+  noEvidence:'Aucune preuve listée ici.',fitLabel:'FIT',channelToConfirm:'à confirmer',noDraftIntro:'Préparé exclusivement à partir de votre offre et des preuves vérifiées disponibles, jamais à partir d’une hypothèse non étayée.',suggestedNote:'Coordonnée vérifiée, selon l’ordre de préférence de ProspectOS. Autorisation de contact à apprécier séparément.',channelVerified:'vérifié',dismiss:'Fermer le message',
   signalHint:'Les signaux récents et leur source.',
   apart:(n:number)=>`À part (${n})`,apartHint:'À ne plus contacter. Votre historique est conservé.',apartEvidence:'Ce que vous saviez',apartMessage:'Votre message',
   // Owner request (26 Dec. 2026): the label, and one plain sentence.
@@ -58,11 +58,11 @@ export const PROSPECTS_TEXT:Record<Locale,{
   situation:'Situation',context:'Signals and context',evidence:'Evidence by criterion',
   evidenceIntro:'Verified evidence has a source a person checked. Information declared by you helps the estimate without being evidence.',
   observations:'Observations to check',publicContent:'Public content',action:'Your action',message:'Message',decision:'Commercial status',
-  channels:'Contact channels',history:'Session history',advanced:'Advanced details',advancedNote:'Engine figures — for auditing, never needed to decide.',
+  channels:'Contact channels',history:'Session history',advanced:'Advanced details',advancedNote:'Engine figures, for auditing, never needed to decide.',
   criteria:'Criteria',addEvidence:'Add evidence',analyze:'Analyze a public text',addChannel:'Add a channel',review:'Review the observations',source:'Source',
   verify:'I checked the source: validate',website:'Website',status:'Prospect status',contacted:'Mark contacted',ignore:'Ignore',
   prepare:'Prepare the message',regenerate:'Regenerate',save:'Save',approve:'Approve',copy:'Copy',linkedin:'Open the LinkedIn profile',
-  noEvidence:'No evidence listed here.',fitLabel:'FIT',channelToConfirm:'to confirm',suggestedNote:'Verified contact info, per ProspectOS’s preference order. Contact authorization should be assessed separately.',channelVerified:'verified',dismiss:'Dismiss message',
+  noEvidence:'No evidence listed here.',fitLabel:'FIT',channelToConfirm:'to confirm',noDraftIntro:'Prepared exclusively from your offer and the verified evidence available, never from an unsupported assumption.',suggestedNote:'Verified contact info, per ProspectOS’s preference order. Contact authorization should be assessed separately.',channelVerified:'verified',dismiss:'Dismiss message',
   signalHint:'Recent signals and their source.',
   apart:(n:number)=>`Set apart (${n})`,apartHint:'No longer to be contacted. Your history is kept.',apartEvidence:'What you knew',apartMessage:'Your message',
   unidentified:TO_IDENTIFY.en,unidentifiedNote:'Company to identify: until its SIREN is known, we cannot check whether it accepts prospecting. Contact stays closed.',
@@ -223,7 +223,7 @@ function Outreach({o,locale,busy,closed,main}:{o:ProspectsOutreach;locale:Locale
  // Owner decision (5 Dec. 2026, PR D1): no SIREN, no check of the opposition — no message until the company is identified.
  if(closed)return <Section id="pos-prec-message" title={t.message}><p className="pos-psec__muted" role="note" data-testid="record-outreach-unidentified">{closed}</p></Section>;
  return <Section id="pos-prec-message" title={t.message} actions={drafted&&<span className="pos-pdraft__status">{outreachStatusLabel(o.status,locale)}</span>}>
-  <p className="pos-psec__intro">{o.description}</p>
+  <p className="pos-psec__intro">{o.draft?o.description:t.noDraftIntro}</p>
   {o.angle&&<div className="pos-island">{o.angle}</div>}
   {drafted?<textarea className="pos-pdraft" aria-label={translate(locale,'outreach.messageAria')} rows={7} value={o.draft} readOnly={o.status!=='DRAFT'} onChange={e=>o.onChange(e.target.value)}/>
    :<p className="pos-pdraft__empty">{translate(locale,'outreach.emptyDraft')}</p>}

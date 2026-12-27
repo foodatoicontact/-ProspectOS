@@ -213,7 +213,7 @@ test('guard (owner, 12 and 22 Dec. 2026) — the official facts on the card; the
  // the verification is one tap away, in « En savoir plus » of the record (tests/prospects-three-lines.test.ts).
  const ui=readFileSync(new URL('../src/ui/v2/today/TodayV2.tsx',import.meta.url),'utf8');
  assert.match(ui,/why=card\.lead\?reasonOf\(card\.lead\.whyNow\):card\.explanation;/);
- assert.deepEqual(card.fresh,{event:'Siège transféré il y a 8 jours',place:'de Drancy (93) à Serris (77)'});assert.equal(card.noticeUrl,url);
+ assert.deepEqual(card.fresh,{event:'Transfert de siège annoncé il y a 8 jours',place:'de Drancy (93) à Serris (77)'});assert.equal(card.noticeUrl,url);
  const block=ui.slice(ui.indexOf('function FirstCard('),ui.indexOf('function Row('));
  const order=['<Event c={card} first/>','data-lead="activity"','data-lead="why"','href={card.noticeUrl}'].map(k=>block.indexOf(k));
  assert.ok(order.every((v,i)=>v>0&&(i===0||v>order[i-1]!)),'card: in the owner’s order');

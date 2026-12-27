@@ -23,11 +23,14 @@ const COVERED:Record<string,()=>string>={
   'today/today.css','today/TodayV2.tsx','today/TrialBanner.tsx','today/RecapOffer.tsx','today/MorningDigestToggle.tsx','today/NoticesBlock.tsx','today/TendersBlock.tsx',
   'prospects/record.css','prospects/WhyCallBlock.tsx','prospects/PhoneBlock.tsx','prospects/ContactSheet.tsx','prospects/NoticeConfirm.tsx','prospects/IdentifiedNote.tsx'].map(f=>[f,()=>read(f)])),
  'prospects/ProspectsV2.tsx (the record)':record,
+ // The sentences these screens show, wherever they are written.
+ 'prospects/ProspectsV2.tsx (the words)':()=>between(read('prospects/ProspectsV2.tsx'),'export const PROSPECTS_TEXT','\n};\n'),
+ 'today/model.ts (the words)':()=>between(read('today/model.ts'),'export const PANEL_TEXT=','\n} as const;'),
 };
 // Comments may name what is refused; the code may not use it.
 const code=(s:string)=>s.replace(/\/\*[^]*?\*\//g,'').replace(/(^|[\s;{}])\/\/ .*$/gm,'$1');
 
-// Each rule returns what it refuses in a piece of code.
+// Each rule returns what it refuses in a piece of code. The system's own colour words (forced colours) are not a colour of ours.
 const RULES:Record<string,(c:string)=>string[]>={
  'decorative gradient':c=>c.match(/(?:linear|radial|conic)-gradient\(/g)??[],
  'soft shadow':c=>[...c.matchAll(/(?:box-shadow|boxShadow|text-shadow|textShadow)['"]?\s*:\s*['"]?([^;}'",\n]+)/g)].map(m=>m[1]!.trim()).filter(v=>v!=='none').concat(c.match(/drop-shadow\(/g)??[]),
@@ -36,10 +39,13 @@ const RULES:Record<string,(c:string)=>string[]>={
   .filter(v=>!v.split(/[\s/]+/).every(x=>/^(?:0|[0-4](?:\.\d+)?(?:px)?|var\(--pos-radius-(?:sm|md|lg|xl|sheet|shell)\)|inherit)$/.test(x))),
  'spaced capitals':c=>[...c.matchAll(/([^{}\n]*)\{[^{}]*text-transform\s*:\s*uppercase/g)].map(m=>m[1]!.trim()).filter(sel=>!sel.endsWith('::first-letter'))
   .concat([...c.matchAll(/letter-?spacing['"]?\s*:\s*['"]?([^;}'",\n]+)/gi)].map(m=>m[1]!.trim()).filter(v=>!/^(?:0|normal|var\(--pos-tracking-title\))$/.test(v))).concat(c.match(/textTransform/g)??[]),
- 'colour written here':c=>c.match(/#[0-9a-f]{8}\b|#[0-9a-f]{6}\b|#[0-9a-f]{3,4}\b(?!-)|\b(?:rgba?|hsla?|oklch|color-mix)\(/gi)??[],
- 'typeface written here':c=>[...c.matchAll(/font-?family['"]?\s*:\s*['"`]?([^;}'"`\n]+)/gi)].map(m=>m[1]!.trim()).filter(v=>!/^(?:inherit|var\(--pos-font-(?:ui|display|mono)\)|\$\{FONT_(?:TEXT|TITLE)$|var\(--font-dm-sans,)/.test(v)),
+ 'colour written here':c=>(c.match(/#[0-9a-f]{8}\b|#[0-9a-f]{6}\b|#[0-9a-f]{3,4}\b(?!-)|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(/gi)??[])
+  .concat([...c.matchAll(/(?:^|[{;"'\s])(?:color|background(?:-color)?|border(?:-[a-z]+)*|outline(?:-color)?|fill|stroke|text-decoration(?:-color)?)\s*:\s*['"]?([^;}'"\n]*)/gi)].map(m=>m[1]!)
+   .filter(v=>/(?:^|\s)(?!(?:none|solid|dashed|dotted|inherit|currentcolor|transparent|unset|initial|underline|auto|collapse|separate|center|top|bottom|left|right|cover|contain|fixed|scroll|repeat|no-repeat|canvas|canvastext|buttontext|linktext|graytext|highlight|highlighttext)(?:\s|$))[a-z]{3,}(?=\s|$)/i.test(v.replace(/(?:var|calc|min|max|clamp)\([^]*?\)(?=\s|$|,)/g,'')))),
+ 'typeface written here':c=>[...c.matchAll(/font-?family['"]?\s*:\s*['"`]?([^;}'"`\n]+)/gi)].map(m=>m[1]!.trim()).filter(v=>!/^(?:inherit|var\(--pos-font-(?:ui|display|mono)\)|\$\{FONT_(?:TEXT|TITLE)$|var\(--font-dm-sans,)/.test(v))
+  .concat([...c.matchAll(/(?:^|[{;\s])font\s*:\s*([^;}\n]+)/g)].map(m=>m[1]!.trim()).filter(v=>!/^(?:inherit|unset)$|var\(--pos-font-(?:ui|display|mono)\)$/.test(v))),
  'emoji':c=>[...c.matchAll(/\p{Extended_Pictographic}/gu)].map(m=>m[0]).filter(x=>!'©®™'.includes(x)),
- 'long dash':c=>c.match(/.{0,30}[—–].{0,30}/g)??[],
+ 'long dash':c=>c.match(/.{0,30}(?:[—–]|&[mn]dash;|&#(?:8211|8212|x201[34]);|\\u201[34]).{0,30}/gi)??[],
  'initial, logo tile or badge':c=>c.match(/<Mark\b|<StatusBadge\b|\binitials?\b|__initial|__avatar|\[0\]\??\?*[^;\n]{0,12}\.toUpperCase\(\)\}/g)??[],
  // An icon stays where it is the control or tells what the tap does: close, open, back, leave the application, the account, the project in use.
  'decorative icon':c=>[...c.matchAll(/(?:<Icon\b[^>]*?\bname=|iconStart=|iconEnd=|\bicon=)(?:"([a-z-]+)"|\{([^}]*)\})/g)].map(m=>m[1]??m[2]!)
@@ -54,8 +60,8 @@ test('the rules catch each forbidden thing, and nothing of what is allowed',()=>
  assert.deepEqual(Object.keys(bad).sort(),Object.keys(RULES).sort(),'one example per rule');
  for(const [rule,c] of Object.entries(bad))assert.ok(refused(c).some(r=>r.startsWith(`${rule}: `)),rule);
  for(const c of ['.a{border-radius:999px}','.a{border-radius:50%}','.a{border-radius:var(--pos-radius-pill)}','<p style={{borderRadius:20}}>x</p>','<p style={{boxShadow:"0 1px 2px var(--x)"}}>x</p>',
-  '<header className="pos-topbar pos-glass">','{(name.trim()[0]??"?").toUpperCase()}','<Icon name="signal" size={16}/>','<Item icon="sun"/>','.a{color:rgb(1,2,3)}'])assert.ok(refused(c).length>0,c);
- assert.deepEqual(refused('/* a gradient — 🎉 #fff */ .a{border-radius:4px;box-shadow:none;letter-spacing:0;color:var(--pos-text-1);font:inherit}\n.b::first-letter{text-transform:uppercase}\n// long — dash'),[]);
+  '<header className="pos-topbar pos-glass">','{(name.trim()[0]??"?").toUpperCase()}','<Icon name="signal" size={16}/>','<Item icon="sun"/>','.a{color:rgb(1,2,3)}','.a{color:white}','.a{border:1px solid pink}','.a{color:hwb(1 2% 3%)}','.a{background:lab(1 2 3)}','.a{font:16px Inter}','<p>Une phrase &mdash; une autre</p>',"const t='a \\u2014 b'"])assert.ok(refused(c).length>0,c);
+ assert.deepEqual(refused('/* a gradient — 🎉 #fff */ .a{border-radius:4px;box-shadow:none;letter-spacing:0;color:var(--pos-text-1);border:1px solid var(--pos-hairline);border-bottom:2px solid currentColor;background:none;font:inherit}\n.b::first-letter{text-transform:uppercase}\n// long — dash'),[]);
 });
 test('no forbidden thing in the screens already moved to the one style',()=>{
  for(const [file,source] of Object.entries(COVERED))assert.deepEqual(refused(source()),[],file);
@@ -76,17 +82,27 @@ test('pink — what has just changed only: the « mark », once on the first com
  assert.doesNotMatch(record(),/<mark/);
  const {WhyCallView}=await import('../src/ui/v2/prospects/WhyCallBlock.tsx');
  const html=renderToStaticMarkup(createElement(WhyCallView,{w:{event:'Création',date:'20 décembre 2026',source_url:'https://www.bodacc.fr/x',why_now:null,activity:null,move:null,verified:null} as never,maps:'https://www.google.com/maps/search/?api=1&query=x'}));
- assert.equal(html.match(/<mark>/g)!.length,1);assert.ok(html.includes('<mark>Créée le 20 décembre 2026</mark>'));assert.equal(html.match(/pos-btn--primary/g)!.length,1);
+ assert.equal(html.match(/<mark>/g)!.length,1);assert.ok(html.includes('<mark>Création annoncée le 20 décembre 2026</mark>'));assert.equal(html.match(/pos-btn--primary/g)!.length,1);
+});
+test('one main button — every covered file is known: the main buttons are where they are expected, and nowhere else',()=>{
+ // Today: the first company (secondary while a panel is open), then one per panel (declare, complete, verify) and one when there is nobody to call.
+ const main:Record<string,number>={'today/TodayV2.tsx':5,'prospects/WhyCallBlock.tsx':1,'prospects/ProspectsV2.tsx (the record)':1};
+ for(const [file,source] of Object.entries(COVERED))if(!file.startsWith('shell/')&&!file.endsWith('.css'))
+  assert.equal((code(source()).match(/variant=(?:"(?:primary|contact)"|\{[^}]*(?:primary|contact)[^}]*\})|pos-btn--(?:primary|contact)/g)??[]).length,main[file]??0,file);
 });
 test('one main button — the record keeps its other actions secondary',()=>{
  const r=code(record());
  assert.deepEqual(r.match(/variant=(?:"primary"|\{[^}]*primary[^}]*\})/g),["variant={main?'primary':'secondary'}"],'« Préparer le message » is the main one only when the three lines are not there');
  for(const f of ['prospects/PhoneBlock.tsx','prospects/ContactSheet.tsx','prospects/NoticeConfirm.tsx','today/TrialBanner.tsx','today/RecapOffer.tsx','today/NoticesBlock.tsx','today/TendersBlock.tsx'])assert.doesNotMatch(code(read(f)),/variant="(?:primary|contact)"|pos-btn--primary/,f);
 });
+test('the date is the notice’s — Today and the record say « annoncé », never that the event happened that day (owner rule, 22 Dec. 2026)',()=>{
+ for(const k of ['TRANSFERT','REPRISE','CREATION'] as const)assert.match(saidEvent(k)!,/ annoncée?$/);
+});
 test('words — the event and its date, in few words, for every event the client can receive; never a promise the notice does not make',()=>{
  for(const k of ['TRANSFERT','REPRISE','CREATION'] as const){const said=saidEvent(k);assert.ok(said,k);assert.equal(eventOn(EVENT_LABEL[k],'23 décembre 2026'),`${said} le 23 décembre 2026`);assert.equal(eventOn(EVENT_LABEL[k],null),said)}
  assert.equal(eventOn('Un autre événement','1er décembre 2026'),'Un autre événement, 1er décembre 2026');
- assert.equal(movePlaces('A transféré son siège de Lyon 3e à Annecy (74) · il y a 12 jours'),'de Lyon 3e à Annecy (74)');assert.equal(movePlaces(null),null);assert.equal(movePlaces('Lyon'),null);
+ assert.equal(movePlaces('A transféré son siège de Lyon 3e à Annecy (74) · il y a 12 jours'),'de Lyon 3e à Annecy (74)');assert.equal(movePlaces('A transféré son siège à Nanterre · il y a 2 jours'),'à Nanterre');
+ assert.equal(movePlaces('A transféré son siège · il y a 12 jours'),null,'no known commune: the age is not said twice');assert.equal(movePlaces(null),null);assert.equal(movePlaces('Lyon'),null);
  assert.equal(reasonOf('Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les contrats en place.'),'Un repreneur revoit souvent les contrats en place.');
  assert.equal(reasonOf('Correspond à votre cible.'),'Correspond à votre cible.');assert.equal(reasonOf(null),null);
 });

@@ -185,7 +185,7 @@ export const TABLE:readonly Trade[]=Object.freeze([
   targets:[t(T.commerces),t(T.restaurants),t(T.hotels),t(T.tertiaire),t(T.promoteurs,2,false),t(T.marchands,2,false)],
   events:[
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur décide souvent de travaux d’aménagement dans les premières semaines.'},
-   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, des travaux d’aménagement se décident souvent dans les premières semaines.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle revoit souvent ses prestataires, dont ceux du bâtiment.'},
    {key:'CREATION',why:'Elle vient d’être créée : des travaux d’aménagement se décident souvent dans les premières semaines.'},
   ]},
  {key:'recrutement-interim',label:'Recrutement et intérim',who:'dans le recrutement et l’intérim',status:'VALIDE',
@@ -201,7 +201,7 @@ export const TABLE:readonly Trade[]=Object.freeze([
   targets:[t(T.toutes)],
   events:[
    {key:'CREATION',why:'Elle vient d’être créée : elle s’installe souvent dans ses premiers locaux.'},
-   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, son ancienne adresse se libère souvent.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle revoit souvent ses besoins immobiliers.'},
   ]},
  {key:'fournisseurs-restauration',label:'Fournisseurs de la restauration (caisse, paiement, équipement)',who:'fournisseur de la restauration (caisse, paiement, équipement)',status:'VALIDE',
   recognise:{naf:['46.66Z','46.69B','66.19B','47.41Z'],keywords:['caisse enregistreuse','terminal de paiement','terminaux de paiement','equipement de cuisine','chr']},
@@ -275,7 +275,7 @@ export const TABLE:readonly Trade[]=Object.freeze([
   recognise:{naf:[],keywords:['amenagement de bureaux','amenagement de boutique','amenagement interieur','travaux d amenagement','agencement','agenceur','agencement de magasin','cloisons','faux plafonds']},
   targets:[t(T.commerces),t(T.restaurants),t(T.tertiaire),t(T.medical),t(T.hotels,2)],
   events:[
-   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle fait souvent aménager ses bureaux.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle revoit souvent l’aménagement de ses bureaux.'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur rafraîchit souvent les lieux dans les premiers mois.'},
    {key:'CREATION',why:'Elle vient d’être créée : ses locaux sont souvent à aménager.'},
   ]},

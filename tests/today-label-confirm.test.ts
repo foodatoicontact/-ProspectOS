@@ -10,9 +10,12 @@ const read=(p:string)=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
 
 test('Today: the heading, the count and the summary say « à confirmer »', ()=>{
  const ui=read('src/ui/v2/today/TodayV2.tsx');
- // Owner request (27 Dec. 2026): one simple line under the list, « 1 entreprise à confirmer », that opens them.
- assert.match(ui,/toConfirm:n=>n===1\?'1 entreprise à confirmer':`\$\{n\} entreprises à confirmer`/);
- assert.match(ui,/<span>\{t\.toConfirm\(toConfirm\.length\)\}<\/span>/);
+ // Owner request (27 Dec. 2026): one simple line under the list, « 1 entreprise à confirmer », that opens them — the official
+ // notices waiting for the client included, a company in both said once.
+ const line=read('src/ui/v2/today/NoticesBlock.tsx');
+ assert.match(line,/block:n=>n===1\?'1 entreprise à confirmer':`\$\{n\} entreprises à confirmer`/);
+ assert.match(line,/<span>\{t\.block\(n\)\}<\/span>/);assert.match(line,/others=cards\.filter\(c=>!noticed\.has\(c\.prospectId\)\),n=items\.length\+others\.length;/);
+ assert.doesNotMatch(line+ui,/annonces? officielles? à confirmer/);assert.equal(ui.split('<NoticesBlock ').length,2,'one line');
  assert.doesNotMatch(ui.replace(/^\s*\/\/.*$/gm,''),/verify:'à vérifier'|entreprises? à vérifier/);
  assert.deepEqual(todaySummary('fr',{contact:0,verify:2,watched:0}),['Aucune entreprise à contacter aujourd’hui.','2 entreprises sont à confirmer.']);
 });

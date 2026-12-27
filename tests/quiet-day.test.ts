@@ -36,6 +36,33 @@ test('the last reading — only a member of the project, only a confirmed compan
  assert.deepEqual(await body(await ask({member:db({projects:{data:{id:P}},notice_reviews:{data:null,error:{}}}),admin:db({public_event_runs:'throw'})})),[200,{read_at:null,new_today:null}]);
  assert.match(read('app/api/v1/[...path]/route.ts'),/await handleLastReading\(request,path,db,json,\{admin:createAdminClient,now:\(\)=>new Date\(\)\}\)/);
 });
+test('the last reading — a signal that came in today and still waits for the client is something new',async()=>{
+ const sig=(at:string|null,error?:unknown)=>ask({member:db({projects:{data:{id:P}},notice_reviews:{data:null},signals:{data:at?{created_at:at}:null,error}})}).then(r=>r!.json()).then(b=>b.new_today);
+ assert.equal(await sig('2026-12-27T04:10:00Z'),true);assert.equal(await sig('2026-12-26T22:59:00Z'),false);assert.equal(await sig(null),false);assert.equal(await sig(null,{}),null,'not read: nothing said');
+ const calls:any[]=[];await ask({member:db({projects:{data:{id:P}}},calls)});assert.ok(calls.some(c=>c[0]==='signals'&&c[1]==='eq'&&c[2]==='project_id'&&c[3]===P));
+});
+test('a company already called — out of the list and of the count, whatever its next state; the others stay',()=>{
+ const before=todayV2(CALM_ROWS,'fr');assert.equal(before.counts.contact,4);
+ for(const status of ['Contacté','Réponse','Intéressé']){
+  const one=todayV2(CALM_ROWS.map((r,i)=>i===0?{...r,prospects:{...r.prospects!,status}}:r) as typeof CALM_ROWS,'fr');
+  assert.equal(one.counts.contact,3,status);assert.ok(!one.cards.some(c=>c.id===CALM_ROWS[0]!.id),status);
+  assert.equal(todayV2(CALM_ROWS.map(r=>({...r,prospects:{...r.prospects!,status}})) as typeof CALM_ROWS,'fr').counts.contact,0,'nobody left: « Agrandir ma zone »');
+ }
+ for(const status of ['À analyser','Qualifié','À contacter'])assert.equal(todayV2(CALM_ROWS.map(r=>({...r,prospects:{...r.prospects!,status}})) as typeof CALM_ROWS,'fr').counts.contact,4,status);
+});
+test('« Agrandir ma zone » — opens the saved target on one more department, and the zone is kept',async()=>{
+ const {widened,zoneWords,hasZone}=await import('../src/onboarding/cible-step.ts');
+ const z={departments:['77'],communes:['77005'],postal_codes:['77410'],radius_km:30,centre_label:'Annet-sur-Marne'};
+ const w=widened(z,'93');assert.deepEqual(w,{...z,label:undefined,departments:['77','93']});assert.deepEqual(z.departments,['77'],'the saved zone is not touched');assert.ok(hasZone(w));
+ assert.equal(zoneWords(w),'à 30 km autour d’Annet-sur-Marne et dans les départements 77 et 93');
+ for(const same of ['','9','77','99'])assert.equal(widened(z,same),z,same||'nothing typed');
+ const full={...z,departments:Array.from({length:20},(_,i)=>String(i+21))};assert.equal(widened(full,'93'),full,'never more than the server accepts');
+ assert.match(read('src/onboarding/api.ts'),/departments:z\.array\(Dep\)\.max\(20\)/);
+ const page=read('app/page.tsx');assert.match(page.slice(page.indexOf(' if(v2){')),/onWiden=\{\(\)=>\{v2\.requestWiden\(\);v2Navigate\('settings'\)\}\}/);
+ const cible=read('src/ui/v2/onboarding/WatchSetup.tsx');
+ assert.match(cible,/if\(widenNext\)\{widenNext=false;setDep\(''\);setZoneAdd\(true\)\}/,'once the saved target is there');assert.match(cible,/zoneAdd\?widened\(pick!\.zone!,dep\):pick!\.zone!/);
+ assert.match(cible,/\(zoneAdd&&dep!==''&&!isDepartment\(dep\)\)/,'a department half typed is never saved as no change');
+});
 test('the date — in words, Paris time',()=>{
  assert.equal(readOn('2026-12-27T03:38:00Z','fr'),'27 décembre à 4\u00a0h\u00a038');assert.equal(readOn('2026-12-31T23:05:00Z','fr'),'1er janvier à 0\u00a0h\u00a005');
  assert.equal(readOn('2026-07-02T02:08:00Z','en'),'2 July at 4:08');assert.equal(readOn('pas une date','fr'),null);
@@ -47,7 +74,7 @@ test('the quiet day — the words, the companies still to call, the button; neve
  // explains the day, nor while the list is being prepared (tests/today-list-refused.test.ts).
  assert.match(ui,/const nothingNew=reading\?\.new_today===false&&!explains&&\(calm\|\|of\('contact'\)\.every\(c=>c\.arrived!==null&&c\.arrived<parisDay\(new Date\(\)\)\)\);/);
  assert.match(ui,/calm=!!model&&!first&&!preparing&&hasTarget!==false&&hasTarget!==null&&trial!==null&&reading!==undefined&&!explains;/);
- assert.match(ui,/\{calm&&onTarget&&<p className="pos-today__widen"><Button size="lg" variant="primary" onClick=\{onTarget\}/);
+ assert.match(ui,/\{calm&&onWiden&&<p className="pos-today__widen"><Button size="lg" variant="primary" onClick=\{onWiden\}/);
  assert.match(ui,/\{first&&nothingNew&&<h3 className="pos-today__still">\{t\.stillToCall\(model!\.counts\.contact\)\}<\/h3>\}/);
  // The day a company arrived, in Paris: the evening of the 26th in UTC is already the 27th.
  const late=EXAMPLE_ROWS.map(r=>r.lead?{...r,lead:{...r.lead,verified_at:'2026-12-26T23:30:00Z'}}:r);

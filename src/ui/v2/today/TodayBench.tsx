@@ -30,7 +30,7 @@ export function TodayBench({initialSet}:{initialSet:SetKey}){
   screen={<>
    <TodayV2 key={projectId} projectId={projectId} api={api} locale="fr" dirty={false} onCleaned={()=>{}} onOpenProspect={id=>setOpened(id)} criteria={BENCH_CRITERIA}
     track={k=>setEvents(e=>e.includes(k)?e:[...e,k])} onSearch={()=>setOpened('search')} notice={opened?`Banc : ouverture de « ${opened} » (dans l’app, la fiche s’ouvre).`:''}
-    onDismissNotice={()=>setOpened('')} paywall={null} onTarget={()=>setOpened('Votre cible')} onOffers={()=>setOpened('offres')}/>
+    onDismissNotice={()=>setOpened('')} paywall={null} onTarget={()=>setOpened('Votre cible')} onWiden={()=>setOpened('Votre cible, ajouter un département')} onOffers={()=>setOpened('offres')}/>
    <p className="pos-visually-hidden" data-testid="bench-events">{events.join(' ')}</p>
   </>}>{null}</AppShell>;
 }

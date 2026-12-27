@@ -78,7 +78,7 @@ test('3 — the screen: no list while nothing is to contact, the empty state lea
  assert.match(ui,/const noTarget=!!model&&!first&&hasTarget===false,/);
  assert.match(ui,/\{noTarget&&<div className="pos-empty" data-testid="today-no-contact">/);
  assert.match(ui,/\{onTarget\?<Button size="lg" variant="primary" onClick=\{onTarget\}>\{t\.noContactAction\}<\/Button>/);
- assert.ok(ui.includes('{first&&talking.length>0&&<section'));assert.ok(ui.includes('{!noTarget&&toConfirm.length>0&&<section'));assert.doesNotMatch(ui,/counts\.watched>0/);
+ assert.ok(ui.includes('{first&&talking.length>0&&<section'));assert.ok(ui.includes('cards={noTarget?[]:toConfirm}'));assert.doesNotMatch(ui,/counts\.watched>0/);
  assert.match(ui,/<IdentifyBlock cards=\{model\.identify\}/);
  assert.match(ui,/const \[open,setOpen\]=useState\(false\)/,'the block starts folded');
  assert.match(ui,/<PublicRecordsControl prospectId=\{current\.prospectId\}/,'« Identifier » opens the register\'s candidates');

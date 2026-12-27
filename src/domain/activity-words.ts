@@ -8,16 +8,16 @@ import {nafLabel} from './naf-labels.ts';
 
 export const ACTIVITY_WORDS:Readonly<Record<string,string>>=Object.freeze({
  // Restaurants, bars, hotels.
- '56.10A':'Restaurant','56.10C':'Restauration rapide','56.21Z':'Traiteur','56.30Z':'Bar ou café',
+ '56.10A':'Restaurant','56.10C':'Restauration rapide','56.21Z':'Traiteur',
  '55.10Z':'Hôtel','55.20Z':'Hébergement touristique','55.30Z':'Camping',
  // Shops.
  '10.71C':'Boulangerie',
  '47.11B':'Épicerie','47.11C':'Supérette','47.11D':'Supermarché','47.11F':'Hypermarché',
- '47.21Z':'Primeur','47.22Z':'Boucherie','47.23Z':'Poissonnerie','47.25Z':'Magasin de boissons','47.26Z':'Bureau de tabac',
+ '47.21Z':'Primeur','47.22Z':'Boucherie','47.23Z':'Poissonnerie','47.25Z':'Magasin de boissons','47.26Z':'Vente de tabac',
  '47.41Z':'Magasin d’informatique','47.42Z':'Magasin de téléphonie','47.54Z':'Magasin d’électroménager','47.59A':'Magasin de meubles',
  '47.61Z':'Librairie','47.62Z':'Presse et papeterie','47.64Z':'Magasin de sport','47.65Z':'Magasin de jouets',
  '47.71Z':'Magasin de vêtements','47.72A':'Magasin de chaussures','47.73Z':'Pharmacie','47.74Z':'Magasin de matériel médical',
- '47.75Z':'Parfumerie','47.76Z':'Fleuriste, jardinerie ou animalerie','47.77Z':'Bijouterie','47.78A':'Opticien',
+ '47.75Z':'Parfums et produits de beauté','47.76Z':'Fleuriste, jardinerie ou animalerie','47.77Z':'Bijouterie ou horlogerie','47.78A':'Opticien',
  '47.91A':'Vente à distance','47.91B':'Vente à distance',
  // Cars, transport, storage.
  '45.11Z':'Vente de voitures','45.20A':'Garage','45.20B':'Garage','45.32Z':'Magasin de pièces auto',
@@ -25,8 +25,8 @@ export const ACTIVITY_WORDS:Readonly<Record<string,string>>=Object.freeze({
  '71.20A':'Contrôle technique auto','77.11A':'Location de voitures',
  // Building trades.
  '41.10A':'Promoteur immobilier','41.20A':'Constructeur de maisons','41.20B':'Construction de bâtiments',
- '43.12A':'Terrassement','43.21A':'Électricien','43.22A':'Plombier','43.22B':'Chauffage et climatisation','43.29A':'Isolation',
- '43.31Z':'Plâtrier','43.32A':'Menuisier','43.32B':'Menuiserie métallique et serrurerie','43.33Z':'Pose de sols et de carrelage',
+ '43.12A':'Terrassement','43.21A':'Installation électrique','43.22A':'Plombier','43.22B':'Chauffage et climatisation','43.29A':'Isolation',
+ '43.31Z':'Plâtrier','43.32A':'Menuisier','43.32B':'Menuiserie métallique et serrurerie','43.33Z':'Revêtement de sols et de murs',
  '43.34Z':'Peinture et vitrerie','43.91A':'Charpentier','43.91B':'Couvreur','43.99C':'Maçonnerie','81.30Z':'Paysagiste',
  // Wholesale.
  '46.34Z':'Grossiste en boissons','46.39B':'Grossiste alimentaire','46.69B':'Grossiste en équipements industriels','46.90Z':'Grossiste',
@@ -35,8 +35,8 @@ export const ACTIVITY_WORDS:Readonly<Record<string,string>>=Object.freeze({
  '68.31Z':'Agence immobilière','68.32A':'Gestion d’immeubles',
  // Services to companies.
  '58.29C':'Éditeur de logiciels','59.11A':'Production audiovisuelle','59.11B':'Production audiovisuelle',
- '62.01Z':'Développement informatique','62.02A':'Conseil en informatique','69.20Z':'Cabinet comptable',
- '70.21Z':'Conseil en communication','70.22Z':'Conseil aux entreprises','71.11Z':'Architecte','71.12B':'Bureau d’études',
+ '62.01Z':'Développement informatique','62.02A':'Conseil en informatique','69.20Z':'Comptabilité',
+ '70.21Z':'Conseil en communication','70.22Z':'Conseil aux entreprises','71.12B':'Bureau d’études',
  '73.11Z':'Agence de publicité','74.10Z':'Design','74.20Z':'Photographie','77.39Z':'Location de matériel',
  '78.20Z':'Agence d’intérim','79.11Z':'Agence de voyages','80.10Z':'Sécurité privée','81.21Z':'Nettoyage',
  '82.11Z':'Services administratifs','82.30Z':'Organisation de salons et de congrès',

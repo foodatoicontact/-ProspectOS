@@ -50,7 +50,7 @@ export const PROSPECTS_TEXT:Record<Locale,{
   unidentified:TO_IDENTIFY.fr,unidentifiedNote:'Entreprise à identifier : tant que son numéro SIREN n’est pas connu, on ne peut pas vérifier si elle accepte la prospection. Le contact reste fermé.',
   fictional:FICTIONAL.fr,fictionalNote:'Exemple fictif : cette entreprise n’existe pas, il n’y a personne à contacter.',
   // Owner request (27 Dec. 2026): « Deux boutons suffisent. Les autres états restent dans un menu « Plus ». »
-  follow:'Suivi',called:'Je l’ai contactée',notForMe:'Pas pour moi',more:'Plus',moreStates:'Autres états',notYet:'Pas encore contactée',noted:s=>`Vous avez noté : ${s}.`,
+  follow:'Suivi',called:'Je l’ai contactée',notForMe:'Pas pour moi',more:'Plus',moreStates:'Plus : les autres états',notYet:'Pas encore contactée',noted:s=>`Vous avez noté : ${s}.`,
   prepareFold:'Préparer un message',proofFold:'D’où vient l’information'},
  en:{title:'Prospects',export:'Export CSV',add:'Add a prospect',createProject:'Create a project',search:'Search a prospect',
   searchPlaceholder:'Search by name…',filter:'Filter by status',all:'All statuses (except ignored)',
@@ -70,7 +70,7 @@ export const PROSPECTS_TEXT:Record<Locale,{
   apart:(n:number)=>`Set apart (${n})`,apartHint:'No longer to be contacted. Your history is kept.',apartEvidence:'What you knew',apartMessage:'Your message',
   unidentified:TO_IDENTIFY.en,unidentifiedNote:'Company to identify: until its SIREN is known, we cannot check whether it accepts prospecting. Contact stays closed.',
   fictional:FICTIONAL.en,fictionalNote:'Fictional example: this company does not exist, there is nobody to contact.',
-  follow:'Follow-up',called:'I contacted them',notForMe:'Not for me',more:'More',moreStates:'Other states',notYet:'Not contacted yet',noted:s=>`You noted: ${s}.`,
+  follow:'Follow-up',called:'I contacted them',notForMe:'Not for me',more:'More',moreStates:'More: the other states',notYet:'Not contacted yet',noted:s=>`You noted: ${s}.`,
   prepareFold:'Prepare a message',proofFold:'Where the information comes from'},
 };
 

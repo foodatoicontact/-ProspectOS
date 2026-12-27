@@ -25,6 +25,11 @@ export function zoneWords(z:{label?:string;departments:readonly string[];radius_
  const ring=z.centre_label?z.radius_km?`à ${z.radius_km} km autour ${de(z.centre_label)}`:`autour ${de(z.centre_label)}`:'';
  return [ring,deps].filter(Boolean).join(' et ')||null;
 }
+// « Ajouter un département » (owner request, 27 Dec. 2026: « Agrandir ma zone »): the zone is kept, one department is added. Never
+// the same one twice, never more than the server accepts (20). A label naming the former zone is dropped.
+export function widened<T extends {label?:string;departments:string[]}>(z:T,dep:string):T{
+ return !isDepartment(dep)||z.departments.includes(dep)||z.departments.length>=20?z:{...z,label:undefined,departments:[...z.departments,dep]};
+}
 // A zone holds something to look in. The zone of a trade just chosen: the one it names itself, else the one the person has
 // just left (typed or saved), else that of the company found on the site. A zone carried over drops the sentence, which
 // would name another one.

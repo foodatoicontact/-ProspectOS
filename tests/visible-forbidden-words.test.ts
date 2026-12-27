@@ -21,7 +21,7 @@ const MERGER=/(?<!\p{L})(fusions?|fusionn\w*|absorb\w*|absorption\w*|déménag\w
 const OPENING=/(?<!\p{L})(nouvel\s+)?établissements?(?!\p{L})/iu;
 // Owner request (27 Dec. 2026): a head-office transfer is never said to be a change of premises, not even as a condition (« quand une
 // entreprise change de locaux »): the notice says a new address, nothing about offices.
-const PREMISES=/chang\p{L}*\s+(?:de\s+(?:locaux|bureaux)|(?:of\s+)?premises)|nouveaux\s+(?:locaux|bureaux)|nouveau\s+local|ancien\s+local|new\s+(?:premises|offices?)\b/iu;
+const PREMISES=/chang\p{L}*\s+(?:de\s+(?:locaux|bureaux)|(?:of\s+)?premises)|nouveaux\s+(?:locaux|bureaux)|nouveau\s+local|ancien\s+local|ancienne\s+adresse\s+se\s+lib|new\s+(?:premises|offices?)\b/iu;
 const clean=(s:string,what:string,event=true)=>{assert.doesNotMatch(s,MERGER,what);assert.doesNotMatch(s,PREMISES,what);if(event)assert.doesNotMatch(s,OPENING,what)};
 const read=(p:string)=>readFileSync(new URL(p,import.meta.url),'utf8');
 const ALL=[...EVENT_KEYS];
@@ -82,7 +82,7 @@ test('home page FR/EN, public pages and the dedicated watch: no merger word',()=
 });
 
 test('a transfer is never a change of premises: the refused wordings, and every file whose text a person can read',()=>{
- for(const bad of ['quand une entreprise change de locaux','Une entreprise qui change de locaux revoit souvent ses prestataires','si elle a changé de locaux','De nouveaux locaux à équiper','l’ancien local se libère','When a company changes premises'])assert.match(bad,PREMISES,bad);
+ for(const bad of ['quand une entreprise change de locaux','Une entreprise qui change de locaux revoit souvent ses prestataires','si elle a changé de locaux','De nouveaux locaux à équiper','l’ancien local se libère','son ancienne adresse se libère souvent','When a company changes premises'])assert.match(bad,PREMISES,bad);
  for(const ok of ['Quand une entreprise transfère son siège, elle revoit souvent ses prestataires.','la protection de ses locaux est souvent à installer','elle s’installe souvent dans ses premiers locaux'])assert.doesNotMatch(ok,PREMISES,ok);
  // Not text for a person: the words the reading of a page looks for, and the history of the table.
  const READING=new Set(['src/signals/extract.ts','src/signal-discovery/extract.ts']);

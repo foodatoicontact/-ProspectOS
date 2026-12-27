@@ -214,8 +214,12 @@ export function v2CardOf(c:TodayCard,r:TodayRow,locale:Locale):V2Card{
 }
 
 // Engine order kept: sections in ZF1 order, each in the engine's own ranking (buildTodayModel).
-export function todayV2(rows:TodayRow[],locale:Locale):V2Today{
- const m=buildTodayModel(rows);
+// Owner request (27 Dec. 2026): « encore à appeler ». A company the client noted as called (« Je l'ai contactée »), or further on, has
+// nothing left to do here: it leaves the list and the count, and stays in « Prospects » with its state.
+const CALLED:readonly string[]=['Contacté','Réponse','Intéressé'];
+const toCallStill=(r:TodayRow):boolean=>!(r.recommended_action==='CONTACT'&&CALLED.includes((r.prospects as {status?:string}|null|undefined)?.status??''));
+export function todayV2(all_:TodayRow[],locale:Locale):V2Today{
+ const rows=all_.filter(toCallStill),m=buildTodayModel(rows);
  const byId=new Map(rows.map(r=>[r.id,r]));
  const all=SECTION_ORDER.flatMap(s=>m.sections[s].map(c=>v2CardOf(c,byId.get(c.id)!,locale)));
  // The companies to identify leave the list (one folded block); the cards « à contacter » always come first (SECTION_ORDER).

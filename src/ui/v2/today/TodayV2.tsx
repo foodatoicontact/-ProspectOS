@@ -35,11 +35,13 @@ export type TodayV2Props={projectId:string;api:Api;locale:Locale;dirty:boolean;o
  paywall:{text:string;action:string;onAction:()=>void;onDismiss:()=>void}|null;
  // « Votre cible » (owner decision, 6 Dec. 2026): where the empty day sends the person.
  onTarget?:()=>void;
+ // Owner request (27 Dec. 2026): « Agrandir ma zone », the button of the empty day.
+ onWiden?:()=>void;
  // Migration 093 (owner decision, 20 Dec. 2026): opens the offers dialog from the trial banner (Solo or Pro).
  onOffers?:()=>void};
 
 export const TODAY_TEXT:Record<Locale,{
- toCall:(n:number)=>string;stillToCall:(n:number)=>string;nothingToCall:string;nothingNew:string;everyNight:string;lastRead:(d:string)=>string;widen:string;reach:string;notice:string;page:string;toConfirm:(n:number)=>string;talking:(n:number)=>string;
+ toCall:(n:number)=>string;stillToCall:(n:number)=>string;nothingToCall:string;nothingNew:string;everyNight:string;lastRead:(d:string)=>string;widen:string;reach:string;notice:string;page:string;talking:(n:number)=>string;
  completeTitle:string;verifyTitle:string;favourable:string;missing:string;verified:string;undocumented:string;nothingVerified:string;nothingMissing:string;
  completeIntro:string;openRecord:string;declare:string;search:string;
  declareTitle:string;declareCriterion:string;declareValue:string;declareMet:string;declareNotMet:string;declareNote:string;declareNoteHint:string;
@@ -49,7 +51,7 @@ export const TODAY_TEXT:Record<Locale,{
  fr:{toCall:n=>n===1?'1 entreprise à\u00a0appeler cette semaine':`${n} entreprises à\u00a0appeler cette semaine`,stillToCall:n=>n===1?'1 entreprise encore à\u00a0appeler':`${n} entreprises encore à\u00a0appeler`,
   nothingToCall:'Aucune entreprise à\u00a0appeler pour le moment',nothingNew:'Rien de nouveau aujourd’hui.',everyNight:'Nous relisons les annonces chaque nuit.',
   lastRead:d=>`Dernière relecture : ${d}.`,widen:'Agrandir ma zone',reach:'Voir comment la joindre',notice:'Annonce officielle',page:'Voir la page',
-  toConfirm:n=>n===1?'1 entreprise à confirmer':`${n} entreprises à confirmer`,talking:n=>n===1?'1 conversation en cours':`${n} conversations en cours`,
+  talking:n=>n===1?'1 conversation en cours':`${n} conversations en cours`,
   completeTitle:'Que manque-t-il pour décider ?',verifyTitle:'Vérifier le signal',favourable:'Ce qui correspond déjà',
   missing:'Ce qui manque pour décider',verified:'Vérifié',undocumented:'Non documenté',nothingVerified:'Aucun critère vérifié pour l’instant.',
   nothingMissing:'Aucune information manquante.',
@@ -68,7 +70,7 @@ export const TODAY_TEXT:Record<Locale,{
  en:{toCall:n=>n===1?'1 company to call this week':`${n} companies to call this week`,stillToCall:n=>n===1?'1 company still to call':`${n} companies still to call`,
   nothingToCall:'No company to call for now',nothingNew:'Nothing new today.',everyNight:'We read the notices again every night.',
   lastRead:d=>`Last reading: ${d}.`,widen:'Widen my area',reach:'See how to reach them',notice:'Official notice',page:'See the page',
-  toConfirm:n=>n===1?'1 company to confirm':`${n} companies to confirm`,talking:n=>n===1?'1 conversation in progress':`${n} conversations in progress`,
+  talking:n=>n===1?'1 conversation in progress':`${n} conversations in progress`,
   completeTitle:'What is missing to decide?',verifyTitle:'Check the signal',favourable:'Already matching',
   missing:'Missing to decide',verified:'Verified',undocumented:'Not documented',nothingVerified:'No verified criterion yet.',
   nothingMissing:'Nothing missing.',
@@ -184,10 +186,10 @@ function IdentifyBlock({cards,locale,busy,onIdentify}:{cards:V2Card[];locale:Loc
  </section>;
 }
 
-export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,criteria,track,onSearch,notice,onDismissNotice,paywall,onTarget,onOffers}:TodayV2Props){
+export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,criteria,track,onSearch,notice,onDismissNotice,paywall,onTarget,onWiden,onOffers}:TodayV2Props){
  const t=TODAY_TEXT[locale];const tr=(k:TKey)=>translate(locale,k);
  const [rows,setRows]=useState<TodayRow[]|null>(null);const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading');
- const [panel,setPanel]=useState<{id:string;mode:PanelMode}|null>(null);const [confirmOpen,setConfirmOpen]=useState(false);
+ const [panel,setPanel]=useState<{id:string;mode:PanelMode}|null>(null);
  const [busy,setBusy]=useState(false);const [note,setNote]=useState('');const [declareError,setDeclareError]=useState('');
  const mounted=useRef(false);const declaring=useRef(false);
  // Owner decision (7 Dec. 2026): right after « C'est bon », the morning recap is offered once (it says « Votre cible est
@@ -299,21 +301,16 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
     {onTarget?<Button size="lg" variant="primary" onClick={onTarget}>{t.noContactAction}</Button>
      :<Button size="lg" variant="secondary" onClick={onSearch}>{t.search}</Button>}</div>}
    {(calm||(first&&nothingNew))&&<p className="pos-empty__body" data-testid="today-nothing">{t.everyNight}{read&&` ${t.lastRead(read)}`}</p>}
-   {calm&&onTarget&&<p className="pos-today__widen"><Button size="lg" variant="primary" onClick={onTarget} data-testid="today-widen">{t.widen}</Button></p>}
+   {calm&&onWiden&&<p className="pos-today__widen"><Button size="lg" variant="primary" onClick={onWiden} data-testid="today-widen">{t.widen}</Button></p>}
    {first&&nothingNew&&<h3 className="pos-today__still">{t.stillToCall(model!.counts.contact)}</h3>}
    {first&&<FirstCard card={first} panelOpen={!!current} {...list}/>}
    {others.length>0&&<Rows cards={others} {...list}/>}
    {first&&talking.length>0&&<section className="pos-today__part"><h3>{t.talking(talking.length)}</h3><Rows cards={talking} {...list}/></section>}
    {/* Owner request (27 Dec. 2026): « Si le client doit agir, mets une ligne simple en bas de la liste. Sinon, rien. » The companies
        to confirm are that line; the watched ones, with nothing to do, are not said here (they stay in « Prospects »). */}
-   {!noTarget&&toConfirm.length>0&&<section className="pos-identify" data-testid="today-confirm">
-    <button type="button" className="pos-disclosure" aria-expanded={confirmOpen} aria-controls="pos-confirm-list" onClick={()=>setConfirmOpen(!confirmOpen)}>
-     <span>{t.toConfirm(toConfirm.length)}</span><Icon name="chevron-down" size={18} className={confirmOpen?'pos-disclosure__open':undefined}/></button>
-    <div id="pos-confirm-list" hidden={!confirmOpen}>{confirmOpen&&<Rows cards={toConfirm} {...list}/>}</div>
-   </section>}
+   {/* Migration 075: the official notices waiting for a person's one-click confirmation (each opens its record) are on the same line. */}
+   <NoticesBlock key={`notices-${verifiedTick}`} projectId={projectId} api={api} locale={locale} onOpen={onOpenProspect} cards={noTarget?[]:toConfirm} rows={cards=><Rows cards={cards} {...list}/>}/>
    {model&&<IdentifyBlock cards={model.identify} locale={locale} busy={busy} onIdentify={c=>openPanel(c,'identify')}/>}
-   {/* Migration 075: the official notices waiting for a person's one-click confirmation (each opens its record). */}
-   <NoticesBlock key={`notices-${verifiedTick}`} projectId={projectId} api={api} locale={locale} onOpen={onOpenProspect}/>
    {/* Migration 081: the open public tenders (BOAMP) of the project's trade and zone, sorted by deadline. */}
    <TendersBlock projectId={projectId} api={api} locale={locale} onTarget={onTarget}/>
    {/* Morning recap (migration 040): the member's own opt-in, shown only where the server can send it. Owner decision

@@ -173,6 +173,7 @@ export {WelcomeOnce} from './WelcomeOnce.tsx';
 export {TrialEnded} from './TrialEnded.tsx';
 // « Votre cible » (PR C, C1): the client's site → its trade → the companies proposed, confirmed in plain words.
 export {WatchSetup,requestSiteFocus} from '../onboarding/WatchSetup.tsx';
+export {requestWiden} from '../onboarding/WatchSetup.tsx';
 export {DisplayNameField} from './DisplayNameField.tsx';
 export {AccountDisplayName} from './AccountDisplayName.tsx';
 export {AccountMorningDigest} from './AccountMorningDigest.tsx';

@@ -57,7 +57,7 @@ test('colours — one main button, ink; the states keep their own colours, never
  // Owner request (27 Dec. 2026, one style for ProspectOS): « Boutons principaux : encre », « Un seul bouton principal par écran »: the card of the
  // first company has it, or the empty day; the others are the one button of an opened panel.
  const screen=src.slice(0,src.indexOf('<ContextPanel open='));
- assert.deepEqual([...screen.matchAll(/<Button[^>]*variant="primary".{0,140}/g)].map(m=>/submit|onTarget/.exec(m[0])?.[0]),['submit','onTarget','onTarget']); // Owner request (27 Dec. 2026): « Agrandir ma zone » when nobody is left to call.
+ assert.deepEqual([...screen.matchAll(/<Button[^>]*variant="primary".{0,140}/g)].map(m=>/submit|onTarget|onWiden/.exec(m[0])?.[0]),['submit','onTarget','onWiden']); // Owner request (27 Dec. 2026): « Agrandir ma zone » when nobody is left to call.
  assert.match(screen,/<Button variant=\{panelOpen\?'secondary':'primary'\} size="lg" fullWidth disabled=\{busy\} onClick=\{\(\)=>onAct\(card\)\}/);assert.match(screen,/<FirstCard card=\{first\} panelOpen=\{!!current\}/);
  assert.doesNotMatch(src,/variant="contact"|'contact':'primary'/);
  const css=read('../src/ui/v2/foundations.css');
@@ -187,5 +187,5 @@ test('the companies watched — counted, WAIT included, never in the lists; not 
  assert.ok(!m.watched.some(c=>c.id==='dismiss'));
  // Owner request (27 Dec. 2026): « Si le client doit agir, mets une ligne simple en bas de la liste. Sinon, rien. »
  const src=read('../src/ui/v2/today/TodayV2.tsx');
- assert.doesNotMatch(src,/model!?\.watched|watching:|en veille/);assert.match(src,/<Rows cards=\{toConfirm\}/);assert.match(src,/const \[confirmOpen,setConfirmOpen\]=useState\(false\)/);
+ assert.doesNotMatch(src,/model!?\.watched|watching:|en veille/);assert.match(src,/<NoticesBlock [^\n]* cards=\{noTarget\?\[\]:toConfirm\} rows=\{cards=><Rows cards=\{cards\} \{\.\.\.list\}\/>\}\/>/);assert.match(read('../src/ui/v2/today/NoticesBlock.tsx'),/const \[open,setOpen\]=useState\(false\)/);
 });

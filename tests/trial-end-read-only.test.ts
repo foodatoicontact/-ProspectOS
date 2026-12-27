@@ -49,7 +49,8 @@ test('screen — an ended access (not a team member, not internal) gets the full
  assert.match(v2,/const v2Paywall=todayPaywall&&!paywallDismissed&&!accessEnded\?/,'no dismissible banner on top of it');
  assert.match(v2,/<\/Shell>\{overlays\}\{productTracker\}\{trialEnded\}<\/>\}/,'outside the shell, after the dialogs');
  assert.match(read('../src/domain/paywall.ts'),/i\.role==='member'\|\|i\.plan==='INTERNAL'\|\|i\.plan==='ENTERPRISE'/,'never for a team member or an internal account');
- assert.match(read('../src/ui/v2/shell/AppShell.tsx'),/export \{TrialEnded\} from '\.\/TrialEnded\.tsx';/);
+ // Owner request (27 Dec. 2026: the homepage at 95 at least on a phone): the screens are in screens.tsx, loaded with the shell's first drawing.
+ assert.match(read('../src/ui/v2/shell/screens.tsx'),/export \{TrialEnded\} from '\.\/TrialEnded\.tsx';/);
 });
 test('screen — offers, consult (read-only bar without a close button), export; nothing deleted; below the dialogs',()=>{
  const ui=read('../src/ui/v2/shell/TrialEnded.tsx');

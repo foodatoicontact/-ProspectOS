@@ -48,7 +48,10 @@ test('legacy untouched — DiscoveryPanel only gains factsOf (expressions moved 
    "setRegistryAvailable(c.providers.some((p:any)=>p.id==='registry'&&p.available));if(brave&&prefillApplied.current)setProvider('brave')")
   .replace("setProvider(f.provider==='fixture'&&!fixtureAvailable&&registryAvailable?'registry':f.provider);","setProvider(f.provider);")
   .replace("available,registryAvailable,fixtureAvailable,","available,registryAvailable,");
- assert.equal(withoutFixtureGate(withoutSales(logic(panel))),logic(before),'state, effects, search, accept, ignore, history, novelty: unchanged');
+ // 27 Dec. 2026 (owner request: the homepage at 95 at least on a phone): the validation and the TEST source are read when a search is
+ // launched, not with the page. One addition before the same expressions, removed here before the byte comparison.
+ const withoutLateRead=(s:string)=>s.replace(/\n  \/\/ Read when a search is launched[^\n]*\n  const \[\{DiscoveryInputSchema\},\{FixtureProvider\}\]=await Promise\.all\(\[import\('\.\.\/discovery\/types'\),import\('\.\.\/discovery\/providers\/fixture-source'\)\]\);(?=const input=DiscoveryInputSchema\.parse\()/,'');
+ assert.equal(withoutLateRead(withoutFixtureGate(withoutSales(logic(panel)))),logic(before),'state, effects, search, accept, ignore, history, novelty: unchanged');
  const factsBody=panel.slice(panel.indexOf(' const factsOf='),panel.indexOf('  return {meta,cls,canAdd'));
  for(const expr of factsBody.split(/;\n?|\n/).map(x=>x.trim()).filter(x=>x.startsWith('const ')&&!x.startsWith('const factsOf')))
   assert.ok(before.includes(expr),`moved verbatim: ${expr}`);
@@ -64,7 +67,8 @@ test('flag ON — the same DiscoveryPanel element, plus view={SearchNative}',()=
  assert.equal(el(v2),el(legacy),'same props');
  // 1 nov. 2026: « Modifier les critères » in the targeting summary opens « Offre et cible » (the settings entry of the account menu).
  assert.match(v2,/onAdded=\{p=>\{[^}]*\}\} view=\{m=><v2\.SearchNative m=\{m\} onEditTargeting=\{\(\)=>v2Navigate\('settings'\)\}\/>\}\/>\}\/>\n/); // UI-5C: Activité follows in the same chain
- assert.match(read('../src/ui/v2/shell/AppShell.tsx'),/export \{SearchNative\} from '\.\.\/search\/SearchNative\.tsx';/);
+ // Owner request (27 Dec. 2026: the homepage at 95 at least on a phone): the screens are in screens.tsx, loaded with the shell's first drawing.
+ assert.match(read('../src/ui/v2/shell/screens.tsx'),/export \{SearchNative\} from '\.\.\/search\/SearchNative\.tsx';/);
  assert.match(nat,/\{onEditTargeting&&<button type="button" className="pos-slink" onClick=\{onEditTargeting\}>\{t\.editCriteria\}<\/button>\}/,'the targeting summary leads to the ICP editor');
 });
 test('actions parity — the v2 card offers exactly the legacy actions, same conditions, same handlers',()=>{

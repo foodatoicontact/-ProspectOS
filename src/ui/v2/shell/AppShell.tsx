@@ -7,6 +7,7 @@
 // The existing screens are rendered unchanged inside `.pos-legacy` (their own styles, in every theme) until UI-3/UI-5
 // migrates them. Theme, tokens and primitives come from UI-1; nothing is duplicated here.
 import {useRef,useState,type ReactNode,type RefObject} from 'react';
+import dynamic from 'next/dynamic';
 import '../foundations.css';
 import './shell.css';
 import {ThemeProvider} from '../ThemeProvider.tsx';
@@ -144,46 +145,46 @@ export function AppShell({locale,current,onNavigate,project,account,title,action
   </Sheet>
  </ThemeProvider>;
 }
-// Loaded with the shell (one dynamic import in app/page.tsx).
-export {TodayV2} from '../today/TodayV2.tsx';
-export {ProspectsV2} from '../prospects/ProspectsV2.tsx';
-export {ContactSheet} from '../prospects/ContactSheet.tsx';
+// What the page calls at once, small.
 export {outreachDescriptionKey,setApart,isUnidentified,hasAnswers,matchesName} from '../prospects/model.ts';
 export {saveProspectsCsv} from '../prospects/export.ts';
-export {SearchV2} from '../search/SearchV2.tsx';
-export {SearchNative} from '../search/SearchNative.tsx';
-// « Importer mon entreprise » (docs/ICP_IMPORT.md), shown at the top of « Offre et cible ».
-export {IcpImport} from '../../../components/IcpImport.tsx';
-// « Appels d'offres ouverts » (docs/TENDERS.md), shown at the top of « Recherche » when TENDERS_ENABLED is on.
-export {TendersPanel} from '../../../components/TendersPanel.tsx';
-// « Partager une démo » (migration 042), under the prospect list; DemoClaim copies a shared project after sign-up.
-export {DemoSharePanel,DemoClaim} from '../../../components/DemoSharePanel.tsx';
-export {ActivityV2,ActionsNative,ActivityOverview} from '../activity/ActivityV2.tsx';
-// Veille dédiée — suivi (migration 043): the client's space and the administrator's dashboard, behind DEDICATED_TRACKING_ENABLED.
-export {DedicatedClient,DedicatedAdmin} from '../dedicated/Dedicated.tsx';
-export {DedicatedNotice} from '../dedicated/DedicatedNotice.tsx';
-// ProspectOS installable (migration 057): install invitation, notification offer and settings — signed-in app only.
-export {PwaLayer} from '../pwa/PwaLayer.tsx';
-// The notification centre (migration 044).
-export {NotificationBell} from './NotificationBell.tsx';
-// Product measurement (src/analytics/product-events.ts): anonymous usage events, production included; renders nothing.
-export {ProductTracker} from './ProductTracker.tsx';
-export {WelcomeOnce} from './WelcomeOnce.tsx';
-// Fin d'essai (migration 062): the full screen, then the read-only bar.
-export {TrialEnded} from './TrialEnded.tsx';
-// « Votre cible » (PR C, C1): the client's site → its trade → the companies proposed, confirmed in plain words.
-export {WatchSetup,requestSiteFocus} from '../onboarding/WatchSetup.tsx';
-export {requestWiden} from '../onboarding/WatchSetup.tsx';
-export {DisplayNameField} from './DisplayNameField.tsx';
-export {AccountDisplayName} from './AccountDisplayName.tsx';
-export {AccountMorningDigest} from './AccountMorningDigest.tsx';
-export {TargetScreen} from '../onboarding/TargetScreen.tsx';
-// The trade chosen on the home page, first screen of a new account (owner decision, 23 Dec. 2026).
-export {HomeTradeStart} from '../onboarding/HomeTradeStart.tsx';
 export {withoutLegacyForm} from '../onboarding/legacy-form.ts';
-export {AdvancedTarget} from '../onboarding/AdvancedTarget.tsx';
 export {displayNameFromToken} from './display-name.ts';
-export {MorningDigestToggle} from '../today/MorningDigestToggle.tsx';
-// « Confirmer l'entreprise » (migration 075): the official notices of the record, one-click confirmation, append-only journal.
-export {NoticeConfirm} from '../prospects/NoticeConfirm.tsx';
-export {WhyCallBlock} from '../prospects/WhyCallBlock.tsx';
+export {requestSiteFocus,requestWiden} from '../onboarding/focus.ts';
+// The screens (screens.tsx): asked for as soon as the shell is drawn, or right now for someone who has a session. A visitor of the
+// homepage gets this small file only (owner request, 27 Dec. 2026).
+let asked:Promise<typeof import('./screens.tsx')>|null=null;
+const load=()=>import('./screens.tsx');
+// One more try after a second: a lost connection must not cost the screen.
+const screens=()=>asked??=load().catch(()=>new Promise(r=>setTimeout(r,1000)).then(load)).catch(e=>{asked=null;throw e});
+try{if(Object.keys(window.localStorage).some(k=>/^sb-.+-auth-token/.test(k)))screens().catch(()=>{})}catch{/* no storage: with the first drawing */}
+export const TodayV2=dynamic(()=>screens().then(m=>m.TodayV2));
+export const ProspectsV2=dynamic(()=>screens().then(m=>m.ProspectsV2));
+export const ContactSheet=dynamic(()=>screens().then(m=>m.ContactSheet));
+export const SearchV2=dynamic(()=>screens().then(m=>m.SearchV2));
+export const SearchNative=dynamic(()=>screens().then(m=>m.SearchNative));
+export const IcpImport=dynamic(()=>screens().then(m=>m.IcpImport));
+export const TendersPanel=dynamic(()=>screens().then(m=>m.TendersPanel));
+export const DemoSharePanel=dynamic(()=>screens().then(m=>m.DemoSharePanel));
+export const DemoClaim=dynamic(()=>screens().then(m=>m.DemoClaim));
+export const ActivityV2=dynamic(()=>screens().then(m=>m.ActivityV2));
+export const ActionsNative=dynamic(()=>screens().then(m=>m.ActionsNative));
+export const ActivityOverview=dynamic(()=>screens().then(m=>m.ActivityOverview));
+export const DedicatedClient=dynamic(()=>screens().then(m=>m.DedicatedClient));
+export const DedicatedAdmin=dynamic(()=>screens().then(m=>m.DedicatedAdmin));
+export const DedicatedNotice=dynamic(()=>screens().then(m=>m.DedicatedNotice));
+export const PwaLayer=dynamic(()=>screens().then(m=>m.PwaLayer));
+export const NotificationBell=dynamic(()=>screens().then(m=>m.NotificationBell));
+export const ProductTracker=dynamic(()=>screens().then(m=>m.ProductTracker));
+export const WelcomeOnce=dynamic(()=>screens().then(m=>m.WelcomeOnce));
+export const TrialEnded=dynamic(()=>screens().then(m=>m.TrialEnded));
+export const WatchSetup=dynamic(()=>screens().then(m=>m.WatchSetup));
+export const DisplayNameField=dynamic(()=>screens().then(m=>m.DisplayNameField));
+export const AccountDisplayName=dynamic(()=>screens().then(m=>m.AccountDisplayName));
+export const AccountMorningDigest=dynamic(()=>screens().then(m=>m.AccountMorningDigest));
+export const TargetScreen=dynamic(()=>screens().then(m=>m.TargetScreen));
+export const HomeTradeStart=dynamic(()=>screens().then(m=>m.HomeTradeStart));
+export const AdvancedTarget=dynamic(()=>screens().then(m=>m.AdvancedTarget));
+export const MorningDigestToggle=dynamic(()=>screens().then(m=>m.MorningDigestToggle));
+export const NoticeConfirm=dynamic(()=>screens().then(m=>m.NoticeConfirm));
+export const WhyCallBlock=dynamic(()=>screens().then(m=>m.WhyCallBlock));

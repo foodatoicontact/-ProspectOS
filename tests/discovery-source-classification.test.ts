@@ -204,7 +204,7 @@ test('API accept: pre-checks the dedicated source_class column, then maps the da
  assert.doesNotMatch(source, /select\('normalized_payload'\)/, 'the jsonb payload is never the authority for acceptance');
 });
 test('FixtureProvider is unchanged in behavior: its curated TEST companies stay COMPANY_CANDIDATE with their own website', async () => {
- const {FixtureProvider} = await import('../src/discovery/providers/fixture.ts');
+ const {FixtureProvider} = await import('../src/discovery/providers/fixture-source.ts');
  const p = new FixtureProvider();
  const rows = await p.searchCompanies({project_id: 'p', query: 'x', location: 'Toulouse', categories: [], max_results: 3, optional_filters: {}});
  for (const raw of rows) {

@@ -8,7 +8,7 @@ import {readFileSync} from 'node:fs';
 import {createDiscoveryProvider,discoveryProviderConfig,isMeteredSearchProvider,providerSpecificFilters} from '../src/discovery/providers/index.ts';
 import {RegistryProvider} from '../src/discovery/providers/registry.ts';
 import {BraveProvider} from '../src/discovery/providers/brave.ts';
-import {FixtureProvider} from '../src/discovery/providers/fixture.ts';
+import {FixtureProvider} from '../src/discovery/providers/fixture-source.ts';
 import {admitRegistryCompany} from '../src/discovery/registry/admission.ts';
 import {resolveRegistryZone} from '../src/discovery/registry/zone.ts';
 import {summarizeRuns,replayFields} from '../src/discovery/run-history.ts';

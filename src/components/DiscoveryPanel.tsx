@@ -1,10 +1,10 @@
 'use client';
 import {useState,useEffect,useRef,type ReactNode,type RefObject} from 'react';
-import {FixtureProvider,FIXTURE_LABEL} from '../discovery/providers/fixture';
-import {providerSpecificFilters} from '../discovery/providers/index';
+import {FIXTURE_LABEL} from '../discovery/providers/fixture';
+import {providerSpecificFilters} from '../discovery/provider-filters';
 import {proposeNafGroups,nafGroupLabel} from '../discovery/registry/naf';
 import {headcountFromInputs,sameHeadcount} from './headcount';
-import {DiscoveryInputSchema,type DiscoveryResult} from '../discovery/types';
+import type {DiscoveryResult} from '../discovery/types';
 import {DeduplicationService} from '../discovery/deduplication';
 import {fitDisplay,type FitDisplay} from '../domain/score-display';
 import {estimateFit} from '../domain/fit-estimate';
@@ -13,7 +13,7 @@ import {scoreProspect,type Criterion,type Prospect} from '../domain/core';
 import {translate,searchDoneNote,discoveryFoundNote,runDateLabel,runCountsLabel,resultsSummaryLabel,noveltySummaryLabel,runNoveltyLabel,deepStopLabel,passesLabel,deepPassLine,newActorsFoundLabel,type Locale,type TKey} from '../i18n';
 import {noveltyOf,displayNovelty,decidedNovelty,noveltyCounts,newFirst,isEligibleCandidate,NOVELTY_STATUSES,type NoveltyStatus} from '../discovery/novelty';
 import {reviewPriority,byReviewPriority,type ReviewPriority} from '../discovery/review-priority';
-import {MAX_PROVIDER_CALLS,type SearchMode} from '../discovery/search-until-new';
+import {MAX_PROVIDER_CALLS,type SearchMode} from '../discovery/search-modes';
 import {createInFlight} from './evidence-verification';
 import {summarizeRuns,runState,replayFields,HISTORY_FIRST_PAGE,HISTORY_MORE_PAGE,HISTORY_MAX,type RunSummary,type ReplayFields} from '../discovery/run-history';
 type CompanyNameStatus='RESOLVED'|'UNRESOLVED';
@@ -126,7 +126,9 @@ const [results,setResults]=useState<DiscoveryResult[]>([]);const [run,setRun]=us
  function openProspect(prospectId:string){rememberView();onOpenProspect?.(prospectId)}
  async function execute(fn:()=>Promise<void>){setBusy(true);setError('');setInfo('');try{await fn()}catch(e){setError(e instanceof Error?e.message:tr('error.generic'))}finally{setBusy(false);setDeepPending(false)}}
  // One launch at a time: a double click or a double submit never starts (nor bills) a second run.
- async function search(form:FormData){await launching.current.run('search',async()=>{await execute(async()=>{const revision=version.current;setCost(null);const input=DiscoveryInputSchema.parse({project_id:projectId,query:String(form.get('query')),location:String(form.get('location')),categories:String(form.get('categories')||'').split(',').map(s=>s.trim()).filter(Boolean),max_results:Number(form.get('max')),optional_filters:{provider,offer,criteria,...providerSpecificFilters(provider,fields.employeeRange),
+ async function search(form:FormData){await launching.current.run('search',async()=>{await execute(async()=>{const revision=version.current;setCost(null);
+  // Read when a search is launched: the homepage shares this page's code and never searches.
+  const [{DiscoveryInputSchema},{FixtureProvider}]=await Promise.all([import('../discovery/types'),import('../discovery/providers/fixture-source')]);const input=DiscoveryInputSchema.parse({project_id:projectId,query:String(form.get('query')),location:String(form.get('location')),categories:String(form.get('categories')||'').split(',').map(s=>s.trim()).filter(Boolean),max_results:Number(form.get('max')),optional_filters:{provider,offer,criteria,...providerSpecificFilters(provider,fields.employeeRange),
   // The search mode is the user's explicit choice; a deep search carries its new-actors target and the hard cap.
   ...(fields.searchMode!=='all'?{search_mode:fields.searchMode}:{}),...(fields.searchMode==='search_new'?{desired_new_results:Math.min(Number(form.get('max')),Math.max(1,fields.desiredNew??Number(form.get('max')))),max_provider_calls:MAX_PROVIDER_CALLS}:{})}});
   setDeepPending(input.optional_filters.search_mode==='search_new');const startedAt=new Date().toISOString();let rows:DiscoveryResult[];let id:string;

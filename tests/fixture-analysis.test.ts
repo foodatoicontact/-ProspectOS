@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DiscoveryService,CompanyAnalysisService,type DiscoveryRepository} from '../src/discovery/services.ts';
-import {FixtureProvider,RESTAURANT_FIXTURE_COMPANIES,GENERIC_FIXTURE_COMPANIES,isFixtureUrl,createCompositePageFetcher} from '../src/discovery/providers/fixture.ts';
+import {FixtureProvider,RESTAURANT_FIXTURE_COMPANIES,GENERIC_FIXTURE_COMPANIES,isFixtureUrl,createCompositePageFetcher} from '../src/discovery/providers/fixture-source.ts';
 import {ObservationService,EvidenceProposalService} from '../src/discovery/observations.ts';
 import type {DiscoveryInput,DiscoveryRun,Observation} from '../src/discovery/types.ts';
 import {DEFAULT_CRITERIA,FOODATOI_CRITERIA,scoreProspect,type Criterion} from '../src/domain/core.ts';

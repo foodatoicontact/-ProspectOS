@@ -197,7 +197,14 @@ test('accessibility guards — reduced motion, forced colours, 44 px, labels, th
 // The page must stay quick: its text never waits for the map, whose code and outlines are fetched when it comes near.
 test('speed — the map is a separate file, loaded when near; the page itself reads one small route',()=>{
  assert.match(home,/const NoticesMap=dynamic\(\(\)=>import\('\.\/NoticesMap\.tsx'\),\{ssr:false\}\);/);
- assert.match(home,/new IntersectionObserver\(/);assert.match(home,/:near&&<NoticesMap key=\{region\.slug\} /);
+ assert.match(home,/new IntersectionObserver\([\s\S]{0,120}\{rootMargin:'0px 0px -15% 0px'\}\)/,'loaded once the map is in the screen, not at opening');assert.match(home,/:near&&<NoticesMap key=\{region\.slug\} /);
+ const canvas=read('../src/ui/v2/home/map-canvas.ts');
+ // Owner request (27 Dec. 2026): the first drawing is there at once, in its colours and on its zone; only later choices move.
+ const zoneAt=map.indexOf('setZone(zone,drawn.current?700:0)'),colourAt=map.indexOf('recolour(playing?180:drawn.current?420:0);drawn.current=true');
+ assert.ok(zoneAt>0&&colourAt>zoneAt,'the zone first, then the colours, both without a movement the first time');
+ assert.match(canvas,/if\(first\)this\.dirty\(\);else this\.draw\(\);/,'the first drawing is made once');
+ // The page does not move when the map arrives: its height is kept from the start, at every width under 1100 px.
+ assert.match(css,/\.pos-home__map\{position:relative;min-height:1320px\}\s*@media \(min-width:480px\)\{\.pos-ui \.pos-home__map\{min-height:1200px\}\}\s*@media \(min-width:768px\)\{\.pos-ui \.pos-home__map\{min-height:1280px\}\}/);
  assert.doesNotMatch(home+copySrc,/map-canvas|communes-idf|target-table/,'neither the drawing, the outlines nor the whole trade table in the first load');
  assert.ok(gzipSync(readFileSync(new URL('../public/geo/communes-idf.json',import.meta.url))).length<72_000,'outlines under 72 kB compressed');
  const hook=read('../src/ui/v2/home/use-notices.ts');

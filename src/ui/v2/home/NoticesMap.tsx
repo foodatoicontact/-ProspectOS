@@ -42,9 +42,10 @@ export default function NoticesMap({locale,trade,region,zone,notices,demoHref}:{
   void document.fonts?.ready.then(()=>m.dirty());
   return ()=>{ro.disconnect();m.destroy();map.current=null;drawn.current=false}},[towns,region,locale]);
 
- // 3. What is asked: a zone, a kind, some days.
- useEffect(()=>{if(!towns||!map.current)return;setLevels(towns,from,to,kind);map.current.recolour(playing?180:drawn.current?420:700,drawn.current?0:900);drawn.current=true},[towns,from,to,kind,playing,locale]);
+ // 3. What is asked: a zone, a kind, some days. The first drawing is there at once, without a movement (owner request, 27 Dec. 2026:
+ // the phone stays quick); every later choice moves.
  useEffect(()=>{map.current?.setZone(zone,drawn.current?700:0)},[towns,zone,locale]);
+ useEffect(()=>{if(!towns||!map.current)return;setLevels(towns,from,to,kind);map.current.recolour(playing?180:drawn.current?420:0);drawn.current=true},[towns,from,to,kind,playing,locale]);
  // A department chosen in the list: the card shows its busiest commune, unless the one shown is already there.
  useEffect(()=>{if(!towns||!zone)return;setChosen(c=>c?.code.startsWith(zone)?c:towns.filter(t=>t.code.startsWith(zone)).reduce((a,t)=>t.value>a.value?t:a))},[towns,zone]);
  useEffect(()=>{map.current?.select(chosen)},[towns,chosen,locale]);

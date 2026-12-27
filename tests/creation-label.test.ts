@@ -5,9 +5,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {isCreationNotice} from '../src/domain/creation-notice.ts';
+import {heroView} from '../src/ux/cockpit-view.ts';
 import {asCreation,unnamed} from '../src/nba/creation-rows.ts';
 import {buildOpportunity,classifySignal,type NbaSignal} from '../src/nba/engine.ts';
-import {REGISTRY,entryOf} from '../src/nba/registry.ts';
+import {entryOf} from '../src/nba/registry.ts';
 import {handleNextBestActions} from '../src/nba/api.ts';
 import {cardOf} from '../src/nba/today.ts';
 import {leadOf,v2CardOf} from '../src/ui/v2/today/model.ts';
@@ -48,10 +49,13 @@ test('the rule: an official creation notice, and nothing else',()=>{
  const n=(o:object)=>isCreationNotice({title:COLLECTED,excerpt:'conseil',source_url:NOTICE,source_type:'legal_announcement',...o});
  assert.equal(n({}),true);
  assert.equal(n({title:'Créations — EXEMPLE FICTIF',excerpt:'Créations — Immatriculation d’une personne morale suite à création d’un établissement principal'}),true);
- assert.equal(n({title:'Immatriculations — EXEMPLE FICTIF'}),true);
+ // The family « Immatriculations » is not one: nearly all of it is companies that moved in from another registry.
+ assert.equal(n({title:'Immatriculations — EXEMPLE FICTIF',excerpt:'Immatriculations — conseil'}),false);
+ assert.equal(n({title:'Immatriculations — EXEMPLE FICTIF',excerpt:'Immatriculations — Immatriculation d’une personne morale suite à transfert de son siège social'}),false);
  // Published in the same family, but not a new company.
  assert.equal(n({title:'Créations — EXEMPLE FICTIF',excerpt:'Créations — Création d’un établissement secondaire'}),false);
- assert.equal(n({title:'Créations — EXEMPLE FICTIF',excerpt:'Créations — Immatriculation d’une personne morale suite à transfert de son siège hors ressort'}),false);
+ for(const why of ['Immatriculation d’une personne morale suite à transfert de son siège hors ressort','Immatriculation d’une personne physique suite à transfert de l’établissement principal','Transformation d’un GAEC'])
+  assert.equal(n({title:'Créations — EXEMPLE FICTIF',excerpt:`Créations — ${why}`}),false,why);
  // Another notice.
  for(const title of ['Modifications diverses — EXEMPLE FICTIF','Transfert de siège publié au BODACC','Ventes et cessions — EXEMPLE FICTIF','',undefined])assert.equal(n({title}),false,String(title));
  // Not the official site: a website, a look-alike address, a link a person typed.
@@ -88,13 +92,28 @@ test('website: never « Création », the text keeps saying what the page announ
  assert.equal(asCreation(r),r);assert.equal(confirmedSince('NEW_LOCATION',3),null);
 });
 
-test('a name only: the decision, the weight and the limit are those of before; « export » no longer makes a « Nouveau marché »',()=>{
- const a=entryOf('CREATION'),b=entryOf('NEW_LOCATION');
- assert.deepEqual([a.timingWeight,a.affinity,a.need,a.decay,a.targetRoles],[b.timingWeight,b.affinity,b.need,b.decay,b.targetRoles]);
- assert.equal(classifySignal(signal({excerpt:'import, export de textile'} as never),NOW)!.commercial_type,'CREATION');
+test('a name only: the score, the decision, the limit and the role are those of before',()=>{
+ // The same notice without the proof of its address is what the engine made of it before: only the name may differ.
+ const old=(s:NbaSignal)=>({...s,source_url:s.source_url.replace('https://www.','https://')}) as NbaSignal;
+ const fit=[{id:'66666666-6666-4666-8666-666666666666',criterion:'activite',value:true,status:'VERIFIED',source_url:NOTICE,excerpt:'conseil',observed_at:'2026-12-24T08:00:00Z',verified_by:'u'}];
+ const decide=(signals:NbaSignal[])=>{const x=buildOpportunity({prospect:{id:PROSPECT,project_id:PROJECT,name:'EXEMPLE FICTIF',status:'À qualifier'},criteria:[{key:'activite',label:'Activité dans vos cibles',weight:100}],evidence:fit,signals,publicContent:[],
+   profile:null,now:NOW,tradeEvents:['TRANSFERT','REPRISE','CREATION']} as never);
+  return {type:x.primary?.kind==='signal'?x.primary.commercial_type:null,rest:{action:x.recommended_action,rule:x.rule,scores:[x.scores.opportunity.score,x.scores.timing.score,x.scores.freshness.score],timing:x.scores.timing.lines.map(l=>[l.value,l.label.replace(/^.* ×/,'×')]),
+   expires:x.expires_at,target:x.target,fingerprint:(x as {fingerprint?:string}).fingerprint}}};
+ let contact=0;
+ for(const days of [1,5,13,15,22,31,60,170])for(const status of ['VERIFIED','PENDING_REVIEW'])for(const excerpt of ['commerce de détail','import, export de textile']){
+  const at=new Date(NOW.getTime()-days*864e5).toISOString(),s=signal({status,excerpt,published_at:at,observed_at:at} as never);
+  for(const more of [[],[page({id:'77777777-7777-4777-8777-777777777777',published_at:'2026-12-22T00:00:00Z'} as never)],[page({id:'77777777-7777-4777-8777-777777777777',status:'VERIFIED'} as never)]]){
+   const a=decide([s,...more]),b=decide([old(s),...more]);
+   assert.deepEqual(a.rest,b.rest,`${days} days, ${status}, ${excerpt}, ${more.length} page`);
+   if(b.type&&!more.length)assert.deepEqual([a.type,b.type],['CREATION',excerpt.startsWith('import')?'NEW_MARKET':'NEW_LOCATION']);
+   if(a.rest.action==='CONTACT')contact++;
+  }}
+ assert.ok(contact>0,'the comparison covers direct approaches too');
+ assert.deepEqual(entryOf('CREATION').base,[],'no word leads to it: the name is given last');
  assert.equal(classifySignal(page({excerpt:'Nous ouvrons à l’export'} as never),NOW)!.commercial_type,'NEW_MARKET','a page that announces a market keeps it');
- assert.ok(REGISTRY.findIndex(e=>e.type==='CREATION')<REGISTRY.findIndex(e=>e.type==='NEW_MARKET'));
  assert.equal(classifySignal(signal({title:'Créations — EXEMPLE FICTIF',excerpt:'Créations — Création d’un établissement secondaire'} as never),NOW)!.commercial_type,'NEW_LOCATION');
+ assert.equal(classifySignal(signal({title:'Créations — EXEMPLE FICTIF',excerpt:'Créations — nouveau siège'} as never),NOW,undefined,null,['TRANSFERT'])!.commercial_type,classifySignal(old(signal({title:'Créations — EXEMPLE FICTIF',excerpt:'Créations — nouveau siège'} as never)),NOW,undefined,null,['TRANSFERT'])!.commercial_type);
 });
 
 test('recommendations stored before: renamed when read, only with the proof of the notice, and nothing else changes',()=>{
@@ -116,6 +135,26 @@ test('recommendations stored before: renamed when read, only with the proof of t
  // The page's own quoted words are never touched.
  const quoting=before(signal({excerpt:'conseil en « Nouvelle implantation »'} as never));
  assert.match(asCreation(quoting).explanation.why_now[0].text,/^Création d’entreprise : « conseil en « Nouvelle implantation » »/);
+});
+
+test('stored rows, sentence by sentence: a page mentioned beside the notice keeps its words; a past notice is renamed too',()=>{
+ const OTHER='77777777-7777-4777-8777-777777777777',ref=(id:string,source_url:string)=>[{kind:'signal',id,source_url}],notice={title:COLLECTED,excerpt:'conseil',source_url:NOTICE,source_type:'legal_announcement'};
+ // The action names a page, 10 days old; the row rests on a creation of 48 days.
+ const mixed={primary_signal_type:'NEW_LOCATION',signal_age_days:48,explanation:{why_now:[{text:'Nouvelle implantation : « conseil » (www.bodacc.fr, publié il y a 48 jours).',refs:ref(SIGNAL,NOTICE)}],
+  why_this_action:[{text:'Un signal récent existe (Nouvelle implantation, il y a 10 jours). À documenter.',refs:[]}],inferred:[{text:'Type « Nouvelle implantation » déduit du type de signal « new_site ».',refs:ref(OTHER,PAGE)}],unknown:[]}};
+ const m=asCreation(mixed as never,{[SIGNAL]:notice}) as unknown as typeof mixed;
+ assert.equal(m.primary_signal_type,'CREATION');assert.match(m.explanation.why_now[0]!.text,/^Création d’entreprise : /);
+ assert.equal(m.explanation.why_this_action[0]!.text,mixed.explanation.why_this_action[0]!.text);assert.equal(m.explanation.inferred[0]!.text,mixed.explanation.inferred[0]!.text);
+ // No reason to call any more: the row only mentions the notice.
+ const past={primary_signal_type:null,signal_age_days:null,explanation:{why_now:[{text:'Le signal le plus récent (Nouvelle implantation, il y a 190 jours) ne compte plus : sa durée de vie est de 180 jours.',refs:ref(SIGNAL,NOTICE)},
+   {text:'Signal non compté : Nouvelle implantation, il y a 12 jours, à Lyon, hors de Toulouse.',refs:ref(OTHER,PAGE)}],
+  why_this_action:[{text:'Aucune raison datée. Le signal le plus récent (Nouvelle implantation, il y a 190 jours) est trop ancien pour compter.',refs:[]}]}};
+ assert.deepEqual(unnamed([past as never]),[SIGNAL]);assert.equal(asCreation(past as never),past);
+ const p=asCreation(past as never,{[SIGNAL]:notice}) as unknown as typeof past;
+ assert.equal(p.primary_signal_type,null);assert.match(p.explanation.why_now[0]!.text,/\(Création d’entreprise, il y a 190 jours\)/);
+ assert.match(p.explanation.why_this_action[0]!.text,/\(Création d’entreprise, il y a 190 jours\)/);assert.match(p.explanation.why_now[1]!.text,/^Signal non compté : Nouvelle implantation, /);
+ // The notice was read and is not a creation: nothing moves.
+ assert.equal(asCreation(past as never,{[SIGNAL]:{...notice,title:'Immatriculations — EXEMPLE FICTIF'}}),past);
 });
 
 test('Today, the queue and its filter: the notice is read when the row does not say; a failed read changes nothing',async()=>{
@@ -153,6 +192,13 @@ test('morning recap: « Création d’entreprise » and the trade’s reason for
  assert.match((await mail({title:'Créations — EXEMPLE FICTIF',excerpt:'Créations — Création d’un établissement secondaire'})).text,/ · Nouvelle implantation · /);
 });
 
+test('« Vérifiée dans les registres… » follows the verification of the creation itself',()=>{
+ // Its confirmation was withdrawn, or only the activity is verified: the date alone proves nothing about this event.
+ const said=(o:object)=>leadOf(row(signal(),{lead:lead(o)}),'fr')!.verified;
+ assert.ok(said({verified_at:'2026-12-25T06:00:00Z',event:'CREATION'}));
+ for(const o of [{verified_at:'2026-12-25T06:00:00Z'},{verified_at:'2026-12-25T06:00:00Z',event:'TRANSFERT'},{}])assert.ok(!said(o),JSON.stringify(o));
+});
+
 test('demo links: the creation notice with its reason, never « Création » for a page',()=>{
  const view=(r:any)=>demoTodayView({project:{name:'Démo'},expires_at:'2027-01-05T00:00:00Z',trade_key:'securite-incendie',rows:[r],evidence:[],transfers:{}},NOW)!;
  const cards=(r:any)=>{const v=view(r);return [...v.contact,...v.confirm,...v.watch]};
@@ -168,4 +214,9 @@ test('demo links: the creation notice with its reason, never « Création » for
 test('the record’s list of public facts uses the same rule',()=>{
  const panel=readFileSync(new URL('../src/components/SignalsPanel.tsx',import.meta.url),'utf8');
  assert.match(panel,/isCreationNotice\(r\)\?CREATION\[locale\]:typeLabel\(r\.signal_type\)/);
+ assert.match(panel,/isCreationNotice\(l\)\?CREATION\[locale\]:typeLabel\(l\.signal_type\)/);
+ const line=(o:object)=>({signal_id:SIGNAL,signal_type:'new_site',title:COLLECTED,source_url:NOTICE,source_domain:'www.bodacc.fr',age_days:3,points:12,verified:true,...o});
+ const hero=(o:object)=>heroView({score:12,lines:[line(o)],archived:[],pending:{count:0,potential:0},estimated:{score:12,lines:[],to_verify:0}} as never) as {creation?:true};
+ assert.equal(hero({}).creation,true);assert.equal(hero({title:'Création de notre nouvelle agence',source_url:PAGE}).creation,undefined);
+ assert.match(readFileSync(new URL('../src/components/ProspectDetailB.tsx',import.meta.url),'utf8'),/h\.creation\?CREATION\[locale\]:tr\(`signals\.type\.\$\{h\.signal_type\}` as TKey\)/);
 });

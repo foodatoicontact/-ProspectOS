@@ -4,13 +4,14 @@
 // of a website never makes a « Création », whatever its title says (« Création de sites internet… »).
 //
 // Official: the notice's own page on www.bodacc.fr. A creation: the title our collector gives a notice it already read as one
-// (migration 093), or a notice of the BODACC family « Créations » / « Immatriculations » (src/signals/providers/bodacc.ts writes
-// the family first) whose own words tell neither a secondary establishment nor the arrival of a company that moved its head
-// office: both are published in that same family, and neither is a new company.
+// (migration 093), or a notice of the BODACC family « Créations » (src/signals/providers/bodacc.ts writes the family first).
+// Never the family « Immatriculations »: measured on the notices of 27 Nov. to 27 Dec. 2026, 97 % of them are a company that
+// moved its head office from another registry, the rest a business leased, inherited or announced again. In « Créations » (52 532
+// notices) none was a secondary establishment or a move; those words are refused all the same.
 const fold=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’`]/g,"'").toLowerCase().replace(/\s+/g,' ').trim();
 const COLLECTED="creation d'entreprise publiee au bodacc";
-const FAMILY=/^(creations?|immatriculations?)\b/;
-const ANOTHER_EVENT=/\betablissements? (secondaires?|complementaires?)\b|\btransferts? (de son|de leur|du|de) (siege|etablissement)/;
+const FAMILY=/^creations?\b/;
+const ANOTHER_EVENT=/\betablissements? (secondaires?|complementaires?)\b|\btransferts? (de son |de leur |du |de |de l')(siege|etablissement)|\btransformation d'un gaec\b/;
 
 export function isOfficialNotice(url:string|null|undefined):boolean{
  try{const u=new URL(url??'');return u.protocol==='https:'&&u.hostname==='www.bodacc.fr'}catch{return false}

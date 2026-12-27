@@ -22,7 +22,9 @@ test('a head-office move in a BODACC notice reads « Transfert de siège »',()=
 
 // Owner decision (27 Dec. 2026): an official creation notice reads « Création » (tests/creation-label.test.ts); before, « Nouvelle implantation ».
 test('a creation notice reads « Création d’entreprise »; the same words outside an official notice are not a BODACC move',()=>{
- assert.equal(classifySignal(bodacc({title:'Immatriculation — SOCIETE EXEMPLE',excerpt:'Création — Commerce de détail'}),NOW)!.commercial_type,'CREATION');
+ assert.equal(classifySignal(bodacc({title:'Créations — SOCIETE EXEMPLE',excerpt:'Créations — Commerce de détail'}),NOW)!.commercial_type,'CREATION');
+ // The family « Immatriculations » is nearly all companies that moved in from another registry: not a creation.
+ assert.equal(classifySignal(bodacc({title:'Immatriculations — SOCIETE EXEMPLE',excerpt:'Immatriculations — Commerce de détail'}),NOW)!.commercial_type,'NEW_LOCATION');
  assert.equal(classifySignal(bodacc({source_type:'web_page',provider:'web_search'}),NOW)!.commercial_type,'NEW_LOCATION');
 });
 

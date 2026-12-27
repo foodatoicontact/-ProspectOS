@@ -10,7 +10,6 @@
 // (src/domain/intent.ts DECAY) — one source of truth. Entries that override it say why, next to the numbers.
 import {DECAY} from '../domain/intent.ts';
 import type {SignalType} from '../signals/types.ts';
-import {isCreationNotice,type NoticeWords} from '../domain/creation-notice.ts';
 
 export const COMMERCIAL_SIGNAL_TYPES=['HIRING_FIRST_SALES','HIRING_HEAD_OF_SALES','HIRING_SDR','HIRING_BDR','HIRING_AE','PIPELINE_BUILDING',
  'COMMERCIAL_ACCELERATION','PUBLIC_COMMERCIAL_NEED','PROCUREMENT','FUNDRAISING','NEW_MARKET','NEW_EXECUTIVE','TRANSFERT_SIEGE','REPRISE_FONDS','CREATION','NEW_LOCATION','EXPANSION',
@@ -28,8 +27,6 @@ export type RegistryEntry={
  terms?:RegExp;
  // Only signals from this kind of source (024 source_type).
  sourceTypes?:readonly string[];
- // A rule shared with the screens, when words alone cannot tell (src/domain/creation-notice.ts).
- notice?:(s:NoticeWords)=>boolean;
  // Only signals a person added (024 provider user_provided).
  manualOnly?:boolean;
  // 'explicit' = the need is written (a job ad for an SDR); 'contextual' = a business event that may create one.
@@ -79,11 +76,10 @@ export const REGISTRY:readonly RegistryEntry[]=[
   terms:/\bappel d'offres?\b|\bavis de marche\b|\bconsultation\b|\bmarche public\b|\btender\b/,
   targetRoles:['Procurement'],label:{fr:'Appel d’offres',en:'Procurement'}},
  {type:'FUNDRAISING',base:['funding'],need:'contextual',timingWeight:0.8,affinity:'contact',targetRoles:['Founder','CEO'],label:{fr:'Levée de fonds',en:'Fundraising'}},
- // Owner decision (27 Dec. 2026): an official creation notice is named « Création », no longer « Nouvelle implantation ». Label
- // ONLY, as for the moves and takeovers below: weight, decay and affinity are those of NEW_LOCATION. Before NEW_MARKET: a new
- // company whose declared activity says « import, export » was read as a « Nouveau marché ».
- {type:'CREATION',base:['new_site'],sourceTypes:['legal_announcement'],notice:isCreationNotice,need:'contextual',timingWeight:0.6,affinity:'contact',
-  targetRoles:['CEO','Founder'],label:{fr:'Création d’entreprise',en:'New company'}},
+ // Owner decision (27 Dec. 2026): an official creation notice is named « Création », no longer « Nouvelle implantation ». A NAME
+ // only: no word leads here (base: []). classifySignal (src/nba/engine.ts) classifies the notice as before, keeps the weight, the
+ // limit and the roles found, then gives it this name when src/domain/creation-notice.ts proves it.
+ {type:'CREATION',base:[],need:'contextual',timingWeight:0.6,affinity:'contact',targetRoles:['CEO','Founder'],label:{fr:'Création d’entreprise',en:'New company'}},
  {type:'NEW_MARKET',base:['expansion','new_site'],need:'contextual',timingWeight:0.7,affinity:'contact',
   terms:/\binternational\b|\bnouveaux? marches?\b|\bs'implante (en|aux|au)\b|\bexport\b|\bnew market\b|\bexpands? (to|into)\b/,
   targetRoles:['CEO','Head of Growth','Business Development'],label:{fr:'Nouveau marché',en:'New market'}},

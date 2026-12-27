@@ -151,14 +151,13 @@ const openedToday=<T>(rows:unknown,now:Date)=>rowsToday((rows??[]) as (AgedRow&{
 // Owner decision (27 Dec. 2026): a row stored before the type « Création » says it when its notice proves it. Most rows carry the
 // notice's title; for the others it is read here, as the member. A failed read leaves the row's own words.
 async function withCreations(db:SupabaseClient,rows:unknown):Promise<unknown[]>{
- const list=(rows??[]) as NamedRow[],ids=unnamed(list).slice(0,200);
+ const list=(rows??[]) as NamedRow[],ids=unnamed(list).slice(0,1000);
  if(!ids.length)return list;
- try{
-  const {data,error}=await db.from('signals').select('id,title,excerpt,source_url,source_type').in('id',ids);
-  if(error||!Array.isArray(data))return list;
-  const notices=Object.fromEntries((data as (NoticeWords&{id:string})[]).map(s=>[s.id,s]));
-  return list.map(r=>asCreation(r,notices));
- }catch{return list}
+ const notices:Record<string,NoticeWords>={};
+ await Promise.all(Array.from({length:Math.ceil(ids.length/200)},async(_,i)=>{
+  try{const {data,error}=await db.from('signals').select('id,title,excerpt,source_url,source_type').in('id',ids.slice(i*200,i*200+200));
+   if(!error&&Array.isArray(data))for(const s of data as (NoticeWords&{id:string})[])notices[s.id]=s}catch{/* these rows keep their words */}}));
+ return list.map(r=>asCreation(r,notices));
 }
 // Everything the engine needs for the project's prospects, read as the member (RLS).
 async function loadProject(db:SupabaseClient,projectId:string){
@@ -314,12 +313,14 @@ export async function handleNextBestActions(request:Request,path:string[],body:u
     await rpc(db.rpc('refresh_nba_states',{p_project_id:project_id}));
     let query=db.from('nba_actions').select(QUEUE_COLUMNS).eq('project_id',project_id).eq('state',q.state);
     if(q.action)query=query.eq('recommended_action',q.action);
-    // A creation stored before the type existed is under one of the two others: read with them, then named, then filtered.
+    // A creation stored before the type existed is under one of the two others: read with them, then named, then filtered, and
+    // only then limited (500 is the ceiling of the project's lists).
+    const renamed=['CREATION','NEW_LOCATION','NEW_MARKET'].includes(q.signal_type??'');
     if(q.signal_type)query=q.signal_type==='CREATION'?query.in('primary_signal_type',['CREATION','NEW_LOCATION','NEW_MARKET']):query.eq('primary_signal_type',q.signal_type);
     if(q.min_score!==undefined)query=query.gte('opportunity_score',q.min_score);
     if(q.min_freshness!==undefined)query=query.gte('freshness_score',q.min_freshness);
-    const rows=await checked(query.order('opportunity_score',{ascending:false}).limit(q.limit));
-    const named=openedToday<QueueItem>(await withCreations(db,rows),deps.now()).filter(r=>!q.signal_type||(r as NamedRow).primary_signal_type===q.signal_type);
+    const rows=await checked(query.order('opportunity_score',{ascending:false}).limit(renamed?500:q.limit));
+    const named=openedToday<QueueItem>(await withCreations(db,rows),deps.now()).filter(r=>!q.signal_type||(r as NamedRow).primary_signal_type===q.signal_type).slice(0,q.limit);
     return json((await listed(named)).sort(byPriority));
    }
    if(method==='GET'&&sub==='today'){

@@ -117,7 +117,9 @@ test('2. no « … » nor empty number on screen',()=>{
  assert.match(w,/\{counts&&<details data-testid="cible-detail"><summary>Voir le détail<\/summary><ul>\{ordered\.map\(e=>\{const c=counts\.events\[e\.key\];const n=c\?\.contactable\?\?0;/);
  assert.match(w,/<span className="count">\{n\}<\/span>/);
  // Owner decision (23 Dec. 2026): the lines « X autres écartées » are gone — one sentence at the bottom says it.
- assert.doesNotMatch(w.split('\n').filter(l=>!l.trim().startsWith('//')).join('\n'),/écartée/);assert.match(w,/qui acceptent d’être contactées, jamais une entreprise individuelle/);
+ assert.doesNotMatch(w.split('\n').filter(l=>!l.trim().startsWith('//')).join('\n'),/écartée/);
+ // Owner correction (27 Dec. 2026): they accepted nothing, they did not object.
+ assert.ok(w.includes('Nous vous proposons seulement des sociétés actives qui ne se sont pas opposées à la prospection. Jamais une entreprise individuelle.'));assert.doesNotMatch(w,/acceptent d’être contactées/);
 });
 
 const json=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers:{'content-type':'application/json'}});

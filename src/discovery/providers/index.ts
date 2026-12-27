@@ -9,7 +9,7 @@ import {getSaleSearch,saleSearchFilters,type SaleParty,type SalePeriod} from '..
 
 export type DiscoveryProviderId='fixture'|'brave'|'registry'|'bodacc_sales';
 type Env=Record<string,string|undefined>;
-export const REGISTRY_LABEL='Registre des entreprises — données publiques';
+export const REGISTRY_LABEL='Registre des entreprises (données publiques)';
 
 // The TEST source (synthetic companies) is a development and demonstration tool: never offered nor accepted on a deployed
 // build (audit B2, 11 nov. 2026) unless the operator switches it on explicitly (DISCOVERY_FIXTURE_ENABLED=true, e.g. on a

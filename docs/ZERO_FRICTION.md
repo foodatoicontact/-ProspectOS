@@ -27,8 +27,8 @@ Flag: `ZERO_FRICTION_TODAY_ENABLED` (server, OFF by default). With it OFF nothin
   - level 3 « Détails avancés »: opportunity, FIT and its basis, ICP coverage, INTENT, TIMING, freshness, evidence
     quality, rule, every explanation statement with its source.
 - **Primary action**: CONTACT → prepare the message (prospect detail, existing workflow) · ENGAGE → the conversation ·
-  WATCH driven by an unreviewed signal → « Vérifier le signal » in the card (source shown; « Le fait est exact » / « faux ou
-  hors sujet »; then one recomputation) · WATCH with missing ICP information → « Compléter les informations » (prospect detail, where evidence is added) · WATCH
+  WATCH driven by an unreviewed signal → « C'est bien vrai ? » in the card (source shown; « Oui, c'est vrai » / « Non, ou ça ne
+  m'intéresse pas »; then one recomputation) · WATCH with missing ICP information → « Voir ce qui manque » (prospect detail, where evidence is added) · WATCH
   otherwise → « Surveillé — aucune action nécessaire ».
 - **Summary** (`todaySummary`, real singular/plural): « Aucune entreprise à contacter aujourd'hui. » · « 3 entreprises sont
   à vérifier. » · « Nous surveillons 1 entreprise. » — each company counted once: « surveillé » is only WATCH with nothing

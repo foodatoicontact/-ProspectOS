@@ -162,9 +162,10 @@ test('9 — level 2 keeps the full transparency: favourable, complete missing li
  assert.ok(q.advanced.scores.some(s=>s.label==='Lieu (données)'&&s.value==='Hérault (34)'),'the structured label stays in the advanced details');
 });
 test('10 — the incomplete-FIT action is explicit but never causal; signal and CONTACT/ENGAGE labels unchanged',async()=>{
- assert.equal(fr['today.action.completeInfo'],'Compléter les informations');assert.equal(en['today.action.completeInfo'],'Complete the information');
+ // Owner request (27 Dec. 2026): « trop techniques » — « Voir ce qui manque », and « C'est bien vrai ? » for the check.
+ assert.equal(fr['today.action.completeInfo'],'Voir ce qui manque');assert.equal(en['today.action.completeInfo'],'See what is missing');
  assert.equal((fr as any)['today.action.verify'],undefined,'the vague "Vérifier" is gone');
- assert.equal(fr['today.action.verifySignal'],'Vérifier le signal');
+ assert.equal(fr['today.action.verifySignal'],'C’est bien vrai ?');assert.equal(fr['today.verifyConfirm'],'Oui, c’est vrai');assert.equal(fr['today.verifyReject'],'Non, ou ça ne m’intéresse pas');
  assert.equal(fr['today.action.prepare'],'Préparer le message');assert.equal(fr['today.action.conversation'],'Voir la conversation');
  const panel=await read('src/components/TodayPanel.tsx');
  assert.match(panel,/VERIFY_INFORMATION:'today\.action\.completeInfo'/);

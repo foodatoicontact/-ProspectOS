@@ -76,7 +76,8 @@ test('feed API — filters validated before the database; the refusal of a non-a
  assert.deepEqual(args[0],{p_kinds:['CANCELLATION'],p_from:null,p_to:null,p_before:null,p_limit:50});
  assert.equal((await handleCockpit(new Request('https://x/api/v1/cockpit/feed?from=2026-11-26&to=2026-11-01'),['cockpit','feed'],db,json))!.status,422);
  assert.equal(await handleCockpit(new Request('https://x/api/v1/leads'),['leads'],db,json),null);
- assert.match(read('app/api/v1/[...path]/route.ts'),/const cockpitResponse=await handleCockpit\(request,path,db,json,\{invoices:stripeInvoiceReader\(\)\}\);/,'behind the signed-in session and its rate limit');
+ // Owner request (27 Dec. 2026): the test alert is sent by the same call, after the database named the administrator.
+ assert.match(read('app/api/v1/[...path]/route.ts'),/const cockpitResponse=await handleCockpit\(request,path,db,json,\{invoices:stripeInvoiceReader\(\),\n  testAlert:\(\)=>sendTestAlert\(\{admin:uxAdmin,env:process\.env,log:line=>console\.error\(JSON\.stringify\(line\)\)\}\)\}\);/,'behind the signed-in session and its rate limit');
 });
 
 test('quote form — the same validation as the "3 prospects" form, plus the company; a robot is answered like a success',()=>{

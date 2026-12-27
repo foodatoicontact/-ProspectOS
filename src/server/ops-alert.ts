@@ -47,3 +47,29 @@ export async function alertListRefused(e:ListAlert,d:AlertDeps):Promise<{traced:
  }catch{d.log({component:'today-list',event:'alert_failed'})}
  return out;
 }
+
+// « Envoyer une alerte de test » (owner request, 27 Dec. 2026): the same address, configuration and transport as a real alert,
+// so that its arrival proves the alerts work. Sent only from the cockpit (src/cockpit/api.ts, administrator only), three an
+// hour at most. No figure, no project, no company. The address is never returned nor logged.
+// Without a valid OPS_ALERT_EMAIL the test sends nothing and says so: the weekly alert (api/cron/bodacc-quality) has no other
+// address, so a message received elsewhere would prove nothing. UNSURE: the message was handed over, its fate is unknown.
+export type TestAlert='SENT'|'TOO_MANY'|'NO_ADDRESS'|'NOT_CONFIGURED'|'UNSURE'|'NOT_SENT';
+export const TEST_ALERTS_AN_HOUR=3;
+export function testAlertMail(now:Date):{subject:string;text:string}{
+ const at=new Intl.DateTimeFormat('fr-FR',{timeZone:'Europe/Paris',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(now);
+ return {subject:'Test : alerte ProspectOS',
+  text:`Bonjour,\n\nCeci est un test, demandé depuis le cockpit le ${at} (heure de Paris). Il n’y a aucun problème et rien à faire.\n\nSi vous lisez ce message, les alertes de ProspectOS arrivent bien à cette adresse.\n`};
+}
+export async function sendTestAlert(d:AlertDeps):Promise<TestAlert>{
+ const not=(answer:TestAlert,code?:string):TestAlert=>{d.log({component:'test-alert',event:answer.toLowerCase(),...(code?{code}:{})});return answer};
+ try{
+  if(!EMAIL.test((d.env.OPS_ALERT_EMAIL??'').trim()))return not('NO_ADDRESS');
+  const admin=d.admin();if(!admin)return not('NOT_CONFIGURED');// a real alert sends no e-mail either without it
+  if(!(await hitForAddress((fn,args)=>admin.rpc(fn,args),{bucket:'test_alert',limit:TEST_ALERTS_AN_HOUR,windowSeconds:3600},'cockpit',d.log)).allowed)return 'TOO_MANY';
+  const cfg=smtpConfig(d.env);
+  const transport=d.transport?await d.transport():cfg?smtpTransportFrom(cfg,await import('nodemailer')):null;if(!transport)return not('NOT_CONFIGURED');
+  try{const r=await transport.send({to:opsAddress(d.env),...testAlertMail(new Date((d.now??Date.now)())),messageId:`<test-alert-${randomUUID()}@${cfg?.fromEmail.split('@')[1]??'prospectos.fr'}>`});
+   return r.kind==='SENT'?'SENT':not(r.kind==='UNCERTAIN'?'UNSURE':'NOT_SENT',r.code)}
+  finally{await transport.close().catch(()=>{})}
+ }catch{return not('NOT_SENT','EXCEPTION')}
+}

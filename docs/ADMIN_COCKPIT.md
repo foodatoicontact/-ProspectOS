@@ -55,6 +55,12 @@ L'historique Stripe antérieur à la migration n'est pas reconstruit. La reprise
 - les événements partenaires ;
 - les relevés payables.
 
+## Alerte de test
+
+En bas du Fil, « Envoyer une alerte de test » envoie un e-mail dont l'objet commence par « Test ». Il suit le même chemin
+qu'une vraie alerte (`src/server/ops-alert.ts`) : même adresse (`OPS_ALERT_EMAIL`), même envoi. Trois tests par heure au plus.
+L'écran dit si l'e-mail est parti. Il n'affiche jamais l'adresse.
+
 ## Formulaires
 
 Le formulaire « Demander un devis » de veille dédiée (`/demande-veille`) remplace les liens `mailto`.

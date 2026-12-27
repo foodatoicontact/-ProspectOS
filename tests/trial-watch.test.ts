@@ -25,7 +25,7 @@ test('banner — the validated text during the trial, the price only in a region
  assert.equal(bre.price,false);assert.doesNotMatch(bre.body,/€/,'no price outside the regions open to sale');
  assert.equal(bre.cta,CTA_ASK);assert.equal(CTA_ASK,'Demander la veille de ma région');assert.equal(bre.cta_href,'/demande-veille?departement=35');
  // Owner decision (24 Dec. 2026): Occitanie and Auvergne-Rhône-Alpes are open: price and named button, both regions.
- for(const [d,region] of [['31','Occitanie'],['69','Auvergne-Rhône-Alpes']]){const b2=trialBanner(st({departments:[d]}),[d],NOW)!;
+ for(const [d,region] of [['31','Occitanie'],['69','Auvergne-Rhône-Alpes'],['67','Grand Est'],['13','Provence-Alpes-Côte d’Azur']]){const b2=trialBanner(st({departments:[d]}),[d],NOW)!;
   assert.equal(b2.price,true);assert.equal(b2.cta,`Activer la veille ${region}`);assert.match(b2.body,/179 € par mois par région, sans engagement\.$/)}
  assert.equal(priceShown(['31','69'],['31','69']),true,'a zone across two open regions');
  assert.equal(watchCta(['77','35'],[...IDF,...BRE]),CTA_ASK,'a zone across an open and a closed region: no « Activer »');

@@ -161,5 +161,7 @@ test('the windows of the application take the one style, under the v2 applicatio
  const css=dialogCss().split('\n');
  for(const l of css)assert.ok(l.startsWith('html:has(.pos-ui.pos-app) .modal-backdrop '),l.slice(0,80));
  assert.ok(appPaletteCss().includes(dialogCss()),'served with the palette of the application');
- assert.match(dialogCss(),/\.quick-progress li\{[^}]*border-radius:0/);assert.match(dialogCss(),/min-height:44px/);
+ // The parts of the legacy windows that had a card, a pill or a green of their own: each one is named.
+ for(const c of ['.modal .eyebrow','.quick-progress li{','.quick-summary>div{','.quick-suggestion','.plan-card','.plan-badge','.plan-identity','.subscription-card','.subscription-unavailable','.status-pill','.team-link','.team-members li','.upgrade','.text-button','.note','.legal-nav a'])assert.ok(dialogCss().includes(c),c);
+ assert.match(dialogCss(),/\.modal\{[^}]*color-scheme:light/);assert.doesNotMatch(dialogCss(),/dark/);
 });

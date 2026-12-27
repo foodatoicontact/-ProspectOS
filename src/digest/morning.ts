@@ -7,6 +7,7 @@ import {moveSentence,type Move} from '../transfer-origin/format.ts';
 import type {LeadLines} from '../transfer-origin/lead.ts';
 import {createHmac,timingSafeEqual} from 'node:crypto';
 import {smtpConfig,type Env} from '../mail/config.ts';
+import {isCreationNotice,isOfficialNotice} from '../domain/creation-notice.ts';
 
 const on=(v:string|undefined)=>{const x=(v??'').trim().toLowerCase();return x==='true'||x==='1'};
 // The secret that signs unsubscribe links: at least 32 characters, or the feature is off.
@@ -52,25 +53,28 @@ const safeUrl=(v:string)=>/^https?:\/\/[^\s]+$/.test(v)?v:'';
 // of the notice (its link is there). A company is « à appeler » only when its event was confirmed and its new address is a real one;
 // the others come after, « à regarder ensuite », and the subject never counts them as companies to call.
 export const MAX_SIGNALS_IN_EMAIL=15;
-const official=(s:DigestSignal)=>s.source_url.startsWith('https://www.bodacc.fr/');
+const official=(s:DigestSignal)=>isOfficialNotice(s.source_url);
 const toCall=(s:DigestSignal)=>!!s.confirmed&&!s.address_flag&&!s.address_unread;
 const company=(s:DigestSignal)=>s.company_key||`${line(s.project_name,80)}\u0000${line(s.prospect_name,120).toLowerCase()}`;
 const companies=(n:number)=>`${n} entreprise${n>1?'s':''}`;
 // The heads of the official register that say nothing to a reader (« Modifications diverses »), and every page outside it (its
 // title may name a person): the kind of news in plain words instead.
 const KIND:Record<string,string>={hiring_role:'Recrutement',leadership_change:'Changement de dirigeant',funding:'Augmentation de capital',acquisition:'Vente ou reprise d’un fonds',
- new_site:'Création ou changement d’adresse',expansion:'Développement',product_launch:'Lancement',partnership:'Partenariat',certification:'Certification',tech_change:'Changement d’outil',
+ new_site:'Nouvelle implantation',expansion:'Développement',product_launch:'Lancement',partnership:'Partenariat',certification:'Certification',tech_change:'Changement d’outil',
  public_contract_won:'Marché public remporté',headcount_growth:'Croissance des effectifs',incident_cyber:'Incident',event:'Événement'};
 const VAGUE=/^(modifications? diverses?|ventes? et cessions?|cr[ée]ations?|immatriculations?|annonce bodacc|annonce publiée au bodacc)$/i;
 function officialHead(title:string):string|null{
  const head=title.split(' — ')[0]!.replace(/ \(BODACC [A-C]\)$/i,'');
  return !head||VAGUE.test(head)?null:head.replace(/ publiée? au BODACC$/i,'');
 }
+// Owner decision (27 Dec. 2026): « Création » is said of an official creation notice only, never of a page of a website; a
+// « Modifications » notice of that kind is a change of the head office's address (src/signals/providers/bodacc.ts).
+const kindOf=(s:DigestSignal)=>isCreationNotice(s)?'Création d’entreprise':official(s)&&s.signal_type==='new_site'&&/^modification/i.test(s.title)?'Changement d’adresse':KIND[s.signal_type];
 // What happened, in a few words: the confirmed event as the card says it, else the notice's own head, else the kind of news.
 function eventOf(s:DigestSignal):string{
  const said=s.lead?.move??(s.move?moveSentence(s.move):null);
  if(said)return line(said,200);
- const what=s.lead?.event??(official(s)?officialHead(line(s.title,200)):null)??KIND[s.signal_type]??'Actualité';
+ const what=s.lead?.event??(official(s)?officialHead(line(s.title,200)):null)??kindOf(s)??'Actualité';
  return [line(what,200),s.age].filter(Boolean).join(' · ');
 }
 export function digestEmail(signals:readonly DigestSignal[],o:{siteUrl:string;unsubscribe:string;contact:string}):{subject:string;text:string}|null{

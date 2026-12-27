@@ -12,6 +12,7 @@ import type {Angle} from '../outreach/angle';
 import type {FitDisplay} from '../domain/score-display';
 import {angleView,nextStep} from '../ux/decision-view';
 import {heroView,reasonView,type TimelineItem} from '../ux/cockpit-view';
+import {CREATION} from './SignalsPanel';
 import {translate,type Locale,type TKey} from '../i18n';
 
 const t=(locale:Locale)=>(key:TKey)=>translate(locale,key);
@@ -23,7 +24,7 @@ export function DecisionHero({intent,locale}:{intent:IntentScore|null;locale:Loc
   <p className="eyebrow" id="ux-hero-title">{tr('ux.whyNow.title')}</p>
   {h.state==='loading'&&<p className="ux-hero-line muted">{tr('ux.whyNow.loading')}</p>}
   {h.state==='verified'&&<>
-   <p className="ux-badges"><span className="ux-badge">{tr(`signals.type.${h.signal_type}` as TKey)}</span><span className="pill verified">{tr('ux.status.verified')}</span></p>
+   <p className="ux-badges"><span className="ux-badge">{h.creation?CREATION[locale]:tr(`signals.type.${h.signal_type}` as TKey)}</span><span className="pill verified">{tr('ux.status.verified')}</span></p>
    <p className="ux-hero-line">{h.title}</p>
    <p className="muted">{h.source_domain??''}{h.source_domain?' · ':''}{tr('ux.whyNow.age').replace('{n}',String(h.age_days))}{h.count>1?` · ${tr('ux.whyNow.more').replace('{n}',String(h.count-1))}`:''}</p>
   </>}

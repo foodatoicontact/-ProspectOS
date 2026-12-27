@@ -19,7 +19,7 @@ const URL_1='https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:B
 const PROJECT='11111111-1111-4111-8111-111111111111',PROSPECT='22222222-2222-4222-8222-222222222222',SIGNAL='33333333-3333-4333-8333-333333333333';
 // The titles and the source the BODACC provider writes (src/signals/providers/bodacc.ts).
 const TITLE={transfer:'Transfert de siège publié au BODACC',takeover:'Reprise de fonds de commerce publiée au BODACC',creation:'Création d’entreprise publiée au BODACC'};
-const KIND={transfer:'TRANSFERT_SIEGE',takeover:'REPRISE_FONDS',creation:'NEW_LOCATION'};
+const KIND={transfer:'TRANSFERT_SIEGE',takeover:'REPRISE_FONDS',creation:'CREATION'};// Owner decision (27 Dec. 2026): a creation notice has its own type.
 const signal=(kind:keyof typeof TITLE,day:string):NbaSignal=>({id:SIGNAL,signal_type:kind==='takeover'?'acquisition':'new_site',source_type:'legal_announcement',status:'VERIFIED',title:TITLE[kind],
  excerpt:`${TITLE[kind]} publié il y a 2 jours`,source_url:URL_1,source_domain:'bodacc.fr',confidence:1,event_date:day,published_at:`${day}T00:00:00+00:00`,observed_at:`${day}T08:00:00Z`,
  matched_terms:[],provider:'bodacc',raw_metadata:{}} as unknown as NbaSignal);
@@ -129,7 +129,7 @@ test('Today, the queue and the fiche of the recommendation: the API answers the 
  assert.ok(calls.every(c=>['refresh_nba_states','transfer_origins'].includes(c)),calls.join());
  // Every list the API answers goes through the same step.
  const api=readFileSync(new URL('../src/nba/api.ts',import.meta.url),'utf8');
- assert.equal(api.split('.select(QUEUE_COLUMNS').length,api.split(/openedToday<\w+>\(rows,deps\.now\(\)\)/).length);
+ assert.equal(api.split('.select(QUEUE_COLUMNS').length,api.split(/openedToday<\w+>\(await withCreations\(db,rows\),deps\.now\(\)\)/).length);
 });
 
 test('the demo link « Aujourd’hui »: the age of the day it is opened, never past 30 days',()=>{

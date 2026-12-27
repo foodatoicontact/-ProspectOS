@@ -16,6 +16,7 @@ import {frPlacesFromLegacyLocation} from '../geo/fr.ts';
 import {profileGeoOf,PROFILE_ZONE_VERSION} from './profile-zone.ts';
 import {addressFlagSentence,type AddressFlag} from './address-flags.ts';
 import type {ProfileZone} from '../autoverify/rules.ts';
+import {isCreationNotice} from '../domain/creation-notice.ts';
 import {REGISTRY,entryOf,decayOf,fold,CONVERSATION_DECAY,CONVERSATION_TIMING_WEIGHT,CONVERSATION_TOPICS,
  type CommercialSignalType,type Decay,type RegistryEntry,type ConversationTopic} from './registry.ts';
 
@@ -123,6 +124,8 @@ export function geoRelevance(s:NbaSignal,zone:IcpZone|null):SignalGeo{
 // ------------------------------------------------------------
 export type ClassifiedSignal={
  signal_id:string;commercial_type:CommercialSignalType;base_type:SignalType;
+ // The type an official creation notice is counted as (weight, limit, role); its name is commercial_type.
+ counted_as?:CommercialSignalType;
  // explicit_terms: the words the type needs are written in the signal; base_type: classified by its 024 type alone.
  basis:'explicit_terms'|'base_type'|'source_type'|'manual'|'fallback';matched:string|null;
  evidence_status:EvidenceStatus;confidence:number;date_basis:'event'|'published'|'observed_only';age_days:number;
@@ -193,7 +196,10 @@ export function classifySignal(s:NbaSignal,now:Date,config:NbaConfig=NBA_DEFAULT
  const freshness=freshnessOf(age,decay);
  const factor=config.statusFactor[evidence_status];
  const geo=geoOf?geoOf(s):geoRelevance(s,zone);
- return {signal_id:s.id,commercial_type:entry.type,base_type:s.signal_type,basis,matched,evidence_status,confidence:s.confidence,date_basis,age_days:age,decay,
+ // Owner decision (27 Dec. 2026): the name of an official creation notice, given last — « Nouvelle implantation », or « Nouveau
+ // marché » when its activity said « export ». counted_as keeps what it was: the score, the decision and the role do not move.
+ const created=(entry.type==='NEW_LOCATION'||entry.type==='NEW_MARKET')&&isCreationNotice(s);
+ return {signal_id:s.id,commercial_type:created?'CREATION':entry.type,...(created?{counted_as:entry.type}:{}),base_type:s.signal_type,basis,matched,evidence_status,confidence:s.confidence,date_basis,age_days:age,decay,
   freshness:round(freshness),timing:geo.relevance==='MISMATCH'?0:round(entry.timingWeight*freshness*factor),quality:round(Math.min(1,s.confidence)*factor),
   affinity:entry.affinity,need:entry.need,source_url:s.source_url,source_domain:s.source_domain,title:s.title,excerpt:s.excerpt,geo};
 }
@@ -291,11 +297,12 @@ function fitOf(input:NbaInput,config:NbaConfig):Scores['fit']{
 
 // One line per commercial type (the best signal of that type); duplicates and weaker signals of the same type are
 // corroboration, never a second reason. Across types: diminishing returns, capped at 100.
+const countedAs=(s:ClassifiedSignal):CommercialSignalType=>s.counted_as??s.commercial_type;
 export function timingOf(signals:ClassifiedSignal[],conversation:Conversation|null,config:NbaConfig):{score:number;lines:ScoreLine[];primary:Driver|null;corroborating:ClassifiedSignal[]}{
  const bestByType=new Map<string,ClassifiedSignal>();const corroborating:ClassifiedSignal[]=[];
  for(const s of [...signals].sort((a,b)=>b.timing-a.timing||a.signal_id.localeCompare(b.signal_id))){
   if(s.timing<=0)continue;
-  if(bestByType.has(s.commercial_type))corroborating.push(s);else bestByType.set(s.commercial_type,s);
+  const type=countedAs(s);if(bestByType.has(type))corroborating.push(s);else bestByType.set(type,s);
  }
  const drivers:Driver[]=[...bestByType.values()].map(signal=>({kind:'signal' as const,signal}));
  if(conversation&&conversation.timing>0)drivers.push({kind:'conversation',conversation});
@@ -475,7 +482,8 @@ function explain(c:Ctx,rule:RuleId,target:Target):Explanation{
   const s=primary.signal,e=entryOf(s.commercial_type),ref:Ref={kind:'signal',id:s.signal_id,source_url:s.source_url};
   const when=s.date_basis==='observed_only'?`relevé ${ago(s.age_days)} (date du fait inconnue)`:`${s.date_basis==='event'?'daté':'publié'} ${ago(s.age_days)}`;
   why_now.push({kind:s.evidence_status==='VERIFIED'?'fact':'inference',text:`${e.label.fr} : « ${clip(s.excerpt)} » (${[s.source_domain,when].filter(Boolean).join(', ')})${s.evidence_status==='VERIFIED'?'.':' — à vérifier.'}`,refs:[ref]});
-  if(s.basis==='explicit_terms')inferred.push({kind:'inference',text:`Type « ${e.label.fr} » déduit des mots « ${s.matched} » écrits dans la source.`,refs:[ref]});
+  if(s.commercial_type==='CREATION')inferred.push({kind:'inference',text:`Type « ${e.label.fr} » déduit de l’annonce officielle.`,refs:[ref]});
+  else if(s.basis==='explicit_terms')inferred.push({kind:'inference',text:`Type « ${e.label.fr} » déduit des mots « ${s.matched} » écrits dans la source.`,refs:[ref]});
   else inferred.push({kind:'inference',text:`Type « ${e.label.fr} » déduit du type de signal « ${s.base_type} ».`,refs:[ref]});
   if(s.date_basis==='observed_only')unknown.push({kind:'unknown',text:'Date du fait inconnue : seule la date de relevé est connue.',refs:[ref]});
   if(s.geo.relevance==='MATCH')why_now.push({kind:'fact',text:`Lieu du signal : ${s.geo.place??'—'}, dans ${zoneName(c.zone)}.`,refs:[ref]});
@@ -540,7 +548,7 @@ export function buildOpportunity(input:NbaTradeInput):Opportunity{
   :rule.action==='CONTACT'?(()=>{const s=bestContact(ctx,'VERIFIED');return s?{kind:'signal' as const,signal:s}:primary})()
   :rule.id==='SIGNAL_TO_VERIFY'?(()=>{const s=bestContact(ctx,'INFERRED');return s?{kind:'signal' as const,signal:s}:primary})()
   :rule.id==='UNKNOWN_FIT_FRESH_SIGNAL'?(()=>{const s=freshSignal(ctx);return s?{kind:'signal' as const,signal:s}:primary})():primary;
- const roles=driver?.kind==='signal'?[...entryOf(driver.signal.commercial_type).targetRoles]:[];
+ const roles=driver?.kind==='signal'?[...entryOf(countedAs(driver.signal)).targetRoles]:[];
  const target:Target={role:roles[0]??null,role_alternatives:roles.slice(1),role_basis:roles.length?'signal_type_rule':null,
   person:driver?.kind==='conversation'&&driver.conversation.author?{name:driver.conversation.author,basis:'public_content_author',ref:{kind:'public_content',id:driver.conversation.content_id,source_url:driver.conversation.source_url}}:null};
  // A (owner decision, 12 Dec. 2026): a contact driven by a head-office move whose address is a group's administrative move or

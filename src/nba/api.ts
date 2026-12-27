@@ -31,6 +31,8 @@ import {readLeadFacts,type LeadFact} from '../transfer-origin/facts.ts';
 import type {ProfileZone} from '../autoverify/rules.ts';
 import {isAddressFlag,type AddressFlag} from './address-flags.ts';
 import {expiryToSave,rowToday,rowsToday,type AgedRow} from './current-age.ts';
+import {asCreation,unnamed,type NamedRow} from './creation-rows.ts';
+import type {NoticeWords} from '../domain/creation-notice.ts';
 
 export function nextBestActionEnabled(env:Record<string,string|undefined>):boolean{
  const v=(env.NEXT_BEST_ACTION_ENABLED??'').trim().toLowerCase();
@@ -117,7 +119,7 @@ export const attachTransfers=<T extends HomeRow>(rows:T[],map:Record<string,Move
 type LeadRow=HomeRow&{id:string;prospect_id:string;project_id:string;lead?:LeadFact};
 // Owner decision (20 Dec. 2026, trial PR): a repreneur's purchase and a creation are leads too — their card says the
 // trade's « pourquoi maintenant » once the automatic verification confirmed the event (LeadFact.event).
-const LEAD_TYPES=new Set(['TRANSFERT_SIEGE','REPRISE_FONDS','NEW_LOCATION']);
+const LEAD_TYPES=new Set(['TRANSFERT_SIEGE','REPRISE_FONDS','CREATION','NEW_LOCATION']);
 export function leadNoticeOf(r:HomeRow):string|null{
  if(!LEAD_TYPES.has(r.primary_signal_type??''))return null;
  for(const st of r.explanation?.why_now??[])for(const ref of st.refs??[])if(ref.kind==='signal'){const id=noticeIdOf(ref.source_url);if(id)return id}
@@ -146,6 +148,17 @@ export async function readAddressFlags(db:SupabaseClient,signals:readonly {id:st
 // Owner decision (23 Dec. 2026): every list says the age on the day it is opened (src/nba/current-age.ts). A row written by
 // another version than the general one belongs to a project with a watch profile (buildOpportunity).
 const openedToday=<T>(rows:unknown,now:Date)=>rowsToday((rows??[]) as (AgedRow&{config_version?:string|null})[],now,r=>!!r.config_version&&r.config_version!==NBA_DEFAULT_CONFIG.version) as unknown as T[];
+// Owner decision (27 Dec. 2026): a row stored before the type « Création » says it when its notice proves it. Most rows carry the
+// notice's title; for the others it is read here, as the member. A failed read leaves the row's own words.
+async function withCreations(db:SupabaseClient,rows:unknown):Promise<unknown[]>{
+ const list=(rows??[]) as NamedRow[],ids=unnamed(list).slice(0,1000);
+ if(!ids.length)return list;
+ const notices:Record<string,NoticeWords>={};
+ await Promise.all(Array.from({length:Math.ceil(ids.length/200)},async(_,i)=>{
+  try{const {data,error}=await db.from('signals').select('id,title,excerpt,source_url,source_type').in('id',ids.slice(i*200,i*200+200));
+   if(!error&&Array.isArray(data))for(const s of data as (NoticeWords&{id:string})[])notices[s.id]=s}catch{/* these rows keep their words */}}));
+ return list.map(r=>asCreation(r,notices));
+}
 // Everything the engine needs for the project's prospects, read as the member (RLS).
 async function loadProject(db:SupabaseClient,projectId:string){
  const project=await checked(db.from('projects').select('id,offer,icps(*)').eq('id',projectId).single());
@@ -293,18 +306,22 @@ export async function handleNextBestActions(request:Request,path:string[],body:u
     await rpc(db.rpc('refresh_nba_states',{p_project_id:project_id}));
     const rows=await checked(db.from('nba_actions').select(QUEUE_COLUMNS+HOME_COLUMNS_EXTRA).eq('project_id',project_id).eq('state','PENDING')
      .order('opportunity_score',{ascending:false}).limit(500));
-    return json({items:await withLeadFacts(db,await withTransferOrigins(db,await listed(openedToday<LeadRow>(rows,deps.now()))))});
+    return json({items:await withLeadFacts(db,await withTransferOrigins(db,await listed(openedToday<LeadRow>(await withCreations(db,rows),deps.now()))))});
    }
    if(method==='GET'&&!sub){
     const url=new URL(request.url);const q=QueueQuery.parse(Object.fromEntries(url.searchParams));
     await rpc(db.rpc('refresh_nba_states',{p_project_id:project_id}));
     let query=db.from('nba_actions').select(QUEUE_COLUMNS).eq('project_id',project_id).eq('state',q.state);
     if(q.action)query=query.eq('recommended_action',q.action);
-    if(q.signal_type)query=query.eq('primary_signal_type',q.signal_type);
+    // A creation stored before the type existed is under one of the two others: read with them, then named, then filtered, and
+    // only then limited (500 is the ceiling of the project's lists).
+    const renamed=['CREATION','NEW_LOCATION','NEW_MARKET'].includes(q.signal_type??'');
+    if(q.signal_type)query=q.signal_type==='CREATION'?query.in('primary_signal_type',['CREATION','NEW_LOCATION','NEW_MARKET']):query.eq('primary_signal_type',q.signal_type);
     if(q.min_score!==undefined)query=query.gte('opportunity_score',q.min_score);
     if(q.min_freshness!==undefined)query=query.gte('freshness_score',q.min_freshness);
-    const rows=await checked(query.order('opportunity_score',{ascending:false}).limit(q.limit));
-    return json((await listed(openedToday<QueueItem>(rows,deps.now()))).sort(byPriority));
+    const rows=await checked(query.order('opportunity_score',{ascending:false}).limit(renamed?500:q.limit));
+    const named=openedToday<QueueItem>(await withCreations(db,rows),deps.now()).filter(r=>!q.signal_type||(r as NamedRow).primary_signal_type===q.signal_type).slice(0,q.limit);
+    return json((await listed(named)).sort(byPriority));
    }
    if(method==='GET'&&sub==='today'){
     const url=new URL(request.url);
@@ -312,7 +329,7 @@ export async function handleNextBestActions(request:Request,path:string[],body:u
     await rpc(db.rpc('refresh_nba_states',{p_project_id:project_id}));
     const rows=await checked(db.from('nba_actions').select(QUEUE_COLUMNS).eq('project_id',project_id).eq('state','PENDING').in('recommended_action',['CONTACT','ENGAGE','WATCH'])
      .order('opportunity_score',{ascending:false}).limit(200));
-    return json({limit,items:todayOf(await listed(openedToday<QueueItem>(rows,deps.now())),limit)});
+    return json({limit,items:todayOf(await listed(openedToday<QueueItem>(await withCreations(db,rows),deps.now())),limit)});
    }
    if(method==='GET'&&sub==='feedback'){
     const rows=await checked(db.from('nba_actions').select('recommended_action,human_action,state,outcome,primary_signal_type').eq('project_id',project_id).limit(5000));
@@ -337,7 +354,8 @@ export async function handleNextBestActions(request:Request,path:string[],body:u
     ids(a.evidence_ids).length?checked(db.from('evidence').select('id,criterion,value,status,source_url,excerpt,observed_at').in('id',ids(a.evidence_ids))):[],
     checked(db.from('nba_action_events').select('from_state,to_state,kind,human_action,outcome,reason,created_at').eq('action_id',action_id).order('created_at')),
    ]);
-   return json({...rowToday(a as AgedRow,deps.now()),proof:{signals,public_content:content,evidence},history:events});
+   const notices=Object.fromEntries(((signals??[]) as (NoticeWords&{id:string})[]).map(s=>[s.id,s]));
+   return json({...rowToday(asCreation(a as AgedRow&NamedRow,notices),deps.now()),proof:{signals,public_content:content,evidence},history:events});
   }
   if(method==='POST'&&action==='decision'){
    const b=DecisionSchema.parse(body??{});

@@ -18,7 +18,7 @@ const SCORE_WORDS=/\bFIT\b|INTENT|TIMING|Opportunit|Couverture|Qualité de preuv
 
 test('model — 6XPOS canary: engine order, signal signature, status, short explanation, one action',()=>{
  const m=todayV2(CANARY_ROWS,'fr');
- assert.deepEqual(m.cards.map(c=>c.name),['Quick','Mojo','O’Crousti Poulet']);
+ assert.deepEqual(m.cards.map(c=>c.name),['Restauration Fictive','Burger Fictif','Rôtisserie Exemple']);
  // Owner decision (6 Dec. 2026): the companies to identify are counted apart (one folded block) — none here.
  assert.deepEqual(m.counts,{contact:0,verify:3,engage:0,watched:0,document:0,identify:0});
  const q=m.cards[0]!;
@@ -26,7 +26,7 @@ test('model — 6XPOS canary: engine order, signal signature, status, short expl
  assert.equal(q.status,'verify');
  assert.equal(q.explanation,'Correspond à votre cible sur les critères déjà vérifiés.');
  assert.equal(q.note,'3 informations à documenter.');
- assert.deepEqual({kind:q.action.kind,label:q.action.label,tone:q.action.tone},{kind:'VERIFY_INFORMATION',label:'Compléter les informations',tone:'primary'});
+ assert.deepEqual({kind:q.action.kind,label:q.action.label,tone:q.action.tone},{kind:'VERIFY_INFORMATION',label:'Voir ce qui manque',tone:'primary'});
  assert.equal(m.cards[1]!.signal?.type,'Nouvelle implantation');
  assert.equal(m.cards[1]!.signal?.place,'Toulouse');
 });
@@ -40,9 +40,9 @@ test('model — ZF1.1 actions: CONTACT, ENGAGE, signal to check, missing informa
  const by=Object.fromEntries(todayV2(ALL_STATES_ROWS,'fr').cards.map(c=>[c.id,c]));
  assert.equal(by.contact!.action.label,'Préparer le message');
  assert.equal(by.engage!.action.label,'Voir la conversation');
- assert.equal(by.inferred!.action.label,'Vérifier le signal');
+ assert.equal(by.inferred!.action.label,'C’est bien vrai ?');
  assert.equal(by.inferred!.action.signalId,'s-inferred');
- assert.equal(by.mojo!.action.label,'Compléter les informations');
+ assert.equal(by.burger!.action.label,'Voir ce qui manque');
  assert.equal(by.watch!.action.kind,'NONE');assert.equal(by.watch!.action.label,null);
  assert.equal(by.wait,undefined);
  assert.equal(by.engage!.signal?.type,'Conversation publique');
@@ -92,7 +92,7 @@ test('level 2 — signal, source, freshness, place, favourable, missing — and 
   for(const s of c.level3.scores)if(/^\d+/.test(s.value))assert.ok(!l2.includes(`"${s.value}"`),`${c.id}: score value ${s.value} in level 2`);
  }
  const q=todayV2(CANARY_ROWS,'fr').cards[0]!;
- assert.deepEqual(q.level2.source,{label:'infoccitanie.fr',url:'https://www.infoccitanie.fr/'});
+ assert.deepEqual(q.level2.source,{label:'example.org',url:'https://example.org/article-1'});
  assert.equal(q.level2.freshness,'Signal il y a 25 jours');
  assert.equal(q.level2.place,'Hérault — dans votre zone');
  assert.equal(q.level2.favourable.length,1);assert.equal(q.level2.missing.length,3);
@@ -174,7 +174,7 @@ test('styles — Today 2.0 CSS: tokens only, scoped, reading width, compact mobi
 });
 test('helpers — ages and source labels (FR / EN)',()=>{
  assert.equal(ageText(0,'fr'),'aujourd’hui');assert.equal(ageText(1,'fr'),'il y a 1 jour');assert.equal(ageText(6,'en'),'6 days ago');assert.equal(ageText(null,'fr'),null);
- assert.equal(sourceLabel('https://www.ladepeche.fr/x'),'ladepeche.fr');assert.equal(sourceLabel('javascript:alert(1)'),null);
+ assert.equal(sourceLabel('https://example.org/article-2x'),'example.org');assert.equal(sourceLabel('javascript:alert(1)'),null);
  assert.equal(todayV2(CANARY_ROWS,'en').cards[0]!.signal?.age,'25 days ago');
 });
 test('the companies watched — counted, WAIT included, never in the lists; not said on the screen, those to confirm are one line',()=>{

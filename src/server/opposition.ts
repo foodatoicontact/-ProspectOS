@@ -113,7 +113,7 @@ export async function contactStatusRefusal(db:SupabaseClient,id:string,status:st
  if(error)throw Error('DATABASE_REQUEST_FAILED');if(!data||(data as {status:string}).status===status)return null;
  const [p]=await markedNow([data as Listed],read);
  if(isRefused(p!))return {error:'Cette entreprise ne souhaite pas être prospectée.',code:REGISTRY_OPPOSITION.code};
- return isIdentifiedCompany(p)?null:{error:'Identifiez d’abord cette entreprise : sans son numéro SIREN, on ne peut pas vérifier si elle accepte la prospection.',code:UNIDENTIFIED_COMPANY.code};
+ return isIdentifiedCompany(p)?null:{error:'Identifiez d’abord cette entreprise : sans son numéro SIREN, on ne peut pas savoir si elle s’est opposée à la prospection.',code:UNIDENTIFIED_COMPANY.code};
 }
 
 // ── Before a sending ───────────────────────────────────────────────────────────────────────────────────────────

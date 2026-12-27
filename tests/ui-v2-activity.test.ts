@@ -60,7 +60,7 @@ test('surface — what, which company, why now, when on the face; scores and eng
  const item=ui.slice(ui.indexOf('function ActionItem('),ui.indexOf('export function ActionsNative('));
  const face=item.slice(0,item.indexOf('<details className="pos-adetails">'));
  for(const k of ['opportunity_score','fit_score','intent_score','timing_score','freshness_score','evidence_quality_score','row.rule','row.id}</','primary_signal_type}'])assert.ok(!face.includes(k),`not on the face: ${k}`);
- for(const k of ["nba.action.${row.recommended_action}",'row.prospects?.name','why.text','{what}{age?'])assert.ok(face.includes(k),`on the face: ${k}`);
+ for(const k of ["nba.action.${row.recommended_action}",'row.prospects?.name','said(why)','{what}{age?'])assert.ok(face.includes(k),`on the face: ${k}`);
  const details=item.slice(item.indexOf('<details className="pos-adetails">'));
  for(const k of ['opportunity_score','fit_score','intent_score','timing_score','freshness_score','evidence_quality_score'])assert.ok(details.includes(k),`kept in Détails: ${k}`);
  assert.doesNotMatch(ui,/fetch\(|api\(/,'the view calls nothing');

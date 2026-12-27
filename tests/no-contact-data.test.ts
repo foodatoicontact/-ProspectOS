@@ -125,7 +125,7 @@ test('unidentified company — « Entreprise à identifier »; no message, lette
  // The record: the sentence shown, the message section replaced by it (no « Préparer le message »), the contact sheet
  // (executive, letter, phone) not rendered.
  const ui=read('../src/ui/v2/prospects/ProspectsV2.tsx');
- assert.ok(ui.includes("unidentified:TO_IDENTIFY.fr,unidentifiedNote:'Entreprise à identifier : tant que son numéro SIREN n’est pas connu, on ne peut pas vérifier si elle accepte la prospection. Le contact reste fermé.'"));
+ assert.ok(ui.includes("unidentified:TO_IDENTIFY.fr,unidentifiedNote:'Entreprise à identifier : tant que son numéro SIREN n’est pas connu, on ne peut pas savoir si elle s’est opposée à la prospection. Le contact reste fermé.'"));
  // Owner decision (26 Dec. 2026): a fictional example is closed the same way, with its own sentence.
  assert.match(ui,/ const unidentified=isUnidentified\(pr\)\|\|fictional,closedNote=fictional\?t\.fictionalNote:t\.unidentifiedNote,/);
  assert.match(ui,/busy=\{busy\} closed=\{unidentified\?closedNote:null\} main=\{!simple\}\/>/);

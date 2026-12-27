@@ -39,7 +39,7 @@ test('golden — AM BTP: stays a candidate to qualify, never auto-qualified (no 
  const x=run(THOMAS).find(o=>(o.c.website??'').includes('ambtpvrd.fr'))!;
  assert.ok(isCandidate(x.c));
  assert.equal(scoreState(scoreProspect([{key:'c',label:'Critère',weight:100}],[])),'NOT_SCORED');
- assert.equal(fr['discovery.class.companyCandidate'],'Entreprise candidate — à qualifier');
+ assert.equal(fr['discovery.class.companyCandidate'],'Entreprise à qualifier');
 });
 test('golden — E-DECLIC: a real web agency is NOT rejected for being an agency (fit is the human\'s call for this ICP)',()=>{
  const x=byId(CARLA,'e-declic');

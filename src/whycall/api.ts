@@ -82,9 +82,10 @@ export async function handleWhyCall(request:Request,path:string[],db:SupabaseCli
 // The Prospects list (owner decision, 22-23 Dec. 2026: « en 5 secondes, l'utilisateur sait qui appeler, pourquoi »): the
 // confirmed event of each company and the reason to call, in one reading of the project. Same guards as the record: only
 // an event the verification confirmed, nothing for an excluded company, no field that could carry a person.
-export type ListEvent={event:string;date:string|null;move:string|null;why_now:string|null};
+// days: the age of the notice on the day the list is opened (Paris), as on the record.
+export type ListEvent={event:string;date:string|null;days:number|null;move:string|null;why_now:string|null};
 const some=<T,>(a:T[],n:number)=>Array.from({length:Math.ceil(a.length/n)},(_,i)=>a.slice(i*n,(i+1)*n));
-export async function handleWhyCalls(request:Request,path:string[],db:SupabaseClient,json:Json):Promise<Response|null>{
+export async function handleWhyCalls(request:Request,path:string[],db:SupabaseClient,json:Json,now:Date=new Date()):Promise<Response|null>{
  if(request.method!=='GET'||path.length!==3||path[0]!=='projects'||path[2]!=='why-calls')return null;
  if(!uuid.safeParse(path[1]).success)return json({error:'Projet introuvable.'},404);
  const id=path[1]!;
@@ -110,7 +111,8 @@ export async function handleWhyCalls(request:Request,path:string[],db:SupabaseCl
  const events:Record<string,ListEvent>={};
  for(const f of found){
   const l=leadLines({name:'',eventLabel:EVENT_LABEL[f.event],naf:null,move:f.event==='TRANSFERT'?moves[f.notice]??null:null,ageDays:null,tradeKey,eventKey:f.event,verifiedAt:null,addressFlag:flags[f.signal.id]??null});
-  events[f.prospect_id]={event:l.event,date:dateFr(f.signal.event_date??f.signal.published_at),move:l.move,why_now:l.whyNow};
+  const on=f.signal.event_date??f.signal.published_at;
+  events[f.prospect_id]={event:l.event,date:dateFr(on),days:ageInParisDays(on,now),move:l.move,why_now:l.whyNow};
  }
  return json({events});
 }

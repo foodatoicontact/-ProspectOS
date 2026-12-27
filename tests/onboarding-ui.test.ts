@@ -16,7 +16,7 @@ test('the screen: paste the site, choose a candidate, confirm or change, the fre
   // Owner decision (23 Dec. 2026): the two fallbacks are « Que vendez-vous ? » in the person's own words (the customers apart)
   // and the whole list; the refused companies are said once, at the bottom.
   'Que vendez-vous ?','Ex. : extincteurs','Vos clients','Choisir dans la liste des métiers','sur 30 jours',
-  'qui acceptent d’être contactées','jamais une entreprise individuelle'])assert.ok(src.includes(s),s);
+  'Nous vous proposons seulement des sociétés actives qui ne se sont pas opposées à la prospection. Jamais une entreprise individuelle.'])assert.ok(src.includes(s),s);
  assert.match(src,/onboarding\/candidate/);assert.match(src,/watch-preview/);assert.match(src,/watch-profile/);
 });
 test('mounted in the v2 shell, in the « cible » view',()=>{

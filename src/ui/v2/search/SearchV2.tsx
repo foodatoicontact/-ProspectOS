@@ -10,9 +10,9 @@ import type {Locale} from '../../../i18n/locale.ts';
 import {Button,Icon} from '../primitives.tsx';
 
 export const SEARCH_TEXT:Record<Locale,{title:string;intro:string;dismiss:string}>={
- fr:{title:'Recherche',intro:'Trouvez des entreprises qui correspondent à votre cible. Chaque résultat reste à vérifier à la source avant de devenir un prospect.',
+ fr:{title:'Recherche',intro:'Cherchez des entreprises par activité et par zone. Ouvrez leur page avant de les ajouter à vos prospects.',
   dismiss:'Fermer le message'},
- en:{title:'Search',intro:'Find companies that match your target. Every result is to be checked at its source before it becomes a prospect.',
+ en:{title:'Search',intro:'Look for companies by activity and area. Open their page before you add them to your prospects.',
   dismiss:'Dismiss message'},
 };
 
@@ -27,7 +27,7 @@ export function SearchV2(p:SearchV2Props){
   <div className="pos-search__main">
    {p.top}
    {p.paywall&&<div className="pos-banner pos-banner--verify" role="status"><p>{p.paywall.text}</p>
-    <Button variant="primary" size="sm" onClick={p.paywall.onAction}>{p.paywall.action}</Button>
+    <Button variant="secondary" size="sm" onClick={p.paywall.onAction}>{p.paywall.action}</Button>
     <Button variant="quiet" size="sm" aria-label={t.dismiss} onClick={p.paywall.onDismiss}><Icon name="close" size={16}/></Button></div>}
    {p.notice&&<div className="pos-banner" role="status"><p>{p.notice}</p>
     <Button variant="quiet" size="sm" aria-label={t.dismiss} onClick={p.onDismissNotice}><Icon name="close" size={16}/></Button></div>}

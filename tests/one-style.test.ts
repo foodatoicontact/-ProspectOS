@@ -16,15 +16,16 @@ import {eventSince,movePlaces,reasonOf,saidEvent} from '../src/ui/v2/fresh.ts';
 
 const read=(p:string)=>readFileSync(new URL(`../src/ui/v2/${p}`,import.meta.url),'utf8');
 const between=(s:string,a:string,b:string)=>{const i=s.indexOf(a),j=s.indexOf(b,i);assert.ok(i>=0&&j>i,`${a} … ${b}`);return s.slice(i,j)};
-// The record lives in the same file as the list of prospects (PR 2): only its part is covered here.
 const record=()=>between(read('prospects/ProspectsV2.tsx'),'const BASIS_STATUS=','export function ProspectsV2(');
 const COVERED:Record<string,()=>string>={
  ...Object.fromEntries(['shell/shell.css','shell/palette.ts','shell/AppShell.tsx','shell/NotificationBell.tsx','shell/Popover.tsx','shell/ProjectSwitcher.tsx','shell/UserMenu.tsx','ThemeSwitcher.tsx','fresh.ts',
   'today/today.css','today/TodayV2.tsx','today/TrialBanner.tsx','today/RecapOffer.tsx','today/MorningDigestToggle.tsx','today/NoticesBlock.tsx','today/TendersBlock.tsx',
-  'prospects/record.css','prospects/WhyCallBlock.tsx','prospects/PhoneBlock.tsx','prospects/ContactSheet.tsx','prospects/NoticeConfirm.tsx','prospects/IdentifiedNote.tsx'].map(f=>[f,()=>read(f)])),
+  'prospects/prospects.css','prospects/record.css','prospects/WhyCallBlock.tsx','prospects/PhoneBlock.tsx','prospects/ContactSheet.tsx','prospects/NoticeConfirm.tsx','prospects/IdentifiedNote.tsx',
+  'search/search.css','search/SearchV2.tsx','search/SearchNative.tsx','search/SaleOptions.tsx','search/model.ts','activity/activity.css','activity/ActivityV2.tsx'].map(f=>[f,()=>read(f)])),
  'prospects/ProspectsV2.tsx (the record)':record,
+ 'prospects/ProspectsV2.tsx (the list)':()=>read('prospects/ProspectsV2.tsx').replace(record(),''),
+ 'prospects/model.ts':()=>read('prospects/model.ts'),
  // The sentences these screens show, wherever they are written.
- 'prospects/ProspectsV2.tsx (the words)':()=>between(read('prospects/ProspectsV2.tsx'),'export const PROSPECTS_TEXT','\n};\n'),
  'today/model.ts (the words)':()=>between(read('today/model.ts'),'export const PANEL_TEXT=','\n} as const;'),
 };
 // Comments may name what is refused; the code may not use it.
@@ -86,9 +87,24 @@ test('pink — what has just changed only: the « mark », once on the first com
 });
 test('one main button — every covered file is known: the main buttons are where they are expected, and nowhere else',()=>{
  // Today: the first company (secondary while a panel is open), then one per panel (declare, complete, verify) and one when there is nobody to call (the site to paste, or the area to widen).
- const main:Record<string,number>={'today/TodayV2.tsx':6,'prospects/WhyCallBlock.tsx':1,'prospects/ProspectsV2.tsx (the record)':1};
+ const main:Record<string,number>={'today/TodayV2.tsx':6,'prospects/WhyCallBlock.tsx':1,'prospects/ProspectsV2.tsx (the record)':1,
+  // Prospects: « Ajouter un prospect », or the one of an empty list (never both). Recherche: « Lancer la recherche », gone once the form is folded. Activité: none, its lines are equal.
+  'prospects/ProspectsV2.tsx (the list)':3,'search/SearchNative.tsx':1};
  for(const [file,source] of Object.entries(COVERED))if(!file.startsWith('shell/')&&!file.endsWith('.css'))
   assert.equal((code(source()).match(/variant=(?:"(?:primary|contact)"|\{[^}]*(?:primary|contact)[^}]*\})|pos-btn--(?:primary|contact)/g)??[]).length,main[file]??0,file);
+});
+test('Prospects, Recherche, Activité — lines, not cards: no box around a company, no label in a box, no coloured edge',()=>{
+ for(const [f,line] of [['prospects/prospects.css','.pos-prow__line'],['search/search.css','.pos-sres'],['activity/activity.css','.pos-aitem']] as const){const c=code(read(f));
+  assert.doesNotMatch(c,/\.pos-(?:stag|schip|pstatus|chip|status)\b|border-left:(?!2px solid var\(--pos-border-strong\))/,f);
+  for(const m of c.matchAll(new RegExp(`\\${line}\\{([^}]*)\\}`,'g')))assert.doesNotMatch(m[1]!,/background:(?!none)|border:(?!0)|border-radius:(?!0)/,`${f}: ${m[0]}`)}
+ for(const f of ['prospects/ProspectsV2.tsx','search/SearchNative.tsx','search/SearchV2.tsx','activity/ActivityV2.tsx'])assert.doesNotMatch(code(read(f)),/className="[^"]*\bpos-(?:card|stag|schip|pstatus)\b/,f);
+});
+// Owner request (27 Dec. 2026): « remplace tout nom qui peut être celui d'une vraie entreprise, le dépôt est public. »
+test('the example screens — invented names only, each saying so',()=>{
+ for(const f of ['prospects/fixture.ts','today/fixture.ts','search/fixture.ts','activity/ActivityBench.tsx']){const s=read(f);
+  assert.doesNotMatch(s,/Kantina|Quick\b|Mojo|Crousti|La Pausa|Verger des Halles|Comptoir des Halles|Bistro Nîmois|ladepeche|infoccitanie|mcdonald|burger king/i,f);
+  for(const [,name] of s.matchAll(/(?:prospect_name|\bname):\s*'([^']+)'/g))if(!/^Banc |^Offre d’emploi /.test(name!))assert.match(name!,/exemple|ficti(?:f|ve)|TEST/i,`${f}: ${name}`);
+  for(const [u] of s.matchAll(/https?:\/\/[^'"`\s)$]+/g))if(u!=='https://')assert.match(new URL(u).hostname,/(?:^|\.)(?:example|example\.org|example\.com|exemple-fictif\.example|bodacc\.fr|bodacc-datadila\.opendatasoft\.com)$|\.example$/,`${f}: ${u}`)}
 });
 test('one main button — the record keeps its other actions secondary',()=>{
  const r=code(record());

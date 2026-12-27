@@ -98,6 +98,9 @@
 .pos-ui .pos-search .pos-srun{display:grid;gap:3px;padding:var(--pos-space-3) 0 var(--pos-space-2);border-top:1px solid var(--pos-hairline);min-width:0}
 .pos-ui .pos-search .pos-srun__query{margin:0;font-family:var(--pos-font-ui);font-size:var(--pos-text-base);font-weight:var(--pos-weight-semibold);
  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+/* The search whose results are open, like the chosen tab above. */
+.pos-ui .pos-search .pos-srun.is-current{border-top-color:currentColor}
+.pos-ui .pos-search .pos-srun.is-current .pos-srun__query{font-weight:var(--pos-weight-bold)}
 .pos-ui .pos-search .pos-srun__top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px var(--pos-space-3)}
 .pos-ui .pos-search :is(.pos-srun__state--failed,.pos-srun__state--interrupted){color:var(--pos-status-excluded-fg)}
 .pos-ui .pos-search .pos-srun__actions{display:flex;flex-wrap:wrap;gap:var(--pos-space-1) var(--pos-space-3);margin-top:var(--pos-space-1)}

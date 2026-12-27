@@ -44,8 +44,10 @@ export const DEFAULT_STATUS='À analyser';
 export const chosenStatus=(status:string,locale:Locale):string|null=>status===DEFAULT_STATUS?null:statusLabel(status,locale);
 export const CALLED='Contacté';
 // What the person noted, in the words of the buttons of the record, ready for « Vous avez noté : … ».
+// « entreprise » is feminine: « intéressée », « gagnée », « perdue ».
+const NOTED_FR:Record<string,string>={[CALLED]:'contactée','Intéressé':'intéressée','Gagné':'gagnée','Perdu':'perdue'};
 export function notedWord(status:string,locale:Locale):string{
- const word=status===CALLED&&locale==='fr'?'contactée':status===IGNORED_STATUS?(locale==='fr'?'Pas pour moi':'Not for me'):status===DEFAULT_STATUS?(locale==='fr'?'Pas encore contactée':'Not contacted yet'):statusLabel(status,locale);
+ const word=locale==='fr'&&NOTED_FR[status]?NOTED_FR[status]!:status===IGNORED_STATUS?(locale==='fr'?'Pas pour moi':'Not for me'):status===DEFAULT_STATUS?(locale==='fr'?'Pas encore contactée':'Not contacted yet'):statusLabel(status,locale);
  return /^[A-ZÀ-Ý]{2}/.test(word)?word:word[0]!.toLowerCase()+word.slice(1);
 }
 // On the list: « À analyser », « Qualifié » and « À contacter » all mean « to call », like every line without a note.
@@ -120,7 +122,8 @@ export function prospectRows(visible:readonly Prospect[],locale:Locale,events:Ro
   const name=nameOf(p,locale);
   const places=e?movePlaces(e.move):null;
   return {id:p.id,name,place:places?capital(places):placeOf(p,locale),status:p.status,noted:TO_CALL.includes(p.status)?null:notedWord(p.status,locale),toIdentify,fictional,
-   event:e?eventSince(e.event,e.days??null):null,why:reasonOf(e?.why_now??null),todo:events&&!e?(toIdentify?IDENTIFY[locale]:FIND_PHONE_TEXT[locale].label):null};
+   event:e?eventSince(e.event,e.days??null):null,why:reasonOf(e?.why_now??null),// An action only where there is one: not for an example, nor for a company the person already answered about.
+   todo:events&&!e&&!fictional&&TO_CALL.includes(p.status)?(toIdentify?IDENTIFY[locale]:FIND_PHONE_TEXT[locale].label):null};
  });
 }
 

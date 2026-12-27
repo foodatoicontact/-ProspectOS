@@ -27,7 +27,7 @@ const TODAY:ActionRow[]=[
   prepared_content:{kind:'engage',suggested_comment:'Merci pour ce retour d’expérience !',suggested_dm_after_engagement:null}}),
 ];
 const QUEUE:ActionRow[]=[...TODAY,row('c',{recommended_action:'WATCH',primary_signal_type:'REPRISE_FONDS',signal_age_days:21,opportunity_score:41,explanation:{why_this_account:[],why_now:[{kind:'fact',text:'Un repreneur a pris le fonds de commerce.',refs:ref('c-n','https://annonces.example/bistrot')}],why_this_action:[],inferred:[],unknown:[]},prospects:{name:'Bistrot Fictif',city:'Nîmes',website:null}}),
- row('d',{recommended_action:'WAIT',signal_age_days:null,primary_kind:null,opportunity_score:22,explanation:{why_this_account:[],why_now:[{kind:'unknown',text:'aucune annonce sur cette entreprise.',refs:[]}],why_this_action:[],inferred:[],unknown:[]},prospects:{name:'Pizzeria Exemple',city:'Nîmes',website:null}})];
+ row('d',{recommended_action:'WAIT',signal_age_days:null,primary_kind:null,opportunity_score:22,explanation:{why_this_account:[],why_now:[{kind:'unknown',text:'Aucun signal sur ce compte.',refs:[]}],why_this_action:[],inferred:[],unknown:[]},prospects:{name:'Pizzeria Exemple',city:'Nîmes',website:null}})];
 
 export function ActivityBench({initial}:{initial:ActivityBenchState}){
  const [state,setState]=useState<ActivityBenchState>(initial);

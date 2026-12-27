@@ -43,10 +43,15 @@ test('list — one row per visible prospect, same order; name, place, chosen sta
   cantine:[null,'Transfert de siège annoncé il y a 9 jours',true,null],
   burger:[null,null,false,'Identifier l’entreprise'],
   rotisserie:['contactée','Création annoncée il y a 6 jours',true,null],
-  pizzeria:['intéressé','Reprise annoncée il y a 11 jours',true,null],
+  pizzeria:['intéressée','Reprise annoncée il y a 11 jours',true,null],
   brasserie:[null,null,false,'Trouver le numéro'],
  });
  assert.equal(chosenStatus('À analyser','fr'),null);assert.equal(chosenStatus('Ignoré','fr'),'Ignoré');
+ // « entreprise » is feminine; and no « Trouver le numéro » for an example, nor for a company already answered about.
+ assert.deepEqual(['Contacté','Intéressé','Gagné','Perdu'].map(s=>notedWord(s,'fr')),['contactée','intéressée','gagnée','perdue']);
+ const quiet=LISTED.find(p=>p.id==='brasserie')!;const todo=(o:object)=>prospectRows([{...quiet,...o} as typeof quiet],'fr',{})[0]!.todo;
+ assert.equal(todo({}),'Trouver le numéro');for(const status of ['Ignoré','Perdu','Gagné','Contacté'])assert.equal(todo({status}),null,status);
+ assert.equal(todo({fictional:true}),null);
  // Not read yet, not readable, demo without an account, English: nothing is said about events, and nothing is claimed missing.
  for(const r of prospectRows(LISTED,'fr',null))assert.deepEqual([r.event,r.why,r.todo],[null,null,null]);
  for(const {status:_,...r} of rows)assert.doesNotMatch(JSON.stringify(r),/\/100|\bscore\b|À analyser|À documenter|Aucune information|manque/i,'no /100, no empty state in the list');

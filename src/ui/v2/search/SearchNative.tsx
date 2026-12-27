@@ -127,7 +127,7 @@ function ResultCard({m,r}:{m:DiscoveryView;r:DiscoveryResult}){
  // Owner request (27 Dec. 2026): « Un état ne s'affiche que s'il change ce que le client doit faire. » A new company to look at
  // says nothing; one already seen, added or ignored says so. How it is known, and the review priority, are in the details.
  const state=seenBefore(f.state,f.nov?.status??null,locale);
- const why=pr?shortReasons(pr.reasons,locale):f.typeKey?tr(f.typeKey):tr('discovery.class.uncertain');
+ const why=pr?shortReasons(pr.reasons,locale):f.typeKey?tr(f.typeKey):null;
  const sources=1+(f.meta.additional_sources?.length??0);
  return <li><article className={`pos-sres pos-sres--${f.state}`} aria-labelledby={titleId} data-testid="search-result" data-state={f.state} data-novelty={f.nov?.status??''}>
   <header className="pos-sres__head">

@@ -160,7 +160,7 @@ test('an unidentified company — its site’s address, one action, no message n
 });
 test('the default status is never shown as a label; the menu and the filter keep every status',async()=>{
  const brasserie=all.find(p=>p.id==='brasserie')!;const list=await screen(null),record=await screen(brasserie);
- assert.doesNotMatch(seen(list),/À analyser|À documenter|Aucune information/);assert.ok(seen(list).includes('Vous avez noté : intéressé.'));
+ assert.doesNotMatch(seen(list),/À analyser|À documenter|Aucune information/);assert.ok(seen(list).includes('Vous avez noté : intéressée.'));
  // Owner request (27 Dec. 2026, one style for ProspectOS): « Un état ne s'affiche que s'il change ce que le client doit faire. »
  assert.doesNotMatch(list,/pos-pstatus/);
  assert.match(list,/<option value="À analyser">À analyser<\/option>/,'the filter is unchanged');

@@ -19,7 +19,7 @@ export type ContactDeps={fetch?:typeof fetch;writeCompanyCache?:(rows:unknown[])
 export const CONTACT_REFUSALS={
  REGISTRY_IDENTITY_REQUIRED:['Identifiez d’abord l’entreprise au registre (bouton « Registres publics ») : le dirigeant est lu à partir de son SIREN.',409],
  NOT_PROSPECTABLE:['Cette entreprise n’est pas prospectable : données non publiques, entreprise fermée ou entreprise individuelle. Aucun contact n’est affiché.',409],
- CONSENT_UNKNOWN:['Le registre n’a pas répondu : nous ne savons pas si cette entreprise s’est opposée à la prospection. Réessayez plus tard.',503],
+ CONSENT_UNKNOWN:['Le registre ne dit pas si cette entreprise s’est opposée à la prospection. Par prudence, aucun contact n’est affiché.',503],
  PUBLIC_RECORDS_UNAVAILABLE:['Registre public momentanément indisponible. Réessayez dans un instant.',503],
  COMPANY_NOT_FOUND:['Aucune entreprise ne porte ce SIREN dans le registre.',404],
 } as const satisfies Record<string,readonly [string,number]>;

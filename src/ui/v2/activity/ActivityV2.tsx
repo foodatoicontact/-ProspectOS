@@ -18,21 +18,21 @@ import type {Statement} from '../../../nba/engine.ts';
 import {Button,Icon} from '../primitives.tsx';
 import {TO_IDENTIFY,hasSiren} from '../../../domain/to-identify.ts';
 import {IDENTIFY_TEXT} from '../today/model.ts';
-import {capital} from '../fresh.ts';
+import {capital,confirmedSince} from '../fresh.ts';
 
 export const ACTIVITY_TEXT:Record<Locale,{title:string;introActions:string;introOverview:string;dismiss:string;details:string;filters:string;
  indicators:string;opportunity:string;open:string;pipeline:string;figures:string;unnamed:string;none:string;done:string;notForMe:string;approve:string;snooze:string;
- age:(days:number,said?:boolean)=>string;kind:Record<Statement['kind'],string>}>={
+ age:(days:number,of:'notice'|'conversation'|'other')=>string;kind:Record<Statement['kind'],string>}>={
  fr:{title:'Activité',introActions:'Les entreprises à suivre, et pourquoi maintenant.',
-  introOverview:'Ce que vous avez noté sur chaque entreprise.',dismiss:'Fermer le message',details:'Plus',
+  introOverview:'Combien d’entreprises à chaque étape, d’après ce que vous avez noté.',dismiss:'Fermer le message',details:'Plus',
   filters:'Filtrer',indicators:'Indicateurs',opportunity:'Opportunité',open:'Ouvrir la fiche',
   pipeline:'Où en sont vos prospects',figures:'En chiffres',unnamed:'Entreprise sans nom',none:'non connu',done:'C’est fait',notForMe:'Pas pour moi',approve:'Je m’en occupe',snooze:'Revenir dans 7 jours',
-  age:(n,said)=>{const w=n<=0?'aujourd’hui':n===1?'il y a 1 jour':`il y a ${n} jours`;return said?w:`annonce d’${w}`},kind:{fact:'',rule:'',inference:'À confirmer :',unknown:'On ne sait pas :'}},
+  age:(n,of)=>{const w=n<=0?'aujourd’hui':n===1?'il y a 1 jour':`il y a ${n} jours`;return of==='conversation'?w:`${of==='notice'?'annonce':'information'} d’${w}`},kind:{fact:'',rule:'',inference:'À confirmer :',unknown:''}},
  en:{title:'Activity',introActions:'The companies to follow, and why now.',
-  introOverview:'What you noted about each company.',dismiss:'Dismiss message',details:'More',
+  introOverview:'How many companies at each step, from what you noted.',dismiss:'Dismiss message',details:'More',
   filters:'Filter',indicators:'Indicators',opportunity:'Opportunity',open:'Open the record',
   pipeline:'Where your prospects stand',figures:'At a glance',unnamed:'Unnamed company',none:'not known',done:'Done',notForMe:'Not for me',approve:'I’m on it',snooze:'Back in 7 days',
-  age:(n,said)=>{const w=n<=0?'today':n===1?'1 day ago':`${n} days ago`;return said?w:n<=0?'notice of today':`notice from ${w}`},kind:{fact:'',rule:'',inference:'To confirm:',unknown:'Not known:'}},
+  age:(n,of)=>{const w=n<=0?'today':n===1?'1 day ago':`${n} days ago`;return of==='conversation'?w:`${of==='notice'?'notice':'information'} ${n<=0?'of':'from'} ${w}`},kind:{fact:'',rule:'',inference:'To confirm:',unknown:''}},
 };
 
 export type ActivityV2Props={locale:Locale;intro:'actions'|'overview';
@@ -60,7 +60,7 @@ export function ActivityV2(p:ActivityV2Props){
 // ── À faire (Next Best Action) ─────────────────────────────────────────────────────────────────────────────────────────
 const safeHref=(u:string|null)=>{if(!u)return null;try{const x=new URL(u);return x.protocol==='https:'||x.protocol==='http:'?x.href:null}catch{return null}};
 
-// A fact says nothing more; what is supposed or not known says so, in the sentence.
+// A fact says nothing more; what is supposed says so, before the sentence. What is not known already says it in its own words.
 function Kind({kind,locale}:{kind:Statement['kind'];locale:Locale}){
  const word=ACTIVITY_TEXT[locale].kind[kind];return word?<span className={`pos-akind pos-akind--${kind}`}>{word} </span>:null;
 }
@@ -81,8 +81,14 @@ function ActionItem({row,m,say=false}:{row:ActionRow;m:ActionsView;say?:boolean}
  // Owner rule (6 Dec. 2026): no type of event without an https link to its source (same rule as Today, eventSourceUrl).
  const sourced=row.explanation.why_now.some(s=>s.refs.some(r=>{try{const u=new URL(r.source_url??'');return u.protocol==='https:'&&u.hostname.includes('.')}catch{return false}}));
  const what=!sourced?tr('nba.noSignal'):row.primary_kind==='conversation'?tr('nba.publicConversation'):typeLabel(row.primary_signal_type,locale)??tr('nba.noSignal');
- // Owner rule (22 Dec. 2026): the date is the notice's, never said to be the day of the event. Nothing recent: no age.
- const age=what===tr('nba.noSignal')||row.signal_age_days===null?null:t.age(row.signal_age_days,row.primary_kind==='conversation');
+ // Owner rule (22 Dec. 2026): the date is the notice's, never said to be the day of the event. Nothing recent: no age. Nobody
+ // knows the date of the fact, only the day it was found (src/nba/engine.ts, « date du fait inconnue »): no age either.
+ const nothing=what===tr('nba.noSignal');const undated=row.explanation.why_now.some(s=>/date du fait inconnue/i.test(s.text));
+ const days=nothing||undated?null:row.signal_age_days;const confirmed=row.primary_kind==='signal'&&row.primary_evidence_status==='VERIFIED'&&!nothing;
+ // « Transfert de siège annoncé il y a 3 jours », « Reprise annoncée… »: the words of Today and of the record.
+ const official=confirmed?confirmedSince(row.primary_signal_type,days):null;
+ const age=days===null?null:t.age(days,row.primary_kind==='conversation'?'conversation':official?'notice':'other');
+ const line=official&&locale==='fr'?official:`${what}${age?`, ${age}`:''}`;
  const why=row.explanation.why_now[0];const p=row.prepared_content;
  // Owner request (26 Dec. 2026): no SIREN, no contact — its label, one way to its record (where it is identified), no draft to copy.
  const toIdentify=!!row.prospects&&'siren' in row.prospects&&!hasSiren(row.prospects);
@@ -90,8 +96,8 @@ function ActionItem({row,m,say=false}:{row:ActionRow;m:ActionsView;say?:boolean}
  // changes what there is to do. « Je m'en occupe » and « Revenir dans 7 jours » are behind « Plus ».
  return <li className="pos-aitem">
   <h4 className="pos-aitem__name"><button type="button" className="pos-aitem__who" onClick={()=>m.onOpenProspect(row.prospect_id)} aria-label={`${t.open} : ${row.prospects?.name??t.unnamed}`}>{row.prospects?.name??t.unnamed}</button></h4>
-  <p className="pos-aitem__what">{what}{age?`, ${age}`:''}</p>
-  {why&&<p className="pos-aitem__why"><Kind kind={why.kind} locale={locale}/>{said(why)}</p>}
+  <p className="pos-aitem__what">{line}</p>
+  {why&&why.kind!=='unknown'&&<p className="pos-aitem__why"><Kind kind={why.kind} locale={locale}/>{said(why)}</p>}
   {toIdentify?<p className="pos-aitem__check" data-testid="action-to-identify">{TO_IDENTIFY[locale]}</p>
    :say&&row.recommended_action!=='CONTACT'&&<p className="pos-aitem__do">{tr(`nba.action.${row.recommended_action}` as TKey)}</p>}
   {row.primary_evidence_status==='INFERRED'&&why?.kind!=='inference'&&<p className="pos-aitem__check">{capital(tr('nba.toVerify'))}</p>}

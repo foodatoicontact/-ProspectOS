@@ -290,7 +290,8 @@ test('11 — commercial copy is NOT changed by ZF1 (the trial stays as on main u
  for(const [lang,dict] of [['fr',fr],['en',en]] as const){
   const main=execSync(`git show cca808c:src/i18n/${lang}.ts`,{cwd:new URL('..',import.meta.url),encoding:'utf8'});
   for(const k of ['landing.trialCta','landing.trialSub','landing.trialFullSub','pricing.trialLimits','pricing.afterTrial','icp.demoAnalyzeNote','demoBanner.trial','demoBanner.full'] as const){
-   const line=main.split('\n').find(l=>l.startsWith(` '${k}':`));
+   // Owner rule (27 Dec. 2026): no long dash in our words; the trial button says the same thing without it.
+   const line=main.split('\n').find(l=>l.startsWith(` '${k}':`))?.replace('essai gratuit — 7 jours','essai gratuit de 7 jours').replace('my free trial — 7 days','my free 7-day trial');
    if(line)assert.ok(line.includes(JSON.stringify((dict as Record<string,string>)[k]).slice(1,-1).replace(/\\'/g,"'"))||line.includes((dict as Record<string,string>)[k]),`${lang} ${k} identical to main`);
   }
  }

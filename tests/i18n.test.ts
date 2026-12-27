@@ -16,7 +16,7 @@ import {STATUSES,DEFAULT_CRITERIA,scoreProspect,generateOutreach,type Evidence} 
 // across every zone of the brief).
 // ------------------------------------------------------------
 test('1 — FR dictionary renders French labels across every required zone (landing/nav/dashboard/icp/prospects/evidence/discovery/outreach/account)',()=>{
- assert.equal(translate('fr','landing.trialCta'),'Démarrer mon essai gratuit — 7 jours');
+ assert.equal(translate('fr','landing.trialCta'),'Démarrer mon essai gratuit de 7 jours');// Owner rule (27 Dec. 2026): no long dash
  assert.equal(translate('fr','nav.dashboard'),'Vue d’ensemble');
  // Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon in the interface.
  assert.equal(translate('fr','icp.saveIcp'),'Enregistrer l’offre et la cible');
@@ -27,7 +27,7 @@ test('1 — FR dictionary renders French labels across every required zone (land
  assert.equal(translate('fr','footer.tagline'),'Sources d’abord. Action humaine toujours.');
 });
 test('2 — EN dictionary renders English labels for the exact same keys, in the recommended terminology',()=>{
- assert.equal(translate('en','landing.trialCta'),'Start my free trial — 7 days');
+ assert.equal(translate('en','landing.trialCta'),'Start my free 7-day trial');
  assert.equal(translate('en','nav.dashboard'),'Overview');
  assert.equal(translate('en','icp.saveIcp'),'Save offer and target');
  assert.equal(translate('en','evidence.reviewTitle'),'Public source analysis');

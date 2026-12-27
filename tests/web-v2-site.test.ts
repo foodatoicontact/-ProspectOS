@@ -149,8 +149,9 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner request (27 Dec. 2026): the welcome without a long dash (« Adresse confirmée. Bienvenue dans ProspectOS. »).
   // Owner request (27 Dec. 2026): « C'est bien vrai ? », « Oui, c'est vrai », « Non, ou ça ne m'intéresse pas », « Voir ce qui manque »
   // in place of technical words, and no long dash in the words of Prospects, Recherche and Activité.
-  'src/i18n/fr.ts':'9f6732106afe97d01c709ad724c19de43f7970719576811ab3b3d848d1b203e3',
-  'src/i18n/en.ts':'81e7fb2713f5451648db34d9d1b88ad08ac1fcfd5d47d4e7b3e60771b97eba56',
+  // Owner request (27 Dec. 2026): on the sign-up card, the trial button without a long dash and « Dernière étape » without capitals.
+  'src/i18n/fr.ts':'5e1a9bd02440fdd020c9b850b8bb782438e96f9e8d7d37332cbfb712230a8bf4',
+  'src/i18n/en.ts':'4a9d8f3633414718098e66524f27d3d8074401caabda7a8141de13f563a782cc',
   'src/domain/demo.ts':'28c30042ebbc95826ef75cda7595f52c07001f3e45840985a370eb3d8343166a',
  };
  // Self-Outreach (035) adds its own i18n keys: the frozen texts are compared without them (tests/self-outreach-strip.ts).

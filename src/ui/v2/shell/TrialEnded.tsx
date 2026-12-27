@@ -25,43 +25,43 @@ const TEXT={
 } as const;
 const DEMO_HREF='/demande-veille';
 
+// One style with the homepage (owner request, 27 Dec. 2026): a page of paper, not a card; one main button, the rest in links.
 const CSS=`
-.pos-ui.pos-trialroot{display:contents}
-.pos-ui .pos-trialend{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--pos-bg);color:var(--pos-text-1);overflow:auto}
-.pos-ui .pos-trialend__card{max-width:520px;width:100%;display:grid;gap:14px;padding:28px 24px;border-radius:20px;background:var(--pos-surface-card);border:1px solid var(--pos-border);box-shadow:var(--pos-shadow-card)}
-.pos-ui .pos-trialend__card h1{margin:0;font-size:1.6rem;line-height:1.2}
-.pos-ui .pos-trialend__card p{margin:0;line-height:1.5}
-.pos-ui .pos-trialend__actions{display:grid;gap:10px;margin-top:6px}
-.pos-ui .pos-trialend__actions button{font:inherit;font-weight:700;min-height:44px;border-radius:999px;padding:10px 18px;cursor:pointer;border:1px solid var(--pos-border-strong);background:transparent;color:inherit}
-.pos-ui .pos-trialend__actions .is-primary{background:var(--pos-accent);border-color:transparent;color:var(--pos-on-accent)}
-.pos-ui .pos-trialend__actions a{font:inherit;font-weight:700;min-height:44px;border-radius:999px;padding:10px 18px;display:flex;align-items:center;justify-content:center;text-decoration:none;background:var(--pos-accent);color:var(--pos-on-accent)}
-.pos-ui .pos-trialend__note{font-size:.88rem;color:var(--pos-text-2)}
-.pos-ui .pos-readonly{position:fixed;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:8;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;
- padding:10px 14px;border-radius:14px;background:var(--pos-toast-bg);color:var(--pos-toast-fg);font-weight:600;box-shadow:var(--pos-shadow-float)}
-.pos-ui .pos-readonly button{font:inherit;font-weight:700;min-height:36px;border-radius:999px;padding:6px 14px;border:0;background:var(--pos-accent);color:var(--pos-on-accent);cursor:pointer}
-@media (min-width:1024px){.pos-ui .pos-readonly{left:auto;right:24px;bottom:24px;max-width:560px}}
+.pos-ui.pos-app.pos-trialroot{display:contents}
+.pos-ui .pos-trialend{position:fixed;inset:0;z-index:8;overflow:auto;padding:var(--pos-space-7) var(--pos-space-4);background:var(--pos-bg);color:var(--pos-text-1)}
+.pos-ui .pos-trialend__page{display:grid;gap:var(--pos-space-4);width:100%;max-width:560px;margin:0 auto}
+.pos-ui .pos-trialend__page h1{margin:0;font-size:var(--pos-text-3xl);text-wrap:balance}
+.pos-ui .pos-trialend__page p{margin:0;text-wrap:pretty}
+.pos-ui .pos-trialend__self{display:grid;justify-items:start;gap:var(--pos-space-2);padding-top:var(--pos-space-4);border-top:1px solid var(--pos-hairline)}
+.pos-ui .pos-trialend__links{display:flex;flex-wrap:wrap;gap:0 var(--pos-space-5)}
+.pos-ui .pos-trialend__page .pos-trialend__note{font-size:var(--pos-text-sm);color:var(--pos-text-2)}
+.pos-ui .pos-readonly{position:fixed;left:0;right:0;bottom:calc(var(--pos-bottomnav-h,60px) + env(safe-area-inset-bottom,0px));z-index:8;display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--pos-space-4);
+ padding:var(--pos-space-1) var(--pos-space-4);background:var(--pos-surface-card);color:var(--pos-text-1);border-top:1px solid var(--pos-border-strong)}
+/* The end of every page stays above the bar. */
+body:has(.pos-readonly) .pos-ui .pos-app__main{padding-bottom:calc(var(--pos-bottomnav-h,60px) + env(safe-area-inset-bottom,0px) + 88px)}
+@media (min-width:1024px){.pos-ui .pos-readonly{left:auto;right:24px;bottom:24px;border:1px solid var(--pos-border-strong);border-radius:var(--pos-radius-md)}
+ body:has(.pos-readonly) .pos-ui .pos-app__main{padding-bottom:88px}
+ .pos-ui .pos-trialend__page h1{font-size:var(--pos-text-4xl)}}
 `;
 
 export function TrialEnded({locale,onOffers,onExport}:{locale:Locale;onOffers:()=>void;onExport:()=>void}){
  const t=TEXT[locale==='en'?'en':'fr'];const [consulting,setConsulting]=useState(false);
  // Rendered outside the shell (like the dialogs): its own theme root, so the colour tokens apply (shell z 5 < this 8 < dialogs 10).
- return <ThemeProvider className="pos-trialroot">
+ return <ThemeProvider className="pos-app pos-trialroot">
   <style href="pos-trial-ended" precedence="default">{CSS}</style>
   {consulting
-   ?<div className="pos-readonly" role="status" data-testid="trial-read-only"><span>{t.bar}</span><button type="button" onClick={onOffers}>{t.barAction}</button></div>
+   ?<div className="pos-readonly" role="status" data-testid="trial-read-only"><span>{t.bar}</span><button type="button" className="pos-textlink" onClick={onOffers}>{t.barAction}</button></div>
    :<div className="pos-trialend" role="dialog" aria-modal="true" aria-labelledby="pos-trialend-title" data-testid="trial-ended">
-    <section className="pos-trialend__card">
+    <section className="pos-trialend__page">
      <h1 id="pos-trialend-title">{t.title}</h1>
      <p>{t.lead}</p>
      <p>{t.watch}</p>
-     <div className="pos-trialend__actions"><a href={DEMO_HREF} autoFocus>{t.demo}</a></div>
-     <p>{t.self}</p>
-     <div className="pos-trialend__actions">
-      <button type="button" onClick={onOffers}>{t.offers}</button>
-      <button type="button" onClick={()=>setConsulting(true)}>{t.consult}</button>
-      <button type="button" onClick={onExport}>{t.export}</button>
-     </div>
-     <p className="pos-trialend__note">{t.note}</p>
+     <a className="pos-btn pos-btn--primary pos-btn--lg" href={DEMO_HREF} autoFocus>{t.demo}</a>
+     <div className="pos-trialend__self"><p>{t.self}</p>
+      <button type="button" className="pos-textlink" onClick={onOffers}>{t.offers}</button></div>
+     <div className="pos-trialend__self"><p className="pos-trialend__note">{t.note}</p>
+      <div className="pos-trialend__links"><button type="button" className="pos-textlink" onClick={()=>setConsulting(true)}>{t.consult}</button>
+       <button type="button" className="pos-textlink" onClick={onExport}>{t.export}</button></div></div>
     </section>
    </div>}
  </ThemeProvider>;

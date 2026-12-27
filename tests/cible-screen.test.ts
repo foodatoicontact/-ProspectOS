@@ -167,7 +167,7 @@ test('5. « Nom affiché » is in the account settings, not on « Votre cible »
 // while the target is not confirmed); after the click, « Votre cible est enregistrée » and Aujourd'hui; product measurement.
 test('the « C’est bon » bar: fixed above the bottom navigation on a phone, until the target is confirmed',()=>{
  const w=read('../src/ui/v2/onboarding/WatchSetup.tsx');
- assert.match(w,/<div className=\{saved\?'row':'row confirm-bar'\} data-testid="cible-confirm"><button className="primary"/);
+ assert.match(w,/<div className=\{saved\?'row':'row confirm-bar'\} data-testid="cible-confirm">\{!saved&&<button className="primary"/); // Owner request (27 Dec. 2026): a state is shown only if it changes what to do — no « Enregistré » button once saved
  assert.match(w,/@media \(max-width:1023px\)\{\n \.watch \.confirm-bar\{position:fixed;left:0;right:0;bottom:calc\(var\(--pos-bottomnav-h,64px\) \+ env\(safe-area-inset-bottom,0px\)\)/);
  assert.match(w,/\.watch:has\(\.confirm-bar\)\{padding-bottom:84px\}/,'nothing hidden under the bar');
 });

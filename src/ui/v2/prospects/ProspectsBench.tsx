@@ -4,6 +4,7 @@
 // their demo mode (local storage only). No network call: every action is listed on the page instead of being performed.
 import {useState} from 'react';
 import {AppShell} from '../shell/AppShell.tsx';
+import '../shell/screens.tsx';// every style of the application, as in the real page
 import {ProspectsV2} from './ProspectsV2.tsx';
 import {setApart,isUnidentified} from './model.ts';
 import {BENCH_CRITERIA,BENCH_EVENTS,benchProspects} from './fixture.ts';

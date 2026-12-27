@@ -45,16 +45,16 @@ test('a visitor downloads neither the validation library, nor the search engine,
   const {files,packages}=graph(entry);
   for(const p of ['zod','tldts'])assert.equal(packages.get(p),undefined,`${entry}: ${p}`);
   assert.deepEqual(files.filter(f=>/^src\/discovery\/(providers\/(?!fixture\.ts$)|types\.ts$|query-plan\.ts$|source-classification\.ts$)/.test(f)),[],entry);
+  assert.deepEqual(files.filter(f=>/(TodayV2|ProspectsV2|SearchNative|SearchV2|ActivityV2|WatchSetup|TargetScreen|IcpImport|Dedicated|screens)\.tsx$/.test(f)),[],entry);
  }
- const {files}=graph('src/ui/v2/shell/AppShell.tsx');
- assert.deepEqual(files.filter(f=>/(TodayV2|ProspectsV2|SearchNative|ActivityV2|WatchSetup|IcpImport|Dedicated|screens)\.tsx$/.test(f)),[]);
 });
-test('every screen of the application is still offered by the shell, loaded when the shell is drawn',()=>{
+test('every screen of the application is still offered by the shell; a lost connection leaves the frame and a way out',()=>{
  const read=(p:string)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
  const shell=read('src/ui/v2/shell/AppShell.tsx');
  const names=[...read('src/ui/v2/shell/screens.tsx').matchAll(/^export \{([^}]*)\} from/gm)].flatMap(m=>m[1]!.split(','));
  assert.ok(names.length>=30,String(names.length));
- for(const n of names)assert.ok(shell.includes(`export const ${n}=dynamic(()=>screens().then(m=>m.${n}));`),n);
+ for(const n of names)assert.ok(shell.includes(`export const ${n}=dynamic(()=>screens().then(m=>m.${n},none));`),n);
  const used=new Set([...read('app/page.tsx').matchAll(/\bv2\.([A-Za-z0-9]+)/g)].map(m=>m[1]!));
+ assert.match(shell,/<LostScreens locale=\{locale\}\/>/);assert.match(shell,/onClick=\{\(\)=>window\.location\.reload\(\)\}/);
  for(const n of used)assert.match(shell,new RegExp(`export (function ${n}\\(|const ${n}=|\\{[^}]*\\b${n}\\b[^}]*\\} from)`),`app/page.tsx uses v2.${n}`);
 });

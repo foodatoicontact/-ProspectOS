@@ -27,6 +27,10 @@ const metaOf=(r:DiscoveryResult)=>r.normalized_payload.raw_metadata as Resolutio
 // classification existed); demo rows are built in the browser and only carry the metadata copy.
 const classOf=(r:DiscoveryResult):SourceClass|null=>r.source_class!==undefined?r.source_class:metaOf(r).source_class??null;
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
+async function searchTools(mode:string,locale:Locale){
+ try{return {...await import('../discovery/types'),...(mode==='demo'?await import('../discovery/providers/fixture-source'):null)!}}
+ catch{throw Error(locale==='en'?'The search could not start. Check your connection, then try again.':'La recherche n’a pas pu démarrer. Vérifiez votre connexion, puis réessayez.')}
+}
 // Demo mode keeps its runs in this browser only (same shape as the live history), never on a server.
 type DemoRun={summary:RunSummary;results:DiscoveryResult[]};
 const demoKey=(projectId:string)=>`prospectos-discovery-runs:${projectId}`;
@@ -127,8 +131,8 @@ const [results,setResults]=useState<DiscoveryResult[]>([]);const [run,setRun]=us
  async function execute(fn:()=>Promise<void>){setBusy(true);setError('');setInfo('');try{await fn()}catch(e){setError(e instanceof Error?e.message:tr('error.generic'))}finally{setBusy(false);setDeepPending(false)}}
  // One launch at a time: a double click or a double submit never starts (nor bills) a second run.
  async function search(form:FormData){await launching.current.run('search',async()=>{await execute(async()=>{const revision=version.current;setCost(null);
-  // Read when a search is launched: the homepage shares this page's code and never searches.
-  const [{DiscoveryInputSchema},{FixtureProvider}]=await Promise.all([import('../discovery/types'),import('../discovery/providers/fixture-source')]);const input=DiscoveryInputSchema.parse({project_id:projectId,query:String(form.get('query')),location:String(form.get('location')),categories:String(form.get('categories')||'').split(',').map(s=>s.trim()).filter(Boolean),max_results:Number(form.get('max')),optional_filters:{provider,offer,criteria,...providerSpecificFilters(provider,fields.employeeRange),
+  // Read when a search is launched: the homepage shares this page's code and never searches. The TEST source: demo mode only.
+  const {DiscoveryInputSchema,FixtureProvider}=await searchTools(mode,locale);const input=DiscoveryInputSchema.parse({project_id:projectId,query:String(form.get('query')),location:String(form.get('location')),categories:String(form.get('categories')||'').split(',').map(s=>s.trim()).filter(Boolean),max_results:Number(form.get('max')),optional_filters:{provider,offer,criteria,...providerSpecificFilters(provider,fields.employeeRange),
   // The search mode is the user's explicit choice; a deep search carries its new-actors target and the hard cap.
   ...(fields.searchMode!=='all'?{search_mode:fields.searchMode}:{}),...(fields.searchMode==='search_new'?{desired_new_results:Math.min(Number(form.get('max')),Math.max(1,fields.desiredNew??Number(form.get('max')))),max_provider_calls:MAX_PROVIDER_CALLS}:{})}});
   setDeepPending(input.optional_filters.search_mode==='search_new');const startedAt=new Date().toISOString();let rows:DiscoveryResult[];let id:string;

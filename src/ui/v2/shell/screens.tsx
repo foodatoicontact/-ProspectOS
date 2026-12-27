@@ -1,5 +1,5 @@
-// The screens of the signed-in application, one file loaded with the shell's first drawing (AppShell.tsx): a visitor of the
-// homepage never downloads them (owner request, 27 Dec. 2026: 95 at least on a phone).
+// The screens of the signed-in application, asked for in one go by AppShell.tsx, never with the homepage itself (owner request,
+// 27 Dec. 2026: 95 at least on a phone).
 export {TodayV2} from '../today/TodayV2.tsx';
 export {ProspectsV2} from '../prospects/ProspectsV2.tsx';
 export {ContactSheet} from '../prospects/ContactSheet.tsx';

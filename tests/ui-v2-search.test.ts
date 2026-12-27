@@ -50,7 +50,7 @@ test('legacy untouched — DiscoveryPanel only gains factsOf (expressions moved 
   .replace("available,registryAvailable,fixtureAvailable,","available,registryAvailable,");
  // 27 Dec. 2026 (owner request: the homepage at 95 at least on a phone): the validation and the TEST source are read when a search is
  // launched, not with the page. One addition before the same expressions, removed here before the byte comparison.
- const withoutLateRead=(s:string)=>s.replace(/\n  \/\/ Read when a search is launched[^\n]*\n  const \[\{DiscoveryInputSchema\},\{FixtureProvider\}\]=await Promise\.all\(\[import\('\.\.\/discovery\/types'\),import\('\.\.\/discovery\/providers\/fixture-source'\)\]\);(?=const input=DiscoveryInputSchema\.parse\()/,'');
+ const withoutLateRead=(s:string)=>s.replace(/\n  \/\/ Read when a search is launched[^\n]*\n  const \{DiscoveryInputSchema,FixtureProvider\}=await searchTools\(mode,locale\);(?=const input=DiscoveryInputSchema\.parse\()/,'');
  assert.equal(withoutLateRead(withoutFixtureGate(withoutSales(logic(panel)))),logic(before),'state, effects, search, accept, ignore, history, novelty: unchanged');
  const factsBody=panel.slice(panel.indexOf(' const factsOf='),panel.indexOf('  return {meta,cls,canAdd'));
  for(const expr of factsBody.split(/;\n?|\n/).map(x=>x.trim()).filter(x=>x.startsWith('const ')&&!x.startsWith('const factsOf')))

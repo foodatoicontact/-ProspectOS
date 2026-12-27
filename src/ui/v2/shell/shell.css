@@ -71,6 +71,8 @@
 /* ── Workspace ───────────────────────────────────────────────────────────────────────────────────────── */
 .pos-ui .pos-app__main{display:block;min-width:0;padding:calc(var(--pos-topbar-h) + env(safe-area-inset-top,0px)) 0 calc(var(--pos-bottomnav-h) + env(safe-area-inset-bottom,0px))}
 .pos-ui.pos-app .pos-app__main:focus{outline:none}
+.pos-ui .pos-app__lost{display:grid;justify-items:start;gap:var(--pos-space-4);padding:var(--pos-space-5) var(--pos-space-4)}
+.pos-ui .pos-app__lost p{margin:0}
 .pos-ui .pos-app__toolbar{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--pos-space-2);padding:var(--pos-space-3) var(--pos-space-4) 0}
 /* The existing screens keep their own look in every theme until they are migrated (UI-3 / UI-5): their legacy paper,
    ink and type, never the v2 colours (the base rules of foundations.css skip .pos-legacy). */

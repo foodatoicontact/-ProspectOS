@@ -6,7 +6,7 @@
 // square, no icon beside a word. An icon stays only where it is the control itself (account, notifications, open / close).
 // The existing screens are rendered unchanged inside `.pos-legacy` (their own styles, in every theme) until UI-3/UI-5
 // migrates them. Theme, tokens and primitives come from UI-1; nothing is duplicated here.
-import {useRef,useState,type ReactNode,type RefObject} from 'react';
+import {useRef,useState,useSyncExternalStore,type ReactNode,type RefObject} from 'react';
 import dynamic from 'next/dynamic';
 import '../foundations.css';
 import './shell.css';
@@ -38,9 +38,11 @@ export type AppShellProps={
 // Actions that belong to the current screen (e.g. Prospects: export, add) — no longer global buttons of the envelope.
 export type ShellAction={key:string;label:string;onClick:()=>void;primary?:boolean;disabled?:boolean};
 
-const SHELL_TEXT:Record<Locale,{skip:string;primary:string;secondary:string;home:string}>={
- fr:{skip:'Aller au contenu',primary:'Navigation principale',secondary:'Configuration',home:'ProspectOS'},
- en:{skip:'Skip to content',primary:'Main navigation',secondary:'Configuration',home:'ProspectOS'},
+const SHELL_TEXT:Record<Locale,{skip:string;primary:string;secondary:string;home:string;lost:string;reload:string}>={
+ fr:{skip:'Aller au contenu',primary:'Navigation principale',secondary:'Configuration',home:'ProspectOS',
+  lost:'Cette page n’a pas pu se charger. Vérifiez votre connexion, puis rechargez-la.',reload:'Recharger la page'},
+ en:{skip:'Skip to content',primary:'Main navigation',secondary:'Configuration',home:'ProspectOS',
+  lost:'This page could not load. Check your connection, then reload it.',reload:'Reload the page'},
 };
 
 // Owner decision (6 Dec. 2026): the display name first, the sign-in email when it is empty.
@@ -130,7 +132,7 @@ export function AppShell({locale,current,onNavigate,project,account,title,action
    onCloseProject={()=>setProjectOpen(false)} onCloseMenu={()=>setMenuOpen(false)} projectRef={sideProject} menuRef={sideMenu} bell={bell?.('side')}/>
   <main id="pos-main" className="pos-app__main" tabIndex={-1}>
    <h1 className="pos-visually-hidden">{title}</h1>
-   {debug}{notice}
+   <LostScreens locale={locale}/>{debug}{notice}
    {actions&&actions.length>0&&<div className="pos-app__toolbar">{actions.map(a=><Button key={a.key} variant={a.primary?'primary':'secondary'} size="sm"
     disabled={a.disabled} onClick={a.onClick}>{a.label.replace(/^＋\s*/,'')}</Button>)}</div>}
    {screen??<div className="pos-legacy">{children}</div>}
@@ -151,40 +153,55 @@ export {saveProspectsCsv} from '../prospects/export.ts';
 export {withoutLegacyForm} from '../onboarding/legacy-form.ts';
 export {displayNameFromToken} from './display-name.ts';
 export {requestSiteFocus,requestWiden} from '../onboarding/focus.ts';
-// The screens (screens.tsx): asked for as soon as the shell is drawn, or right now for someone who has a session. A visitor of the
-// homepage gets this small file only (owner request, 27 Dec. 2026).
-let asked:Promise<typeof import('./screens.tsx')>|null=null;
+// The screens (screens.tsx) are not downloaded with the homepage (owner request, 27 Dec. 2026). They are asked for at once for someone
+// who has a session; after a visitor's first gesture, once the browser is free, so that they are there when the visitor signs in or
+// opens the demo; and at the latest when the shell is drawn.
 const load=()=>import('./screens.tsx');
-// One more try after a second: a lost connection must not cost the screen.
+let asked:ReturnType<typeof load>|null=null;
 const screens=()=>asked??=load().catch(()=>new Promise(r=>setTimeout(r,1000)).then(load)).catch(e=>{asked=null;throw e});
-try{if(Object.keys(window.localStorage).some(k=>/^sb-.+-auth-token/.test(k)))screens().catch(()=>{})}catch{/* no storage: with the first drawing */}
-export const TodayV2=dynamic(()=>screens().then(m=>m.TodayV2));
-export const ProspectsV2=dynamic(()=>screens().then(m=>m.ProspectsV2));
-export const ContactSheet=dynamic(()=>screens().then(m=>m.ContactSheet));
-export const SearchV2=dynamic(()=>screens().then(m=>m.SearchV2));
-export const SearchNative=dynamic(()=>screens().then(m=>m.SearchNative));
-export const IcpImport=dynamic(()=>screens().then(m=>m.IcpImport));
-export const TendersPanel=dynamic(()=>screens().then(m=>m.TendersPanel));
-export const DemoSharePanel=dynamic(()=>screens().then(m=>m.DemoSharePanel));
-export const DemoClaim=dynamic(()=>screens().then(m=>m.DemoClaim));
-export const ActivityV2=dynamic(()=>screens().then(m=>m.ActivityV2));
-export const ActionsNative=dynamic(()=>screens().then(m=>m.ActionsNative));
-export const ActivityOverview=dynamic(()=>screens().then(m=>m.ActivityOverview));
-export const DedicatedClient=dynamic(()=>screens().then(m=>m.DedicatedClient));
-export const DedicatedAdmin=dynamic(()=>screens().then(m=>m.DedicatedAdmin));
-export const DedicatedNotice=dynamic(()=>screens().then(m=>m.DedicatedNotice));
-export const PwaLayer=dynamic(()=>screens().then(m=>m.PwaLayer));
-export const NotificationBell=dynamic(()=>screens().then(m=>m.NotificationBell));
-export const ProductTracker=dynamic(()=>screens().then(m=>m.ProductTracker));
-export const WelcomeOnce=dynamic(()=>screens().then(m=>m.WelcomeOnce));
-export const TrialEnded=dynamic(()=>screens().then(m=>m.TrialEnded));
-export const WatchSetup=dynamic(()=>screens().then(m=>m.WatchSetup));
-export const DisplayNameField=dynamic(()=>screens().then(m=>m.DisplayNameField));
-export const AccountDisplayName=dynamic(()=>screens().then(m=>m.AccountDisplayName));
-export const AccountMorningDigest=dynamic(()=>screens().then(m=>m.AccountMorningDigest));
-export const TargetScreen=dynamic(()=>screens().then(m=>m.TargetScreen));
-export const HomeTradeStart=dynamic(()=>screens().then(m=>m.HomeTradeStart));
-export const AdvancedTarget=dynamic(()=>screens().then(m=>m.AdvancedTarget));
-export const MorningDigestToggle=dynamic(()=>screens().then(m=>m.MorningDigestToggle));
-export const NoticeConfirm=dynamic(()=>screens().then(m=>m.NoticeConfirm));
-export const WhyCallBlock=dynamic(()=>screens().then(m=>m.WhyCallBlock));
+const warm=()=>{screens().catch(()=>{})};
+const signedIn=()=>{try{return Object.keys(window.localStorage).some(k=>/^sb-.+-auth-token/.test(k))}catch{return false}};
+if(typeof window!=='undefined'){
+ if(signedIn())warm();
+ else{const gestures=['scroll','pointerdown','keydown'];
+  const first=()=>{for(const g of gestures)window.removeEventListener(g,first);if(window.requestIdleCallback)window.requestIdleCallback(warm);else setTimeout(warm,300)};
+  for(const g of gestures)window.addEventListener(g,first,{passive:true})}
+}
+// Lost connection, twice: the frame stays and says so (LostScreens), the page never goes blank.
+let lost=false;const watchers=new Set<()=>void>();
+const none=():never=>{lost=true;for(const w of watchers)w();return (()=>null) as never};
+const watchLost=(w:()=>void)=>{watchers.add(w);return()=>{watchers.delete(w)}};
+function LostScreens({locale}:{locale:Locale}){
+ const shown=useSyncExternalStore(watchLost,()=>lost,()=>false),t=SHELL_TEXT[locale];
+ return shown?<div className="pos-app__lost" role="alert"><p>{t.lost}</p><Button variant="primary" onClick={()=>window.location.reload()}>{t.reload}</Button></div>:null;
+}
+export const TodayV2=dynamic(()=>screens().then(m=>m.TodayV2,none));
+export const ProspectsV2=dynamic(()=>screens().then(m=>m.ProspectsV2,none));
+export const ContactSheet=dynamic(()=>screens().then(m=>m.ContactSheet,none));
+export const SearchV2=dynamic(()=>screens().then(m=>m.SearchV2,none));
+export const SearchNative=dynamic(()=>screens().then(m=>m.SearchNative,none));
+export const IcpImport=dynamic(()=>screens().then(m=>m.IcpImport,none));
+export const TendersPanel=dynamic(()=>screens().then(m=>m.TendersPanel,none));
+export const DemoSharePanel=dynamic(()=>screens().then(m=>m.DemoSharePanel,none));
+export const DemoClaim=dynamic(()=>screens().then(m=>m.DemoClaim,none));
+export const ActivityV2=dynamic(()=>screens().then(m=>m.ActivityV2,none));
+export const ActionsNative=dynamic(()=>screens().then(m=>m.ActionsNative,none));
+export const ActivityOverview=dynamic(()=>screens().then(m=>m.ActivityOverview,none));
+export const DedicatedClient=dynamic(()=>screens().then(m=>m.DedicatedClient,none));
+export const DedicatedAdmin=dynamic(()=>screens().then(m=>m.DedicatedAdmin,none));
+export const DedicatedNotice=dynamic(()=>screens().then(m=>m.DedicatedNotice,none));
+export const PwaLayer=dynamic(()=>screens().then(m=>m.PwaLayer,none));
+export const NotificationBell=dynamic(()=>screens().then(m=>m.NotificationBell,none));
+export const ProductTracker=dynamic(()=>screens().then(m=>m.ProductTracker,none));
+export const WelcomeOnce=dynamic(()=>screens().then(m=>m.WelcomeOnce,none));
+export const TrialEnded=dynamic(()=>screens().then(m=>m.TrialEnded,none));
+export const WatchSetup=dynamic(()=>screens().then(m=>m.WatchSetup,none));
+export const DisplayNameField=dynamic(()=>screens().then(m=>m.DisplayNameField,none));
+export const AccountDisplayName=dynamic(()=>screens().then(m=>m.AccountDisplayName,none));
+export const AccountMorningDigest=dynamic(()=>screens().then(m=>m.AccountMorningDigest,none));
+export const TargetScreen=dynamic(()=>screens().then(m=>m.TargetScreen,none));
+export const HomeTradeStart=dynamic(()=>screens().then(m=>m.HomeTradeStart,none));
+export const AdvancedTarget=dynamic(()=>screens().then(m=>m.AdvancedTarget,none));
+export const MorningDigestToggle=dynamic(()=>screens().then(m=>m.MorningDigestToggle,none));
+export const NoticeConfirm=dynamic(()=>screens().then(m=>m.NoticeConfirm,none));
+export const WhyCallBlock=dynamic(()=>screens().then(m=>m.WhyCallBlock,none));

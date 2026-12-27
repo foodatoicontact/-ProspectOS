@@ -24,6 +24,8 @@
 .pos-ui.pos-app .pos-legacy :is(.pos-cible,.pos-hts,.quickstart) :is(input,textarea)::placeholder{color:var(--pos-text-2);opacity:1}
 .pos-ui.pos-app .pos-legacy :is(.pos-cible,.pos-hts,.quickstart) input[type=checkbox]{flex:none;width:22px;height:22px;min-height:0;margin:0;accent-color:var(--pos-accent)}
 .pos-ui.pos-app .pos-legacy :is(.pos-cible,.pos-hts,.quickstart) :focus-visible{outline:3px solid var(--pos-focus);outline-offset:2px}
+/* A new question takes the focus for the keyboard and the screen reader: no frame around the whole step. */
+.pos-ui.pos-app .pos-legacy .watch .card:focus{outline:none}
 
 /* ── Buttons: one in ink, the others outlined, the ways out underlined ───────────────────────────────── */
 .pos-ui.pos-app .pos-legacy :is(.pos-cible,.pos-hts,.quickstart) button{min-height:48px;padding:0 var(--pos-space-4);border:1px solid var(--pos-border-strong);border-radius:var(--pos-radius-md);background:var(--pos-surface-card);color:var(--pos-text-1);
@@ -62,6 +64,9 @@
 .pos-ui.pos-app .pos-legacy .watch details ul{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--pos-hairline)}
 .pos-ui.pos-app .pos-legacy .watch details li{display:grid;gap:2px;padding:var(--pos-space-3) 0;border-top:1px solid var(--pos-hairline)}
 .pos-ui.pos-app .pos-legacy .watch .count{font-weight:var(--pos-weight-bold)}
+/* The name of a field above it, with air between two fields. */
+.pos-ui.pos-app .pos-legacy .pos-hts label{display:grid;gap:6px}
+.pos-ui.pos-app .pos-legacy .pos-adv details label{margin-bottom:var(--pos-space-3)}
 .pos-ui.pos-app .pos-legacy .watch label.check{display:flex;align-items:center;justify-content:flex-start;gap:var(--pos-space-3);min-height:var(--pos-size-target);padding:6px 0;border-top:1px solid var(--pos-hairline);font-weight:var(--pos-weight-regular)}
 .pos-ui.pos-app .pos-legacy .watch h3+p.note{margin:0 0 var(--pos-space-2)}
 .pos-ui.pos-app .pos-legacy .watch .links{display:grid;justify-items:start}
@@ -86,7 +91,7 @@
 .pos-ui.pos-app .pos-legacy .quickstart label:not(.checkbox) :is(input,textarea){margin-top:6px}
 .pos-ui.pos-app .pos-legacy .quickstart label>.muted{margin:0}
 .pos-ui.pos-app .pos-legacy .quickstart label.checkbox{display:flex;align-items:flex-start;gap:var(--pos-space-3);font-weight:var(--pos-weight-regular)}
-.pos-ui.pos-app .pos-legacy .quickstart :is(.muted,.quick-hint,.quick-intro){margin:0 0 var(--pos-space-3);color:var(--pos-text-2);font-size:var(--pos-text-sm);font-weight:var(--pos-weight-regular)}
+.pos-ui.pos-app .pos-legacy .quickstart :is(.muted,.quick-hint,.quick-intro,.quick-ai-summary small){margin:0 0 var(--pos-space-3);color:var(--pos-text-2);font-size:var(--pos-text-sm);font-weight:var(--pos-weight-regular)}
 .pos-ui.pos-app .pos-legacy .quickstart :is(.note,.quick-suggestion){margin:0 0 var(--pos-space-3);padding:var(--pos-space-3) 0;border:solid var(--pos-hairline);border-width:1px 0;border-radius:0;background:none;color:var(--pos-text-1);font-size:var(--pos-text-base)}
 .pos-ui.pos-app .pos-legacy .quickstart .quick-actions{display:grid;gap:var(--pos-space-2);margin-top:var(--pos-space-4)}
 .pos-ui.pos-app .pos-legacy .quickstart .quick-actions .primary{width:100%;order:-1}
@@ -103,6 +108,7 @@
 .pos-ui.pos-app .pos-legacy:has(.watch,.pos-hts,.quickstart) :is(.notice,.paywall-banner){max-width:620px;margin:0 0 var(--pos-space-4);padding:var(--pos-space-2) 0;border:solid var(--pos-border-strong);border-width:1px 0;border-radius:0;background:none;color:var(--pos-text-1);font-size:var(--pos-text-base)}
 .pos-ui.pos-app .pos-legacy:has(.watch,.pos-hts,.quickstart) .paywall-banner p{color:inherit;font-size:inherit}
 .pos-ui.pos-app .pos-legacy:has(.watch,.pos-hts,.quickstart) :is(.notice>button,.paywall-banner>button){min-width:var(--pos-size-target);min-height:var(--pos-size-target);border-color:var(--pos-border-strong);background:none;color:inherit}
+.pos-ui.pos-app .pos-legacy:has(.watch,.pos-hts,.quickstart) :is(.notice>button,.paywall-banner>button):hover:not(:disabled){background:var(--pos-surface-inset);color:inherit}
 .pos-ui.pos-app .pos-legacy:has(.watch,.pos-hts,.quickstart) :is(.notice>button,.paywall-banner>button.close){border:0;font-size:var(--pos-text-lg)}
 
 @media (min-width:641px){
@@ -120,4 +126,5 @@
 }
 @media (forced-colors:active){
  .pos-ui.pos-app .pos-legacy :is(.pos-cible,.pos-hts,.quickstart) button.primary{border-color:ButtonText}
+ .pos-ui.pos-app .pos-legacy .quickstart .quick-progress li:not(.active){border-bottom-color:Canvas}
 }

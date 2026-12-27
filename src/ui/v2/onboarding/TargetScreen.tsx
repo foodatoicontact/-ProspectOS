@@ -17,8 +17,7 @@ type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
 const TEXT={fr:{advanced:'Réglages avancés',hide:'Masquer les réglages avancés',saved:'Votre cible est enregistrée.'},en:{advanced:'Advanced settings',hide:'Hide advanced settings',saved:'Your target is saved.'}} as const;
 // Its look is in setup.css; here, only the room kept under the « C'est bon » bar.
 const CSS=`
-.pos-cible:has(.confirm-bar) .watch{padding-bottom:0}
-@media (max-width:1023px){.pos-cible:has(.confirm-bar){padding-bottom:92px}}
+@media (max-width:1023px){.pos-ui.pos-app .pos-legacy .pos-cible:has(.confirm-bar){padding-bottom:92px}}
 `;
 
 // onConfirmed (owner decision, 7 Dec. 2026): after « C'est bon », the page shows « Votre cible est enregistrée » and goes to Aujourd'hui.

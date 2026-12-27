@@ -23,7 +23,7 @@ const COVERED:Record<string,()=>string>={
   'prospects/prospects.css','prospects/record.css','prospects/WhyCallBlock.tsx','prospects/PhoneBlock.tsx','prospects/ContactSheet.tsx','prospects/NoticeConfirm.tsx','prospects/IdentifiedNote.tsx',
   'search/search.css','search/SearchV2.tsx','search/SearchNative.tsx','search/SaleOptions.tsx','search/model.ts','activity/activity.css','activity/ActivityV2.tsx',
   'onboarding/setup.css','onboarding/WatchSetup.tsx','onboarding/HomeTradeStart.tsx','onboarding/TargetScreen.tsx','onboarding/AdvancedTarget.tsx','shell/TrialEnded.tsx',
-  '../../components/IcpImport.tsx','../../icp-import/messages.ts','../../partners/SignupCode.tsx'].map(f=>[f,()=>read(f)])),
+  '../../components/IcpImport.tsx','../../components/QuickStart.tsx','../../icp-import/messages.ts','../../partners/SignupCode.tsx'].map(f=>[f,()=>read(f)])),
  'home/home.css (sign-up and sign-in)':()=>between(read('home/home.css'),'.pos-ui .pos-home__auth{','/* ── Larger screens'),
  'i18n (the words of sign-up and sign-in)':()=>['fr','en'].flatMap(l=>read(`../../i18n/${l}.ts`).split('\n').filter(x=>/^ '(?:auth\.|landing\.(?:trial|login|legal|email|password|createAccount)|pricing\.(?:trialLimits|afterTrial|terms|seePricing))/.test(x))).join('\n'),
  'prospects/ProspectsV2.tsx (the record)':record,
@@ -113,6 +113,11 @@ test('sign-up, « Votre cible », end of trial — one main button per step, cho
  assert.match(css,/\.watch \.choice button\{[^}]*border:0;border-top:1px solid var\(--pos-hairline\);border-radius:0;[^}]*background:none/);
  const auth=code(COVERED['home/home.css (sign-up and sign-in)']!());
  for(const c of ['.auth-switch{','.pricing-offer{','.plan-intent{','.pill{'])assert.match(auth.slice(auth.indexOf(c),auth.indexOf('}',auth.indexOf(c))),/border-radius:0;[^]*background:none|background:none/,c);
+});
+// Second review (27 Dec. 2026): two rules that a stronger one had silenced. Their strength is part of the promise.
+test('« Votre cible » keeps room under the « C’est bon » bar; the end of the trial takes no room in the page',()=>{
+ assert.ok(read('onboarding/TargetScreen.tsx').includes('@media (max-width:1023px){.pos-ui.pos-app .pos-legacy .pos-cible:has(.confirm-bar){padding-bottom:92px}}'));
+ assert.ok(read('shell/TrialEnded.tsx').includes('.pos-ui.pos-app.pos-trialroot{display:contents}'));
 });
 test('« Votre cible » — the event first, in the owner’s words, then its figure',()=>{
  const w=read('onboarding/WatchSetup.tsx');

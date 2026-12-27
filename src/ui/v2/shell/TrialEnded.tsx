@@ -27,7 +27,7 @@ const DEMO_HREF='/demande-veille';
 
 // One style with the homepage (owner request, 27 Dec. 2026): a page of paper, not a card; one main button, the rest in links.
 const CSS=`
-.pos-ui.pos-trialroot{display:contents}
+.pos-ui.pos-app.pos-trialroot{display:contents}
 .pos-ui .pos-trialend{position:fixed;inset:0;z-index:8;overflow:auto;padding:var(--pos-space-7) var(--pos-space-4);background:var(--pos-bg);color:var(--pos-text-1)}
 .pos-ui .pos-trialend__page{display:grid;gap:var(--pos-space-4);width:100%;max-width:560px;margin:0 auto}
 .pos-ui .pos-trialend__page h1{margin:0;font-size:var(--pos-text-3xl);text-wrap:balance}
@@ -37,7 +37,10 @@ const CSS=`
 .pos-ui .pos-trialend__page .pos-trialend__note{font-size:var(--pos-text-sm);color:var(--pos-text-2)}
 .pos-ui .pos-readonly{position:fixed;left:0;right:0;bottom:calc(var(--pos-bottomnav-h,60px) + env(safe-area-inset-bottom,0px));z-index:8;display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--pos-space-4);
  padding:var(--pos-space-1) var(--pos-space-4);background:var(--pos-surface-card);color:var(--pos-text-1);border-top:1px solid var(--pos-border-strong)}
+/* The end of every page stays above the bar. */
+body:has(.pos-readonly) .pos-ui .pos-app__main{padding-bottom:calc(var(--pos-bottomnav-h,60px) + env(safe-area-inset-bottom,0px) + 88px)}
 @media (min-width:1024px){.pos-ui .pos-readonly{left:auto;right:24px;bottom:24px;border:1px solid var(--pos-border-strong);border-radius:var(--pos-radius-md)}
+ body:has(.pos-readonly) .pos-ui .pos-app__main{padding-bottom:88px}
  .pos-ui .pos-trialend__page h1{font-size:var(--pos-text-4xl)}}
 `;
 

@@ -32,7 +32,6 @@ const CSS=`
 .pos-adv section{display:grid;gap:12px}
 .pos-adv label{display:grid;gap:6px}
 .pos-adv .crit{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:8px;align-items:end}
-.pos-adv details label{margin-bottom:12px}
 .pos-adv .sum{display:flex;justify-content:space-between;font-weight:var(--pos-weight-bold)}
 @media (max-width:480px){.pos-adv .crit{grid-template-columns:minmax(0,1fr) 88px}.pos-adv .crit button{grid-column:1/-1}}
 `;

@@ -19,25 +19,26 @@ const MAX_FILE=4*1024*1024;
 // src/ui/v2/onboarding/setup.css (this card is only shown in « Réglages avancés » of « Votre cible »); tokens only here.
 const CSS=`
 .icp-import{display:grid;gap:16px;min-width:0}
-.icp-import .icp-lead{margin:0 0 12px;color:var(--pos-text-2)}
-.icp-import .muted{color:var(--pos-text-2);font-size:var(--pos-text-sm)}
+.pos-ui.pos-app .pos-legacy .pos-cible .icp-import .icp-lead{margin:0 0 12px;color:var(--pos-text-2)}
+.pos-ui.pos-app .pos-legacy .pos-cible .icp-import .muted{color:var(--pos-text-2);font-size:var(--pos-text-sm)}
 .icp-tabs{display:flex;gap:var(--pos-space-4);margin:0 0 var(--pos-space-3);border-bottom:1px solid var(--pos-hairline)}
 .pos-ui.pos-app .pos-legacy .pos-cible .icp-tabs button{min-height:44px;padding:0;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--pos-text-2);font-weight:var(--pos-weight-regular)}
 .pos-ui.pos-app .pos-legacy .pos-cible .icp-tabs button[aria-pressed="true"]{border-bottom-color:currentColor;color:var(--pos-text-1);font-weight:var(--pos-weight-bold)}
 .icp-import label{display:grid;gap:6px}
-.icp-import form>.muted{margin:var(--pos-space-2) 0 0}
+.pos-ui.pos-app .pos-legacy .pos-cible .icp-import form>.muted{margin:var(--pos-space-2) 0 0}
 .icp-count{text-align:right}
-.icp-error,.icp-info{margin:var(--pos-space-3) 0;padding:var(--pos-space-3) 0;border:solid var(--pos-hairline);border-width:1px 0;overflow-wrap:anywhere}
-.icp-error{border-color:var(--pos-status-excluded-fg);color:var(--pos-status-excluded-fg)}
+.pos-ui.pos-app .pos-legacy .pos-cible .icp-error,.pos-ui.pos-app .pos-legacy .pos-cible .icp-info{margin:var(--pos-space-3) 0;padding:var(--pos-space-3) 0;border:solid var(--pos-hairline);border-width:1px 0;overflow-wrap:anywhere}
+.pos-ui.pos-app .pos-legacy .pos-cible .icp-error{border-color:var(--pos-status-excluded-fg);color:var(--pos-status-excluded-fg)}
 .icp-pending{display:grid;gap:10px}
 .icp-steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .icp-steps li{color:var(--pos-text-2)}
+.icp-steps li.done{color:var(--pos-text-1)}
 .icp-steps li.now{color:var(--pos-text-1);font-weight:var(--pos-weight-bold)}
 .icp-steps i{display:none}
 .icp-section{margin-top:var(--pos-space-5)}
 .icp-field{margin:0 0 var(--pos-space-4);min-width:0}
-.icp-field h4,.icp-section h4{margin:var(--pos-space-3) 0 var(--pos-space-1);font-size:var(--pos-text-base);font-weight:var(--pos-weight-semibold);color:var(--pos-text-1)}
-.pos-ui.pos-app .pos-legacy .pos-cible .icp-field.is-empty input{border-color:var(--pos-status-verify-fg)}
+.pos-ui.pos-app .pos-legacy .pos-cible .icp-field h4,.pos-ui.pos-app .pos-legacy .pos-cible .icp-section h4{margin:var(--pos-space-3) 0 var(--pos-space-1);font-size:var(--pos-text-base);font-weight:var(--pos-weight-semibold);color:var(--pos-text-1)}
+.pos-ui.pos-app .pos-legacy .pos-cible .icp-field.is-empty input,.pos-ui.pos-app .pos-legacy .pos-cible .icp-field.is-empty textarea{border-color:var(--pos-status-verify-fg)}
 .icp-meta{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--pos-space-3)}
 .icp-badge{color:var(--pos-text-2);font-size:var(--pos-text-sm)}
 .icp-badge:is(.medium,.low,.empty,.partial){color:var(--pos-status-verify-fg)}
@@ -47,17 +48,18 @@ const CSS=`
 .icp-item p{overflow-wrap:anywhere}
 .icp-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--pos-space-2);margin-top:var(--pos-space-2)}
 .icp-question{padding:var(--pos-space-3) 0;border:solid var(--pos-border-strong);border-width:1px 0}
-.icp-question small{color:var(--pos-text-2);font-size:var(--pos-text-sm)}
-.icp-question p{margin:4px 0 10px;font-weight:var(--pos-weight-semibold)}
+.pos-ui.pos-app .pos-legacy .pos-cible .icp-question small{color:var(--pos-text-2);font-size:var(--pos-text-sm)}
+.pos-ui.pos-app .pos-legacy .pos-cible .icp-question p{margin:4px 0 10px;font-weight:var(--pos-weight-semibold)}
 .icp-question .row{display:flex;gap:var(--pos-space-2);margin-top:var(--pos-space-2)}
 .icp-question .row button{flex:1}
 .icp-choices{margin-top:var(--pos-space-4)}
-.icp-choices .checkbox{display:flex;align-items:center;gap:var(--pos-space-3);min-height:44px;font-weight:var(--pos-weight-regular)}
+.pos-ui.pos-app .pos-legacy .pos-cible .icp-choices .checkbox{display:flex;align-items:center;gap:var(--pos-space-3);min-height:44px;font-weight:var(--pos-weight-regular)}
 .icp-bar{position:sticky;bottom:0;z-index:3;margin-top:var(--pos-space-2);padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:var(--pos-bg);border-top:1px solid var(--pos-border-strong)}
 .icp-bar .row{display:grid;grid-template-columns:1fr 2fr;gap:var(--pos-space-2)}
 .icp-actions{display:flex;flex-wrap:wrap;gap:var(--pos-space-2) var(--pos-space-3);margin-top:var(--pos-space-3)}
 /* Inside the v2 shell on a phone, the bar sits just above the bottom navigation. */
 .pos-ui .icp-bar{bottom:calc(var(--pos-bottomnav-h,64px) + env(safe-area-inset-bottom,0px));padding-bottom:10px}
+@media (forced-colors:active){.pos-ui.pos-app .pos-legacy .pos-cible .icp-tabs button[aria-pressed="false"]{border-bottom-color:Canvas}}
 @media(min-width:1024px){.icp-bar,.pos-ui .icp-bar{position:static;border-top:0;padding:0}.icp-bar .row{grid-template-columns:auto auto;justify-content:start}}
 `;
 

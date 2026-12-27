@@ -24,7 +24,7 @@ export function TenderItem({t}:{t:TenderCard}){
   <p className="pos-tender__subject">{t.title}</p>
   <p className="pos-tender__meta">{t.buyer} · {t.place}</p>
   <p className="pos-tender__deadline">{deadlineText(t.deadline)}</p>
-  {t.lots.length>0?<ul className="pos-tender__lots">{t.lots.slice(0,6).map((l,i)=><li key={i}>{l.num?`Lot ${l.num} – `:''}{l.title||l.trades.join(', ')}</li>)}</ul>
+  {t.lots.length>0?<ul className="pos-tender__lots">{t.lots.slice(0,6).map((l,i)=><li key={i}>{l.num?`Lot ${l.num} : `:''}{l.title||l.trades.join(', ')}</li>)}</ul>
    :t.trades.length>0&&<p className="pos-tender__meta">{t.trades.join(', ')}</p>}
   {t.rectified&&<p className="pos-tender__note">Avis rectifié : vérifiez l’avis officiel</p>}
   <a href={t.url} target="_blank" rel="noopener noreferrer">Voir l’avis officiel</a>
@@ -40,16 +40,16 @@ export function TendersBlock({projectId,api,locale,onTarget}:{projectId:string;a
    if(Array.isArray(r.notices))setItems(r.notices);if(Array.isArray(r.neighbours))setNear(r.neighbours)}).catch(()=>{});
   return()=>{live=false}},[projectId]);
  if(locale!=='fr')return null; // French public tenders, French screen.
- if(needsCorps)return <section className="pos-tenders pos-card" data-testid="today-tenders-corps">
+ if(needsCorps)return <section className="pos-tenders" data-testid="today-tenders-corps">
   <h3 className="pos-tenders__title">Marchés publics</h3>
   <p className="pos-tender__meta">Cochez vos corps d’état pour recevoir les appels d’offres publics de votre zone.</p>
-  {onTarget&&<Button size="sm" variant="primary" onClick={onTarget}>Choisir mes corps d’état</Button>}
+  {onTarget&&<Button size="sm" variant="secondary" onClick={onTarget}>Choisir mes corps d’état</Button>}
  </section>;
  if(!items.length&&!near.length)return null;
  const shown=all?items:items.slice(0,FIRST);
  // Owner decision (12 Dec. 2026): the counter counts the zone only; the neighbouring departments are a folded section below,
  // same cards, same sources — nothing hidden, nothing mixed with the zone.
- return <section className="pos-tenders pos-card" data-testid="today-tenders" aria-labelledby="pos-tenders-title">
+ return <section className="pos-tenders" data-testid="today-tenders" aria-labelledby="pos-tenders-title">
   <div className="pos-tenders__head"><h3 id="pos-tenders-title" className="pos-tenders__title">Marchés publics ouverts dans votre zone · {items.length}</h3></div>
   {items.length?<ol className="pos-tenders__list">{shown.map(t=><TenderItem key={t.id} t={t}/>)}</ol>
    :<p className="pos-tender__meta" data-testid="today-tenders-none">Aucun appel d’offres ouvert dans votre zone pour le moment.</p>}

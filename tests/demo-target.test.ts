@@ -109,7 +109,7 @@ test('demo page: « pourquoi maintenant » on each card, the footer wording',()=
  const html=rdp(view,{token:'x'.repeat(43),nonce:'n',target});
  assert.equal((html.match(/data-testid="demo-why"/g)??[]).length,2);
  assert.match(html,/Pourquoi maintenant<\/span>Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent/);
- assert.match(html,/Pourquoi maintenant<\/span>Elle a transféré son siège : si elle a changé de locaux/);
+ assert.match(html,/Pourquoi maintenant<\/span>Quand une entreprise transfère son siège, elle en profite souvent/); // Owner request (27 Dec. 2026): table v11.
  assert.ok(html.indexOf('demo-why')<html.indexOf('Extrait de l’annonce'),'above the excerpt');
  assert.match(html,/Chaque fiche vient d’une annonce officielle, avec son lien\. ProspectOS ne fournit ni téléphone ni e-mail personnel : vous contactez l’entreprise par ses canaux publics \(standard, site, LinkedIn\)\. La raison d’appeler est une proposition à vérifier avant tout contact\./);
  // Without a trade (an older link), no sentence is invented.

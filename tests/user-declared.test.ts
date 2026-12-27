@@ -229,9 +229,9 @@ test('Today — the declaration form: same panel, warning always visible, loadin
  assert.match(read('src/ui/v2/panels.tsx'),/return useIsDesktop\(\)\?<ContextDrawer \{\.\.\.props\}\/>:<Sheet \{\.\.\.props\}\/>;/);
  const panel=src.slice(src.indexOf('<ContextPanel open='),src.indexOf('</ContextPanel>'));
  assert.match(panel,/\{current&&panel\?\.mode==='declare'&&<DeclareForm key=\{current\.id\} card=\{current\} criteria=\{criteria\} locale=\{locale\} busy=\{busy\} error=\{declareError\}/);
- assert.match(src,/panel\?\.mode==='declare'\?t\.declareTitle/);
+ assert.match(src,/panel\?\.mode==='verify'\?t\.verifyTitle:t\.declareTitle;/);assert.match(src,/type PanelMode='complete'\|'verify'\|'declare'\|'identify';/);
  // Form: criterion, met / not met, optional bounded note, the warning, one primary "Enregistrer".
- const form=src.slice(src.indexOf('function DeclareForm('),src.indexOf('// Level 2 — never a score.'));
+ const form=src.slice(src.indexOf('function DeclareForm('),src.indexOf('// The company a panel speaks about'));
  assert.match(form,/<select id=\{`\$\{id\}-criterion`\}/);assert.equal((form.match(/type="radio"/g)??[]).length,2);
  assert.match(form,/<textarea id=\{`\$\{id\}-note`\} rows=\{3\} maxLength=\{280\}/);
  assert.match(form,/<p id=\{`\$\{id\}-warning`\} className="pos-declare__warning">/);assert.match(form,/aria-describedby=\{`\$\{id\}-warning`\}/);
@@ -241,16 +241,18 @@ test('Today — the declaration form: same panel, warning always visible, loadin
  // Keyboard: native controls only (label/for, fieldset/legend, radios, submit), visible focus.
  assert.match(form,/<fieldset className="pos-field" disabled=\{busy\}><legend className="pos-field__label">/);assert.match(form,/htmlFor=\{`\$\{id\}-criterion`\}/);
  assert.doesNotMatch(form,/onKeyDown|tabIndex=\{-1\}|role="button"/);
- assert.match(css,/\.pos-ui \.pos-field select:focus-visible,\.pos-ui \.pos-field textarea:focus-visible,\.pos-ui \.pos-radio input:focus-visible\{outline:2px solid var\(--pos-accent\)/);
+ assert.match(css,/\.pos-ui \.pos-field select:focus-visible,\.pos-ui \.pos-field textarea:focus-visible,\.pos-ui \.pos-radio input:focus-visible\{outline:3px solid var\(--pos-focus\)/);
  // One request at a time; success closes the form, says it clearly and recomputes ONCE through the existing dirty flag.
- const declare=src.slice(src.indexOf('const declare=async'),src.indexOf('const toggle='));
+ const declare=src.slice(src.indexOf('const declare=async'),src.indexOf('const of='));
  assert.match(declare,/if\(declaring\.current\)return;declaring\.current=true;setBusy\(true\)/);assert.match(declare,/finally\{declaring\.current=false;setBusy\(false\)\}/);
  assert.match(declare,/setPanel\(null\);setNote\(t\.declareSaved\)/);assert.match(declare,/catch\(e\)\{setDeclareError\(/);
  assert.doesNotMatch(declare,/ensure-fresh|load\(|setTodayDirty|next-best-actions/,'no recomputation of its own');
  assert.match(read('src/ux/zero-friction.ts'),/\/\^evidence\(\\\/\|\$\)\//,'POST evidence already marks Today as dirty (changesNbaInputs)');
- // Colour: the declared tone (slate, person icon), never the verified green.
- assert.match(css,/\.pos-ui \.pos-checks__declared\{color:var\(--pos-status-declared-fg\)/);assert.doesNotMatch(css.slice(css.indexOf('UI-4')),/status-verified|pos-checks__ok/);
- assert.match(src,/<Icon name="declared" size=\{18\} className="pos-checks__declared"\/>/);
+ // Colour: « Déclaré par vous » in the secondary text, never the verified green.
+ // Owner request (27 Dec. 2026, one style for ProspectOS): the words say it, the person icon is gone.
+ assert.match(css,/\.pos-ui \.pos-checks small\{[^}]*color:var\(--pos-text-2\)\}/);assert.doesNotMatch(css.slice(css.indexOf('UI-4')),/status-verified/);
+ assert.deepEqual([...css.matchAll(/([^{}\n]*)\{[^}]*status-verified-fg/g)].map(m=>m[1]),['.pos-ui .pos-checks [data-basis="verified"] small']);
+ assert.match(src,/<li key=\{i\} data-basis="declared"><span>\{f\.text\?\?f\.label\}<small>\{t\.declaredByYou\}<\/small><\/span><\/li>/);
  // FR + EN.
  for(const [k,fr,en] of [['declareWarning','Cette information vient de vous. Elle n’est pas considérée comme une preuve vérifiée.','This information comes from you. It is not considered verified evidence.'],
   ['declareMet','Ce critère est rempli','This criterion is met'],['declareNotMet','Ce critère n’est pas rempli','This criterion is not met'],['declareSave','Enregistrer','Save'],

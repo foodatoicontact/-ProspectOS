@@ -121,7 +121,8 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner decision (23 Dec. 2026): a sentence about what a client does says « souvent » (« souvent, elle choisit », « revoit
   // souvent », « remet souvent à plat »…); a transfer is no longer said to mean new premises. Guarded by need-wording.
   // Owner decision (26 Dec. 2026): the public demonstration shows fictional examples; the pages that describe it say so.
-  'src/domain/seo-content.ts':'f13b60d1fa9d57616cfd48eb757a9d40711b68e2043aa8d651699c326355aa8e',
+  // Owner request (27 Dec. 2026): a transfer is never said to mean new premises — one sentence of /veille-entreprises, and its date.
+  'src/domain/seo-content.ts':'62aa5888695028d2207014cbd0c2fe30861ce0cee6c7e529d578e29a19623773',
   // Owner decision (11 nov. 2026, SEO): prospectos.fr as the default site address, robots closing the connected and
   // technical routes, the LinkedIn pages of ProspectOS and of its founder as sameAs.
   // Owner request (13 nov. 2026, demo links, migration 042): robots also closes /d/ (private demo pages) — that one entry only.
@@ -145,8 +146,9 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner decision (22 Dec. 2026, v9): no « fusion » in the interface — « Aucun regroupement automatique », « Rachat ou cession ».
   // Owner request (26 Dec. 2026): one new text, auth.mailNotSent — said when no confirmation e-mail left.
   // Owner decision (26 Dec. 2026): the demo without an account shows fictional examples only (two sentences, and demo.ts below).
-  'src/i18n/fr.ts':'c32bb2c24eef8b4a63601cf655a30c5da7b6406ce33966909ee28af010bb73b2',
-  'src/i18n/en.ts':'4eaf49d2fd46aa14b6aec77831d297472c031af1043f366fd039f39da852fe5e',
+  // Owner request (27 Dec. 2026): the welcome without a long dash (« Adresse confirmée. Bienvenue dans ProspectOS. »).
+  'src/i18n/fr.ts':'246e9591d14a418858377bd2069282277a3ce50c1991fc811832e1955deba38f',
+  'src/i18n/en.ts':'ab73b68d3415372157f50c88a65fe84f4ba5911bd97df3504f2f40c6497107bb',
   'src/domain/demo.ts':'28c30042ebbc95826ef75cda7595f52c07001f3e45840985a370eb3d8343166a',
  };
  // Self-Outreach (035) adds its own i18n keys: the frozen texts are compared without them (tests/self-outreach-strip.ts).

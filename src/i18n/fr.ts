@@ -57,7 +57,7 @@ export const fr={
  'auth.alreadyHaveAccountHint':'Vous aviez déjà un compte avec cette adresse ? Aucun nouvel e-mail n’est nécessaire : connectez-vous directement.',
  'auth.invalidCredentials':'E-mail ou mot de passe incorrect. Pas encore de compte ? Choisissez « Créer mon compte ».',
  'auth.alreadyRegistered':'Un compte existe déjà avec cette adresse : connectez-vous.',
- 'auth.emailConfirmed':'Adresse confirmée — bienvenue dans ProspectOS',
+ 'auth.emailConfirmed':'Adresse confirmée. Bienvenue dans ProspectOS.',
  'auth.linkInvalid':'Ce lien de confirmation n’est plus valide (expiré ou déjà utilisé). Connectez-vous : si votre adresse n’est pas encore confirmée, vous pourrez renvoyer l’e-mail de confirmation.',
  'auth.unknownError':'Une erreur est survenue. Réessayez dans quelques instants.',
  // Owner request (26 Dec. 2026): said when NO confirmation e-mail left (hourly limit of the project, or the mail service refused it).

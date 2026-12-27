@@ -1,7 +1,9 @@
 'use client';
 // ProspectOS 2.0 app shell (UI-2, docs/UI_V2.md) — rendered by app/page.tsx only when UI_V2_ENABLED is on.
-// ≤ 640 px and 641–1023 px: fixed TopBar (ProspectOS · [Projet ▼] · [Avatar]) + fixed BottomNav (4 entries, safe area).
+// ≤ 640 px and 641–1023 px: fixed TopBar (ProspectOS, the project, the account) + fixed BottomNav (4 words, safe area).
 // ≥ 1024 px: compact SideNav (project on top, 4 primary + 2 secondary entries, account at the bottom) + workspace.
+// Owner request (27 Dec. 2026, one style for ProspectOS): the navigation is night, in words — no logo tile, no initials in a
+// square, no icon beside a word. An icon stays only where it is the control itself (account, notifications, open / close).
 // The existing screens are rendered unchanged inside `.pos-legacy` (their own styles, in every theme) until UI-3/UI-5
 // migrates them. Theme, tokens and primitives come from UI-1; nothing is duplicated here.
 import {useRef,useState,type ReactNode,type RefObject} from 'react';
@@ -11,12 +13,12 @@ import {ThemeProvider} from '../ThemeProvider.tsx';
 import {Button,Icon} from '../primitives.tsx';
 import {Sheet,useIsDesktop} from '../panels.tsx';
 import {tokensCss} from '../tokens.ts';
+import {HOME_FONT_CSS} from '../home/fonts.ts';
+import {appPaletteCss} from './palette.ts';
 import {Popover} from './Popover.tsx';
 import {ProjectList,PROJECT_TEXT,type ProjectSwitcherProps} from './ProjectSwitcher.tsx';
 import {UserMenuContent,MENU_TEXT,type UserMenuProps} from './UserMenu.tsx';
-import {NAV_ICON,NAV_LABEL,PRIMARY_NAV,SECONDARY_NAV,type NavKey} from './nav.ts';
-import {avatarInitials} from './display-name.ts';
-import type {IconName} from '../icons.ts';
+import {NAV_LABEL,PRIMARY_NAV,SECONDARY_NAV,type NavKey} from './nav.ts';
 import type {Locale} from '../../../i18n/locale.ts';
 
 export type AppShellProps={
@@ -33,23 +35,20 @@ export type AppShellProps={
  pwa?:ReactNode;
 };
 // Actions that belong to the current screen (e.g. Prospects: export, add) — no longer global buttons of the envelope.
-export type ShellAction={key:string;label:string;onClick:()=>void;primary?:boolean;disabled?:boolean;icon?:IconName};
+export type ShellAction={key:string;label:string;onClick:()=>void;primary?:boolean;disabled?:boolean};
 
 const SHELL_TEXT:Record<Locale,{skip:string;primary:string;secondary:string;home:string}>={
  fr:{skip:'Aller au contenu',primary:'Navigation principale',secondary:'Configuration',home:'ProspectOS'},
  en:{skip:'Skip to content',primary:'Main navigation',secondary:'Configuration',home:'ProspectOS'},
 };
 
-function Mark(){
- return <span className="pos-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M8 19V5h5a4 4 0 0 1 0 8H8"/><circle cx="17.5" cy="17.5" r="1.6"/></svg></span>;
-}
-// Owner decision (6 Dec. 2026): the display name first, the sign-in email when it is empty (src/ui/v2/shell/display-name.ts).
-const initials=(a:{email:string;displayName?:string|null})=>avatarInitials(a.displayName,a.email);
+// Owner decision (6 Dec. 2026): the display name first, the sign-in email when it is empty.
+const whose=(a:{email:string;displayName?:string|null})=>a.displayName?.trim()||a.email;
 
 function NavButton({k,current,locale,onNavigate,variant}:{k:NavKey;current:NavKey|null;locale:Locale;onNavigate:(k:NavKey)=>void;variant:'side'|'bottom'}){
  const on=current===k;
  return <button type="button" className={`pos-nav__item pos-nav__item--${variant}`} aria-current={on?'page':undefined} onClick={()=>onNavigate(k)}>
-  <Icon name={NAV_ICON[k]} size={variant==='bottom'?22:19}/><span className="pos-nav__label">{NAV_LABEL[locale][k]}</span>
+  <span className="pos-nav__label">{NAV_LABEL[locale][k]}</span>
  </button>;
 }
 
@@ -58,25 +57,23 @@ function ProjectTrigger({p,locale,open,onOpen,triggerRef,variant}:{p:ProjectSwit
  const name=p.projects.find(x=>x.id===p.currentId)?.name??PROJECT_TEXT[locale].none;
  return <button ref={triggerRef} type="button" className={`pos-project pos-project--${variant}`} aria-haspopup="dialog" aria-expanded={open}
   aria-label={PROJECT_TEXT[locale].trigger(name)} onClick={onOpen}>
-  {variant==='side'&&<Icon name="project" size={18}/>}<span className="pos-project__name">{name}</span><Icon name="chevron-up-down" size={16}/>
+  <span className="pos-project__name">{name}</span><Icon name="chevron-down" size={16}/>
  </button>;
 }
 
-export function TopBar({locale,project,account,projectOpen,menuOpen,onProject,onMenu,projectRef,menuRef,bell}:{locale:Locale;project:ProjectSwitcherProps;bell?:ReactNode;
- account:Omit<UserMenuProps,'locale'>;projectOpen:boolean;menuOpen:boolean;onProject:()=>void;onMenu:()=>void;
+export function TopBar({locale,project,projectOpen,menuOpen,onProject,onMenu,projectRef,menuRef,bell}:{locale:Locale;project:ProjectSwitcherProps;bell?:ReactNode;
+ projectOpen:boolean;menuOpen:boolean;onProject:()=>void;onMenu:()=>void;
  projectRef:RefObject<HTMLButtonElement|null>;menuRef:RefObject<HTMLButtonElement|null>}){
- return <header className="pos-topbar pos-glass">
-  <span className="pos-brand"><Mark/><span className="pos-brand__name">ProspectOS</span></span>
+ return <header className="pos-topbar">
+  <span className="pos-brand">ProspectOS</span>
   <ProjectTrigger p={project} locale={locale} open={projectOpen} onOpen={onProject} triggerRef={projectRef} variant="top"/>
   {bell}
-  <button ref={menuRef} type="button" className="pos-avatar" aria-haspopup="dialog" aria-expanded={menuOpen} aria-label={MENU_TEXT[locale].trigger} onClick={onMenu}>
-   {account.mode==='live'?initials(account):<Icon name="declared" size={18}/>}
-  </button>
+  <button ref={menuRef} type="button" className="pos-iconbtn" aria-haspopup="dialog" aria-expanded={menuOpen} aria-label={MENU_TEXT[locale].trigger} onClick={onMenu}><Icon name="declared" size={22}/></button>
  </header>;
 }
 
 export function BottomNav({locale,current,onNavigate}:{locale:Locale;current:NavKey|null;onNavigate:(k:NavKey)=>void}){
- return <nav className="pos-bottomnav pos-glass" aria-label={SHELL_TEXT[locale].primary}>
+ return <nav className="pos-bottomnav" aria-label={SHELL_TEXT[locale].primary}>
   {PRIMARY_NAV.map(k=><NavButton key={k} k={k} current={current} locale={locale} onNavigate={onNavigate} variant="bottom"/>)}
  </nav>;
 }
@@ -86,8 +83,8 @@ export function SideNav({locale,current,onNavigate,project,account,projectOpen,m
  projectOpen:boolean;menuOpen:boolean;onProject:()=>void;onMenu:()=>void;onCloseProject:()=>void;onCloseMenu:()=>void;
  projectRef:RefObject<HTMLButtonElement|null>;menuRef:RefObject<HTMLButtonElement|null>}){
  const t=SHELL_TEXT[locale];
- return <aside className="pos-sidenav pos-glass">
-  <span className="pos-brand" style={bell?{display:'flex',alignItems:'center',justifyContent:'space-between'}:undefined}><span style={{display:'inline-flex',alignItems:'center',gap:'inherit'}}><Mark/><span className="pos-brand__name">ProspectOS</span></span>{bell}</span>
+ return <aside className="pos-sidenav">
+  <div className="pos-sidenav__top"><span className="pos-brand">ProspectOS</span>{bell}</div>
   <div className="pos-sidenav__anchor">
    <ProjectTrigger p={project} locale={locale} open={projectOpen} onOpen={onProject} triggerRef={projectRef} variant="side"/>
    <Popover open={projectOpen} onClose={onCloseProject} label={PROJECT_TEXT[locale].title} anchor={projectRef} className="pos-popover--below">
@@ -106,9 +103,8 @@ export function SideNav({locale,current,onNavigate,project,account,projectOpen,m
     <UserMenuContent {...account} locale={locale} onDone={onCloseMenu}/>
    </Popover>
    <button ref={menuRef} type="button" className="pos-account" aria-haspopup="dialog" aria-expanded={menuOpen} aria-label={MENU_TEXT[locale].trigger} onClick={onMenu}>
-    <span className="pos-avatar pos-avatar--static" aria-hidden="true">{account.mode==='live'?initials(account):<Icon name="declared" size={18}/>}</span>
-    <span className="pos-account__name">{account.mode==='live'?account.email:MENU_TEXT[locale].demo}</span>
-    <Icon name="chevron-up-down" size={16}/>
+    <span className="pos-account__name">{account.mode==='live'?whose(account):MENU_TEXT[locale].demo}</span>
+    <Icon name="chevron-down" size={16}/>
    </button>
   </div>
  </aside>;
@@ -124,8 +120,9 @@ export function AppShell({locale,current,onNavigate,project,account,title,action
  const t=SHELL_TEXT[locale];
  return <ThemeProvider className="pos-app">
   <style href="pos-ui-tokens" precedence="default">{tokensCss()}</style>
+  <style href="pos-app-palette" precedence="default">{HOME_FONT_CSS+appPaletteCss()}</style>
   <a className="pos-skip" href="#pos-main">{t.skip}</a>
-  <TopBar locale={locale} project={project} account={account} projectOpen={projectOpen&&!desktop} menuOpen={menuOpen&&!desktop}
+  <TopBar locale={locale} project={project} projectOpen={projectOpen&&!desktop} menuOpen={menuOpen&&!desktop}
    onProject={()=>{setMenuOpen(false);setProjectOpen(true)}} onMenu={()=>{setProjectOpen(false);setMenuOpen(true)}} projectRef={topProject} menuRef={topMenu} bell={bell?.('top')}/>
   <SideNav locale={locale} current={current} onNavigate={navigate} project={project} account={account}
    projectOpen={projectOpen&&desktop} menuOpen={menuOpen&&desktop} onProject={()=>{setMenuOpen(false);setProjectOpen(o=>!o)}} onMenu={()=>{setProjectOpen(false);setMenuOpen(o=>!o)}}
@@ -134,7 +131,7 @@ export function AppShell({locale,current,onNavigate,project,account,title,action
    <h1 className="pos-visually-hidden">{title}</h1>
    {debug}{notice}
    {actions&&actions.length>0&&<div className="pos-app__toolbar">{actions.map(a=><Button key={a.key} variant={a.primary?'primary':'secondary'} size="sm"
-    iconStart={a.icon} disabled={a.disabled} onClick={a.onClick}>{a.label.replace(/^＋\s*/,'')}</Button>)}</div>}
+    disabled={a.disabled} onClick={a.onClick}>{a.label.replace(/^＋\s*/,'')}</Button>)}</div>}
    {screen??<div className="pos-legacy">{children}</div>}
   </main>
   <BottomNav locale={locale} current={current} onNavigate={navigate}/>
@@ -171,10 +168,12 @@ export {PwaLayer} from '../pwa/PwaLayer.tsx';
 export {NotificationBell} from './NotificationBell.tsx';
 // Product measurement (src/analytics/product-events.ts): anonymous usage events, production included; renders nothing.
 export {ProductTracker} from './ProductTracker.tsx';
+export {WelcomeOnce} from './WelcomeOnce.tsx';
 // Fin d'essai (migration 062): the full screen, then the read-only bar.
 export {TrialEnded} from './TrialEnded.tsx';
 // « Votre cible » (PR C, C1): the client's site → its trade → the companies proposed, confirmed in plain words.
 export {WatchSetup,requestSiteFocus} from '../onboarding/WatchSetup.tsx';
+export {requestWiden} from '../onboarding/WatchSetup.tsx';
 export {DisplayNameField} from './DisplayNameField.tsx';
 export {AccountDisplayName} from './AccountDisplayName.tsx';
 export {AccountMorningDigest} from './AccountMorningDigest.tsx';

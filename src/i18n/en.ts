@@ -57,7 +57,7 @@ export const en={
  'auth.alreadyHaveAccountHint':'Already had an account with this address? No new email is needed: sign in directly.',
  'auth.invalidCredentials':'Incorrect email or password. No account yet? Choose “Create my account”.',
  'auth.alreadyRegistered':'An account already exists with this address: sign in.',
- 'auth.emailConfirmed':'Address confirmed — welcome to ProspectOS',
+ 'auth.emailConfirmed':'Address confirmed. Welcome to ProspectOS.',
  'auth.linkInvalid':'This confirmation link is no longer valid (expired or already used). Sign in: if your address is not confirmed yet, you will be able to resend the confirmation email.',
  'auth.unknownError':'Something went wrong. Please try again in a moment.',
  'auth.mailNotSent':'The confirmation email was not sent. Try again in an hour, or write to us: contact@prospectos.fr.',

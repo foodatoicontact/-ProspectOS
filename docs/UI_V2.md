@@ -158,7 +158,8 @@ it, and opens the company record to add evidence with the existing workflow. "DÃ
 shown disabled: "Cette option sera disponible prochainement." No migration, no Evidence change, no DECLARED status
 (USER_DECLARED is UI-4).
 
-**Observability.** New `ZF_WHY_OPENED` (level 2). `ZF_ADVANCED_DETAILS_OPENED` is emitted from level 3 only. ZF event
+**Observability.** New `ZF_WHY_OPENED` (level 2). `ZF_ADVANCED_DETAILS_OPENED` is emitted from level 3 only. Since 27 Dec. 2026 (one style),
+Today has neither panel and sends neither event: the reason is on the card, the detail in the record. ZF event
 payloads now carry `project_id` (the organization stays the row column). The legacy TodayPanel is unchanged.
 
 **Bench.** `/ui-v2/today?set=canary|all|empty` (404 unless `UI_V2_ENABLED`): Today 2.0 in the real shell with frozen

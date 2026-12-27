@@ -469,7 +469,7 @@ export const seoPages:SeoPage[]=[
   {
     slug:'veille-entreprises',
     navLabel:'Veille entreprises : chaque lundi',
-    updated:'2026-12-23',
+    updated:'2026-12-27',
     keywords:{primary:'veille entreprises',secondary:['liste des entreprises nouvellement créées','veille BODACC','entreprises qui transfèrent leur siège','fichier de prospection B2B']},
     title:'Veille entreprises : nouvelles sociétés et reprises | ProspectOS',
     description:'Veille entreprises : chaque lundi, les sociétés qui viennent de s’installer, de transférer leur siège ou d’être reprises dans vos zones, vérifiées et sourcées au BODACC.',
@@ -489,7 +489,7 @@ export const seoPages:SeoPage[]=[
         {type:'h3',text:'Créations de sociétés'},
         {type:'p',text:'Une société qui s’immatricule équipe souvent ses locaux et choisit ses premiers fournisseurs. L’annonce indique l’activité déclarée et la commune.'},
         {type:'h3',text:'Transferts de siège'},
-        {type:'p',text:'Une nouvelle adresse signifie souvent de nouveaux locaux : aménagement, sécurité, maintenance, télécoms. C’est le signal le plus utile pour les métiers qui interviennent sur place.'},
+        {type:'p',text:'Quand une entreprise transfère son siège, elle revoit souvent ses prestataires : aménagement, sécurité, maintenance, télécoms. C’est le signal le plus utile pour les métiers qui interviennent sur place.'},
         {type:'h3',text:'Reprises de fonds de commerce'},
         {type:'p',text:'Un nouveau propriétaire remet souvent les contrats à plat. La veille signale les ventes de fonds publiées au BODACC, côté acquéreur, avec le prix quand l’annonce l’indique.'},
         {type:'h3',text:'Installations classées inspectées'},

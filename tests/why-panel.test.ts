@@ -100,10 +100,10 @@ test('guard (owner, 12 Dec. 2026) — the panel says the facts in the client\'s 
  const card=v2CardOf(cardOf(row()),row(),'fr');
  const fav=card.level2.favourableItems.map(f=>({text:f.text??f.label,basis:f.basis}));
  assert.deepEqual(fav,[
-  {text:'Adresse du siège (annonce officielle) : Paris 1er — dans votre zone',basis:'verified'},
+  {text:'Adresse du siège (annonce officielle) : Paris 1er, dans votre zone',basis:'verified'},
   {text:'Événement officiel : transfert de siège',basis:'verified'},
   {text:'Ce type d’événement intéresse souvent votre métier',basis:'note'},
-  {text:'Activité (registre officiel) : Restauration traditionnelle — dans vos cibles',basis:'verified'},
+  {text:'Activité (registre officiel) : Restauration traditionnelle, dans vos cibles',basis:'verified'},
  ]);
  assert.deepEqual(card.level2.missingItems.map(m=>({text:m.text??m.label,basis:m.basis})),[{text:'Reste à vérifier : le besoin réel et le bon interlocuteur',basis:'note'}]);
  // Criterion labels are kept underneath (the declaration form compares them); the words shown carry no internal jargon.

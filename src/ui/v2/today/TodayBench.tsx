@@ -5,14 +5,14 @@
 import {useState} from 'react';
 import {AppShell} from '../shell/AppShell.tsx';
 import {TodayV2} from './TodayV2.tsx';
-import {CANARY_ROWS,ALL_STATES_ROWS,DEMO_ROWS,BENCH_CRITERIA} from './fixture.ts';
+import {CANARY_ROWS,ALL_STATES_ROWS,DEMO_ROWS,EXAMPLE_ROWS,BENCH_CRITERIA} from './fixture.ts';
 import {trialBanner} from '../../../trial/model.ts';
 import type {ZfKind} from '../../../server/ux-events.ts';
 
-const SETS={canary:CANARY_ROWS,all:ALL_STATES_ROWS,empty:[],demo:DEMO_ROWS} as const;
+const SETS={canary:CANARY_ROWS,all:ALL_STATES_ROWS,empty:[],demo:DEMO_ROWS,exemple:EXAMPLE_ROWS} as const;
 type SetKey=keyof typeof SETS;
-const PROJECTS=[{id:'6xpos',name:'6XPOS — Nouvelles ouvertures CHR Occitanie'},{id:'bench',name:'Banc Today 2.0 (tous les états)'},{id:'empty',name:'Projet sans recommandation'},{id:'demo',name:'Démo — écran Aujourd’hui (fictif)'}];
-const SET_OF:Record<string,SetKey>={'6xpos':'canary',bench:'all',empty:'empty',demo:'demo'};
+const PROJECTS=[{id:'6xpos',name:'6XPOS — Nouvelles ouvertures CHR Occitanie'},{id:'bench',name:'Banc Today 2.0 (tous les états)'},{id:'empty',name:'Projet sans recommandation'},{id:'demo',name:'Démo — écran Aujourd’hui (fictif)'},{id:'exemple',name:'Exemple, nettoyage, Lyon'}];
+const SET_OF:Record<string,SetKey>={'6xpos':'canary',bench:'all',empty:'empty',demo:'demo',exemple:'exemple'};
 
 export function TodayBench({initialSet}:{initialSet:SetKey}){
  const [projectId,setProjectId]=useState(Object.keys(SET_OF).find(k=>SET_OF[k]===initialSet)??'6xpos');
@@ -22,7 +22,7 @@ export function TodayBench({initialSet}:{initialSet:SetKey}){
  // The « demo » project shows the trial's line (?essai=N days left, 5 by default); the others have no trial.
  const left=typeof location==='undefined'?5:Number(new URLSearchParams(location.search).get('essai')??5);
  const banner=()=>trialBanner({trial:true,trial_ends_at:new Date(Date.now()+left*86_400_000).toISOString(),filled:12,departments:['75'],zone_notices:100,zone_read:95,has_profile:true,to_verify:0,verified:12,verify:null},['75'],Date.now());
- const api=async(path:string)=>path.endsWith('/home')?{items:rows}:path.endsWith('/trial-banner')?{banner:SET_OF[projectId]==='demo'?banner():null}:{};
+ const api=async(path:string)=>path.endsWith('/home')?{items:rows}:path.endsWith('/watch-profile')?{profile:SET_OF[projectId]==='canary'?null:{}}:path.endsWith('/trial-banner')?{banner:SET_OF[projectId]==='demo'?banner():null}:{};
  return <AppShell locale="fr" current="today" onNavigate={()=>{}} title="Aujourd’hui"
   project={{projects:PROJECTS,currentId:projectId,busy:false,onSelect:setProjectId,onNew:()=>{}}}
   account={{mode:'demo',email:'',internal:false,busy:false,onLocale:()=>{},onAccount:()=>{},onTeam:()=>{},onOfferTarget:()=>{},onSources:()=>{},onPrivacy:()=>{},

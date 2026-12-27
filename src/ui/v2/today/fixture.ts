@@ -58,3 +58,24 @@ export const DEMO_ROWS:TodayRow[]=[
  ...['d4','d5','d6','d7'].map((id,i)=>row({id,name:`Exemple Société ${i+1} (fictif)`,action:'WATCH',type:'NEW_LOCATION',place:'Seine-et-Marne (77)',age:9,status:'INFERRED',opp:40-i,fit:null,intent:5,timing:55,fresh:90,eq:20,cov:0,
   state:'UNKNOWN',missing:[],url:`https://example.org/annonce-${4+i}`,rule:'UNKNOWN_FIT_FRESH_SIGNAL',siren:null})),
 ];
+
+// The style of the application (owner request, 27 Dec. 2026): confirmed official events in French — a takeover, two moves, a
+// creation, one company to confirm, one with nothing to do for now. Fictitious names, example.org links, no real number.
+const lead=(event:string,naf:string,o:Partial<TodayRow>={}):Partial<TodayRow>=>({lead:{naf,trade_key:'nettoyage',verified_at:'2026-12-27T04:00:00Z',event},...o});
+const place=(commune:string,postal_code:string)=>({commune,postal_code,department:postal_code.slice(0,2)});
+const example=(id:string,name:string,type:string,city:string,age:number,url:string,more:Partial<TodayRow>,opp:number):TodayRow=>{
+ const r=row({id,name,action:'CONTACT',type,place:city,age,opp,fit:80,intent:30,timing:70,fresh:90,eq:80,cov:100,state:'SUFFICIENT',missing:[],supporting:['Entreprise dans votre zone'],url,
+  rule:'FRESH_SIGNAL_FIT_SUFFICIENT',siren:'000000001'});
+ return {...r,...more,prospects:{...r.prospects!,city}};
+};
+export const EXAMPLE_ROWS:TodayRow[]=[
+ example('e1','Bistrot Exemple','REPRISE_FONDS','Lyon 3e',4,'https://example.org/annonce-1',lead('REPRISE','56.10A'),90),
+ example('e2','Garage Test','REPRISE_FONDS','Villeurbanne',9,'https://example.org/annonce-2',lead('REPRISE','45.20A'),85),
+ example('e3','Hôtel Fictif','TRANSFERT_SIEGE','Annecy',12,'https://example.org/annonce-3',
+  lead('TRANSFERT','55.10Z',{transfer:{status:'FOUND',former:place('Lyon','69003'),new:place('Annecy','74000')}}),80),
+ example('e4','Boulangerie Modèle','NEW_LOCATION','Valence',15,'https://example.org/annonce-4',lead('CREATION','10.71C'),75),
+ row({id:'e5',name:'Atelier Imaginaire',action:'WATCH',type:'NEW_LOCATION',place:'Chambéry',age:3,status:'INFERRED',opp:40,fit:50,intent:5,timing:60,fresh:97,eq:20,cov:60,
+  state:'PARTIAL',missing:[],url:'https://example.org/annonce-5',rule:'INFERRED_SIGNAL_NEEDS_REVIEW',siren:'000000005'}),
+ row({id:'e6',name:'Librairie Factice',action:'WATCH',type:'PRODUCT_LAUNCH',place:'Grenoble',age:25,opp:20,fit:70,intent:3,timing:20,fresh:30,eq:60,cov:90,
+  state:'SUFFICIENT',missing:[],url:'https://example.org/annonce-6',rule:'WEAK_TIMING_WATCH',siren:'000000006'}),
+];

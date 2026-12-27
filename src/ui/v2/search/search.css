@@ -85,6 +85,9 @@
 .pos-ui .pos-search .pos-sadv dt{font-size:var(--pos-text-sm);color:var(--pos-text-2)}
 .pos-ui .pos-search .pos-sadv dd{display:flex;flex-wrap:wrap;align-items:center;gap:4px var(--pos-space-3);margin:0;font-size:var(--pos-text-sm);color:var(--pos-text-1);overflow-wrap:anywhere}
 .pos-ui .pos-search .pos-sadv__title{flex-basis:100%}
+/* A 44 px touch target without a taller line (same technique as .pos-btn--sm). */
+.pos-ui .pos-search :is(.pos-sadv,.pos-sdiscarded) a{position:relative}
+.pos-ui .pos-search :is(.pos-sadv,.pos-sdiscarded) a::after{content:"";position:absolute;inset:-11px -4px}
 
 /* ── History ─────────────────────────────────────────────────────────────────────────────────────────── */
 .pos-ui .pos-search .pos-shistory{display:grid;gap:var(--pos-space-2);min-width:0}

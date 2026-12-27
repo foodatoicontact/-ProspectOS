@@ -197,7 +197,7 @@ function Results({m}:{m:DiscoveryView}){
   :<div className="pos-empty" data-testid="search-start"><p className="pos-empty__title">{t.startTitle}</p><p className="pos-empty__body">{t.startBody}</p></div>;
  return <section className="pos-sresults" aria-labelledby="pos-sresults-title" data-testid="search-results">
   <header className="pos-sresults__head">
-   <h3 id="pos-sresults-title" className="pos-sresults__title">{t.results(m.candidates.length)}</h3>
+   <h3 id="pos-sresults-title" className={m.candidates.length?'pos-sresults__title':'pos-visually-hidden'}>{t.results(m.candidates.length)}</h3>
   </header>
   {c?.source_total!=null&&c.source_total>m.results.length&&<p className="pos-snote" data-testid="search-source-total">{t.sourceTotal(m.results.length,c.source_total)}</p>}
   {/* Owner rule (5 Dec. 2026): the companies that refused prospecting are never shown — only how many, discreetly. */}

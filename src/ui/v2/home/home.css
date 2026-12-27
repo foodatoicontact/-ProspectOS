@@ -4,6 +4,7 @@
 @media (prefers-reduced-motion:no-preference){html:has(.pos-ui.pos-home){scroll-behavior:smooth}}
 .pos-ui.pos-home{--pos-home-gutter:20px;background:var(--pos-bg);background-attachment:scroll}
 .pos-ui.pos-home :is(h1,h2,h3){font-family:var(--pos-font-display);font-weight:var(--pos-weight-regular);letter-spacing:0;line-height:.96;text-wrap:balance}
+.pos-ui.pos-public.pos-home :focus-visible{outline:3px solid var(--pos-focus);outline-offset:3px}
 .pos-ui.pos-home b{font-weight:650}
 .pos-ui .pos-home__night{background:var(--pos-bg);color:var(--pos-text-1)}
 .pos-ui .pos-home__light{color:var(--pos-text-1)}

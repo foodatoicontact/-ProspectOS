@@ -475,12 +475,14 @@ test('creations pages: the homepage’s palette, one pink mark, the map on night
  assert.equal(page.match(/className="pos-creations__big"/g)!.length,1,'one figure in pink: the creations of the last 30 days');
  // The scale: as many classes as colours, lightness strictly increasing on night (the busiest department is the brightest).
  const {MAP_RAMP}=await import('../src/ui/v2/home/palette.ts');
- assert.equal(MAP_RAMP.length,5);assert.match(map,/const STEPS=MAP_RAMP;/);assert.match(map,/quantileBreaks\(metro\.map\(value\),STEPS\.length\)/);
+ assert.equal(MAP_RAMP.length,5);assert.match(map,/const STEPS=\[MAP_RAMP\[0\],MAP_RAMP\[2\],MAP_RAMP\[3\],MAP_RAMP\[4\]\];/);assert.match(map,/quantileBreaks\(metro\.map\(value\),STEPS\.length\)/);
  const lum=(h:string)=>{const [r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(c=>c<=0.03928?c/12.92:((c+0.055)/1.055)**2.4);return 0.2126*r!+0.7152*g!+0.0722*b!};
  for(let i=1;i<MAP_RAMP.length;i++)assert.ok(lum(MAP_RAMP[i]!)>lum(MAP_RAMP[i-1]!),`${MAP_RAMP[i]} plus clair que ${MAP_RAMP[i-1]}`);
  assert.match(map,/className="pos-map pos-public__night"/);
  // « plus aucune bulle sur la carte »: the figures of the department pointed at are said above the map.
- assert.doesNotMatch(map,/tooltip|pos-map__tip|clientX/);assert.ok(map.indexOf('className="pos-map__now" role="status"')<map.indexOf('className="pos-map__frame"'));
+ assert.doesNotMatch(map,/tooltip|pos-map__tip|clientX/);assert.ok(map.indexOf('<p className="pos-map__now">')>0&&map.indexOf('<p className="pos-map__now">')<map.indexOf('<div className="pos-map__frame">'));
+ // Said once to a screen reader, by the link itself (both figures); the department pointed at is outlined last, whole.
+ assert.doesNotMatch(map,/role="status"|aria-live/);assert.match(map,/aria-label=\{`\$\{d\.name\} \(\$\{d\.code\}\) : \$\{figures\(d\)\}`\}/);assert.match(map,/\{at&&<path className="pos-map__at"/);
 });
 
 // Owner decision (19 Dec. 2026): every department page offers the weekly watch with the validated wording, towards the

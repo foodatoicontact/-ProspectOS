@@ -16,7 +16,7 @@ const nf=new Intl.NumberFormat('fr-FR');
 const n=(v:number)=>nf.format(v);
 // French typography: a narrow no-break space before % and :, never "0 %" for a share that exists.
 const pct=(v:number)=>v>0&&v<.005?'<1\u202f%':`${Math.round(v*100)}\u202f%`;
-const signed=(v:number|null)=>v===null?'inconnu':`${v>0?'+':v<0?'−':''}${Math.abs(v)}\u202f%`;
+const signed=(v:number|null)=>v===null?'':`${v>0?'+':v<0?'−':''}${Math.abs(v)}\u202f%`;
 const RELATED=['prospection-b2b','prospection-restaurants','qualifier-un-prospect-b2b'];
 const dayLabel=(iso:string)=>new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(`${iso}T12:00:00Z`));
 // Pages for B2B prospectors (11 nov. 2026): the call to action opens the trial sign-up. ProspectOS does not send a weekly
@@ -205,6 +205,7 @@ const CSS=`
 .pos-creations__table .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 /* Links in a line: 44 px to the finger, without moving the line. */
 .pos-ui.pos-public .pos-creations :is(.pos-creations__table td,.pos-creations__facts li)>a{display:inline-block;margin-block:-11px;padding-block:11px}
+.pos-ui.pos-public :is(.pos-creations__more,.pos-creations__sub)>a{display:inline-block;margin-block:-11px;padding-block:11px}
 .pos-map+p{margin-top:var(--pos-space-3)}
 .pos-creations__share{display:block;height:4px;margin-top:6px}
 .pos-creations__share i{display:block;height:100%;background:var(--pos-text-1)}
@@ -406,7 +407,7 @@ export function RegionSaleList({read}:{read:readonly string[]}){
     <RegionSaleOffer state="SOON" href="/demande-veille" example={false} main={false}/>
    </section>}
   </div>
-  <p><a href={WATCH_EXAMPLE_HREF}>Voir un exemple</a></p>
+  <p className="pos-creations__more"><a href={WATCH_EXAMPLE_HREF}>Voir un exemple</a></p>
  </>;
 }
 function WatchCta({department,state}:{department:CreationsDepartment;state:RegionSaleState}){

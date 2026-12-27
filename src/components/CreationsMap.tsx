@@ -13,8 +13,9 @@ export type MapDepartment={code:string;name:string;slug:string;sales:number|null
 type Geo={c:string;p:number[][][][]}[];
 type Metric='sales'|'creations';
 const GEO_URL='/geo/departements-metropole.json';
-// The homepage map's scale, on night (owner request, 27 Dec. 2026: one style; it replaces the green scale of 3 Dec.).
-const STEPS=MAP_RAMP;
+// The homepage map's scale, on night (owner request, 27 Dec. 2026: one style; it replaces the green scale of 3 Dec.),
+// in four classes: its two darkest tones cannot be told apart on whole departments.
+const STEPS=[MAP_RAMP[0],MAP_RAMP[2],MAP_RAMP[3],MAP_RAMP[4]];
 const nf=new Intl.NumberFormat('fr-FR');
 const LABEL:Record<Metric,{button:string;unit:string}>={sales:{button:'Reprises de fonds',unit:'reprises'},creations:{button:'Créations d’entreprises',unit:'créations'}};
 
@@ -25,15 +26,19 @@ const CSS=`
 .pos-map__switch button{min-height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--pos-text-2);font:inherit;font-weight:600;cursor:pointer}
 .pos-map__switch button[aria-pressed="true"]{color:var(--pos-text-1);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
 .pos-map__now{margin:0;min-height:3em;max-width:none;font-variant-numeric:tabular-nums}
-.pos-map__frame svg{width:100%;max-width:720px;margin:0 auto;height:auto;display:block}
-.pos-map__frame path{stroke:var(--pos-bg);stroke-width:1.2}
-.pos-map__frame a:hover path,.pos-map__frame a:focus-visible path{stroke:var(--pos-text-1);stroke-width:4;paint-order:stroke}
-.pos-map__frame a:focus-visible{outline:none}
+.pos-map__frame svg{width:100%;max-width:clamp(280px,calc(100vh - 190px),720px);margin:0 auto;height:auto;display:block}
+/* The height leaves room for the line above on a small screen: the figures and the department pointed at are seen together. */
+.pos-map__frame path{stroke:var(--pos-border);stroke-width:1.2}
+/* The outline of the department pointed at, or reached with the keyboard: drawn last, whole. */
+.pos-map__frame .pos-map__at{fill:none;stroke:var(--pos-text-1);stroke-width:5;pointer-events:none}
+.pos-ui.pos-public .pos-map__frame a:focus-visible{outline:none}
 .pos-map__legend{display:flex;flex-wrap:wrap;gap:6px var(--pos-space-4);font-size:var(--pos-text-sm);color:var(--pos-text-2);font-variant-numeric:tabular-nums}
 .pos-map__legend i{display:inline-block;width:14px;height:14px;margin-right:6px;border:1px solid var(--pos-border);vertical-align:-2px}
 .pos-map__loading{aspect-ratio:1/1;max-width:100%;display:grid;place-items:center;color:var(--pos-text-2)}
 @media (min-width:768px){.pos-map{padding:var(--pos-space-6)}.pos-map__now{min-height:0}}
 `;
+
+const figures=(d:MapDepartment)=>`${d.sales!==null?`${nf.format(d.sales)} reprises de fonds, `:''}${nf.format(d.creations)} créations`;
 
 // Equirectangular projection corrected at 46.5°N, fitted to the outlines' bounds.
 function project(geo:Geo){
@@ -62,14 +67,15 @@ export function CreationsMap({departments,month}:{departments:MapDepartment[];mo
   {hasSales&&<div className="pos-map__switch" role="group" aria-label="Chiffre affiché sur la carte">
    {(['sales','creations'] as const).map(m=><button key={m} type="button" aria-pressed={metric===m} onClick={()=>setMetric(m)}>{LABEL[m].button}</button>)}
   </div>}
-  <p className="pos-map__now" role="status">{current?<><b>{current.name} ({current.code})</b> : {current.sales!==null&&<>{nf.format(current.sales)} reprises de fonds, </>}{nf.format(current.creations)} créations</>
+  <p className="pos-map__now">{current?<><b>{current.name} ({current.code})</b> : {figures(current)}</>
    :<>{LABEL[metric].button} par département, {month}</>}</p>
   <div className="pos-map__frame">
    {shape?<svg viewBox={`0 0 ${shape.W} ${shape.H}`} role="img" aria-label={`Carte de France des ${LABEL[metric].unit} par département, ${month}`}>
     {shape.paths.map(p=>{const d=byCode.get(p.code);if(!d)return null;
-     return <Link key={p.code} href={`/creations-entreprises/${d.slug}`} aria-label={`${d.name} (${d.code}) : ${nf.format(value(d))} ${LABEL[metric].unit}`}
+     return <Link key={p.code} href={`/creations-entreprises/${d.slug}`} aria-label={`${d.name} (${d.code}) : ${figures(d)}`}
       onMouseEnter={()=>setAt(p.code)} onMouseLeave={()=>setAt(null)} onFocus={()=>setAt(p.code)} onBlur={()=>setAt(null)}>
       <path d={p.d} fill={STEPS[classOf(value(d),breaks)]}/></Link>})}
+    {at&&<path className="pos-map__at" d={shape.paths.find(p=>p.code===at)?.d}/>}
    </svg>:<div className="pos-map__loading">Chargement de la carte…</div>}
   </div>
   {shape&&<div className="pos-map__legend">

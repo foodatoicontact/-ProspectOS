@@ -213,7 +213,7 @@ export const PUBLIC_CSS=String.raw`
 @media (prefers-reduced-motion:reduce){.pos-ui.pos-public .pos-pbtn{transition:none}}
 @media (prefers-reduced-transparency:reduce){.pos-ui .pos-public__top{background:var(--pos-bg)}}
 @media (prefers-contrast:more){
- .pos-ui.pos-public{--pos-border:var(--pos-border-strong);--pos-hairline:var(--pos-border-strong);--pos-text-3:var(--pos-text-2)}
+ .pos-ui.pos-public.pos-canvas{--pos-border:var(--pos-border-strong);--pos-hairline:var(--pos-border-strong);--pos-text-3:var(--pos-text-2)}
 }
 @media (forced-colors:active){
  .pos-ui.pos-public .pos-pbtn,.pos-ui .pos-public__menu>summary,.pos-ui.pos-public .pos-public__locale .locale-switch>*,.pos-ui.pos-public .plan-cta .button,.pos-ui.pos-public .pricing-trial .primary{border:1px solid ButtonText}

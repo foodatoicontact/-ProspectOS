@@ -10,6 +10,7 @@ import {readFileSync} from 'node:fs';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {appPaletteCss} from '../src/ui/v2/shell/palette.ts';
+import {dialogCss} from '../src/ui/v2/shell/dialogs.ts';
 import {PAPER,NIGHT,HOT,STATE,FONT_TEXT,FONT_TITLE} from '../src/ui/v2/home/palette.ts';
 import {EVENT_LABEL} from '../src/onboarding/target-table.ts';
 import {eventSince,movePlaces,reasonOf,saidEvent} from '../src/ui/v2/fresh.ts';
@@ -18,7 +19,7 @@ const read=(p:string)=>readFileSync(new URL(`../src/ui/v2/${p}`,import.meta.url)
 const between=(s:string,a:string,b:string)=>{const i=s.indexOf(a),j=s.indexOf(b,i);assert.ok(i>=0&&j>i,`${a} … ${b}`);return s.slice(i,j)};
 const record=()=>between(read('prospects/ProspectsV2.tsx'),'const BASIS_STATUS=','export function ProspectsV2(');
 const COVERED:Record<string,()=>string>={
- ...Object.fromEntries(['shell/shell.css','shell/palette.ts','shell/AppShell.tsx','shell/NotificationBell.tsx','shell/Popover.tsx','shell/ProjectSwitcher.tsx','shell/UserMenu.tsx','ThemeSwitcher.tsx','fresh.ts',
+ ...Object.fromEntries(['shell/shell.css','shell/palette.ts','shell/dialogs.ts','shell/AppShell.tsx','shell/NotificationBell.tsx','shell/Popover.tsx','shell/ProjectSwitcher.tsx','shell/UserMenu.tsx','ThemeSwitcher.tsx','fresh.ts',
   'today/today.css','today/TodayV2.tsx','today/TrialBanner.tsx','today/RecapOffer.tsx','today/MorningDigestToggle.tsx','today/NoticesBlock.tsx','today/TendersBlock.tsx',
   'prospects/prospects.css','prospects/record.css','prospects/WhyCallBlock.tsx','prospects/PhoneBlock.tsx','prospects/ContactSheet.tsx','prospects/NoticeConfirm.tsx','prospects/IdentifiedNote.tsx',
   'search/search.css','search/SearchV2.tsx','search/SearchNative.tsx','search/SaleOptions.tsx','search/model.ts','activity/activity.css','activity/ActivityV2.tsx',
@@ -154,4 +155,13 @@ test('words — the event and its date, in few words, for every event the client
  assert.equal(movePlaces('A transféré son siège · il y a 12 jours'),null,'no known commune: the age is not said twice');assert.equal(movePlaces(null),null);assert.equal(movePlaces('Lyon'),null);
  assert.equal(reasonOf('Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les contrats en place.'),'Un repreneur revoit souvent les contrats en place.');
  assert.equal(reasonOf('Correspond à votre cible.'),'Correspond à votre cible.');assert.equal(reasonOf(null),null);
+});
+
+test('the windows of the application take the one style, under the v2 application only (owner, 27 Dec. 2026)',()=>{
+ const css=dialogCss().split('\n');
+ for(const l of css)assert.ok(l.startsWith('html:has(.pos-ui.pos-app) .modal-backdrop '),l.slice(0,80));
+ assert.ok(appPaletteCss().includes(dialogCss()),'served with the palette of the application');
+ // The parts of the legacy windows that had a card, a pill or a green of their own: each one is named.
+ for(const c of ['.modal .eyebrow','.quick-progress li{','.quick-summary>div{','.quick-suggestion','.plan-card','.plan-badge','.plan-identity','.subscription-card','.subscription-unavailable','.status-pill','.team-link','.team-members li','.upgrade','.text-button','.note','.legal-nav a'])assert.ok(dialogCss().includes(c),c);
+ assert.match(dialogCss(),/\.modal\{[^}]*color-scheme:light/);assert.doesNotMatch(dialogCss(),/dark/);
 });

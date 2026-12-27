@@ -114,7 +114,8 @@ test('trades and zones — the frozen table and the public pages, word for word'
   assert.equal(t.label.fr,TABLE[i]!.label.replace(/ \(.*\)$/,''));
   for(const k of [0,1,2]){const e=TABLE[i]!.events.find(e=>e.key===event[k]);
    if(!e){assert.equal(t.why[k],null,`${t.key}: ${event[k]} is not an event of this trade`);assert.equal(whyNow(t,k,'en'),null);continue}
-   const said=e.why.split(' : ').slice(1).join(' : ');assert.equal(t.why[k],said[0]!.toUpperCase()+said.slice(1),`${t.key} ${event[k]}`);
+   // Owner request (27 Dec. 2026): a sentence that does not start with the event (« Quand une entreprise transfère son siège, … ») is shown whole.
+   const said=e.why.split(' : ').slice(1).join(' : ')||e.why;assert.equal(t.why[k],said[0]!.toUpperCase()+said.slice(1),`${t.key} ${event[k]}`);
    assert.match(t.why[k]!,/souvent/,'a need is frequent, never certain')}
  }
  assert.equal(HOME_TRADES[DEFAULT_TRADE]!.key,'nettoyage');

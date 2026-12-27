@@ -185,8 +185,8 @@ test('guard (owner, 12 and 22 Dec. 2026) — the official facts on the card; the
  const expected={name:'EXEMPLE SAS',event:'Transfert de siège',activity:'Restauration traditionnelle',
   move:'A transféré son siège de Drancy (93) à Serris (77) · il y a 8 jours',
   // Owner decision (12 Dec. 2026): table v3 — a transfer never asserts a move; the need said as frequent.
-  // Owner decision (22 Dec. 2026): table v8 wording.
-  whyNow:'Elle a transféré son siège : quand une entreprise change de locaux, elle fait souvent équiper et vérifier ses locaux (extincteurs, alarme, registre de sécurité).',
+  // Owner request (27 Dec. 2026): table v11 wording.
+  whyNow:'Quand une entreprise transfère son siège, elle revoit souvent sa sécurité incendie (extincteurs, alarme, registre de sécurité).',
   verified:'Vérifiée dans les registres officiels le 7 décembre 2026'};
  assert.deepEqual(card.lead,expected);
  // The email: same facts, read for the recap's signal, through the same formatter.
@@ -210,14 +210,15 @@ test('guard (owner, 12 and 22 Dec. 2026) — the official facts on the card; the
  }
  // The card itself: the official facts replace « Correspond à votre cible. », with the link to the official notice.
  // Owner request (27 Dec. 2026, one style for ProspectOS): the event and its date first, where, the activity, the reason; the date of
- // the verification is one tap away, in « En savoir plus » of the record (tests/prospects-three-lines.test.ts).
+ // the verification is one tap away, in « D'où vient l'information » of the record (tests/prospects-three-lines.test.ts).
  const ui=readFileSync(new URL('../src/ui/v2/today/TodayV2.tsx',import.meta.url),'utf8');
  assert.match(ui,/why=card\.lead\?reasonOf\(card\.lead\.whyNow\):card\.explanation;/);
  assert.deepEqual(card.fresh,{event:'Transfert de siège annoncé il y a 8 jours',place:'de Drancy (93) à Serris (77)'});assert.equal(card.noticeUrl,url);
  const block=ui.slice(ui.indexOf('function FirstCard('),ui.indexOf('function Row('));
- const order=['<Event c={card} first/>','data-lead="activity"','data-lead="why"','href={card.noticeUrl}'].map(k=>block.indexOf(k));
+ assert.equal(card.detail,'Restaurant, de Drancy (93) à Serris (77)','the activity in everyday words, then where');
+ const order=['<Event c={card} first/>','data-lead="why"','href={card.noticeUrl}'].map(k=>block.indexOf(k));
  assert.ok(order.every((v,i)=>v>0&&(i===0||v>order[i-1]!)),'card: in the owner’s order');
- assert.match(readFileSync(new URL('../src/ui/v2/prospects/WhyCallBlock.tsx',import.meta.url),'utf8'),/\{w\.verified/);
+ assert.match(readFileSync(new URL('../src/ui/v2/prospects/WhyCallBlock.tsx',import.meta.url),'utf8'),/w\.verified&&/);
  assert.notEqual(card.level2.source?.url,null);
  // Activity: the official INSEE label of the code, never an approximate one; the trade table's own sentence.
  assert.equal(Object.keys(NAF_LABELS).length,732);

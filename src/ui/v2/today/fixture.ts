@@ -79,3 +79,5 @@ export const EXAMPLE_ROWS:TodayRow[]=[
  row({id:'e6',name:'Librairie Factice',action:'WATCH',type:'PRODUCT_LAUNCH',place:'Grenoble',age:25,opp:20,fit:70,intent:3,timing:20,fresh:30,eq:60,cov:90,
   state:'SUFFICIENT',missing:[],url:'https://example.org/annonce-6',rule:'WEAK_TIMING_WATCH',siren:'000000006'}),
 ];
+// A day without a new company: the same companies, all arrived before today; and nobody left to call.
+export const CALM_ROWS:TodayRow[]=EXAMPLE_ROWS.map(r=>r.lead?{...r,lead:{...r.lead,verified_at:'2026-12-20T04:00:00Z'}}:r);

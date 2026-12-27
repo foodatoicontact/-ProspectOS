@@ -16,7 +16,7 @@ import {previewNaf,storedTargets} from './preview-naf.ts';
 import {fold} from './trade.ts';
 import {recognise,splitCustomers,typed,type Passage,type Reading} from './recognise.ts';
 import {proposalSentence,defaultProposal,zoneLabel,type Zone} from './proposal.ts';
-import {identifyClient,identityBySiren,siteFacts,type ClientIdentity,type IdentifyDeps} from './identify.ts';
+import {identifyClient,identityBySiren,registerSilent,siteFacts,type ClientIdentity,type IdentifyDeps} from './identify.ts';
 import {communesWithin,ZONE_RADIUS_KM,type Commune} from './zone.ts';
 import {placeNamed} from '../geo/gazetteer.ts';
 import {phraseDepartment} from './phrase-place.ts';
@@ -31,7 +31,7 @@ type Preview={days:number;total?:number;events:Record<string,{contactable:number
 // (22 Dec. 2026): a merger is never counted nor shown.
 export const HOME_EVENTS=['TRANSFERT','REPRISE'];
 class Refusal extends Error{response:Response;constructor(r:Response){super('refused');this.response=r}}
-export type OnboardingDeps=IdentifyDeps&{mayRead?:(website:string)=>Promise<boolean>;communes:(departments:string[])=>Promise<Commune[]>;arrondissements?:()=>Promise<Commune[]>;
+export type OnboardingDeps=IdentifyDeps&{mayRead?:(website:string)=>Promise<boolean>;answerMs?:number;communes:(departments:string[])=>Promise<Commune[]>;arrondissements?:()=>Promise<Commune[]>;
  // Anonymous product measurement (src/server/product-events.ts): « cible_confirmee » once the profile is saved. Best effort.
  event?:(kind:'cible_confirmee',projectId:string)=>Promise<unknown>;
  // Migration 094 (owner, 20 Dec. 2026): once the trial is filled, its companies are verified in the background (after the
@@ -112,6 +112,25 @@ export function readPhrase(text:string){
  return {trades,reading,department:dep&&/^(\d{2,3}|2[AB])$/.test(dep)?dep:null,named};
 }
 
+// Owner decision (27 Dec. 2026): ten seconds at most for the whole answer. What it asks of others (the counter of sites, the
+// site, the register, the communes) has only its share of them; what comes too late is missing, what was read stays, and the
+// person goes on with the free field.
+export const ANSWER_MS=10_000;
+const SHARE=Object.freeze({site:.8,register:.93,communes:.98}),COUNTER=.2;// the counter: two seconds from the moment it is asked
+function timed(deps:OnboardingDeps):OnboardingDeps{
+ const total=deps.answerMs??ANSWER_MS,start=performance.now();
+ const by=async<T>(share:number,ask:(ms:number)=>Promise<T>,most=1):Promise<T>=>{
+  const ms=Math.floor(Math.min(start+total*share-performance.now(),total*most));if(ms<=0)throw Error('TOO_LATE');
+  let timer:ReturnType<typeof setTimeout>;const work=ask(ms);work.catch(()=>{});
+  return Promise.race([work,new Promise<never>((_,no)=>{timer=setTimeout(()=>no(Error('TOO_LATE')),ms)})]).finally(()=>clearTimeout(timer));
+ };
+ return {...deps,readPages:w=>by(SHARE.site,ms=>deps.readPages(w,ms)),
+  fetch:((input,init)=>by(SHARE.register,ms=>deps.fetch(input,{...init,signal:AbortSignal.timeout(ms)}))) as typeof fetch,
+  communes:d=>by(SHARE.communes,()=>deps.communes(d)),
+  ...(deps.mayRead?{mayRead:(w:string)=>by(SHARE.communes,()=>deps.mayRead!(w),COUNTER)}:{}),
+  ...(deps.arrondissements?{arrondissements:()=>by(SHARE.communes,()=>deps.arrondissements!())}:{})};
+}
+
 export async function handleOnboarding(request:Request,path:string[],db:SupabaseClient,json:Json,deps:OnboardingDeps):Promise<Response|null>{
  const [a,b,c]=path;
  const isOnboarding=a==='onboarding',isProject=a==='projects'&&(c==='watch-preview'||c==='watch-profile'||c==='home-preview');
@@ -125,9 +144,11 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
    return json({table_version:TABLE_VERSION,trades:TABLE.map(shown),other:shown(OTHER_TRADE)});
   }
   if(request.method!=='POST')return null;
+  deps=timed(deps);
   if(b==='site'){
    const p=Site.safeParse(body);if(!p.success)return json({error:'Indiquez l’adresse de votre site.',code:'INVALID'},422);
-   if(deps.mayRead&&!await deps.mayRead(p.data.website))return json({error:'Vous avez déjà essayé plusieurs sites. Dites-nous plutôt ce que vous vendez, en quelques mots.',code:'SITE_LIMIT'},429);
+   let may=true;try{may=!deps.mayRead||await deps.mayRead(p.data.website)}catch{return json({outcome:'NOT_FOUND',reason:'SITE_UNREADABLE'})}
+   if(!may)return json({error:'Vous avez déjà essayé plusieurs sites. Dites-nous plutôt ce que vous vendez, en quelques mots.',code:'SITE_LIMIT'},429);
    const r=await identifyClient(p.data.website,deps);
    if(r.outcome==='IDENTIFIED')return json(await answer(r.client,r.words,r.said,deps,{outcome:'IDENTIFIED'}));
    // The company was not found, or is none of the candidates (`none`): the trade read on the site stays proposed (owner
@@ -139,7 +160,8 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   }
   if(b==='candidate'){
    const p=Candidate.safeParse(body);if(!p.success)return json({error:'Choix invalide.',code:'INVALID'},422);
-   const client=await identityBySiren(p.data.siren,deps.fetch);if(!client)return json({error:'Entreprise introuvable au registre.',code:'NOT_FOUND'},404);
+   let client:ClientIdentity|null;try{client=await identityBySiren(p.data.siren,deps.fetch)}catch(e){registerSilent(e);return json({error:'Le registre des entreprises ne répond pas pour le moment. Réessayez dans un instant.',code:'REGISTRY_UNAVAILABLE'},503)}
+   if(!client)return json({error:'Entreprise introuvable au registre.',code:'NOT_FOUND'},404);
    let words='',said:Passage[]=[];
    if(p.data.website)try{if(!deps.mayRead||await deps.mayRead(p.data.website)){const site=await siteFacts(p.data.website,deps);if(site){words=site.words;said=site.said}}}catch{/* site unreadable: the register only */}
    return json(await answer(client,words,said,deps,{outcome:'IDENTIFIED'}));

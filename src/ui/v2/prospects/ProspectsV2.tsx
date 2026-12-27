@@ -18,6 +18,7 @@ import type {ReviewSummary} from '../../../components/evidence-presentation.ts';
 import {statusLabel,outreachStatusLabel} from '../../../i18n/labels.ts';
 import {Button,Icon} from '../primitives.tsx';
 import {statusLabelV2} from '../status.ts';
+import {RecordFacts} from './WhyCallBlock.tsx';
 import {FICTIONAL,TO_IDENTIFY,isFictional} from '../../../domain/to-identify.ts';
 import {prospectRows,placeOf,nameOf,DEFAULT_STATUS,type RowEvents,isRegistryOpposed,registryExclusionOf,setApart,apartStatuses,isUnidentified,workingList,IGNORED_STATUS,fitBadge,criteriaView,keptEvidence,situationOf,advancedOf,type ProspectRow,type CriterionView,type EvidenceItem,type FitKind} from './model.ts';
 
@@ -26,9 +27,9 @@ export const PROSPECTS_TEXT:Record<Locale,{
  noMatchTitle:string;noMatchBody:string;reset:string;open:(name:string)=>string;placeUnknown:string;
  situation:string;context:string;evidence:string;evidenceIntro:string;observations:string;publicContent:string;action:string;message:string;decision:string;
  channels:string;history:string;advanced:string;advancedNote:string;criteria:string;addEvidence:string;analyze:string;addChannel:string;review:string;source:string;
- verify:string;website:string;status:string;contacted:string;ignore:string;prepare:string;regenerate:string;save:string;approve:string;copy:string;linkedin:string;
+ verify:string;website:string;status:string;prepare:string;regenerate:string;save:string;approve:string;copy:string;linkedin:string;
  noEvidence:string;fitLabel:string;channelToConfirm:string;suggestedNote:string;noDraftIntro:string;channelVerified:string;dismiss:string;signalHint:string;apart:(n:number)=>string;apartHint:string;apartEvidence:string;apartMessage:string;unidentified:string;unidentifiedNote:string;fictional:string;fictionalNote:string;
- follow:string;chooseStatus:string;prepareFold:string;proofFold:string}>={
+ follow:string;called:string;notForMe:string;more:string;moreStates:string;notYet:string;noted:(s:string)=>string;prepareFold:string;proofFold:string}>={
  fr:{title:'Prospects',export:'Exporter en CSV',add:'Ajouter un prospect',createProject:'Créer un projet',search:'Rechercher un prospect',
   searchPlaceholder:'Rechercher par nom…',filter:'Filtrer par statut',all:'Tous les statuts (hors ignorés)',
   hiddenIgnored:(n:number)=>`${n} prospect${n>1?'s':''} ignoré${n>1?'s':''} masqué${n>1?'s':''}.`,showIgnored:'Afficher les ignorés',
@@ -40,7 +41,7 @@ export const PROSPECTS_TEXT:Record<Locale,{
   observations:'Observations à vérifier',publicContent:'Contenu public',action:'Votre action',message:'Message',decision:'Statut commercial',
   channels:'Canaux de contact',history:'Historique de la session',advanced:'Détails avancés',advancedNote:'Chiffres du moteur, pour auditer, jamais nécessaires pour décider.',
   criteria:'Critères',addEvidence:'Ajouter une preuve',analyze:'Analyser un texte public',addChannel:'Ajouter un canal',review:'Revoir les observations',source:'Source',
-  verify:'J’ai vérifié la source : valider',website:'Site',status:'Statut du prospect',contacted:'Marquer contacté',ignore:'Ignorer',
+  verify:'J’ai vérifié la source : valider',website:'Voir son site',status:'Statut du prospect',
   prepare:'Préparer le message',regenerate:'Régénérer',save:'Enregistrer',approve:'Approuver',copy:'Copier',linkedin:'Ouvrir le profil LinkedIn',
   noEvidence:'Aucune preuve listée ici.',fitLabel:'FIT',channelToConfirm:'à confirmer',noDraftIntro:'Préparé exclusivement à partir de votre offre et des preuves vérifiées disponibles, jamais à partir d’une hypothèse non étayée.',suggestedNote:'Coordonnée vérifiée, selon l’ordre de préférence de ProspectOS. Autorisation de contact à apprécier séparément.',channelVerified:'vérifié',dismiss:'Fermer le message',
   signalHint:'Les signaux récents et leur source.',
@@ -48,7 +49,9 @@ export const PROSPECTS_TEXT:Record<Locale,{
   // Owner request (26 Dec. 2026): the label, and one plain sentence.
   unidentified:TO_IDENTIFY.fr,unidentifiedNote:'Entreprise à identifier : tant que son numéro SIREN n’est pas connu, on ne peut pas vérifier si elle accepte la prospection. Le contact reste fermé.',
   fictional:FICTIONAL.fr,fictionalNote:'Exemple fictif : cette entreprise n’existe pas, il n’y a personne à contacter.',
-  follow:'Suivi',chooseStatus:'Choisir un statut',prepareFold:'Préparer un message',proofFold:'Voir les preuves et le détail'},
+  // Owner request (27 Dec. 2026): « Deux boutons suffisent. Les autres états restent dans un menu « Plus ». »
+  follow:'Suivi',called:'Je l’ai contactée',notForMe:'Pas pour moi',more:'Plus',moreStates:'Autres états',notYet:'Pas encore contactée',noted:s=>`Vous avez noté : ${s}.`,
+  prepareFold:'Préparer un message',proofFold:'D’où vient l’information'},
  en:{title:'Prospects',export:'Export CSV',add:'Add a prospect',createProject:'Create a project',search:'Search a prospect',
   searchPlaceholder:'Search by name…',filter:'Filter by status',all:'All statuses (except ignored)',
   hiddenIgnored:(n:number)=>`${n} ignored prospect${n>1?'s':''} hidden.`,showIgnored:'Show ignored',
@@ -60,14 +63,15 @@ export const PROSPECTS_TEXT:Record<Locale,{
   observations:'Observations to check',publicContent:'Public content',action:'Your action',message:'Message',decision:'Commercial status',
   channels:'Contact channels',history:'Session history',advanced:'Advanced details',advancedNote:'Engine figures, for auditing, never needed to decide.',
   criteria:'Criteria',addEvidence:'Add evidence',analyze:'Analyze a public text',addChannel:'Add a channel',review:'Review the observations',source:'Source',
-  verify:'I checked the source: validate',website:'Website',status:'Prospect status',contacted:'Mark contacted',ignore:'Ignore',
+  verify:'I checked the source: validate',website:'See their website',status:'Prospect status',
   prepare:'Prepare the message',regenerate:'Regenerate',save:'Save',approve:'Approve',copy:'Copy',linkedin:'Open the LinkedIn profile',
   noEvidence:'No evidence listed here.',fitLabel:'FIT',channelToConfirm:'to confirm',noDraftIntro:'Prepared exclusively from your offer and the verified evidence available, never from an unsupported assumption.',suggestedNote:'Verified contact info, per ProspectOS’s preference order. Contact authorization should be assessed separately.',channelVerified:'verified',dismiss:'Dismiss message',
   signalHint:'Recent signals and their source.',
   apart:(n:number)=>`Set apart (${n})`,apartHint:'No longer to be contacted. Your history is kept.',apartEvidence:'What you knew',apartMessage:'Your message',
   unidentified:TO_IDENTIFY.en,unidentifiedNote:'Company to identify: until its SIREN is known, we cannot check whether it accepts prospecting. Contact stays closed.',
   fictional:FICTIONAL.en,fictionalNote:'Fictional example: this company does not exist, there is nobody to contact.',
-  follow:'Follow-up',chooseStatus:'Choose a status',prepareFold:'Prepare a message',proofFold:'See the evidence and the detail'},
+  follow:'Follow-up',called:'I contacted them',notForMe:'Not for me',more:'More',moreStates:'Other states',notYet:'Not contacted yet',noted:s=>`You noted: ${s}.`,
+  prepareFold:'Prepare a message',proofFold:'Where the information comes from'},
 };
 
 type Scored=ReturnType<typeof scoreProspect>;
@@ -250,6 +254,25 @@ function Fold({id,title,open,children}:{id:string;title:string;open:boolean;chil
   <summary>{title}<Icon name="chevron-down" size={16}/></summary><div className="pos-prec__col">{children}</div></details>;
 }
 
+// Follow-up (owner request, 27 Dec. 2026): two buttons, « Je l'ai contactée » and « Pas pour moi »; the other states behind « Plus »,
+// the phone's own menu. What the person noted is written under them, only once there is something to say.
+const CALLED='Contacté';
+function Follow({r,locale,busy,statuses,call}:{r:ProspectRecord;locale:Locale;busy:boolean;statuses:readonly string[];call:boolean}){
+ const t=PROSPECTS_TEXT[locale];const now=r.prospect.status;const others=statuses.filter(s=>s!==CALLED&&s!==IGNORED_STATUS);
+ const said=(s:string)=>s===DEFAULT_STATUS?t.notYet:statusLabel(s,locale);
+ // « Vous avez noté : contactée. », in the words of the buttons.
+ const word=now===CALLED&&locale==='fr'?'contactée':now===IGNORED_STATUS?t.notForMe:said(now);
+ return <><div className="pos-pfollow">
+   {call&&<Button variant="secondary" size="md" disabled={busy} aria-pressed={now===CALLED} onClick={()=>r.onStatus(CALLED)}>{t.called}</Button>}
+   <Button variant="secondary" size="md" disabled={busy} aria-pressed={now===IGNORED_STATUS} onClick={()=>r.onStatus(IGNORED_STATUS)}>{t.notForMe}</Button>
+   <label className="pos-pmore"><span aria-hidden="true">{t.more}</span><Icon name="chevron-down" size={16}/>
+    <select aria-label={t.moreStates} value={others.includes(now)&&now!==DEFAULT_STATUS?now:''} disabled={busy} onChange={e=>{if(e.target.value)r.onStatus(e.target.value)}} data-testid="record-status">
+     <option value="" disabled hidden>{t.moreStates}</option>
+     {others.map(s=><option key={s} value={s}>{said(s)}</option>)}</select></label>
+  </div>
+  {now!==DEFAULT_STATUS&&<p className="pos-psec__muted" role="status" data-testid="record-noted">{t.noted(/^[A-ZÀ-Ý]{2}/.test(word)?word:word[0]!.toLowerCase()+word.slice(1))}</p>}</>;
+}
+
 // Owner decision (22 Dec. 2026): « Fiche : trois lignes visibles (l'événement avec la preuve, la raison d'appeler
 // maintenant, l'action). Le reste est replié. » The three lines are r.whyCall; without them (demo without an account,
 // English) the parts below are open. Every tool of the record is still there, with the same handlers.
@@ -264,11 +287,13 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
  const unidentified=isUnidentified(pr)||fictional,closedNote=fictional?t.fictionalNote:t.unidentifiedNote,closedLabel=fictional?t.fictional:t.unidentified;
  const tag=unidentified&&name!==closedLabel;
  const channels=pr.channels??[];const best=bestChannel(channels);
- return <article className="pos-prec" aria-labelledby="pos-prec-name" data-testid="prospect-record">
+ // What « Pourquoi l'appeler » read (official activity, date of the verification): first in the fold, for this record only.
+ const [facts,setFacts]=useState<string[]>([]);
+ return <RecordFacts.Provider value={setFacts}><article className="pos-prec" aria-labelledby="pos-prec-name" data-testid="prospect-record">
   <Button variant="quiet" size="sm" iconStart="chevron-left" className="pos-prec__back" onClick={r.back.onBack}>{r.back.label}</Button>
   <header className="pos-prec__hero">
    <h2 id="pos-prec-name" ref={heading} tabIndex={-1} className="pos-prec__name">{name}</h2>
-   <p className="pos-prec__meta">{placeOf(pr,locale)||t.placeUnknown}{site&&<>, <a href={site} target="_blank" rel="noreferrer">{t.website}</a></>}</p>
+   <p className="pos-prec__meta"><span>{placeOf(pr,locale)||t.placeUnknown}</span>{site&&<a href={site} target="_blank" rel="noreferrer">{t.website}</a>}</p>
    {r.badge&&r.badge!==closedLabel&&<p className="pos-prec__meta">{r.badge}</p>}
    {tag&&<p className="pos-prec__meta" data-testid="record-unidentified">{closedLabel}</p>}
   </header>
@@ -280,13 +305,7 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
    </div>
    <aside className="pos-prec__side" aria-label={t.action}>
     <Section id="pos-prec-decision" title={t.follow}>
-     <label className="pos-pfilter pos-pfilter--full"><span className="pos-visually-hidden">{t.status}</span>
-      <select value={pr.status} disabled={busy} onChange={e=>r.onStatus(e.target.value)} data-testid="record-status">
-       {(unidentified?apartStatuses(r.statuses,pr.status):r.statuses).map(s=><option key={s} value={s}>{s===DEFAULT_STATUS?t.chooseStatus:statusLabel(s,locale)}</option>)}</select><Icon name="chevron-down" size={16}/></label>
-     <div className="pos-pactions">
-      {!unidentified&&<Button variant="secondary" size="sm" disabled={busy} onClick={()=>r.onStatus('Contacté')}>{t.contacted}</Button>}
-      <button type="button" className="pos-textlink" disabled={busy} onClick={()=>r.onStatus('Ignoré')}>{t.ignore}</button>
-     </div>
+     <Follow r={r} locale={locale} busy={busy} statuses={unidentified?apartStatuses(r.statuses,pr.status):r.statuses} call={!unidentified}/>
     </Section>
    </aside>
    <div className="pos-prec__col pos-prec__more">
@@ -300,6 +319,7 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
      </Section>}
     </Fold>}
     <Fold id="record-proof-fold" title={t.proofFold} open={!simple}>
+     {facts.length>0&&<div className="pos-prec__facts" data-testid="record-facts">{facts.map(f=><p key={f}>{f}</p>)}</div>}
      <Section id="pos-prec-situation" title={t.situation}>
       <p className="pos-prec__situation" data-fit={fit.kind}><b><span className="pos-visually-hidden">{t.fitLabel} : </span>{fit.label}.</b> {situationOf(view,locale)}</p>
      </Section>
@@ -327,7 +347,7 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
     </Fold>
    </div>
   </div>
- </article>;
+ </article></RecordFacts.Provider>;
 }
 
 // Owner request (25 Dec. 2026): the record of a company that refused prospecting (or that the register excludes). One

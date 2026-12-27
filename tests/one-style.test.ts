@@ -12,7 +12,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {appPaletteCss} from '../src/ui/v2/shell/palette.ts';
 import {PAPER,NIGHT,HOT,STATE,FONT_TEXT,FONT_TITLE} from '../src/ui/v2/home/palette.ts';
 import {EVENT_LABEL} from '../src/onboarding/target-table.ts';
-import {eventOn,movePlaces,reasonOf,saidEvent} from '../src/ui/v2/fresh.ts';
+import {eventSince,movePlaces,reasonOf,saidEvent} from '../src/ui/v2/fresh.ts';
 
 const read=(p:string)=>readFileSync(new URL(`../src/ui/v2/${p}`,import.meta.url),'utf8');
 const between=(s:string,a:string,b:string)=>{const i=s.indexOf(a),j=s.indexOf(b,i);assert.ok(i>=0&&j>i,`${a} … ${b}`);return s.slice(i,j)};
@@ -78,15 +78,15 @@ test('one source — the application takes its colours, typefaces and corners fr
 test('pink — what has just changed only: the « mark », once on the first company, once on the record',async()=>{
  for(const [file,source] of Object.entries(COVERED))if(!file.startsWith('shell/'))assert.doesNotMatch(code(source()),/--pos-(?:on-)?hot|action-contact|signal-dot/,file);
  assert.equal(code(read('shell/shell.css')).match(/--pos-hot\b/g)!.length,1,'the « mark » rule');
- assert.equal(code(read('today/TodayV2.tsx')).match(/<mark>/g)!.length,1);assert.match(read('today/TodayV2.tsx'),/\{first\?<mark>\{c\.fresh\.event\}<\/mark>:<b>/);
+ assert.equal(code(read('today/TodayV2.tsx')).match(/<mark>/g)!.length,1);assert.match(read('today/TodayV2.tsx'),/\{first\?<mark>\{c\.fresh\.event\}<\/mark>:c\.fresh\.event\}/);
  assert.doesNotMatch(record(),/<mark/);
  const {WhyCallView}=await import('../src/ui/v2/prospects/WhyCallBlock.tsx');
- const html=renderToStaticMarkup(createElement(WhyCallView,{w:{event:'Création',date:'20 décembre 2026',source_url:'https://www.bodacc.fr/x',why_now:null,activity:null,move:null,verified:null} as never,maps:'https://www.google.com/maps/search/?api=1&query=x'}));
- assert.equal(html.match(/<mark>/g)!.length,1);assert.ok(html.includes('<mark>Création annoncée le 20 décembre 2026</mark>'));assert.equal(html.match(/pos-btn--primary/g)!.length,1);
+ const html=renderToStaticMarkup(createElement(WhyCallView,{w:{event:'Création',date:'20 décembre 2026',days:7,source_url:'https://www.bodacc.fr/x',why_now:null,activity:null,move:null,verified:null} as never,maps:'https://www.google.com/maps/search/?api=1&query=x'}));
+ assert.equal(html.match(/<mark>/g)!.length,1);assert.ok(html.includes('<mark>Création annoncée il y a 7 jours</mark>'));assert.equal(html.match(/pos-btn--primary/g)!.length,1);
 });
 test('one main button — every covered file is known: the main buttons are where they are expected, and nowhere else',()=>{
- // Today: the first company (secondary while a panel is open), then one per panel (declare, complete, verify) and one when there is nobody to call.
- const main:Record<string,number>={'today/TodayV2.tsx':5,'prospects/WhyCallBlock.tsx':1,'prospects/ProspectsV2.tsx (the record)':1};
+ // Today: the first company (secondary while a panel is open), then one per panel (declare, complete, verify) and one when there is nobody to call (the site to paste, or the area to widen).
+ const main:Record<string,number>={'today/TodayV2.tsx':6,'prospects/WhyCallBlock.tsx':1,'prospects/ProspectsV2.tsx (the record)':1};
  for(const [file,source] of Object.entries(COVERED))if(!file.startsWith('shell/')&&!file.endsWith('.css'))
   assert.equal((code(source()).match(/variant=(?:"(?:primary|contact)"|\{[^}]*(?:primary|contact)[^}]*\})|pos-btn--(?:primary|contact)/g)??[]).length,main[file]??0,file);
 });
@@ -99,8 +99,10 @@ test('the date is the notice’s — Today and the record say « annoncé », ne
  for(const k of ['TRANSFERT','REPRISE','CREATION'] as const)assert.match(saidEvent(k)!,/ annoncée?$/);
 });
 test('words — the event and its date, in few words, for every event the client can receive; never a promise the notice does not make',()=>{
- for(const k of ['TRANSFERT','REPRISE','CREATION'] as const){const said=saidEvent(k);assert.ok(said,k);assert.equal(eventOn(EVENT_LABEL[k],'23 décembre 2026'),`${said} le 23 décembre 2026`);assert.equal(eventOn(EVENT_LABEL[k],null),said)}
- assert.equal(eventOn('Un autre événement','1er décembre 2026'),'Un autre événement, 1er décembre 2026');
+ for(const k of ['TRANSFERT','REPRISE','CREATION'] as const){const said=saidEvent(k);assert.ok(said,k);// Owner request (27 Dec. 2026): the age in the sentence, the exact date beside the official notice.
+  assert.equal(eventSince(EVENT_LABEL[k],9),`${said} il y a 9 jours`);assert.equal(eventSince(EVENT_LABEL[k],1),`${said} il y a 1 jour`);assert.equal(eventSince(EVENT_LABEL[k],0),`${said} aujourd’hui`);assert.equal(eventSince(EVENT_LABEL[k],null),said)}
+ assert.equal(saidEvent('REPRISE'),'Reprise annoncée','« de fonds » is clear only to an accountant (owner)');
+ assert.equal(eventSince('Un autre événement',3),'Un autre événement, il y a 3 jours');assert.equal(eventSince('Un autre événement',null),'Un autre événement');
  assert.equal(movePlaces('A transféré son siège de Lyon 3e à Annecy (74) · il y a 12 jours'),'de Lyon 3e à Annecy (74)');assert.equal(movePlaces('A transféré son siège à Nanterre · il y a 2 jours'),'à Nanterre');
  assert.equal(movePlaces('A transféré son siège · il y a 12 jours'),null,'no known commune: the age is not said twice');assert.equal(movePlaces(null),null);assert.equal(movePlaces('Lyon'),null);
  assert.equal(reasonOf('Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les contrats en place.'),'Un repreneur revoit souvent les contrats en place.');

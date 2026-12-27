@@ -26,13 +26,13 @@ export type Identify=
 // What is kept of a site: its words and its company numbers, never its pages.
 export type SiteFacts={words:string;said:Passage[];numbers:{siren:string;url:string;excerpt:string}[];hint:ReturnType<typeof siteHint>};
 // remember: the facts of a site read a moment ago (src/onboarding/site-reader.ts) — the same site is neither read nor cut up twice.
-export type IdentifyDeps={readPages:(website:string)=>Promise<ReadPage[]>;remember?:(website:string,read:()=>Promise<SiteFacts|null>)=>Promise<SiteFacts|null>;fetch:typeof fetch};
+export type IdentifyDeps={readPages:(website:string,ms?:number)=>Promise<ReadPage[]>;remember?:(website:string,read:()=>Promise<SiteFacts|null>)=>Promise<SiteFacts|null>;fetch:typeof fetch};
 export function factsOf(pages:ReadPage[]):SiteFacts|null{
  const home=pages[0];if(!home)return null;
  const numbers:SiteFacts['numbers']=[];
- for(const p of pages)for(const f of registryNumbers(pageText(p.html)).found)if(!numbers.some(n=>n.siren===f.siren))numbers.push({siren:f.siren,url:p.url,excerpt:f.excerpt});
+ for(const p of pages)for(const f of registryNumbers(pageText(p.html)).found){if(numbers.length>=10)break;if(!numbers.some(n=>n.siren===f.siren))numbers.push({siren:f.siren,url:p.url,excerpt:f.excerpt})}
  // Written again from scratch: a piece of text cut in a page would keep the whole page in memory.
- return JSON.parse(JSON.stringify({words:siteWords(home.html),said:passages(pages),numbers:numbers.slice(0,10),hint:siteHint(home.html)})) as SiteFacts;
+ return JSON.parse(JSON.stringify({words:siteWords(home.html),said:passages(pages),numbers,hint:siteHint(home.html)})) as SiteFacts;
 }
 export async function siteFacts(website:string,d:Pick<IdentifyDeps,'readPages'|'remember'>):Promise<SiteFacts|null>{
  const read=async()=>factsOf(await d.readPages(website));
@@ -54,6 +54,7 @@ export function identityOf(c:Loose,source:{url:string;excerpt:string}|null):Clie
  return {siren:c.siren,name:(c.nom_raison_sociale||c.nom_complet||c.siren).trim(),naf:c.activite_principale??null,
   city:open?head.commune:null,department:open?head.department:null,establishments:open?establishments:[],source_url:source?.url??null,excerpt:source?.excerpt??null};
 }
+export const registerSilent=(e:unknown)=>console.warn(JSON.stringify({event:'onboarding.register_silent',reason:(e as Error)?.message==='TOO_LATE'?'TOO_LATE':'UNAVAILABLE'}));
 async function registry(q:string,f:typeof fetch,extra:Record<string,string>={}):Promise<Loose[]>{
  const url=new URL(SIRENE_SEARCH);url.searchParams.set('q',q.slice(0,120));url.searchParams.set('per_page','5');
  for(const [k,v] of Object.entries(extra))url.searchParams.set(k,v);
@@ -78,17 +79,19 @@ export async function identifyClient(website:string,d:IdentifyDeps):Promise<Iden
  let site:SiteFacts|null=null;try{site=await siteFacts(website,d)}catch{/* unreadable */}
  if(!site)return {outcome:'NOT_FOUND',reason:'SITE_UNREADABLE',words:'',said:[]};
  const {words,said,numbers,hint}=site;
+ // A register that does not answer is not a site that says nothing: what was read stays (owner decision, 23 Dec. 2026).
+ let silent=false;const ask=async(q:string,extra?:Record<string,string>)=>{try{return await registry(q,d.fetch,extra)}catch(e){registerSilent(e);silent=true;return []}};
  if(numbers.length){
-  const found:ClientIdentity[]=[];
-  for(const {siren,...src} of numbers.slice(0,3)){const hit=(await registry(siren,d.fetch)).find(c=>c.siren===siren);if(hit)found.push(identityOf(hit,src))}
-  if(found.length===1)return {outcome:'IDENTIFIED',client:found[0]!,words,said};
-  if(found.length>1)return {outcome:'CANDIDATES',reason:'SEVERAL_NUMBERS',candidates:found,words,said,hint:{name:null,place:null}};
+  const found=(await Promise.all(numbers.slice(0,3).map(async({siren,...src})=>{const hit=(await ask(siren)).find(c=>c.siren===siren);return hit?identityOf(hit,src):null}))).filter(c=>c!==null);
+  // One company among several numbers, the register silent on another: the person chooses.
+  if(found.length===1&&!silent)return {outcome:'IDENTIFIED',client:found[0]!,words,said};
+  if(found.length)return {outcome:'CANDIDATES',reason:'SEVERAL_NUMBERS',candidates:found,words,said,hint:{name:null,place:null}};
  }
  // No usable number: the name displayed by the site, narrowed by its postal code (or city), 2–3 candidates.
- if(!hint.name)return {outcome:'NOT_FOUND',reason:'NO_MATCH',words,said};
+ if(silent||!hint.name)return {outcome:'NOT_FOUND',reason:'NO_MATCH',words,said};
  const extra:Record<string,string>={etat_administratif:'A'};if(hint.postal_code)extra.code_postal=hint.postal_code;
- let hits=await registry(hint.name,d.fetch,extra);
- if(!hits.length&&hint.postal_code)hits=await registry(`${hint.name} ${hint.place??''}`.trim(),d.fetch,{etat_administratif:'A'});
+ let hits=await ask(hint.name,extra);
+ if(!hits.length&&hint.postal_code)hits=await ask(`${hint.name} ${hint.place??''}`.trim(),{etat_administratif:'A'});
  const candidates=hits.slice(0,3).map(c=>identityOf(c,null));
  return candidates.length?{outcome:'CANDIDATES',reason:'NAME_ONLY',candidates,words,said,hint:{name:hint.name,place:hint.place}}:{outcome:'NOT_FOUND',reason:'NO_MATCH',words,said};
 }

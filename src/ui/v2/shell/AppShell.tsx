@@ -168,6 +168,7 @@ export {PwaLayer} from '../pwa/PwaLayer.tsx';
 export {NotificationBell} from './NotificationBell.tsx';
 // Product measurement (src/analytics/product-events.ts): anonymous usage events, production included; renders nothing.
 export {ProductTracker} from './ProductTracker.tsx';
+export {WelcomeOnce} from './WelcomeOnce.tsx';
 // Fin d'essai (migration 062): the full screen, then the read-only bar.
 export {TrialEnded} from './TrialEnded.tsx';
 // « Votre cible » (PR C, C1): the client's site → its trade → the companies proposed, confirmed in plain words.

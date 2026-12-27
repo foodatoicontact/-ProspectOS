@@ -11,7 +11,7 @@
 .pos-ui.pos-app mark{padding:.06em .25em;background:var(--pos-hot);color:var(--pos-on-hot);font-weight:var(--pos-weight-bold);
  -webkit-box-decoration-break:clone;box-decoration-break:clone}
 /* What has just changed and since when, then where. */
-.pos-ui .pos-fresh{margin:0;font-size:var(--pos-text-md);line-height:1.45;overflow-wrap:anywhere}
+.pos-ui .pos-fresh{margin:0;text-wrap:balance;font-size:var(--pos-text-md);line-height:1.45;overflow-wrap:anywhere}
 .pos-ui .pos-fresh__place{color:var(--pos-text-2)}
 /* A link that is not a button: underlined, 44 px. */
 .pos-ui .pos-textlink{display:inline-flex;align-items:center;gap:6px;min-height:var(--pos-size-target);padding:0;border:0;border-radius:0;background:none;color:var(--pos-text-1);font:inherit;font-weight:var(--pos-weight-semibold);

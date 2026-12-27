@@ -5,8 +5,8 @@
 // sends, posts or contacts anyone, and no information is ever recorded without its source (USER_DECLARED is UI-4).
 // Owner request (27 Dec. 2026, one style for ProspectOS): how many companies to call this week, then ONE card, the first
 // company to call, with the only main button; the others are lines. The event and its date come before anything else, the
-// pink marks it once. A state is written only where it changes what the client has to do: the companies to confirm have their
-// own heading, those with nothing to do are folded. The phone number and the reasons are in the record.
+// pink marks it once. A state is written only where it changes what the client has to do: the companies to confirm are
+// one folded line under the list, those with nothing to do are not said. The phone number and the reasons are in the record.
 import {useEffect,useRef,useState} from 'react';
 import './today.css';
 import {translate,todaySummary,type TKey} from '../../../i18n/index.ts';
@@ -16,7 +16,9 @@ import type {Locale} from '../../../i18n/locale.ts';
 import {Button,Icon} from '../primitives.tsx';
 import {ContextPanel} from '../panels.tsx';
 import {reasonOf} from '../fresh.ts';
-import {todayV2,IDENTIFY_TEXT,type V2Card} from './model.ts';
+import {todayV2,readOn,IDENTIFY_TEXT,type V2Card} from './model.ts';
+import {parisDay} from '../../../domain/paris-day.ts';
+import type {LastReading} from '../../../nba/last-reading.ts';
 import {PublicRecordsControl} from '../../../components/PublicRecordsControl.tsx';
 import {MorningDigestToggle} from './MorningDigestToggle.tsx';
 import {RecapOffer} from './RecapOffer.tsx';
@@ -37,17 +39,17 @@ export type TodayV2Props={projectId:string;api:Api;locale:Locale;dirty:boolean;o
  onOffers?:()=>void};
 
 export const TODAY_TEXT:Record<Locale,{
- toCall:(n:number)=>string;nothingToCall:string;nothingBody:string;reach:string;notice:string;page:string;toConfirm:(n:number)=>string;talking:(n:number)=>string;watching:(n:number)=>string;
+ toCall:(n:number)=>string;stillToCall:(n:number)=>string;nothingToCall:string;nothingNew:string;everyNight:string;lastRead:(d:string)=>string;widen:string;reach:string;notice:string;page:string;toConfirm:(n:number)=>string;talking:(n:number)=>string;
  completeTitle:string;verifyTitle:string;favourable:string;missing:string;verified:string;undocumented:string;nothingVerified:string;nothingMissing:string;
  completeIntro:string;openRecord:string;declare:string;search:string;
  declareTitle:string;declareCriterion:string;declareValue:string;declareMet:string;declareNotMet:string;declareNote:string;declareNoteHint:string;
  declareWarning:string;declareSave:string;declareSaved:string;declareError:string;declaredByYou:string;declaredNotMet:string;estimatedToCheck:string;
- dismiss:string;recompute:string;recomputing:string;recomputeFailed:string;
+ dismiss:string;recompute:string;recomputing:string;recomputeFailed:string;preparing:string;
  noContactTitle:string;noContactBody:string;noContactAction:string;preview:(n:number,scope?:'department'|'zone')=>string;identifyHint:string;identifySearch:string}>={
- fr:{toCall:n=>n===1?'1 entreprise à\u00a0appeler cette semaine':`${n} entreprises à\u00a0appeler cette semaine`,nothingToCall:'Aucune entreprise à\u00a0appeler aujourd’hui',
-  nothingBody:'Nous relisons les annonces officielles chaque nuit. Les nouvelles entreprises s’afficheront ici.',reach:'Voir comment la joindre',notice:'Annonce officielle',page:'Voir la page',
+ fr:{toCall:n=>n===1?'1 entreprise à\u00a0appeler cette semaine':`${n} entreprises à\u00a0appeler cette semaine`,stillToCall:n=>n===1?'1 entreprise encore à\u00a0appeler':`${n} entreprises encore à\u00a0appeler`,
+  nothingToCall:'Aucune entreprise à\u00a0appeler pour le moment',nothingNew:'Rien de nouveau aujourd’hui.',everyNight:'Nous relisons les annonces chaque nuit.',
+  lastRead:d=>`Dernière relecture : ${d}.`,widen:'Agrandir ma zone',reach:'Voir comment la joindre',notice:'Annonce officielle',page:'Voir la page',
   toConfirm:n=>n===1?'1 entreprise à confirmer':`${n} entreprises à confirmer`,talking:n=>n===1?'1 conversation en cours':`${n} conversations en cours`,
-  watching:n=>n===1?'1 entreprise en veille, rien à faire pour l’instant':`${n} entreprises en veille, rien à faire pour l’instant`,
   completeTitle:'Que manque-t-il pour décider ?',verifyTitle:'Vérifier le signal',favourable:'Ce qui correspond déjà',
   missing:'Ce qui manque pour décider',verified:'Vérifié',undocumented:'Non documenté',nothingVerified:'Aucun critère vérifié pour l’instant.',
   nothingMissing:'Aucune information manquante.',
@@ -58,15 +60,15 @@ export const TODAY_TEXT:Record<Locale,{
   declareWarning:'Cette information vient de vous. Elle n’est pas considérée comme une preuve vérifiée.',declareSave:'Enregistrer',
   declareSaved:'Information enregistrée. Elle vient de vous : elle n’est pas une preuve vérifiée.',declareError:'L’information n’a pas pu être enregistrée.',
   declaredByYou:'Déclaré par vous',declaredNotMet:'Déclaré non rempli par vous',estimatedToCheck:'Estimé, à vérifier',
-  search:'Lancer une recherche',dismiss:'Fermer le message',recompute:'Recalculer',recomputing:'Recalcul…',recomputeFailed:'Le recalcul n’a pas abouti : les recommandations affichées sont les dernières calculées.',
+  search:'Lancer une recherche',dismiss:'Fermer le message',recompute:'Recalculer',recomputing:'Recalcul…',preparing:'Nous préparons votre liste, revenez dans quelques minutes.',recomputeFailed:'Le recalcul n’a pas abouti : les recommandations affichées sont les dernières calculées.',
   noContactTitle:'Collez l’adresse de votre site, on vous montre vos premières entreprises',
   noContactBody:'En quelques secondes : les entreprises qui viennent de transférer leur siège, d’être reprises ou créées autour de vous, et que vous pouvez contacter.',
   noContactAction:'Voir mes entreprises',preview:(n,scope)=>{const w=scope==='zone'?'votre zone':'votre département';return n===1?`1 entreprise contactable dans ${w} ce mois-ci`:`${n.toLocaleString('fr-FR')} entreprises contactables dans ${w} ce mois-ci`},
   identifyHint:'Choisissez la bonne entreprise parmi celles du registre. Rien n’est enregistré tant que vous n’avez pas choisi.',identifySearch:'Voir les entreprises du registre'},
- en:{toCall:n=>n===1?'1 company to call this week':`${n} companies to call this week`,nothingToCall:'No company to call today',
-  nothingBody:'We read the official notices again every night. New companies will appear here.',reach:'See how to reach them',notice:'Official notice',page:'See the page',
+ en:{toCall:n=>n===1?'1 company to call this week':`${n} companies to call this week`,stillToCall:n=>n===1?'1 company still to call':`${n} companies still to call`,
+  nothingToCall:'No company to call for now',nothingNew:'Nothing new today.',everyNight:'We read the notices again every night.',
+  lastRead:d=>`Last reading: ${d}.`,widen:'Widen my area',reach:'See how to reach them',notice:'Official notice',page:'See the page',
   toConfirm:n=>n===1?'1 company to confirm':`${n} companies to confirm`,talking:n=>n===1?'1 conversation in progress':`${n} conversations in progress`,
-  watching:n=>n===1?'1 company watched, nothing to do for now':`${n} companies watched, nothing to do for now`,
   completeTitle:'What is missing to decide?',verifyTitle:'Check the signal',favourable:'Already matching',
   missing:'Missing to decide',verified:'Verified',undocumented:'Not documented',nothingVerified:'No verified criterion yet.',
   nothingMissing:'Nothing missing.',
@@ -77,17 +79,17 @@ export const TODAY_TEXT:Record<Locale,{
   declareWarning:'This information comes from you. It is not considered verified evidence.',declareSave:'Save',
   declareSaved:'Information saved. It comes from you: it is not verified evidence.',declareError:'The information could not be saved.',
   declaredByYou:'Declared by you',declaredNotMet:'Declared not met by you',estimatedToCheck:'Estimated, to check',
-  search:'Run a search',dismiss:'Dismiss message',recompute:'Recompute',recomputing:'Recomputing…',recomputeFailed:'The recomputation did not finish: the recommendations shown are the last ones computed.',
+  search:'Run a search',dismiss:'Dismiss message',recompute:'Recompute',recomputing:'Recomputing…',preparing:'We are preparing your list, come back in a few minutes.',recomputeFailed:'The recomputation did not finish: the recommendations shown are the last ones computed.',
   noContactTitle:'Paste your website address, we show you your first companies',
   noContactBody:'In a few seconds: the companies around you that have just moved their head office, been taken over or been created, and that you can contact.',
   noContactAction:'See my companies',preview:(n,scope)=>{const w=scope==='zone'?'your area':'your department';return n===1?`1 company you can contact in ${w} this month`:`${n.toLocaleString('en-GB')} companies you can contact in ${w} this month`},
   identifyHint:'Pick the right company among those of the register. Nothing is saved until you choose.',identifySearch:'See the companies of the register'},
 };
 
-// « Reprise de fonds annoncée il y a 4 jours, Lyon 3e »: the event and its date first, then the place. The pink only on the first company.
+// « Reprise annoncée il y a 4 jours », then « Restaurant, Lyon 3e » on its own line. The pink only on the first company.
 function Event({c,first}:{c:V2Card;first?:boolean}){
- if(!c.fresh)return null;
- return <p className="pos-fresh" data-lead="event">{first?<mark>{c.fresh.event}</mark>:<b>{c.fresh.event}</b>}{c.fresh.place&&<span className="pos-fresh__place">, {c.fresh.place}</span>}</p>;
+ return <>{c.fresh&&<p className="pos-fresh" data-lead="event">{first?<mark>{c.fresh.event}</mark>:c.fresh.event}</p>}
+  {c.detail&&<p className="pos-tcard__activity" data-lead="activity">{c.detail}</p>}</>;
 }
 
 // The first company to call, the only card and the only main button of the screen.
@@ -97,7 +99,6 @@ function FirstCard({card,locale,busy,panelOpen,onAct}:{card:V2Card;locale:Locale
  return <article className="pos-tcard" aria-labelledby={titleId} data-testid="today-v2-card">
   <h3 id={titleId} className="pos-tcard__name">{card.name}</h3>
   <Event c={card} first/>
-  {card.lead?.activity&&<p className="pos-tcard__activity" data-lead="activity">{card.lead.activity}</p>}
   {why&&<p className="pos-tcard__why" data-lead="why">{why}</p>}
   {card.note&&<p className="pos-tcard__note">{card.note}</p>}
   <Button variant={panelOpen?'secondary':'primary'} size="lg" fullWidth disabled={busy} onClick={()=>onAct(card)} data-action={card.action.kind}>{t.reach}</Button>
@@ -111,7 +112,6 @@ function Row({card,locale,busy,onAct}:{card:V2Card;locale:Locale;busy:boolean;on
  return <li className="pos-trow" data-testid="today-v2-row">
   <h4 id={titleId} className="pos-trow__name"><button type="button" className="pos-trow__open" disabled={busy} data-action={card.action.kind} aria-describedby={todo?`${titleId}-todo`:undefined} onClick={()=>onAct(card)}>{card.name}</button></h4>
   <Event c={card}/>
-  {card.lead?.activity&&<p className="pos-tcard__activity">{card.lead.activity}</p>}
   {todo&&<p id={`${titleId}-todo`} className="pos-trow__todo">{todo}</p>}
  </li>;
 }
@@ -187,7 +187,7 @@ function IdentifyBlock({cards,locale,busy,onIdentify}:{cards:V2Card[];locale:Loc
 export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,criteria,track,onSearch,notice,onDismissNotice,paywall,onTarget,onOffers}:TodayV2Props){
  const t=TODAY_TEXT[locale];const tr=(k:TKey)=>translate(locale,k);
  const [rows,setRows]=useState<TodayRow[]|null>(null);const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading');
- const [panel,setPanel]=useState<{id:string;mode:PanelMode}|null>(null);const [watchedOpen,setWatchedOpen]=useState(false);
+ const [panel,setPanel]=useState<{id:string;mode:PanelMode}|null>(null);const [confirmOpen,setConfirmOpen]=useState(false);
  const [busy,setBusy]=useState(false);const [note,setNote]=useState('');const [declareError,setDeclareError]=useState('');
  const mounted=useRef(false);const declaring=useRef(false);
  // Owner decision (7 Dec. 2026): right after « C'est bon », the morning recap is offered once (it says « Votre cible est
@@ -197,6 +197,13 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
  // 094: each time the trial's verification moved, Today and its blocks are read again.
  const [verifiedTick,setVerifiedTick]=useState(0);
  const [hasTarget,setHasTarget]=useState<boolean|null|undefined>(null);const [preview,setPreview]=useState<number|null>(null);const [previewScope,setPreviewScope]=useState<'department'|'zone'>('department');// undefined: could not be read
+ // When the notices were last read, and whether a company arrived today (src/nba/last-reading.ts). undefined: being read; null: not known.
+ const [reading,setReading]=useState<LastReading|null|undefined>(undefined);
+ useEffect(()=>{let live=true;
+  api(`projects/${projectId}/last-reading`).then(r=>{if(live)setReading(r&&'new_today' in r?r as LastReading:null)}).catch(()=>{if(live)setReading(null)});
+  return()=>{live=false}// Read again only when the trial's verification moved: the page's api wrapper is a new function at every render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[projectId,verifiedTick]);
  useEffect(()=>{let live=true;setHasTarget(null);setPreview(null);
   api(`projects/${projectId}/watch-profile`).then(r=>{if(live)setHasTarget(!!r?.profile)}).catch(()=>{if(live)setHasTarget(undefined)});
   api(`projects/${projectId}/home-preview`).then(r=>{if(live&&typeof r?.contactable==='number'&&(r?.department||r?.scope==='zone')){setPreviewScope(r.scope==='zone'?'zone':'department');setPreview(r.contactable)}}).catch(()=>{});
@@ -205,12 +212,16 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
  },[projectId]);
  // Same sequence as TodayPanel: recompute when the server says it is needed (TTL / data change), then read. A failed
  // recomputation never hides the last recommendations.
+ // Owner request (27 Dec. 2026): when the list could not be saved and nothing can be contacted, the screen says so — never an
+ // empty screen (without a target, it already asks for one). The owner is told by the server (src/server/ops-alert.ts).
+ const [notSaved,setNotSaved]=useState(false);
  const load=async(reason:'open'|'data_changed')=>{
   setStatus(s=>s==='ready'?'ready':'loading');
   try{
-   try{await api(`projects/${projectId}/next-best-actions/ensure-fresh`,'POST',{reason});if(reason==='data_changed')onCleaned()}catch{/* keep last state */}
+   let refused=false;
+   try{const f=await api(`projects/${projectId}/next-best-actions/ensure-fresh`,'POST',{reason});refused=f?.preparing===true;if(reason==='data_changed')onCleaned()}catch{refused=true/* keep last state */}
    const r=await api(`projects/${projectId}/next-best-actions/home`);
-   setRows((r?.items??[]) as TodayRow[]);setStatus('ready');
+   setRows((r?.items??[]) as TodayRow[]);setNotSaved(refused);setStatus('ready');
   }catch{setStatus('error')}
  };
  // Owner decision (12 Dec. 2026): « Recalculer » on Aujourd'hui, on every screen size — the same action and rule as the
@@ -220,13 +231,13 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
  const [recomputing,setRecomputing]=useState(false);const [recomputeError,setRecomputeError]=useState(false);
  const recompute=async()=>{
   setRecomputing(true);setRecomputeError(false);
-  try{await api(`projects/${projectId}/next-best-actions/compute`,'POST',{});const r=await api(`projects/${projectId}/next-best-actions/home`);setRows((r?.items??[]) as TodayRow[]);setStatus('ready')}
-  catch{setRecomputeError(true)}finally{setRecomputing(false)}
+  try{const f=await api(`projects/${projectId}/next-best-actions/compute`,'POST',{});const r=await api(`projects/${projectId}/next-best-actions/home`);setRows((r?.items??[]) as TodayRow[]);setNotSaved(f?.preparing===true);setStatus('ready')}
+  catch{setRecomputeError(true);setNotSaved(true)}finally{setRecomputing(false)}
  };
  useEffect(()=>{if(mounted.current&&!dirty)return;if(!mounted.current)track('ZF_TODAY_VIEWED');mounted.current=true;void load(dirty?'data_changed':'open')},[projectId,dirty]);// eslint-disable-line react-hooks/exhaustive-deps
- const model=rows?todayV2(rows,locale):null;
+ const model=rows?todayV2(rows,locale):null;const preparing=notSaved&&!!model&&model.counts.contact===0&&hasTarget!==false;
  useEffect(()=>{if(model&&model.total>0)track('ZF_FIRST_RECOMMENDATION_VISIBLE')},[rows]);// eslint-disable-line react-hooks/exhaustive-deps
- const current=panel&&model?[...model.cards,...model.watched,...model.identify].find(c=>c.id===panel.id)??null:null;
+ const current=panel&&model?[...model.cards,...model.identify].find(c=>c.id===panel.id)??null:null;
  useEffect(()=>{if(panel&&model&&!current)setPanel(null)},[panel,model,current]);
 
  const openPanel=(c:V2Card,mode:PanelMode)=>{setDeclareError('');setPanel({id:c.id,mode})};
@@ -255,15 +266,21 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
  const of=(section:V2Card['section'])=>model?model.cards.filter(c=>c.section===section):[];
  const [first,...others]=of('contact');const toConfirm=of('verify'),talking=of('engage');const list={locale,busy,onAct:act};
  // No company to call = a useful empty day, never a list of companies waiting (owner decision, 6 Dec. 2026).
- const noTarget=!!model&&!first&&hasTarget===false,calm=!!model&&!first&&hasTarget!==false&&hasTarget!==null&&trial!==null&&!explains;
- const title=first?t.toCall(model!.counts.contact):calm?t.nothingToCall:tr('today.title');
+ const noTarget=!!model&&!first&&hasTarget===false,calm=!!model&&!first&&!preparing&&hasTarget!==false&&hasTarget!==null&&trial!==null&&reading!==undefined&&!explains;
+ // Owner request (27 Dec. 2026): a day without a new company says so, with the date of the last reading, then the companies of the
+ // previous days still to call. Said only when it is known: nothing arrived today, not even a company already called, and every
+ // company shown arrived before today.
+ const nothingNew=reading?.new_today===false&&!explains&&(calm||of('contact').every(c=>c.arrived!==null&&c.arrived<parisDay(new Date())));
+ const title=first?(nothingNew?t.nothingNew:t.toCall(model!.counts.contact)):calm?(nothingNew?t.nothingNew:t.nothingToCall):tr('today.title');
+ const read=reading?.read_at?readOn(reading.read_at,locale):null;
  const panelTitle=panel?.mode==='identify'?IDENTIFY_TEXT[locale].title:panel?.mode==='complete'?t.completeTitle:panel?.mode==='verify'?t.verifyTitle:t.declareTitle;
 
  return <div className="pos-today">
   <div className="pos-today__main">
    {!noTarget&&<h2 className="pos-today__title">{title}</h2>}
-   {recomputeError&&<p className="pos-banner" role="status" data-testid="today-recompute-error">{t.recomputeFailed}</p>}
-   {model&&<p className="pos-visually-hidden" role="status">{todaySummary(locale,{contact:model.counts.contact,verify:model.counts.verify,watched:model.counts.watched}).join(' ')}</p>}
+   {recomputeError&&!preparing&&<p className="pos-banner" role="status" data-testid="today-recompute-error">{t.recomputeFailed}</p>}
+   {preparing&&<div className="pos-banner" role="status" data-testid="today-preparing"><p>{t.preparing}</p></div>}
+   {model&&!preparing&&<p className="pos-visually-hidden" role="status">{todaySummary(locale,{contact:model.counts.contact,verify:model.counts.verify,watched:model.counts.watched}).join(' ')}</p>}
    {paywall&&<div className="pos-banner" role="status"><p>{paywall.text}</p><Button size="sm" variant="secondary" onClick={paywall.onAction}>{paywall.action}</Button>
     <button type="button" className="pos-iconbtn" aria-label={t.dismiss} onClick={paywall.onDismiss}><Icon name="close" size={18}/></button></div>}
    {/* Migration 093: the trial of the watch (title, the watch first, then Solo or Pro). Nothing outside a trial. */}
@@ -281,15 +298,18 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
     {preview!==null&&preview>0&&<p className="pos-empty__preview" data-testid="today-home-preview">{t.preview(preview,previewScope)}</p>}
     {onTarget?<Button size="lg" variant="primary" onClick={onTarget}>{t.noContactAction}</Button>
      :<Button size="lg" variant="secondary" onClick={onSearch}>{t.search}</Button>}</div>}
-   {calm&&<p className="pos-empty__body" data-testid="today-nothing">{t.nothingBody}</p>}
+   {(calm||(first&&nothingNew))&&<p className="pos-empty__body" data-testid="today-nothing">{t.everyNight}{read&&` ${t.lastRead(read)}`}</p>}
+   {calm&&onTarget&&<p className="pos-today__widen"><Button size="lg" variant="primary" onClick={onTarget} data-testid="today-widen">{t.widen}</Button></p>}
+   {first&&nothingNew&&<h3 className="pos-today__still">{t.stillToCall(model!.counts.contact)}</h3>}
    {first&&<FirstCard card={first} panelOpen={!!current} {...list}/>}
    {others.length>0&&<Rows cards={others} {...list}/>}
    {first&&talking.length>0&&<section className="pos-today__part"><h3>{t.talking(talking.length)}</h3><Rows cards={talking} {...list}/></section>}
-   {first&&toConfirm.length>0&&<section className="pos-today__part"><h3>{t.toConfirm(toConfirm.length)}</h3><Rows cards={toConfirm} {...list}/></section>}
-   {first&&model!.counts.watched>0&&<section className="pos-identify" data-testid="today-watched">
-    <button type="button" className="pos-disclosure" aria-expanded={watchedOpen} aria-controls="pos-watched-list" onClick={()=>setWatchedOpen(!watchedOpen)}>
-     <span>{t.watching(model!.counts.watched)}</span><Icon name="chevron-down" size={18} className={watchedOpen?'pos-disclosure__open':undefined}/></button>
-    <div id="pos-watched-list" hidden={!watchedOpen}>{watchedOpen&&<Rows cards={model!.watched} {...list}/>}</div>
+   {/* Owner request (27 Dec. 2026): « Si le client doit agir, mets une ligne simple en bas de la liste. Sinon, rien. » The companies
+       to confirm are that line; the watched ones, with nothing to do, are not said here (they stay in « Prospects »). */}
+   {!noTarget&&toConfirm.length>0&&<section className="pos-identify" data-testid="today-confirm">
+    <button type="button" className="pos-disclosure" aria-expanded={confirmOpen} aria-controls="pos-confirm-list" onClick={()=>setConfirmOpen(!confirmOpen)}>
+     <span>{t.toConfirm(toConfirm.length)}</span><Icon name="chevron-down" size={18} className={confirmOpen?'pos-disclosure__open':undefined}/></button>
+    <div id="pos-confirm-list" hidden={!confirmOpen}>{confirmOpen&&<Rows cards={toConfirm} {...list}/>}</div>
    </section>}
    {model&&<IdentifyBlock cards={model.identify} locale={locale} busy={busy} onIdentify={c=>openPanel(c,'identify')}/>}
    {/* Migration 075: the official notices waiting for a person's one-click confirmation (each opens its record). */}

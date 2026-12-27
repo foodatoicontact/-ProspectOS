@@ -11,6 +11,7 @@ import {placeName} from '../../../ux/place-phrase.ts';
 import {moveSentence} from '../../../transfer-origin/format.ts';
 import {leadLines,type LeadLines} from '../../../transfer-origin/lead.ts';
 import {nafLabel} from '../../../domain/naf-labels.ts';
+import {activityWord} from '../../../domain/activity-words.ts';
 import {PROFILE_CRITERIA} from '../../../autoverify/rules.ts';
 import type {TKey} from '../../../i18n/index.ts';
 import {translateServer as translate} from '../../../i18n/translate.ts';
@@ -18,7 +19,8 @@ import type {Statement} from '../../../nba/engine.ts';
 import {statusForSection,type UiStatus} from '../status.ts';
 import type {Locale} from '../../../i18n/locale.ts';
 import {addressFlagSentence,isAddressFlag,type AddressFlag} from '../../../nba/address-flags.ts';
-import {movePlaces,saidEvent,type Fresh} from '../fresh.ts';
+import {capital,movePlaces,saidEvent,type Fresh} from '../fresh.ts';
+import {parisDay} from '../../../domain/paris-day.ts';
 
 export type V2Signal={kind:'signal'|'conversation';type:string;place:string|null;age:string|null};
 export type V2ActionTone='contact'|'primary';
@@ -31,6 +33,10 @@ export type V2Card={
  lead:LeadLines|null;
  // What has just changed and since when, then where (owner request, 27 Dec. 2026); null without a verifiable source.
  fresh:Fresh|null;
+ // « Restaurant, Lyon 3e » (owner request, 27 Dec. 2026): the activity in everyday words, then the place, on their own line.
+ detail:string|null;
+ // The day (Paris) the automatic verification confirmed the event, that is the day the company arrived; null when unknown.
+ arrived:string|null;
  // The official notice (or the page) the event was read on.
  noticeUrl:string|null;
  // « Trouver le numéro » (21 Dec. 2026): a Google Maps search link (company + commune) the person opens; null for a company
@@ -78,6 +84,13 @@ export function ageText(days:number|null,locale:Locale):string|null{
  if(locale==='fr')return days<=0?'aujourd’hui':days===1?'il y a 1 jour':`il y a ${days} jours`;
  return days<=0?'today':days===1?'1 day ago':`${days} days ago`;
 }
+// « 27 décembre à 4 h 38 », Paris time.
+export function readOn(iso:string,locale:Locale):string|null{
+ const d=new Date(iso);if(Number.isNaN(d.getTime()))return null;
+ const p=Object.fromEntries(new Intl.DateTimeFormat(locale==='fr'?'fr-FR':'en-GB',{timeZone:'Europe/Paris',day:'numeric',month:'long',hour:'numeric',minute:'2-digit',hourCycle:'h23'}).formatToParts(d).map(x=>[x.type,x.value]));
+ const day=locale==='fr'&&p.day==='1'?'1er':p.day;
+ return locale==='fr'?`${day} ${p.month} à ${Number(p.hour)}\u00a0h\u00a0${p.minute}`:`${day} ${p.month} at ${p.hour}:${p.minute}`;
+}
 const safeUrl=(u:string|null|undefined)=>{if(!u)return null;try{const x=new URL(u);return x.protocol==='https:'||x.protocol==='http:'?x.href:null}catch{return null}};
 export function sourceLabel(u:string|null):string|null{
  const h=safeUrl(u);if(!h)return null;
@@ -115,7 +128,7 @@ export function leadOf(r:TodayRow,locale:Locale):LeadLines|null{
   tradeKey:r.lead.trade_key??null,eventKey:other.event,verifiedAt:r.lead.verified_at,addressFlag:r.primary_detail?.address_flag??null});
 }
 
-// « Reprise de fonds annoncée il y a 4 jours », Lyon 3e. The short words only for an event the verification confirmed (leadOf);
+// « Reprise annoncée il y a 4 jours », Lyon 3e. The short words only for an event the verification confirmed (leadOf);
 // a move says where from and where to. The company's own town stands for the place of a creation only: elsewhere it could be
 // another town than the event's, so an unknown place is not said.
 function freshOf(r:TodayRow,locale:Locale,s:V2Signal|null,lead:LeadLines|null):Fresh|null{
@@ -125,6 +138,8 @@ function freshOf(r:TodayRow,locale:Locale,s:V2Signal|null,lead:LeadLines|null):F
  return {event:said?[said,s.age].filter(Boolean).join(' '):[s.type,s.age].filter(Boolean).join(', '),
   place:s.kind==='conversation'?null:movePlaces(lead?.move??null)??where};
 }
+
+const arrivedOn=(iso:string|null|undefined)=>{const d=new Date(iso??'');return Number.isNaN(d.getTime())?null:parisDay(d)};
 
 // Owner decision (12 Dec. 2026, audit of the « Pourquoi cette recommandation ? » panel) — on a lead (an official event of
 // a project with a watch profile), the three criteria are said in the client's words, the observed FACT apart from the
@@ -180,10 +195,10 @@ export function v2CardOf(c:TodayCard,r:TodayRow,locale:Locale):V2Card{
  const identify=toIdentify(r);
  const action:V2Action=identify?{kind:'IDENTIFY',label:IDENTIFY_TEXT[locale].action,tone:'primary',signalId:null}
   :{kind,label:kind==='NONE'?null:translate(locale,ACTION_KEY[kind]),tone:kind==='NONE'?null:kind==='PREPARE_MESSAGE'?'contact':'primary',signalId:c.primary.signalId??null};
- const src=c.proof?.url??null;const signal=signalOf(r,locale),lead=identify?null:leadOf(r,locale);
+ const src=c.proof?.url??null;const signal=signalOf(r,locale),lead=identify?null:leadOf(r,locale),fresh=freshOf(r,locale,signal,lead);
  return {
   id:c.id,prospectId:c.prospectId,name:c.name,initial:(c.name.trim()[0]??'?').toUpperCase(),section:c.section,status:statusForSection(c.section),
-  signal,lead,fresh:freshOf(r,locale,signal,lead),noticeUrl:eventSourceUrl(r),maps:identify?null:mapsSearchUrl(c.name,r.prospects?.city??null),explanation:identify?IDENTIFY_TEXT[locale].body:c.whyCompany,note:identify?null:[flagNoteOf(r,locale),noteOf(c,locale)].filter(Boolean).join(' ')||null,action,
+  signal,lead,fresh,detail:capital([lead&&activityWord(r.lead?.naf),fresh?.place].filter(Boolean).join(', '))||null,arrived:lead?arrivedOn(r.lead?.verified_at):null,noticeUrl:eventSourceUrl(r),maps:identify?null:mapsSearchUrl(c.name,r.prospects?.city??null),explanation:identify?IDENTIFY_TEXT[locale].body:c.whyCompany,note:identify?null:[flagNoteOf(r,locale),noteOf(c,locale)].filter(Boolean).join(' ')||null,action,
   level2:{source:src||c.proof?{label:sourceLabel(src)??(locale==='fr'?'source non liée':'no linked source'),url:safeUrl(src)}:null,proof:c.proof?.text??null,
    freshness:c.details.timing,place:c.details.place,favourable:c.details.favourable,missing:c.details.missing,
    ...panelItems(r,!!lead,

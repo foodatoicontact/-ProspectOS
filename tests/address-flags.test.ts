@@ -34,7 +34,8 @@ test('engine — a contact on a move to a group\'s or a domiciliation\'s address
   assert.equal(o.recommended_action,'WATCH',flag);assert.equal(o.rule,'ADMIN_MOVE');
   assert.equal(o.primary?.kind==='signal'&&o.primary.address_flag,flag);
   assert.equal(o.explanation.inferred[0].text,ADDRESS_FLAG_SENTENCE[flag]);
-  assert.match(o.explanation.why_this_action[0].text,/ne dit pas que l’entreprise change de locaux/);
+  // Owner request (27 Dec. 2026): the sentence no longer speaks of premises at all.
+  assert.match(o.explanation.why_this_action[0].text,/probablement administratif \(domiciliation ou regroupement de groupe\)\. À surveiller/);assert.doesNotMatch(o.explanation.why_this_action[0].text,/loca(l|ux)\b/);
   assert.notEqual(o.fingerprint,plain.fingerprint,'re-stated');
  }
  // A flag on another signal, or no flag: nothing changes.

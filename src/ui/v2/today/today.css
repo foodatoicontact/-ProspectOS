@@ -7,6 +7,8 @@
 .pos-ui .pos-today__title{margin:0 0 var(--pos-space-4);font-size:var(--pos-text-3xl);text-wrap:balance}
 .pos-ui .pos-today__part{margin-top:var(--pos-space-6)}
 .pos-ui .pos-today__part>h3{margin:0 0 var(--pos-space-2);font-size:var(--pos-text-xl)}
+.pos-ui .pos-today__widen{margin:var(--pos-space-5) 0}
+.pos-ui .pos-today__still{margin:var(--pos-space-5) 0 var(--pos-space-3);font-size:var(--pos-text-xl)}
 .pos-ui .pos-today__recompute{margin-top:var(--pos-space-4);color:var(--pos-text-2);font-size:var(--pos-text-sm)}
 
 /* ── The first company to call: the only card ────────────────────────────────────────────────────────── */
@@ -23,7 +25,8 @@
 .pos-ui .pos-trow{position:relative;display:grid;gap:3px;padding:var(--pos-space-4) 0;border-bottom:1px solid var(--pos-hairline)}
 .pos-ui .pos-tcard+.pos-trows{margin-top:var(--pos-space-2)}
 .pos-ui .pos-trow p{margin:0}
-.pos-ui .pos-trow__name{margin:0;font-family:var(--pos-font-ui);font-size:var(--pos-text-md);font-weight:var(--pos-weight-bold);line-height:var(--pos-leading-snug)}
+/* The name in the title font, larger than what it did: the eye goes to it first (owner request, 27 Dec. 2026). */
+.pos-ui .pos-trow__name{margin:0;font-size:var(--pos-text-xl);line-height:var(--pos-leading-title)}
 .pos-ui .pos-trow__open{padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;overflow-wrap:anywhere;cursor:pointer}
 .pos-ui .pos-trow__open::after{content:'';position:absolute;inset:0}
 .pos-ui.pos-app .pos-trow .pos-trow__open:focus-visible{outline:none}

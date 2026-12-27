@@ -23,7 +23,8 @@ test('table v1: the version and the event order of every trade, as frozen',()=>{
  // Owner decision (23 Dec. 2026): v10 adds ten trades and everyday words (see the v10 test below); nothing else changes.
  // Owner decision (22 Dec. 2026): v9 — a merger is never shown; the ten « fusion » sentences removed (the event stays in
  // EVENT_KEYS; the merger notices are still collected for the group rule).
- assert.equal(TABLE_VERSION,'v10-2026-12-23');
+ // Owner request (27 Dec. 2026): v11 — a transfer is never said to be a change of premises (see the v11 test below); nothing else changes.
+ assert.equal(TABLE_VERSION,'v11-2026-12-27');
  assert.deepEqual(Object.fromEntries(TABLE.map(t=>[t.key,t.events.map(e=>e.key)])),{
   'securite-incendie':['TRANSFERT','REPRISE','CREATION'],
   'agence-web-seo':['REPRISE','CREATION','TRANSFERT'],
@@ -55,7 +56,7 @@ test('table v1: the version and the event order of every trade, as frozen',()=>{
 });
 test('table v1: the phrases given by the owner, word for word',()=>{
  // Owner decision (12 Dec. 2026): table v3 wording — the fact, then the need as frequent, never as certain.
- assert.equal(tradeByKey('immobilier-entreprise')!.events[1]!.why,'Elle a transféré son siège : quand une entreprise change de locaux, l’ancien local se libère souvent.');
+ assert.equal(tradeByKey('immobilier-entreprise')!.events[1]!.why,'Quand une entreprise transfère son siège, son ancienne adresse se libère souvent.'); // Owner request (27 Dec. 2026): v11.
  assert.equal(tradeByKey('gestion-patrimoine')!.events[0]!.why,'La société a vendu son fonds : son dirigeant a souvent un capital à placer et une société à transformer.');
 });
 test('table v1: targets by default, and those offered under « Modifier »',()=>{
@@ -133,7 +134,7 @@ test('C1-bis: a trade that is not recognised gives no proposal (Protec Minéral:
 import {TABLE_RECLASS,TABLE_HISTORY} from '../src/onboarding/target-table.ts';
 import {activityTarget,categoryOf,type ProfileTarget} from '../src/autoverify/rules.ts';
 test('table v2: the two reclassifications, exactly, and the history',()=>{
- assert.deepEqual(TABLE_HISTORY.map(h=>h.version),['v1-2026-12-06','v2-2026-12-07','v3-2026-12-12','v4-2026-12-19','v5-2026-12-20','v6-2026-12-20','v7-2026-12-22','v8-2026-12-22','v9-2026-12-22','v10-2026-12-23']);
+ assert.deepEqual(TABLE_HISTORY.map(h=>h.version),['v1-2026-12-06','v2-2026-12-07','v3-2026-12-12','v4-2026-12-19','v5-2026-12-20','v6-2026-12-20','v7-2026-12-22','v8-2026-12-22','v9-2026-12-22','v10-2026-12-23','v11-2026-12-27']);
  assert.deepEqual([...TABLE_RECLASS.shop.naf],['10.71C','10.71D']);assert.deepEqual([...TABLE_RECLASS.shop.targets],['boulangeries','commerces']);
  assert.deepEqual([...TABLE_RECLASS.secondary.naf],['47.91A','47.91B']);assert.deepEqual([...TABLE_RECLASS.secondary.targets],['tertiaire']);
  assert.equal(TABLE_RECLASS.secondary.label,'bureaux / entrepôt (vente à distance)');
@@ -259,8 +260,8 @@ test('« toutes les sociétés » alone: the profile keeps real codes, the count
 
 // Owner decision (12 Dec. 2026, audit of the « Pourquoi cette recommandation ? » panel) — table v3:
 //  - every sentence says the need as frequent (« souvent »), never as certain (« doit », « doivent », « il faut », « il lui faut »);
-//  - a head-office transfer never asserts a move: no « déménag… », no « s’installe », and premises (« locaux », « local »)
-//    are only named under the condition « quand une entreprise change de locaux ».
+//  - a head-office transfer never asserts a move: no « déménag… », no « s’installe ». Owner request (27 Dec. 2026, v11): premises
+//    (« locaux », « local ») are not named at all any more, not even under a condition.
 test('table v3 — needs said as frequent, never certain; a transfer never asserts a move',()=>{
  const CERTAIN=/\b(doit|doivent|il faut|il lui faut)\b/i;
  for(const t of TABLE)for(const e of t.events){
@@ -270,17 +271,12 @@ test('table v3 — needs said as frequent, never certain; a transfer never asser
  const transfers=TABLE.flatMap(t=>t.events.filter(e=>e.key==='TRANSFERT').map(e=>({trade:t.key,why:e.why})));
  assert.ok(transfers.length>=7);
  for(const {trade,why} of transfers){
-  assert.match(why,/^Elle a transféré son siège : /,trade);
+  assert.match(why,/^(Elle a transféré son siège : |Quand une entreprise transfère son siège, )/,trade); // v11: said once, never twice.
   assert.doesNotMatch(why,/déménag|s’install|s'install|nouveaux locaux|quitte son/i,`${trade}: a transfer asserts a move`);
-  // Owner decision (19 Dec. 2026): « si elle a changé de locaux » (agence-ia) is the same condition, worded by the owner.
-  // Owner decision (22 Dec. 2026): « une entreprise qui change de locaux » (integrateur-reseau) is the same condition, said in general.
-  if(/\blocaux?\b/.test(why))assert.match(why,/quand une entreprise change de locaux|si elle a changé de locaux|une entreprise qui change de locaux/,`${trade}: premises named without the condition`);
+  assert.doesNotMatch(why,/\b(local|locaux)\b/i,`${trade}: a transfer named with premises`);
  }
- // The five trades the owner named say the change of premises as a condition.
- for(const k of ['securite-incendie','nettoyage','courtage-assurance','btp-second-oeuvre','recrutement-interim'])
-  assert.match(transfers.find(x=>x.trade===k)!.why,/quand une entreprise change de locaux/,k);
  assert.equal(tradeByKey('securite-incendie')!.events.find(e=>e.key==='TRANSFERT')!.why,
-  'Elle a transféré son siège : quand une entreprise change de locaux, elle fait souvent équiper et vérifier ses locaux (extincteurs, alarme, registre de sécurité).'); // Owner decision (22 Dec. 2026): v8 wording.
+  'Quand une entreprise transfère son siège, elle revoit souvent sa sécurité incendie (extincteurs, alarme, registre de sécurité).'); // Owner request (27 Dec. 2026): v11 wording.
 });
 
 // Owner decision (19 Dec. 2026): the « Agence digitale et IA » trade — validated sentences, prudent (« souvent »), a
@@ -290,7 +286,7 @@ test('v4 agence-ia: validated sentences, no regulated targets, words only',()=>{
  assert.deepEqual(Object.fromEntries(ia.events.map(e=>[e.key,e.why])),{
   CREATION:'Elle vient d’être créée : une jeune entreprise met souvent en place ses outils, son site et sa présence en ligne dans les premiers mois.',
   REPRISE:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les outils, le site et les process dans les premiers mois.', // Owner decision (20 Dec. 2026): faithful to the notice.
-  TRANSFERT:'Elle a transféré son siège : si elle a changé de locaux, elle en profite souvent pour remettre à plat ses outils et ses supports.'}); // Owner decision (22 Dec. 2026): v9, no merger sentence.
+  TRANSFERT:'Quand une entreprise transfère son siège, elle en profite souvent pour remettre à plat ses outils et ses supports.'}); // Owner request (27 Dec. 2026): v11, no premises. Owner decision (22 Dec. 2026): v9, no merger sentence.
  for(const e of ia.events){assert.match(e.why,/souvent/);assert.doesNotMatch(e.why,/\bdoit\b|il faut|a déménagé/);}
  assert.deepEqual(ia.targets.map(x=>x.key),['commerces','services','artisans','restauration']);
  const codes=ia.targets.flatMap(x=>x.naf);
@@ -307,7 +303,7 @@ test('table v5: the event part of each sentence is faithful to the notice',()=>{
   if(e.key==='REPRISE'){assert.ok(e.why.startsWith('Elle vient de reprendre un fonds de commerce : '),`${t.key}: ${e.why}`);
    assert.doesNotMatch(e.why,/changé de (dirigeant|propriétaire)|nouveau (dirigeant|propriétaire)/,`${t.key}: ${e.why}`)}
   if(e.key==='CREATION'){assert.ok(e.why.startsWith('Elle vient d’être créée : '),`${t.key}: ${e.why}`);assert.doesNotMatch(e.why,/vient d’ouvrir|a ouvert/,`${t.key}: ${e.why}`)}
-  if(e.key==='TRANSFERT')assert.ok(e.why.startsWith('Elle a transféré son siège : '),`${t.key}: ${e.why}`);
+  if(e.key==='TRANSFERT')assert.match(e.why,/^(Elle a transféré son siège : |Quand une entreprise transfère son siège, )/,`${t.key}: ${e.why}`);
  }
 });
 
@@ -327,8 +323,16 @@ const V9_DIFF:readonly (readonly [string,string,number,string,string])[]=[["remo
 const V10_TRADES=['controle-reglementaire','logiciel-bouche','production-video','formation-cyber','protection-sociale','travaux-amenagement','mobilier-bureau','signaletique-enseignes','alarme-videoprotection','logiciel-gestion-pme'];
 const V10_WORDS:Record<string,string[]>={nettoyage:['menage','entretien de bureaux','nettoyage de bureaux','agent d entretien','societe de nettoyage','menage de bureaux'],
  'integrateur-reseau':['telephonie','standard telephonique','ligne pro','lignes pro','voip','forfait mobile pro','operateur telecom']};
+// Owner request (27 Dec. 2026): table v11 — exactly these 18 differences from v10 (the transfer sentences that named premises).
+// asV10 puts them back, so the fingerprints below still pin every other byte of the table.
+const V11_DIFF:readonly (readonly [string,string,string])[]=[["securite-incendie", "Elle a transféré son siège : quand une entreprise change de locaux, elle fait souvent équiper et vérifier ses locaux (extincteurs, alarme, registre de sécurité).", "Quand une entreprise transfère son siège, elle revoit souvent sa sécurité incendie (extincteurs, alarme, registre de sécurité)."], ["agence-ia", "Elle a transféré son siège : si elle a changé de locaux, elle en profite souvent pour remettre à plat ses outils et ses supports.", "Quand une entreprise transfère son siège, elle en profite souvent pour remettre à plat ses outils et ses supports."], ["nettoyage", "Elle a transféré son siège : quand une entreprise change de locaux, elle revoit souvent son nettoyage.", "Quand une entreprise transfère son siège, elle revoit souvent son nettoyage."], ["courtage-assurance", "Elle a transféré son siège : quand une entreprise change de locaux, ses contrats d’assurance sont souvent à revoir.", "Quand une entreprise transfère son siège, ses contrats d’assurance sont souvent à revoir."], ["btp-second-oeuvre", "Elle a transféré son siège : quand une entreprise change de locaux, des travaux d’aménagement se décident souvent dans les premières semaines.", "Quand une entreprise transfère son siège, des travaux d’aménagement se décident souvent dans les premières semaines."], ["recrutement-interim", "Elle a transféré son siège : quand une entreprise change de locaux, une partie de l’équipe est souvent à recruter sur place.", "Quand une entreprise transfère son siège, une partie de l’équipe est souvent à recruter sur place."], ["immobilier-entreprise", "Elle a transféré son siège : quand une entreprise change de locaux, l’ancien local se libère souvent.", "Quand une entreprise transfère son siège, son ancienne adresse se libère souvent."], ["integrateur-reseau", "Elle a transféré son siège : une entreprise qui change de locaux revoit souvent son réseau, sa téléphonie et sa sécurité informatique.", "Quand une entreprise transfère son siège, elle revoit souvent son réseau, sa téléphonie et sa sécurité informatique."], ["controle-reglementaire", "Elle a transféré son siège : quand une entreprise change de locaux, elle en fait souvent vérifier les installations.", "Quand une entreprise transfère son siège, elle fait souvent vérifier ses installations."], ["logiciel-bouche", "Elle a transféré son siège : quand une entreprise change de locaux, elle revoit souvent ses outils de caisse et de gestion.", "Quand une entreprise transfère son siège, elle revoit souvent ses outils de caisse et de gestion."], ["production-video", "Elle a transféré son siège : quand une entreprise change de locaux, elle met souvent à jour sa présentation et ses contenus.", "Quand une entreprise transfère son siège, elle met souvent à jour sa présentation et ses contenus."], ["formation-cyber", "Elle a transféré son siège : quand une entreprise change de locaux, elle revoit souvent ses accès et ses usages informatiques.", "Quand une entreprise transfère son siège, elle revoit souvent ses accès et ses usages informatiques."], ["protection-sociale", "Elle a transféré son siège : quand une entreprise change de locaux, elle revoit souvent ses contrats, dont la mutuelle.", "Quand une entreprise transfère son siège, elle revoit souvent ses contrats, dont la mutuelle."], ["travaux-amenagement", "Elle a transféré son siège : quand une entreprise change de locaux, elle fait souvent aménager les lieux.", "Quand une entreprise transfère son siège, elle fait souvent aménager ses bureaux."], ["mobilier-bureau", "Elle a transféré son siège : quand une entreprise change de locaux, elle renouvelle souvent une partie de son mobilier.", "Quand une entreprise transfère son siège, elle renouvelle souvent une partie de son mobilier."], ["signaletique-enseignes", "Elle a transféré son siège : quand une entreprise change de locaux, elle refait souvent son enseigne et sa signalétique.", "Quand une entreprise transfère son siège, elle refait souvent son enseigne et sa signalétique."], ["alarme-videoprotection", "Elle a transféré son siège : quand une entreprise change de locaux, elle fait souvent installer une alarme et un contrôle d’accès.", "Quand une entreprise transfère son siège, elle fait souvent installer une alarme et un contrôle d’accès."], ["logiciel-gestion-pme", "Elle a transféré son siège : quand une entreprise change de locaux, elle revoit souvent ses outils de gestion.", "Quand une entreprise transfère son siège, elle revoit souvent ses outils de gestion."]];
+function asV10(table:typeof TABLE):typeof TABLE{
+ const t=JSON.parse(JSON.stringify(table)) as {key:string;events:{key:string;why:string}[]}[];
+ for(const [trade,before,after] of V11_DIFF){const e=t.find(x=>x.key===trade)!.events.find(x=>x.key==='TRANSFERT')!;assert.equal(e.why,after,`${trade}: v11 sentence`);e.why=before}
+ return t as unknown as typeof TABLE;
+}
 function asV9(table:typeof TABLE):typeof TABLE{
- const t=(JSON.parse(JSON.stringify(table)) as {key:string;recognise:{keywords:string[]}}[]).filter(x=>!V10_TRADES.includes(x.key));
+ const t=(JSON.parse(JSON.stringify(asV10(table))) as {key:string;recognise:{keywords:string[]}}[]).filter(x=>!V10_TRADES.includes(x.key));
  for(const [trade,words] of Object.entries(V10_WORDS)){const tr=t.find(x=>x.key===trade)!;
   assert.deepEqual(tr.recognise.keywords.slice(-words.length),words,`${trade}: v10 words at the end`);tr.recognise.keywords.splice(-words.length)}
  // The one renamed earlier trade: only its displayed name changed.
@@ -388,7 +392,7 @@ test('table v7: the network integrator trade as validated, and every other trade
  const n=tradeByKey('integrateur-reseau')!;
  assert.equal(n.label,'Intégrateurs réseau, télécoms et sécurité');assert.equal(n.status,'VALIDE');
  assert.deepEqual(n.events.map(e=>[e.key,e.why]),[
-  ['TRANSFERT','Elle a transféré son siège : une entreprise qui change de locaux revoit souvent son réseau, sa téléphonie et sa sécurité informatique.'],
+  ['TRANSFERT','Quand une entreprise transfère son siège, elle revoit souvent son réseau, sa téléphonie et sa sécurité informatique.'], // Owner request (27 Dec. 2026): v11.
   ['CREATION','Elle vient d’être créée : son réseau, sa téléphonie et sa sécurité informatique sont souvent à mettre en place.'],
   ['REPRISE','Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent le réseau, la téléphonie et la sécurité en place.']]);
  assert.deepEqual(n.targets.map(x=>x.key),['toutes']);
@@ -424,4 +428,13 @@ test('table v10: ten trades as validated, everyday words, mutual insurance order
  assert.deepEqual(named('travaux-amenagement'),['Aménagement de bureaux et commerces','dans l’aménagement de bureaux et commerces']);
  assert.deepEqual(named('fournisseurs-boissons'),['Bières et boissons','brasseur ou fournisseur de boissons']);
  assert.deepEqual(found('brasserie artisanale'),['fournisseurs-boissons']);
+});
+
+// Owner request (27 Dec. 2026): « « Une entreprise qui change de locaux revoit souvent ses prestataires » → « Quand une entreprise
+// transfère son siège, elle revoit souvent ses prestataires. » » — the 18 sentences, and the whole v10 table byte for byte otherwise.
+test('table v11: a transfer is never a change of premises, and nothing else changed since v10',async()=>{
+ const {createHash}=await import('node:crypto');
+ assert.equal(V11_DIFF.length,18);
+ for(const [trade,,why] of V11_DIFF)assert.match(why,/^Quand une entreprise transfère son siège, .*\bsouvent\b/,trade);
+ assert.equal(createHash('sha256').update(JSON.stringify(asV10(TABLE))).digest('hex'),'185f1b1c401c5b59f3d879a8f39127096f1a21373f0d63cf9436532ce42e25ba');
 });

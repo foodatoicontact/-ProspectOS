@@ -103,7 +103,8 @@ test('#11 A — confirmation success message, non-blocking, only after entering 
  assert.equal(authUx.authReturnFromUrl('https://prospectos-v0.vercel.app/?type=signup'),'CONFIRMED');
  assert.equal(authUx.authReturnFromUrl('https://prospectos-v0.vercel.app/'),null);
  assert.match(enterFn,/if\(AUTH_RETURN==='CONFIRMED'&&!confirmedShown\.current\)\{confirmedShown\.current=true;setNotice\(tr\('auth\.emailConfirmed'\)\)\}/);
- assert.equal(fr['auth.emailConfirmed'],'Adresse confirmée — bienvenue dans ProspectOS');assert.ok(en['auth.emailConfirmed']);
+ // Owner request (27 Dec. 2026): no long dash, and shown once (tests/quiet-day.test.ts).
+ assert.equal(fr['auth.emailConfirmed'],'Adresse confirmée. Bienvenue dans ProspectOS.');assert.doesNotMatch(en['auth.emailConfirmed'],/—/);assert.ok(en['auth.emailConfirmed']);
  assert.ok(page.indexOf('const AUTH_RETURN=')<page.indexOf('const auth=sbUrl'),'read before the auth client consumes and clears the URL');
 });
 test('#11 C — no session: no app, no trial claim, no authenticated load',()=>{

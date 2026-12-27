@@ -279,7 +279,9 @@ test('G2 — an explicit address → correct proposal for the same criterion',()
 test('G3 / G4 — "Prenez votre premier cours" and "Début des cours : …" support "Cours / séances / réservation active" (any alternative is enough)',()=>{
  assert.deepEqual(interpretCriterion(COMPOSITE.label).intents.map(i=>i.id).sort(),['ACTIVITY_OR_SERVICE','BOOKING_OR_REGISTRATION']);
  assert.equal(positive(extract(['Prenez votre premier cours'],REAL_ICP),COMPOSITE)?.source_excerpt,'Prenez votre premier cours');
- assert.equal(positive(extract(['Début des cours : mercredi 2 septembre 2026'],REAL_ICP),COMPOSITE)?.source_excerpt,'Début des cours : mercredi 2 septembre 2026');
+ // In a week: a start long past is no longer read as an activity.
+ const start=`Début des cours : ${new Date(Date.now()+7*86_400_000).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Paris'})}`;
+ assert.equal(positive(extract([start],REAL_ICP),COMPOSITE)?.source_excerpt,start);
  assert.ok(positive(extract(['Des cours personnalisés adaptés à votre niveau'],REAL_ICP),COMPOSITE));
 });
 test('G5 — "Planning / activité régulière" → SCHEDULE only (the qualifier narrows its own segment)',()=>{

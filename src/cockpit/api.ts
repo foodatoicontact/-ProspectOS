@@ -47,8 +47,10 @@ const REQUEST_KINDS=['PROSPECTS','WATCH'] as const;
 export const ACTIVATION_DAYS=[7,30,90] as const;
 const TestAccount=z.object({test:z.boolean()}).strict();
 const TEST_ALERT:Record<Exclude<TestAlert,'SENT'>,[string,number]>={
- TOO_MANY:['Trois tests ont déjà été envoyés cette heure-ci. Réessayez plus tard.',429],
+ TOO_MANY:['Trois essais ont déjà été faits cette heure-ci. Réessayez plus tard.',429],
+ NO_ADDRESS:['L’adresse des alertes n’est pas réglée sur ce site : aucune alerte ne peut arriver.',503],
  NOT_CONFIGURED:['L’envoi d’e-mails n’est pas réglé sur ce site.',503],
+ UNSURE:['Envoi incertain. Regardez votre boîte mail avant de réessayer.',502],
  NOT_SENT:['L’alerte de test n’est pas partie. Réessayez dans quelques minutes.',502]};
 export async function handleCockpit(request:Request,path:string[],db:SupabaseClient,json:Json,deps:{invoices?:InvoiceReader;testAlert?:()=>Promise<TestAlert>}={}):Promise<Response|null>{
  if(path[0]!=='cockpit')return null;

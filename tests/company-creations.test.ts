@@ -511,9 +511,10 @@ test('department offer: price only for the regions on sale, « Ouverture en cour
  // Owner decision (22 Dec. 2026): Normandie, Nouvelle-Aquitaine and Bourgogne-Franche-Comté open after three
  // consecutive measures above the threshold; every name must be a real region of the list.
  // Owner decision (24 Dec. 2026): Auvergne-Rhône-Alpes and Occitanie join them (rule: region ≥ 80 %, no department under 75 %, 3 days).
- assert.deepEqual([...m.SALE_OPEN_REGIONS],['Île-de-France','Normandie','Nouvelle-Aquitaine','Bourgogne-Franche-Comté','Auvergne-Rhône-Alpes','Occitanie']);
+ // Owner decision (25 Dec. 2026): then Grand Est and Provence-Alpes-Côte d’Azur, same rule.
+ assert.deepEqual([...m.SALE_OPEN_REGIONS],['Île-de-France','Normandie','Nouvelle-Aquitaine','Bourgogne-Franche-Comté','Auvergne-Rhône-Alpes','Occitanie','Grand Est','Provence-Alpes-Côte d’Azur']);
  for(const name of m.SALE_OPEN_REGIONS)assert.ok(m.CREATIONS_REGIONS.some(r=>r.name===name),name);
- for(const name of ['Bretagne','Pays de la Loire','Centre-Val de Loire','Grand Est','Provence-Alpes-Côte d’Azur','Hauts-de-France','Corse'])
+ for(const name of ['Bretagne','Pays de la Loire','Centre-Val de Loire','Hauts-de-France','Corse'])
   assert.ok(!m.SALE_OPEN_REGIONS.includes(name),`${name} not on sale yet`);
  const bre=m.CREATIONS_REGIONS.find(r=>r.name==='Bretagne')!;
  const idf=m.CREATIONS_REGIONS.find(r=>r.name==='Île-de-France')!;
@@ -522,7 +523,7 @@ test('department offer: price only for the regions on sale, « Ouverture en cour
  assert.equal(m.regionSaleState(bre,read),'OPENING');
  assert.equal(m.regionSaleState(bre,read.slice(1)),'SOON','a region missing one department is not read');
  for(const d of m.CREATIONS_DEPARTMENTS)if(!m.SALE_OPEN_REGIONS.includes(d.region))assert.notEqual(m.departmentSaleState(d,m.CREATIONS_DEPARTMENTS.map(x=>x.code)),'OPEN',d.code);
- for(const code of ['01','03','07','15','26','38','42','43','63','69','73','74','09','11','12','30','31','32','34','46','48','65','66','81','82'])
+ for(const code of ['01','03','07','15','26','38','42','43','63','69','73','74','09','11','12','30','31','32','34','46','48','65','66','81','82','08','10','51','52','54','55','57','67','68','88','04','05','06','13','83','84'])
   assert.equal(m.departmentSaleState(m.CREATIONS_DEPARTMENTS.find(d=>d.code===code)!,[]),'OPEN',code);
  assert.equal(m.watchPriceText('Île-de-France'),'179 € par mois pour la région Île-de-France, sans engagement.');
  const src=readFileSync(new URL('../src/components/CompanyCreations.tsx',import.meta.url),'utf8');

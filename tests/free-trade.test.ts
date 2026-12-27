@@ -14,7 +14,7 @@ import {onboardingDeps} from '../src/onboarding/server.ts';
 import {elements,openTags,withoutBlocks,withoutTags} from '../src/discovery/html-scan.ts';
 import {pageText} from '../src/discovery/legal-notice.ts';
 import {createSafeFetch,type SafeFetchOptions,type TransportResponse} from '../src/discovery/safe-fetch.ts';
-import {handleOnboarding,type OnboardingDeps} from '../src/onboarding/api.ts';
+import {ANSWER_MS,handleOnboarding,type OnboardingDeps} from '../src/onboarding/api.ts';
 import {TABLE} from '../src/onboarding/target-table.ts';
 import {SITE_RULE} from '../src/server/rate-limit.ts';
 
@@ -184,14 +184,53 @@ test('robots.txt kept on another domain gives the rules of the site asked — ne
 test('a page of the site never leaves https for http',async()=>{
  const n=net({'https://a.fr/':()=>page('',{location:'http://a.fr/accueil'},302),'http://a.fr/accueil':()=>page('x')});await assert.rejects(n.read('a.fr'));assert.ok(!n.asked.includes('http://a.fr/accueil'));
 });
-test('4 MB a page and 25 seconds a site, never more',async()=>{
- assert.deepEqual({...SITE_LIMITS},{maxBytes:4_000_000,pageMs:12_000,totalMs:25_000,redirects:3});
+// Owner decision (27 Dec. 2026): ten seconds at most, then the free field.
+test('a site: 4 MB for its home page, 1.5 MB for each other page, seven seconds in all',async()=>{
+ assert.deepEqual({...SITE_LIMITS},{homeBytes:4_000_000,pageBytes:1_500_000,homeMs:6_000,totalMs:7_000,redirects:3});
  const heavy=net({'https://a.fr/':()=>({statusCode:200,headers:{'content-type':'text/html'},body:(async function*(){yield Buffer.from('<title>Plomberie</title>');for(let i=0;i<50;i++)yield Buffer.alloc(100_000,'a')})()})});
  const [home]=await heavy.read('a.fr');assert.equal(home!.html.length,4_000_000);assert.match(home!.html,/^<title>Plomberie/);
- const calls:{url:string;timeoutMs?:number}[]=[];let t=0;
- const slow=siteReader((async(url:string,o:SafeFetchOptions={})=>{calls.push({url,timeoutMs:o.timeoutMs});t+=12_000;return {url,html:'<a href="/services">Services</a><a href="/mentions-legales">Mentions légales</a>',contentType:'text/html'}}) as ReturnType<typeof createSafeFetch>,()=>t);
- await slow('a.fr');assert.deepEqual(calls.map(c=>c.timeoutMs),[12_000,12_000,1_000],'the last page has only the time that is left');
- assert.equal(calls.length,3);
+ const links='<a href="/services">Services</a><a href="/mentions-legales">Mentions légales</a><a href="/legal">Legal</a>';
+ for(const [spent,left] of [[2_500,4_500],[6_000,1_000],[6_100,0]] as const){
+  const calls:{path:string;timeoutMs?:number;maxBytes?:number}[]=[];let t=0,open=0,together=0;
+  const read=siteReader((async(url:string,o:SafeFetchOptions={})=>{calls.push({path:new URL(url).pathname,timeoutMs:o.timeoutMs,maxBytes:o.maxBytes});if(calls.length===1)t+=spent;
+   together=Math.max(together,++open);await new Promise(r=>setTimeout(r,url.endsWith('services')?20:1));open--;return {url,html:links,contentType:'text/html'}}) as ReturnType<typeof createSafeFetch>,()=>t);
+  const pages=await read('a.fr');assert.deepEqual(calls[0],{path:'/',timeoutMs:6_000,maxBytes:4_000_000});
+  if(!left){assert.equal(calls.length,1,'less than a second left: no other page is asked');continue}
+  assert.deepEqual(calls.slice(1),['/services','/mentions-legales','/legal'].map(path=>({path,timeoutMs:left,maxBytes:1_500_000})));
+  assert.equal(together,3,'the other pages are asked together');assert.deepEqual(pages.map(p=>p.role),['home','services','legal','legal'],'and kept in the same order');
+ }
+});
+const SAID='<title>Extincteurs Martin</title><p>SIREN 552 100 554</p>',never=()=>new Promise<never>(()=>{});
+const row=(siren:string)=>({siren,nom_raison_sociale:'X',activite_principale:'43.21A',etat_administratif:'A',siege:{departement:'31',code_postal:'31000',libelle_commune:'TOULOUSE',latitude:'43.6',longitude:'1.4'}});
+const quickly=async(path:string,body:unknown,d:OnboardingDeps)=>{const t=performance.now();const r=await call(path,body,{...d,answerMs:250});assert.ok(performance.now()-t<1000);return r};
+test('ten seconds at most for the answer: whatever does not answer, the person goes on, and what was read stays',async()=>{
+ assert.equal(ANSWER_MS,10_000);const site={website:'https://a.fr'},known=deps(SAID,[row('552100554')]);
+ for(const d of [{...known,readPages:never},{...known,mayRead:never}]){const r=await quickly('onboarding/site',site,d);assert.equal(r.status,200);assert.deepEqual(r.body,{outcome:'NOT_FOUND',reason:'SITE_UNREADABLE'})}
+ for(const silent of [never,async()=>new Response('',{status:503}),async()=>{throw Error('down')}]){
+  const d={...known,fetch:silent as unknown as typeof fetch};
+  const r=await quickly('onboarding/site',site,d);assert.equal(r.status,200);assert.equal(r.body.reason,'NO_MATCH','the site was read');assert.deepEqual(r.body.proposals.map((p:any)=>p.trade_key),['securite-incendie']);
+  const c=await quickly('onboarding/candidate',{siren:'552100554'},d);assert.equal(c.status,503);assert.match(c.body.error,/registre des entreprises ne répond pas/);
+ }
+ for(const d of [{...known,communes:never},{...known,arrondissements:never}]){
+  for(const [path,body] of [['onboarding/site',site],['onboarding/candidate',{siren:'552100554',...site}]] as const){const r=await quickly(path,body,d);assert.equal(r.body.outcome,'IDENTIFIED');assert.deepEqual(r.body.zone.departments,['31']);assert.equal(r.body.zone.radius_km,0)}
+ }
+ const c=await quickly('onboarding/candidate',{siren:'552100554',...site},{...known,readPages:never});assert.equal(c.body.outcome,'IDENTIFIED','the company chosen is confirmed without its site');
+ assert.equal((await quickly('onboarding/phrase',{text:'extincteurs aux restaurants dans le 31'},{...known,communes:never})).body.outcome,'UNDERSTOOD');
+});
+test('a slow register or a slow counter loses nothing of what was already read',async()=>{
+ const slow=<T>(ms:number,v:()=>T):Promise<T>=>new Promise<void>(r=>setTimeout(r,ms)).then(v),known=deps(SAID,[row('552100554')]),site={website:'https://a.fr'};
+ // The register takes longer than the counter's share: the trade read on the site is still there.
+ const c=await call('onboarding/candidate',{siren:'552100554',...site},{...known,answerMs:1500,mayRead:async()=>true,fetch:(()=>slow(500,()=>json({results:[row('552100554')]}))) as unknown as typeof fetch});
+ assert.deepEqual(c.body.proposals.map((p:any)=>p.trade_key),['securite-incendie']);
+ // The other pages never come: the site stops before its share ends, and the home page is kept.
+ const home=siteReader((async(url:string,o:SafeFetchOptions={})=>{if(new URL(url).pathname==='/')return {url,html:SAID+'<a href="/services">Services</a>',contentType:'text/html'};return slow(o.timeoutMs!,()=>{throw Error('timed out')})}) as ReturnType<typeof createSafeFetch>);
+ const r=await call('onboarding/site',site,{...known,readPages:home,answerMs:2500,mayRead:()=>slow(300,()=>true)});
+ assert.equal(r.body.outcome,'IDENTIFIED');assert.deepEqual(r.body.proposals.map((p:any)=>p.trade_key),['securite-incendie']);
+});
+test('two numbers on the site and the register silent on one: the person chooses, nothing is decided for them',async()=>{
+ const two=deps('<title>Extincteurs Martin</title><p>SIREN 552 100 554</p><p>RCS Paris 542 107 651</p>');
+ const r=await quickly('onboarding/site',{website:'https://a.fr'},{...two,fetch:(async(u:string)=>{if(String(u).includes('542107651'))return never();return json({results:[row('552100554')]})}) as unknown as typeof fetch});
+ assert.equal(r.body.outcome,'CANDIDATES');assert.equal(r.body.reason,'SEVERAL_NUMBERS');assert.deepEqual(r.body.candidates.map((x:any)=>x.siren),['552100554']);
 });
 test('the other readers of the application keep the former rule: a redirect to another domain is refused',async()=>{
  const n=net({'https://old.fr/':()=>page('',{location:'https://new.fr/'},301),'https://new.fr/':()=>page('x')});

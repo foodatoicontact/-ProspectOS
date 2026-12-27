@@ -58,9 +58,9 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
  },[]);// eslint-disable-line react-hooks/exhaustive-deps
  // Owner decision (26 Dec. 2026): the demo shows fictional examples only, also on a device that had opened the former one.
  useEffect(()=>{forgetRealDemo()},[]);
- // The map is fetched when the visitor is about to see it, never before the text is there.
+ // The map is fetched when it comes into the visitor's screen, never before the text is there.
  const [near,setNear]=useState(false);
- useEffect(()=>{const el=mapRef.current;if(!el||near)return;const io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting))setNear(true)},{rootMargin:'80px'});io.observe(el);return ()=>io.disconnect()},[near]);
+ useEffect(()=>{const el=mapRef.current;if(!el||near)return;const io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting))setNear(true)},{rootMargin:'0px 0px -15% 0px'});io.observe(el);return ()=>io.disconnect()},[near]);
 
  const week=notices.data?{n:zoneCounts(notices.data,zone,notices.data.days-7,notices.data.days-1),when:period(dayBefore(notices.data.to,6),notices.data.to,locale)}:null;
  const kindNow=([0,1,2] as const).find(k=>whyNow(trade,k,locale))??0;

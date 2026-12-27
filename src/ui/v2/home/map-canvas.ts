@@ -5,7 +5,7 @@ import {MAP_RAMP,HOT,NIGHT} from './palette.ts';
 import {sumNotices,townKey,type MapKind} from '../../../home/notices-map.ts';
 
 export type RawTown=[code:string,name:string,x0:number,y0:number,x1:number,y1:number,path:string];
-export type Town={code:string;name:string;box:[number,number,number,number];mid:[number,number];shape:Path2D;big:boolean;wave:number;events:readonly number[];value:number;level:number;from:number;target:number};
+export type Town={code:string;name:string;box:[number,number,number,number];mid:[number,number];shape:Path2D;big:boolean;events:readonly number[];value:number;level:number;from:number;target:number};
 export type View={k:number;x:number;y:number};
 // home: Île-de-France, drawn in its own frame around Paris; another region is shown whole.
 export type MapOptions={home:boolean;onPick:(t:Town)=>void;onMove:(selected:{x:number;y:number}|null,w:number)=>void;font:string};
@@ -26,10 +26,9 @@ export function noticesOf(raw:readonly RawTown[],counts:Record<string,number[]>)
 }
 // Always named on the map: a fixed list in Île-de-France, elsewhere the ten communes with the most notices of the month.
 export function readTowns(raw:readonly RawTown[],counts:Record<string,number[]>,home=true):Town[]{
- const x=raw.reduce((n,t)=>[Math.min(n[0]!,t[2]),Math.max(n[1]!,t[4])],[1e9,-1e9]),y=raw.reduce((n,t)=>[Math.min(n[0]!,t[3]),Math.max(n[1]!,t[5])],[1e9,-1e9]);
- const events=noticesOf(raw,counts),from=home?[2135,1380]:[(x[0]!+x[1]!)/2,(y[0]!+y[1]!)/2];// where the first drawing starts
+ const events=noticesOf(raw,counts);
  const towns:Town[]=raw.map(([code,name,x0,y0,x1,y1,path])=>{const mid:[number,number]=[(x0+x1)/2,(y0+y1)/2];
-  return {code,name,box:[x0,y0,x1,y1],mid,shape:new Path2D(path),big:home&&BIG.has(name),wave:Math.hypot(mid[0]-from[0]!,mid[1]-from[1]!)/2500,
+  return {code,name,box:[x0,y0,x1,y1],mid,shape:new Path2D(path),big:home&&BIG.has(name),
    events:events.get(code)??[],value:0,level:0,from:0,target:0}});
  if(!home)for(const t of [...towns].sort((a,b)=>sumNotices(b.events,0,99)-sumNotices(a.events,0,99)).slice(0,STRONG))t.big=true;
  return towns;
@@ -89,15 +88,15 @@ export class NoticeMap{
  }
  zoom(f:number,px=this.w/2,py=this.h/2){const k=this.limit(this.v.k*f),r=k/this.v.k;this.to({k,x:px-(px-this.v.x)*r,y:py-(py-this.v.y)*r},260)}
  private limit=(k:number)=>Math.min(1.2,Math.max((this.home?.k??.1)*.85,k));
- // Every commune goes to its new colour; `wave` starts the first drawing from Paris outwards.
- recolour(ms=420,wave=0){
+ // Every commune goes to its new colour; at once when `ms` is 0.
+ recolour(ms=420){
   cancelAnimationFrame(this.fade);if(this.calm||!ms){for(const t of this.towns)t.level=t.target;return this.dirty()}
   const t0=performance.now();for(const t of this.towns)t.from=t.level;
-  const step=(n:number)=>{let on=false;for(const t of this.towns){const p=Math.min(1,Math.max(0,(n-t0-t.wave*wave)/ms));t.level=t.from+(t.target-t.from)*p*(2-p);if(p<1)on=true}this.draw();if(on)this.fade=requestAnimationFrame(step)};
+  const step=(n:number)=>{let on=false;for(const t of this.towns){const p=Math.min(1,Math.max(0,(n-t0)/ms));t.level=t.from+(t.target-t.from)*p*(2-p);if(p<1)on=true}this.draw();if(on)this.fade=requestAnimationFrame(step)};
   this.fade=requestAnimationFrame(step);
  }
  private to(v:View,ms:number){
-  cancelAnimationFrame(this.fly);this.touch(v);if(this.calm||!ms){this.v=v;return this.dirty()}
+  cancelAnimationFrame(this.fly);this.touch(v);if(this.calm||!ms||(v.k===this.v.k&&v.x===this.v.x&&v.y===this.v.y)){this.v=v;return this.dirty()}
   const a={...this.v},t0=performance.now(),cx=this.w/2,cy=this.h/2,c0=[(cx-a.x)/a.k,(cy-a.y)/a.k] as const,c1=[(cx-v.x)/v.k,(cy-v.y)/v.k] as const;
   const step=(n:number)=>{const p=Math.min(1,(n-t0)/ms),e=1-(1-p)**3,k=a.k*(v.k/a.k)**e;
    this.v=p<1?{k,x:cx-(c0[0]+(c1[0]-c0[0])*e)*k,y:cy-(c0[1]+(c1[1]-c0[1])*e)*k}:v;this.dirty();if(p<1)this.fly=requestAnimationFrame(step)};

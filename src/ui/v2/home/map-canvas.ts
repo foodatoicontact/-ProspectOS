@@ -67,9 +67,11 @@ export class NoticeMap{
  private inZone=(t:Town)=>!this.zone||t.code.startsWith(this.zone);
  resize(w:number,h:number){
   if(!w||!h||(w===this.w&&h===this.h))return;
-  const still=!this.home||this.v.k===this.home.k;this.w=w;this.h=h;this.d=Math.min(2,devicePixelRatio||1);
+  const first=!this.home,still=!this.home||this.v.k===this.home.k;this.w=w;this.h=h;this.d=Math.min(2,devicePixelRatio||1);
   this.cv.width=Math.round(w*this.d);this.cv.height=Math.round(h*this.d);this.home=this.start();
-  if(this.zone)this.v=this.fit();else if(still)this.v={...this.home};this.draw();
+  if(this.zone)this.v=this.fit();else if(still)this.v={...this.home};
+  // The very first drawing waits for its colours, asked in the same instant: drawn once, not twice.
+  if(first)this.dirty();else this.draw();
  }
  private start():View{
   if(!this.o.home)return this.fit(this.towns);

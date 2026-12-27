@@ -42,7 +42,11 @@
 .pos-ui .pos-home__ctas .pos-home__textlink{justify-content:center}
 .pos-ui .pos-home__cta-sub{margin:4px 0 6px;font-size:var(--pos-text-sm);color:var(--pos-text-2)}
 .pos-ui.pos-home .pos-home__barometer{font-weight:500;font-size:var(--pos-text-sm);color:var(--pos-text-2)}
-.pos-ui .pos-home__map{position:relative;min-height:1010px}
+/* The height of the map and of its card once loaded: the page below must not move when they arrive (the button to sign up, pressed
+   before, would stop too high). */
+.pos-ui .pos-home__map{position:relative;min-height:1320px}
+@media (min-width:480px){.pos-ui .pos-home__map{min-height:1200px}}
+@media (min-width:768px){.pos-ui .pos-home__map{min-height:1280px}}
 .pos-ui .pos-home__map--soon{min-height:0}
 .pos-ui .pos-home__map--soon .pos-home__card{min-height:0;margin-top:14px}
 

@@ -4,7 +4,7 @@
 // What the email says is what the database holds: new PENDING_REVIEW signals with their official source, never a
 // verdict, never a contact detail, never a person's data. Nothing is sent to someone who did not enable it.
 import {moveSentence,type Move} from '../transfer-origin/format.ts';
-import {leadText,type LeadLines} from '../transfer-origin/lead.ts';
+import type {LeadLines} from '../transfer-origin/lead.ts';
 import {createHmac,timingSafeEqual} from 'node:crypto';
 import {smtpConfig,type Env} from '../mail/config.ts';
 
@@ -37,51 +37,67 @@ export function parisDayStart(now:Date):Date{
 
 // move: a head-office move's former and new place (migration 079), said with the app's own sentence (one formatter).
 export type DigestSignal={project_name:string;prospect_name:string;signal_type:string;title:string;excerpt:string;source_url:string;published_at:string|null;move?:Move;
- // lead: a move's five elements (src/transfer-origin/lead.ts) — the very lines of the Today card, in the same order.
- signal_id?:string;lead?:LeadLines;
+ // lead: the event's own words (src/transfer-origin/lead.ts), the very ones of the Today card. confirmed (owner decision,
+ // 22 Dec. 2026): the verification CONFIRMED this very notice — only then is the company said « à appeler ».
+ signal_id?:string;lead?:LeadLines;confirmed?:boolean;age?:string;
  // address_flag (A, migration 086): the notice's address is a group's administrative move or a probable domiciliation.
- address_flag?:'GROUP'|'DOMICILIATION'};
-const TYPE_LABEL:Record<string,string>={hiring_role:'Recrutement',leadership_change:'Changement de dirigeant',funding:'Financement ou capital',acquisition:'Rachat ou cession',
- new_site:'Nouvel établissement',expansion:'Développement',product_launch:'Lancement',partnership:'Partenariat',certification:'Certification',tech_change:'Changement d’outil',
- public_contract_won:'Marché public remporté',headcount_growth:'Croissance des effectifs',incident_cyber:'Incident',event:'Événement'};
+ // address_unread: that reading failed. company_key: the company's SIREN, or its record without one (src/digest/prospectable.ts).
+ address_flag?:'GROUP'|'DOMICILIATION';address_unread?:boolean;company_key?:string};
 // One line, no control characters: the subject and every value stay single-line text (no header injection).
 const line=(v:unknown,max:number)=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g,' ').replace(/\s+/g,' ').trim().slice(0,max):'';
 const safeUrl=(v:string)=>/^https?:\/\/[^\s]+$/.test(v)?v:'';
-const dateFr=(iso:string|null)=>{if(!iso)return null;const d=new Date(iso);return Number.isNaN(d.getTime())?null:new Intl.DateTimeFormat('fr-FR',{dateStyle:'long',timeZone:'Europe/Paris'}).format(d)};
 
+// Owner decision (22 Dec. 2026, audit of the screens): the recap reads like the record — « N entreprises à appeler aujourd'hui »,
+// then three lines per company: the event and when, why to call, the official notice. No internal word (« signal »), no raw quote
+// of the notice (its link is there). A company is « à appeler » only when its event was confirmed and its new address is a real one;
+// the others come after, « à regarder ensuite », and the subject never counts them as companies to call.
 export const MAX_SIGNALS_IN_EMAIL=15;
+const official=(s:DigestSignal)=>s.source_url.startsWith('https://www.bodacc.fr/');
+const toCall=(s:DigestSignal)=>!!s.confirmed&&!s.address_flag&&!s.address_unread;
+const company=(s:DigestSignal)=>s.company_key||`${line(s.project_name,80)}\u0000${line(s.prospect_name,120).toLowerCase()}`;
+const companies=(n:number)=>`${n} entreprise${n>1?'s':''}`;
+// The heads of the official register that say nothing to a reader (« Modifications diverses »), and every page outside it (its
+// title may name a person): the kind of news in plain words instead.
+const KIND:Record<string,string>={hiring_role:'Recrutement',leadership_change:'Changement de dirigeant',funding:'Augmentation de capital',acquisition:'Vente ou reprise d’un fonds',
+ new_site:'Création ou changement d’adresse',expansion:'Développement',product_launch:'Lancement',partnership:'Partenariat',certification:'Certification',tech_change:'Changement d’outil',
+ public_contract_won:'Marché public remporté',headcount_growth:'Croissance des effectifs',incident_cyber:'Incident',event:'Événement'};
+const VAGUE=/^(modifications? diverses?|ventes? et cessions?|cr[ée]ations?|immatriculations?|annonce bodacc|annonce publiée au bodacc)$/i;
+function officialHead(title:string):string|null{
+ const head=title.split(' — ')[0]!.replace(/ \(BODACC [A-C]\)$/i,'');
+ return !head||VAGUE.test(head)?null:head.replace(/ publiée? au BODACC$/i,'');
+}
+// What happened, in a few words: the confirmed event as the card says it, else the notice's own head, else the kind of news.
+function eventOf(s:DigestSignal):string{
+ const said=s.lead?.move??(s.move?moveSentence(s.move):null);
+ if(said)return line(said,200);
+ const what=s.lead?.event??(official(s)?officialHead(line(s.title,200)):null)??KIND[s.signal_type]??'Actualité';
+ return [line(what,200),s.age].filter(Boolean).join(' · ');
+}
 export function digestEmail(signals:readonly DigestSignal[],o:{siteUrl:string;unsubscribe:string;contact:string}):{subject:string;text:string}|null{
- const shown=signals.filter(s=>safeUrl(s.source_url)).slice(0,MAX_SIGNALS_IN_EMAIL);
- if(!shown.length)return null;// nothing new: no email
- const n=signals.length;
- const subject=line(n===1?'ProspectOS · 1 nouveau signal sur vos prospects':`ProspectOS · ${n} nouveaux signaux sur vos prospects`,140);
- const items=shown.map((s,i)=>{
-  const when=dateFr(s.published_at);
-  // B (owner decision, 12 Dec. 2026): a move says its five elements with the card's own formatter; the notice's raw excerpt
-  // follows, under the « pourquoi maintenant » sentence, never in its place.
-  if(s.lead){const [head,...rest]=leadText(s.lead);
-   return [`${i+1}. ${head} (${line(s.project_name,80)})`,...rest.map(l=>`   ${l}`),
-    ...(line(s.excerpt,300)?[`   « ${line(s.excerpt,300)} »`]:[]),
-    `   Voir l’annonce officielle${when?` (publiée le ${when})`:''} : ${safeUrl(s.source_url)}`].join('\n')}
-  return [`${i+1}. ${line(s.prospect_name,120)} (${line(s.project_name,80)}) · ${TYPE_LABEL[s.signal_type]??'Signal'}`,
-   `   ${line(s.title,200)}`,
-   ...(s.move?[`   ${moveSentence(s.move)}`]:[]),
-   ...(line(s.excerpt,300)&&line(s.excerpt,300)!==line(s.title,200)?[`   « ${line(s.excerpt,300)} »`]:[]),
-   `   Source${when?` (publiée le ${when})`:''} : ${safeUrl(s.source_url)}`].join('\n');
- });
+ const usable=signals.filter(s=>safeUrl(s.source_url)),seen=new Set<string>();
+ // One block per company, those to call first; a company announced twice, or followed in two projects, is said once.
+ const all=[...usable.filter(toCall),...usable.filter(s=>!toCall(s))].filter(s=>!seen.has(company(s))&&!!seen.add(company(s)));
+ if(!all.length)return null;// nothing new: no email
+ const shown=all.slice(0,MAX_SIGNALS_IN_EMAIL),call=all.filter(toCall).length,rest=all.length-shown.length;
+ const projects=(s:DigestSignal)=>[...new Set(usable.filter(x=>company(x)===company(s)).map(x=>line(x.project_name,80)))];
+ const several=new Set(shown.flatMap(projects)).size>1;
+ const block=(s:DigestSignal,i:number)=>[`${i+1}. ${line(s.prospect_name,120)}${several?` (${projects(s).join(', ')})`:''} · ${eventOf(s)}`,
+  ...(s.lead?.whyNow?[`   ${line(s.lead.whyNow,400)}`]:[]),
+  `   ${official(s)?'Voir l’annonce':'Voir la source'} : ${safeUrl(s.source_url)}`,''];
+ const first=shown.filter(toCall),then=shown.filter(s=>!toCall(s)),left=call-first.length,look=rest-left;
+ const others=(n:number,what:string)=>`${n} autre${n>1?'s':''}${what}`;
  const text=[
   'Bonjour,',
   '',
-  `Depuis votre dernier récap, ProspectOS a trouvé ${n===1?'un nouveau signal':`${n} nouveaux signaux`} sur les prospects que vous suivez. Chacun attend votre vérification à sa source : rien n’est validé sans vous.`,
-  '',
-  ...items.flatMap(t=>[t,'']),
-  ...(n>shown.length?[`Et ${n-shown.length} autre${n-shown.length>1?'s':''} dans ProspectOS.`,'']:[]),
-  `Les vérifier dans ProspectOS : ${o.siteUrl}/`,
+  ...(first.length?[`Voici ${call===1?'l’entreprise':left?`${first.length} des ${call} entreprises`:`les ${call} entreprises`} à appeler aujourd’hui, et pourquoi maintenant.`,'',...first.flatMap(block)]:[]),
+  ...(then.length?[first.length?'À regarder ensuite : ouvrez l’annonce avant d’appeler.':`${companies(all.length)} à regarder : ouvrez l’annonce avant d’appeler.`,'',...then.flatMap((s,i)=>block(s,first.length+i))]:[]),
+  ...(rest?[`Et ${call?[left?others(left,' à appeler'):'',look?others(look,' à regarder'):''].filter(Boolean).join(' et '):others(rest,'')} dans ProspectOS.`,'']:[]),
+  `Les ouvrir dans ProspectOS : ${o.siteUrl}/`,
   '',
   '—',
   'Vous recevez ce récap parce que vous l’avez activé dans ProspectOS (écran « Aujourd’hui »). Pas d’email les jours sans nouveauté.',
   `Ne plus le recevoir, en un clic : ${o.unsubscribe}`,
   `ProspectOS · ${o.contact}`,
  ].join('\n');
- return {subject,text};
+ return {subject:`${companies(call||all.length)} à ${call?'appeler':'regarder'} aujourd’hui`,text};
 }

@@ -11,9 +11,13 @@ import {dayNumber,parisDay} from '../domain/paris-day.ts';
 import {noticeIdOf} from '../transfer-origin/format.ts';
 import {TRADE_EVENT_V14} from './engine.ts';
 
-type Statement={kind:string;text:string;refs:{kind:string;id?:string;source_url:string|null}[]};
-export type AgedRow={state?:string;computed_at?:string|null;expires_at?:string|null;signal_age_days:number|null;explanation?:Record<string,Statement[]>|null};
 const DAY=86_400_000;
+type Statement={kind:string;text:string;refs:{kind:string;id?:string;source_url:string|null}[]};
+// The expiry as saved: the end of the recommendation's last day, in UTC days like the ages. The engine's own value is the hour
+// of the computation on that day, so on the last day itself it equals computed_at: the table refuses that row
+// (expires_at > computed_at) and, with it, the whole list. Real case, 26 Dec. 2026: a trial with 16 companies found was empty.
+export const expiryToSave=(expiresAt:string)=>new Date((Math.floor(Date.parse(expiresAt)/DAY)+1)*DAY).toISOString();
+export type AgedRow={state?:string;computed_at?:string|null;expires_at?:string|null;signal_age_days:number|null;explanation?:Record<string,Statement[]>|null};
 
 export function daysSinceComputed(computedAt:string|null|undefined,now:Date):number{
  const t=Date.parse(computedAt??'');
@@ -33,10 +37,11 @@ const onNotice=(r:AgedRow)=>(r.explanation?.why_now??[]).some(s=>(s.refs??[]).so
 // The oldest age the recommendation may be shown at. A project with a watch profile (tradeLimit) shows an official notice for
 // 30 days at most, a company creation included: the engine gives transfers and takeovers that limit, creations kept a
 // general one of 180 days. Otherwise the limit the engine stored: expires_at = computed_at + (limit - age) days.
+// What is saved is the end of that last day (expiryToSave): less than a day more, so no day is added.
 export function ageLimit(r:AgedRow,tradeLimit:boolean):number|null{
  if(r.signal_age_days===null)return null;
  const c=Date.parse(r.computed_at??''),e=Date.parse(r.expires_at??'');
- const stored=Number.isFinite(c)&&Number.isFinite(e)?r.signal_age_days+Math.round((e-c)/DAY):null;
+ const stored=Number.isFinite(c)&&Number.isFinite(e)?r.signal_age_days+Math.floor((e-c)/DAY):null;
  const trade=tradeLimit&&onNotice(r)?TRADE_EVENT_V14.decay.maxAgeDays:null;
  return stored===null?trade:trade===null?stored:Math.min(stored,trade);
 }

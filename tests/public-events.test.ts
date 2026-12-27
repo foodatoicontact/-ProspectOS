@@ -222,23 +222,27 @@ test('common limit outside the queue: a slow answer from the database no longer 
  for(let i=6;i<s.length;i++)assert.ok(s[i]-s[i-6]>=950,`7 starts within ${Math.round(s[i]-s[i-6])} ms`);
  assert.ok(report.enriched>=80,`only ${report.enriched} in 20 s: the ask still waits in the queue (~3 a second)`);
 });
-test('night order by tiers: regions open to sale (14 days, then 30), then Auvergne-Rhône-Alpes and Occitanie, then the rest',async()=>{
+test('night order by tiers: regions open to sale (14 days, then 30), then the next regions named by the owner, then the rest',async()=>{
  const {enrichTiers,enrichConfigFrom}=await import('../src/collect/config.ts');
  const {SALE_OPEN_REGIONS}=await import('../src/domain/company-creations.ts');
- assert.deepEqual([...SALE_OPEN_REGIONS],['Île-de-France','Normandie','Nouvelle-Aquitaine','Bourgogne-Franche-Comté']);
- const t=enrichTiers(['31','50','75','69','35','44'],'2026-12-23');
- assert.deepEqual(t,[{departments:['50','75'],since:'2026-12-09'},{departments:['50','75'],since:'2026-11-23'},
-  {departments:['31','69'],since:'2026-11-23'},{departments:['35','44'],since:'2026-11-23'}]);
+ // Owner decision (24 Dec. 2026): Auvergne-Rhône-Alpes and Occitanie are open, so they are read with the first ones.
+ assert.deepEqual([...SALE_OPEN_REGIONS],['Île-de-France','Normandie','Nouvelle-Aquitaine','Bourgogne-Franche-Comté','Auvergne-Rhône-Alpes','Occitanie']);
+ assert.deepEqual(enrichTiers(['31','75','69','35'],'2026-12-23'),[{departments:['31','75','69'],since:'2026-12-09'},{departments:['31','75','69'],since:'2026-11-23'},{departments:['35'],since:'2026-11-23'}]);
+ // The middle tier stays, for the next regions the owner names; a region already open never appears twice.
+ const next=['Pays de la Loire','Occitanie'];
+ const t=enrichTiers(['31','50','75','44','35','29'],'2026-12-23',next);
+ assert.deepEqual(t,[{departments:['31','50','75'],since:'2026-12-09'},{departments:['31','50','75'],since:'2026-11-23'},
+  {departments:['44'],since:'2026-11-23'},{departments:['35','29'],since:'2026-11-23'}]);
  assert.deepEqual(enrichTiers(['35'],'2026-12-23'),[{departments:['35'],since:'2026-11-23'}],'an empty tier is skipped');
  const c=enrichConfigFrom({PUBLIC_EVENTS_COLLECT_ENABLED:'true',PUBLIC_EVENTS_ENRICH_DEPARTMENTS:'75,31,35'},new Date('2026-12-23T04:07:00Z'),{deadline:0,now:()=>0,sleep:async()=>{}})!;
- assert.deepEqual(c.enrich.tiers!.map(x=>x.departments),[['75'],['75'],['31'],['35']]);
+ assert.deepEqual(c.enrich.tiers!.map(x=>x.departments),[['75','31'],['75','31'],['35']]);
  // The run follows the tiers; a SIREN of the 14-day tier met again in the 30-day tier is read once, the room still filled.
  const asked:[string[],string,number][]=[];const fetched:string[]=[];
- const data:Record<string,string[]>={'75|2026-12-09':['1','2'],'75|2026-11-23':['1','2','3'],'31|2026-11-23':['4'],'35|2026-11-23':['5','6']};
+ const data:Record<string,string[]>={'75,31|2026-12-09':['1','2'],'75,31|2026-11-23':['1','2','3','4'],'35|2026-11-23':['5','6']};
  const rpc=async(name:string,args:any)=>{if(name==='sirens_to_enrich'){asked.push([args.p_departments,args.p_since,args.p_limit]);
   return args.p_kinds[0]==='CREATION'?(data[`${args.p_departments.join()}|${args.p_since}`]??[]).slice(0,args.p_limit):[]}return 0};
  const fetchJson=async(url:string)=>{const q=new URL(url).searchParams.get('q')!;fetched.push(q);return {results:[]}};
  await enrichCompanies(rpc as never,fetchJson as never,{enrich:{...c.enrich,kinds:['CREATION'],limit:5},deadline:1e12,now:()=>0,sleep:async()=>{}},{enriched:0,enrichFailed:0});
- assert.deepEqual(asked.map(a=>a[0].join()),['75','75','31','35']);
+ assert.deepEqual(asked.map(a=>a[0].join()),['75,31','75,31','35']);
  assert.deepEqual(fetched.sort(),['1','2','3','4','5'],'tiers in order, no SIREN twice, the limit applies to the whole night');
 });

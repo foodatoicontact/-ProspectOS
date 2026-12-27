@@ -9,6 +9,7 @@
 //  POST /signals/:id/confirm-notice    the one click: live register → rule 068 → confirmation (or the refusal and its reason)
 //  POST /signals/:id/revoke-notice     {reason?} a new journal row; nothing is changed or deleted
 //  GET  /projects/:id/notices-pending  how many official notices wait for a confirmation (Today's block)
+import {markedNow,isRefused,type ReadFacts} from '../server/opposition.ts';
 import {z} from 'zod';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {checked} from '../discovery/repository.ts';
@@ -19,7 +20,7 @@ import {icpZoneOf,geoRelevance,type NbaSignal} from '../nba/engine.ts';
 import {confirmable,isOfficialNoticeOf,latestReviews,noticeState,noticeCriteria,REFUSAL_TEXT,type NoticeReview,type NoticeSignal} from './rules.ts';
 
 type Json=(data:unknown,status?:number)=>Response;
-export type NoticeDeps={fetch?:typeof fetch;writeCompanyCache?:(rows:unknown[])=>Promise<unknown>;log?:(e:Record<string,string|number|null>)=>void};
+export type NoticeDeps={fetch?:typeof fetch;writeCompanyCache?:(rows:unknown[])=>Promise<unknown>;log?:(e:Record<string,string|number|null>)=>void;registerFacts?:ReadFacts};
 const uuid=z.string().uuid();
 const RevokeBody=z.object({reason:z.string().trim().max(300).optional()}).strict();
 const SIGNAL_COLUMNS='id,prospect_id,project_id,provider,signal_type,status,title,excerpt,source_url,source_domain,source_type,confidence,event_date,published_at,observed_at,matched_terms,raw_metadata';
@@ -66,7 +67,9 @@ export async function handleNotices(request:Request,path:string[],body:unknown,d
  const log=(outcome:string)=>deps.log?.({component:'notice_confirm',route,outcome});
 
  if(route==='pending'){
-  const prospects=(await checked(db.from('prospects').select('id,name,siren').eq('project_id',id).not('siren','is',null).is('registry_excluded_at',null).limit(2000))??[]) as {id:string;name:string;siren:string}[];
+  const marked=(await checked(db.from('prospects').select('id,name,siren').eq('project_id',id).not('siren','is',null).is('registry_excluded_at',null).limit(2000))??[]) as {id:string;name:string;siren:string}[];
+  // Owner request (25 Dec. 2026): the refusal of prospecting is checked again when the screen opens.
+  const prospects=(await markedNow(marked,deps.registerFacts??(async()=>new Map()))).filter(p=>!isRefused(p));
   if(!prospects.length)return json({count:0,items:[]});
   const byId=new Map(prospects.map(p=>[p.id,p]));
   const signals=(await checked(db.from('signals').select('id,prospect_id,provider,source_type,source_url,excerpt,status,raw_metadata,published_at').in('prospect_id',[...byId.keys()])

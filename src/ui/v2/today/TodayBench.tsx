@@ -6,6 +6,7 @@ import {useState} from 'react';
 import {AppShell} from '../shell/AppShell.tsx';
 import {TodayV2} from './TodayV2.tsx';
 import {CANARY_ROWS,ALL_STATES_ROWS,DEMO_ROWS,BENCH_CRITERIA} from './fixture.ts';
+import {trialBanner} from '../../../trial/model.ts';
 import type {ZfKind} from '../../../server/ux-events.ts';
 
 const SETS={canary:CANARY_ROWS,all:ALL_STATES_ROWS,empty:[],demo:DEMO_ROWS} as const;
@@ -18,7 +19,10 @@ export function TodayBench({initialSet}:{initialSet:SetKey}){
  const [events,setEvents]=useState<ZfKind[]>([]);
  const [opened,setOpened]=useState('');
  const rows=SETS[SET_OF[projectId]!];
- const api=async(path:string)=>path.endsWith('/home')?{items:rows}:{};
+ // The « demo » project shows the trial's line (?essai=N days left, 5 by default); the others have no trial.
+ const left=typeof location==='undefined'?5:Number(new URLSearchParams(location.search).get('essai')??5);
+ const banner=()=>trialBanner({trial:true,trial_ends_at:new Date(Date.now()+left*86_400_000).toISOString(),filled:12,departments:['75'],zone_notices:100,zone_read:95,has_profile:true,to_verify:0,verified:12,verify:null},['75'],Date.now());
+ const api=async(path:string)=>path.endsWith('/home')?{items:rows}:path.endsWith('/trial-banner')?{banner:SET_OF[projectId]==='demo'?banner():null}:{};
  return <AppShell locale="fr" current="today" onNavigate={()=>{}} title="Aujourd’hui"
   project={{projects:PROJECTS,currentId:projectId,busy:false,onSelect:setProjectId,onNew:()=>{}}}
   account={{mode:'demo',email:'',internal:false,busy:false,onLocale:()=>{},onAccount:()=>{},onTeam:()=>{},onOfferTarget:()=>{},onSources:()=>{},onPrivacy:()=>{},
@@ -26,7 +30,7 @@ export function TodayBench({initialSet}:{initialSet:SetKey}){
   screen={<>
    <TodayV2 key={projectId} projectId={projectId} api={api} locale="fr" dirty={false} onCleaned={()=>{}} onOpenProspect={id=>setOpened(id)} criteria={BENCH_CRITERIA}
     track={k=>setEvents(e=>e.includes(k)?e:[...e,k])} onSearch={()=>setOpened('search')} notice={opened?`Banc : ouverture de « ${opened} » (dans l’app, la fiche s’ouvre).`:''}
-    onDismissNotice={()=>setOpened('')} paywall={null} onTarget={()=>setOpened('Votre cible')}/>
+    onDismissNotice={()=>setOpened('')} paywall={null} onTarget={()=>setOpened('Votre cible')} onOffers={()=>setOpened('offres')}/>
    <p className="pos-visually-hidden" data-testid="bench-events">{events.join(' ')}</p>
   </>}>{null}</AppShell>;
 }

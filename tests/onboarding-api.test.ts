@@ -11,7 +11,7 @@ const DETEC={siren:'989875547',nom_raison_sociale:'DETEC INCENDIE',activite_prin
  siege:{libelle_commune:'ANNET-SUR-MARNE',code_postal:'77410',departement:'77',latitude:'48.9247',longitude:'2.7203'}};
 const PROTEC={siren:'523383396',nom_raison_sociale:'PROTEC-MINERAL',activite_principale:'81.29B',statut_diffusion:'O',siege:{libelle_commune:'MARTILLAC',code_postal:'33650',departement:'33'}};
 const registry=(rows:unknown[])=>(async(url:string)=>{const q=new URL(url).searchParams.get('q')??'';return json({results:rows.filter((r:any)=>/^\d{9}$/.test(q)?r.siren===q:true)})}) as unknown as typeof fetch;
-const deps=(pages:{url:string;html:string}[],rows:unknown[]):OnboardingDeps=>({readPages:async()=>pages,fetch:registry(rows),readWords:async()=>'',
+const deps=(pages:{url:string;html:string}[],rows:unknown[]):OnboardingDeps=>({readPages:async()=>pages,fetch:registry(rows),
  communes:async()=>[{nom:'Meaux',codeDepartement:'77',centre:{coordinates:[2.8877,48.9601]}},{nom:'Noisy-le-Grand',codeDepartement:'93',centre:{coordinates:[2.5532,48.8366]}},{nom:'Provins',codeDepartement:'77',centre:{coordinates:[3.2995,48.5594]}}]});
 const post=(path:string,body:unknown,method='POST')=>new Request(`https://x/api/v1/${path}`,{method,body:JSON.stringify(body)});
 const nodb={} as never;
@@ -46,15 +46,17 @@ test('secours n°1: the free phrase goes through the same dictionary',()=>{
  assert.deepEqual(r.named(r.trades[0]!),['restaurants']);
  assert.deepEqual(readPhrase('je fais du jardinage').trades,[]);
 });
+import {EVERY_ACTIVITY} from '../src/onboarding/preview-naf.ts';
 test('preview: the targets\' activity codes and the zone go to the database; counts come back as they are',async()=>{
  let args:any=null;const calls:any[]=[];const db={rpc:async(fn:string,a:unknown)=>{args={fn,...(a as object)};calls.push(args);return {data:{days:30,events:{TRANSFERT:{contactable:3,opposed_hidden:1}}},error:null}}};
  const id='00000000-0000-4000-8000-000000000001';
  const r=await run(`projects/${id}/watch-preview`,{trade_key:'securite-incendie',targets:['restaurants','hotels'],departments:['77'],communes:['93|noisy le grand'],events:['TRANSFERT']},deps([],[]),db);
  assert.equal(r.status,200);assert.equal(args.fn,'watch_preview');assert.deepEqual(args.p_naf,['56.10','56.30','55.10']);assert.equal(args.p_days,30);
  const all=await run(`projects/${id}/watch-preview`,{trade_key:'expert-comptable',targets:['toutes'],departments:['77'],communes:[],events:['CEDANT']},deps([],[]),db);
- // Owner decision (7 Dec. 2026): « toutes » counts every company ([] = no filter); its priority count leaves distance
- // selling out (47.91A / 47.91B are never a priority target, for every trade) — a second, explicit list.
- assert.equal(all.status,200);assert.deepEqual(calls.at(-2).p_naf,[]);
+ // Owner decision (7 Dec. 2026): « toutes » counts every company; its priority count leaves distance selling out (47.91A /
+ // 47.91B are never a priority target, for every trade) — a second, explicit list. Owner request (26 Dec. 2026): holdings
+ // and property companies are left out, so that the count and the trial are the same list (EVERY_ACTIVITY).
+ assert.equal(all.status,200);assert.deepEqual(calls.at(-2).p_naf,[...EVERY_ACTIVITY]);
  assert.ok(!args.p_naf.some((p:string)=>'47.91A'.startsWith(p)||'47.91B'.startsWith(p)));assert.ok(args.p_naf.includes('47.99'));
  const bad=await run(`projects/${id}/watch-preview`,{trade_key:'securite-incendie',targets:['restaurants'],departments:[],communes:[],events:['TRANSFERT']},deps([],[]),db);
  assert.equal(bad.status,422);

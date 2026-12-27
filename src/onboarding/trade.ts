@@ -8,17 +8,17 @@
 // Deterministic and pure: no AI, no network.
 import {TABLE,type Trade} from './target-table.ts';
 import {isNeighbour,tooBroad} from './neighbours.ts';
+import {attribute,elements,openTags,withoutTags} from '../discovery/html-scan.ts';
 
 export const fold=(s:string)=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’'`]/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
 const has=(text:string,word:string)=>(' '+text+' ').includes(' '+fold(word)+' ');
 
 // The site's words that are read: <title>, meta description, h1–h3 of the home page. Nothing else, nothing stored.
 export function siteWords(html:string):string{
- const pick=(re:RegExp)=>[...html.matchAll(re)].map(m=>m[1]??'');
- const parts=[...pick(/<title[^>]*>([\s\S]*?)<\/title>/gi),
-  ...pick(/<meta[^>]+name=["']description["'][^>]*content=["']([^"']*)["']/gi),...pick(/<meta[^>]+content=["']([^"']*)["'][^>]*name=["']description["']/gi),
-  ...pick(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/gi)];
- return fold(parts.join(' ').replace(/<[^>]+>/g,' ').replace(/&[a-z#0-9]+;/gi,' ')).slice(0,4000);
+ const parts=[...elements(html,'title')].map(e=>e.inner);
+ for(const m of openTags(html,'meta'))if(attribute(m.tag,'name').toLowerCase()==='description')parts.push(attribute(m.tag,'content'));
+ for(const e of elements(html,'h[1-3]'))parts.push(e.inner);
+ return fold(withoutTags(parts.join(' ')).replace(/&[a-z#0-9]+;/gi,' ')).slice(0,4000);
 }
 
 // Trades whose register codes contain the company's code (a code may belong to several trades: 46.69B).

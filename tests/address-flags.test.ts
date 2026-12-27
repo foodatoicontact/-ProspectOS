@@ -104,6 +104,8 @@ test('guard — the card and the email say the same lines, from the same formatt
  const failing=await withAddressFlags(async()=>{throw new Error('down')},[sig('a',u('01'))]);
  assert.equal(failing[0].address_flag,undefined,'a failed read sends the recap as before');
  const mail=digestEmail([{...sig('a',u('01')),lead:card}],{siteUrl:'https://prospectos.fr',unsubscribe:'https://prospectos.fr/u',contact:'c'})!;
- for(const l of leadText(card).slice(1))assert.ok(mail.text.includes(l),l);
+ // Owner decision (22 Dec. 2026): three lines per company in the recap — the event, why, the notice; the activity stays on the card.
+ for(const l of [card.move!,card.whyNow!])assert.ok(mail.text.includes(l),l);
+ assert.equal(leadText(card).length,5);
  assert.ok(mail.text.includes(ADDRESS_FLAG_SENTENCE.DOMICILIATION));
 });

@@ -104,13 +104,16 @@ test('flag ON — same screens, banners and dialogs; no sidebar, topbar, marketi
  // form behind « Réglages avancés »; the legacy form of the shared workspace is not rendered on that view (withoutLegacyForm: removed from the tree, never a CSS mask); the
  // display name moved to the account dialog (AccountDisplayName, a portal into that dialog, mounted at the end of the shell so
  // the overlays line stays the same). Nothing else is added.
- assert.match(v2,/<div className=\{contentClass\}>\{banners\}\{view==='icp'&&project&&<v2\.TargetScreen [\s\S]*?\/>\}\/>\}\{view==='icp'\?<>\{v2\.withoutLegacyForm\(workspace\)\}<\/>:workspace\}<\/div>\{mode==='live'&&auth&&<v2\.AccountDisplayName [\s\S]*?\/>\}<\/Shell>\{overlays\}\{productTracker\}\{trialEnded\}<\/>\}/);
+ // Owner decision (23 Dec. 2026): a new account coming with the trade it chose on the home page first sees that trade; without
+ // one, HomeTradeStart renders the same workspace, untouched.
+ assert.match(v2,/<div className=\{contentClass\}>\{banners\}\{view==='icp'&&project&&<v2\.TargetScreen [\s\S]*?\/>\}\/>\}\{view==='icp'\?<>\{v2\.withoutLegacyForm\(workspace,notice===tr\('project\.createdNotice'\)\)\}<\/>:showQuickStart\?<v2\.HomeTradeStart api=\{api\} busy=\{busy\} onStart=\{[^]*?\}\}>\{workspace\}<\/v2\.HomeTradeStart>:workspace\}<\/div>\{mode==='live'&&auth&&<v2\.AccountDisplayName [\s\S]*?\/>\}<\/Shell>\{overlays\}\{productTracker\}\{trialEnded\}<\/>\}/);
  assert.match(v2,/internal:entitlementPlan==='INTERNAL'/);
  assert.match(v2,/onSignOut:\(\)=>work\(logout\)/);
  assert.match(v2,/onSelect:selectProject/);
- // UI-5A: export / add are actions of the Prospects 2.0 screen itself (same handlers as the legacy buttons), not of the envelope.
+ // UI-5A: export / add are actions of the Prospects 2.0 screen itself (same handlers as the legacy buttons; the export of Owner request
+ // 25 Dec. 2026 leaves out the companies that refused prospecting), not of the envelope.
  assert.doesNotMatch(v2,/\bactions=\{/);
- assert.match(v2,/onAdd=\{\(\)=>\{setQuickResume\(null\);setModal\(project\?'prospect':mode==='live'\?'quickstart':'project'\)\}\} onExport=\{download\}/);
+ assert.match(v2,/onAdd=\{\(\)=>\{setQuickResume\(null\);setModal\(project\?'prospect':mode==='live'\?'quickstart':'project'\)\}\} onExport=\{\(\)=>v2\.saveProspectsCsv\(all,criteria,locale,project\?\.name\)\}/);
 });
 test('flag ON — Recherche keeps the Discovery history behaviour; nothing in the business screens changes',()=>{
  assert.match(page,/if\(target==='discovery'\)\{if\(projectId\)openDiscovery\(\);/);

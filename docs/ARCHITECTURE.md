@@ -33,7 +33,7 @@ Le score de priorité est la somme des poids des critères vérifiés satisfaits
 Secteur alimentaire 15 ; Toulouse/Occitanie 15 ; commandes téléphone 20 ; commandes sociales explicites 10 ; Uber Eats/Deliveroo 15 ; click & collect absent/faible explicitement établi 15 ; audience sociale forte documentée 5 ; livraison interne documentée 5. Avoir un compte Instagram n’établit ni audience forte ni prise de commande. Livraison « directe » ne prouve pas des livreurs salariés.
 
 ## Collecte
-V0 : ajout manuel et import de texte public avec URL ; analyse produit IA facultative ; candidats d’observations doivent être validés. Recherche via API de recherche autorisée à brancher, pas via scraping des résultats de moteurs. Démo : trois établissements réellement consultés, avec date de consultation et limites.
+V0 : ajout manuel et import de texte public avec URL ; analyse produit IA facultative ; candidats d’observations doivent être validés. Recherche via API de recherche autorisée à brancher, pas via scraping des résultats de moteurs. Démo : cinq restaurants fictifs, sans lien ni téléphone (depuis le 26 décembre 2026).
 Le fetch arbitraire de sites est exclu du premier incrément tant qu’un fetcher avec résolution DNS, blocage des IP privées, redirects vérifiés, limites de taille/durée et politique des sources n’est pas testé. L’import URL + texte constitue le chemin sûr disponible.
 
 ## Sécurité opérationnelle

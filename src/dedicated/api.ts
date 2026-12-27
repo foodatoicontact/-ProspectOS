@@ -22,9 +22,10 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {ATTESTATION,PROOF_KINDS,firstStatementIssue,alerts,counters,exportCsv,parseDelivery,isDedicatedStatus,dateFr,parisDate,type AdminContract,type ExportRow} from './model.ts';
 import {exportPdf} from './pdf.ts';
 import {stampPdf} from './stamp.ts';
+import {withRefusals,exportable,deliveryCheck,deliveryRefusal,type RegisterDeps} from './prospectable.ts';
 type Json=(value:unknown,status?:number)=>Response;
 export type Acceptance={label:string;organization:string;trial_starts_on:string;version:number;sha256:string;accepted_at:string;userEmail:string|null};
-export type DedicatedDeps={enabled:boolean;now:()=>Date;userEmail?:string|null;notifyAccepted?:(a:Acceptance)=>Promise<void>};
+export type DedicatedDeps={enabled:boolean;now:()=>Date;userEmail?:string|null;notifyAccepted?:(a:Acceptance)=>Promise<void>}&RegisterDeps;
 const UPLOAD_LIMIT=4_000_000,BODY_LIMIT=20_000;
 const uuid=z.string().uuid();
 const KNOWN:Record<string,[string,number,string]>={
@@ -110,7 +111,9 @@ export async function handleDedicated(request:Request,path:string[],db:SupabaseC
   const {data:props,error:pe}=orgs.length?await db.from('dedicated_proposals').select('contract_id,version,file_name,sha256,created_at').in('organization_id',orgs).order('version',{ascending:false}).limit(100):{data:[],error:null};
   if(pe)throw Error('DATABASE_REQUEST_FAILED');
   const proposals=Object.values(((props??[]) as {contract_id:string}[]).reduce<Record<string,unknown>>((m,p)=>{if(!m[p.contract_id])m[p.contract_id]=p;return m},{}));
-  return json({contracts,deliveries,items,statements,proposals,attestation:ATTESTATION});
+  // Owner request (25 Dec. 2026): a company that refused prospecting since its delivery is said, never proposed again.
+  const checkedItems=await withRefusals(items as unknown as {siren:string}[],deps.registerFacts);
+  return json({contracts,deliveries,items:checkedItems,statements,proposals,attestation:ATTESTATION});
  }
  if(a==='items'&&b&&request.method==='POST'){
   if(!uuid.safeParse(b).success)return json({error:'Fiche requise'},400);
@@ -130,12 +133,16 @@ export async function handleDedicated(request:Request,path:string[],db:SupabaseC
   const q=new URL(request.url).searchParams;const contract=q.get('contract_id'),delivery=q.get('delivery_id'),format=q.get('format')==='pdf'?'pdf':'csv';
   if(!uuid.safeParse(contract).success||(delivery&&!uuid.safeParse(delivery).success))return json({error:'Demande invalide'},400);
   const r=await call('export_dedicated_items',{p_contract_id:contract,p_delivery_id:delivery||null,p_format:format});if(r.response)return r.response;
-  const out=r.data as {contract:string;rows:ExportRow[]};const now=deps.now();
+  const all=r.data as {contract:string;rows:ExportRow[]};const now=deps.now();
+  // Owner request (25 Dec. 2026): a company that refused prospecting since its delivery leaves the export.
+  let rows:ExportRow[];try{rows=await exportable(all.rows,deps.registerFacts)}catch{return json({error:'Export momentanément indisponible. Réessayez dans un instant.',code:'EXPORT_NOT_CHECKED'},503)}
+  const out={...all,rows};
   const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
   if(format==='csv')return new Response(exportCsv(out.rows),{headers:{...headers,'content-type':'text/csv; charset=utf-8','content-disposition':`attachment; filename="${fileName(out.contract,'csv',now)}"`}});
   const numbers=[...new Set(out.rows.map(x=>x.delivery_number))];
   // A delivered document: the PDF as it was sent, with only a watermark and the delivery number added.
-  if(delivery){
+  // It names every company of the delivery: when one has refused prospecting since, the generated list below replaces it.
+  if(delivery&&rows.length===all.rows.length){
    const {data:doc,error:de}=await db.from('dedicated_deliveries').select('number,delivered_on,header,pdf,pdf_file_name').eq('id',delivery).maybeSingle();
    if(de)throw Error('DATABASE_REQUEST_FAILED');
    const dd=doc as {number:number;delivered_on:string;header:{prepared_for?:string};pdf:unknown;pdf_file_name:string|null}|null;
@@ -201,6 +208,7 @@ export async function handleDedicated(request:Request,path:string[],db:SupabaseC
    const p=DocDelivery.safeParse(body);if(!p.success)return json({error:'Fichier d’import invalide (npm run livraison).',code:'DELIVERY_INVALID'},422);
    const keys=new Set(p.data.import.sections.map(s=>s.key));
    if(p.data.import.items.some(i=>!keys.has(i.section_key)))return json({error:'Fichier d’import invalide : une fiche renvoie à une section absente.',code:'DELIVERY_INVALID'},422);
+   const no=deliveryRefusal(p.data.import.items,await deliveryCheck(p.data.import.items.map(i=>i.siren),deps));if(no)return json(no.body,no.status);
    const r=await call('create_dedicated_delivery',{p_contract_id:p.data.contract_id,p_scope:p.data.scope,p_items:p.data.import.items,p_header:p.data.import.header,
     p_sections:p.data.import.sections,p_pdf_base64:p.data.pdf_base64,p_pdf_file_name:p.data.pdf_file_name});
    return r.response??json(r.data,201);
@@ -209,6 +217,7 @@ export async function handleDedicated(request:Request,path:string[],db:SupabaseC
    const p=Delivery.safeParse(body);if(!p.success)return json({error:'Demande invalide'},400);
    const parsed=parseDelivery(p.data.lines);
    if(parsed.errors.length||!parsed.items.length)return json({error:parsed.errors.slice(0,10).join(' · ')||'Aucune entreprise à livrer.',code:'DELIVERY_INVALID'},422);
+   const no=deliveryRefusal(parsed.items,await deliveryCheck(parsed.items.map(i=>i.siren),deps));if(no)return json(no.body,no.status);
    const r=await call('create_dedicated_delivery',{p_contract_id:p.data.contract_id,p_scope:p.data.scope,p_items:parsed.items});
    return r.response??json(r.data,201);
   }

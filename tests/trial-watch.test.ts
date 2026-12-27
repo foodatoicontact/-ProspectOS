@@ -9,24 +9,28 @@ import {day6Mail,reminderToken,verifyReminderUnsubscribe,reminderUnsubscribeUrl,
 import {unsubscribeToken} from '../src/digest/morning.ts';
 import {NOTIFY} from '../src/pwa/copy.ts';
 const read=(p:string)=>readFileSync(new URL(p,import.meta.url),'utf8');
-const IDF=['75','77','78','91','92','93','94','95'],OCC=['31','34'];
+const IDF=['75','77','78','91','92','93','94','95'],BRE=['35','29']; // 24 Dec. 2026: Occitanie opened, the « not open yet » examples moved to Bretagne
 const NOW=Date.parse('2026-12-20T09:00:00Z');
 const st=(o:Partial<TrialStatus>):TrialStatus=>({trial:true,trial_ends_at:new Date(NOW+5*86400_000).toISOString(),filled:20,departments:['77'],zone_notices:100,zone_read:95,...o});
 const DASH=/—/;
 
 test('banner — the validated text during the trial, the price only in a region open to sale',()=>{
- const b=trialBanner(st({}),[...IDF,...OCC],NOW)!;
+ const b=trialBanner(st({}),[...IDF,...BRE],NOW)!;
  assert.equal(b.title,'Votre essai de la veille · encore 5 jours');
  assert.equal(b.body,'Voici les entreprises de votre zone à appeler en ce moment. Avec la veille, vous en recevez de nouvelles chaque lundi, avec la raison d’appeler. 179 € par mois par région, sans engagement.');
  // Owner decision (21 Dec. 2026): « Activer la veille <région> » where the region is open to sale, otherwise
  // « Demander la veille de ma région »; both lead to the current watch request until #177 is live.
  assert.equal(b.cta,'Activer la veille Île-de-France');assert.equal(b.secondary,CTA_SELF);assert.equal(b.cta_href,'/demande-veille?departement=77');
- const occ=trialBanner(st({departments:['31']}),[...IDF,...OCC],NOW)!;
- assert.equal(occ.price,false);assert.doesNotMatch(occ.body,/€/,'no price outside the regions open to sale');
- assert.equal(occ.cta,CTA_ASK);assert.equal(CTA_ASK,'Demander la veille de ma région');assert.equal(occ.cta_href,'/demande-veille?departement=31');
- assert.equal(watchCta(['77','31'],[...IDF,...OCC]),CTA_ASK,'a zone across an open and a closed region: no « Activer »');
+ const bre=trialBanner(st({departments:['35']}),[...IDF,...BRE],NOW)!;
+ assert.equal(bre.price,false);assert.doesNotMatch(bre.body,/€/,'no price outside the regions open to sale');
+ assert.equal(bre.cta,CTA_ASK);assert.equal(CTA_ASK,'Demander la veille de ma région');assert.equal(bre.cta_href,'/demande-veille?departement=35');
+ // Owner decision (24 Dec. 2026): Occitanie and Auvergne-Rhône-Alpes are open: price and named button, both regions.
+ for(const [d,region] of [['31','Occitanie'],['69','Auvergne-Rhône-Alpes']]){const b2=trialBanner(st({departments:[d]}),[d],NOW)!;
+  assert.equal(b2.price,true);assert.equal(b2.cta,`Activer la veille ${region}`);assert.match(b2.body,/179 € par mois par région, sans engagement\.$/)}
+ assert.equal(priceShown(['31','69'],['31','69']),true,'a zone across two open regions');
+ assert.equal(watchCta(['77','35'],[...IDF,...BRE]),CTA_ASK,'a zone across an open and a closed region: no « Activer »');
  assert.equal(watchCta([],IDF),CTA_ASK);
- assert.equal(priceShown(['77','31'],[...IDF,...OCC]),false,'a zone across an open and a closed region: no price');
+ assert.equal(priceShown(['77','35'],[...IDF,...BRE]),false,'a zone across an open and a closed region: no price');
  assert.equal(priceShown([],IDF),false);
 });
 test('banner — last two days, and nothing outside a trial',()=>{
@@ -37,7 +41,7 @@ test('banner — last two days, and nothing outside a trial',()=>{
  assert.equal(trialBanner(st({trial:false}),IDF,NOW),null);assert.equal(trialBanner(st({trial_ends_at:null}),IDF,NOW),null);
 });
 test('fill — an honest message, never an empty screen without an explanation',()=>{
- assert.equal(fillState(st({departments:['31']}),IDF),'zone_not_read');
+ assert.equal(fillState(st({departments:['35']}),IDF),'zone_not_read');
  assert.equal(fillState(st({filled:3,zone_notices:100,zone_read:40}),IDF),'reading');
  assert.equal(fillState(st({filled:0}),IDF),'none');
  assert.equal(fillState(st({filled:4}),IDF),'few');
@@ -57,9 +61,9 @@ test('day-6 e-mail — the watch first, Solo/Pro as the option, price only where
  assert.ok(m.text.includes('la veille, 179 € par mois par région, sans engagement.'));
  assert.ok(m.text.indexOf('la veille')<m.text.indexOf('Solo ou Pro'),'the watch first');
  assert.ok(m.text.includes('Activer la veille Île-de-France : https://prospectos.fr/demande-veille?departement=77'));
- assert.ok(day6Mail({...c,departments:['31']},IDF,'https://prospectos.fr','U').text.includes('Demander la veille de ma région : '));assert.ok(m.text.includes('https://prospectos.fr/app#aujourdhui'));
+ assert.ok(day6Mail({...c,departments:['35']},IDF,'https://prospectos.fr','U').text.includes('Demander la veille de ma région : '));assert.ok(m.text.includes('https://prospectos.fr/app#aujourdhui'));
  assert.ok(m.text.includes('U'),'the unsubscribe link');assert.doesNotMatch(m.text,DASH);
- assert.doesNotMatch(day6Mail({...c,departments:['31']},IDF,'https://prospectos.fr','U').text,/179/,'no price outside an open region');
+ assert.doesNotMatch(day6Mail({...c,departments:['35']},IDF,'https://prospectos.fr','U').text,/179/,'no price outside an open region');
  const s='x'.repeat(40),tok=reminderToken(s,c.user_id);
  assert.equal(verifyReminderUnsubscribe(s,c.user_id,tok),c.user_id);
  assert.equal(verifyReminderUnsubscribe(s,c.user_id,unsubscribeToken(s,c.user_id)),null,'a morning-recap token never unsubscribes from this e-mail');
@@ -69,7 +73,7 @@ test('day-6 e-mail — the watch first, Solo/Pro as the option, price only where
 test('day-6 run — one e-mail per claim, finished as sent or released; nothing without the flag',async()=>{
  const calls:[string,unknown][]=[];const sent:string[]=[];
  const claims=[{organization_id:'o1',user_id:'11111111-1111-4111-8111-111111111111',email:'a@b.fr',expires_at:'',departments:['77']},
-  {organization_id:'o2',user_id:'22222222-2222-4222-8222-222222222222',email:'c@d.fr',expires_at:'',departments:['31']}];
+  {organization_id:'o2',user_id:'22222222-2222-4222-8222-222222222222',email:'c@d.fr',expires_at:'',departments:['35']}];
  const r=await runTrialDay6({rpc:async(n,a)=>{calls.push([n,a]);return n==='claim_trial_day6'?claims:null},secret:'x'.repeat(40),site:'https://prospectos.fr',read:IDF,messageDomain:'prospectos.fr',now:()=>new Date(NOW),
   transport:async()=>({name:'mock',send:async m=>{sent.push(m.to);return m.to==='c@d.fr'?{kind:'FAILED',code:'X'}:{kind:'SENT',providerMessageId:null}},close:async()=>{}})});
  assert.deepEqual(r,{claimed:2,sent:1,failed:1});assert.deepEqual(sent,['a@b.fr','c@d.fr']);
@@ -93,7 +97,8 @@ test('in-app offers — the watch card first, inside the app only, never a payme
 test('Today — the trial banner is read from the server and the offers open from it',()=>{
  const t=read('../src/ui/v2/today/TodayV2.tsx');
  // Owner decision (20 Dec. 2026, trial PR 094): the banner also reloads Today once the trial's companies are verified.
- assert.match(t,/<TrialBanner projectId=\{projectId\} api=\{api\} onOffers=\{onOffers\} onVerified=\{\(\)=>\{setVerifiedTick\(n=>n\+1\);void load\('data_changed'\)\}\}\/>/);
+ // Owner decision (22 Dec. 2026): it also tells the screen a trial is running, so that « Recalculer » is not offered then.
+ assert.match(t,/<TrialBanner projectId=\{projectId\} api=\{api\} onOffers=\{onOffers\} onTrial=\{setTrial\} onVerified=\{\(\)=>\{setVerifiedTick\(n=>n\+1\);void load\('data_changed'\)\}\}\/>/);
  assert.match(read('../src/ui/v2/today/TrialBanner.tsx'),/api\(`projects\/\$\{projectId\}\/trial-banner`\)/);
  assert.match(read('../app/page.tsx'),/onOffers=\{\(\)=>setModal\('pricing'\)\}\/>/);
  assert.match(read('../vercel.json'),/"\/api\/cron\/trial-reminders"/);
@@ -107,8 +112,32 @@ test('switch — TRIAL_AUTOFILL_ENABLED: absent or anything but true/1 means no 
  assert.equal(trialAutofillEnabled({TRIAL_AUTOFILL_ENABLED:'true'}),true);assert.equal(trialAutofillEnabled({TRIAL_AUTOFILL_ENABLED:' 1 '}),true);
 });
 test('banner — with no company on the screen, it never says « Voici les entreprises… »',()=>{
- for(const s of [st({departments:['31'],filled:0}),st({filled:0,zone_notices:0,zone_read:0})]){
+ for(const s of [st({departments:['35'],filled:0}),st({filled:0,zone_notices:0,zone_read:0})]){
   const b=trialBanner(s,IDF,NOW)!;assert.doesNotMatch(b.body,/Voici les entreprises/);assert.equal(b.body,'Avec la veille, vous recevez chaque lundi les entreprises de votre zone à appeler, et pourquoi maintenant.'+(b.price?' 179 € par mois par région, sans engagement.':''));assert.ok(b.fill_text)}
  assert.match(trialBanner(st({filled:15}),IDF,NOW)!.body,/^Voici les entreprises de votre zone/);
  assert.match(read('../src/ui/v2/today/TrialBanner.tsx'),/pos-banner--trial/);assert.match(read('../src/ui/v2/today/today.css'),/\.pos-banner--trial\{flex-direction:column/);
+});
+
+test('one line above the companies (owner decision, 22 Dec. 2026) — the offer folded, open by itself on the last two days, the verification always said',async()=>{
+ const {trialLine}=await import('../src/trial/model.ts');
+ assert.deepEqual([7,5,2,1,0].map(trialLine),['Essai · encore 7 jours','Essai · encore 5 jours','Essai · encore 2 jours','Essai · se termine demain','Essai · se termine aujourd’hui']);
+ // Calendar days in Paris; the last two days open by themselves, not the third.
+ const ends=(iso:string,now:string)=>{const b=trialBanner(st({trial_ends_at:iso}),IDF,Date.parse(now))!;return [b.line,b.ending]};
+ assert.deepEqual(ends('2026-12-24T17:00:00Z','2026-12-24T07:00:00Z'),['Essai · se termine aujourd’hui',true]);
+ assert.deepEqual(ends('2026-12-24T17:00:00Z','2026-12-23T22:30:00Z'),['Essai · se termine demain',true],'23 h 30 in Paris is still the day before');
+ assert.deepEqual(ends('2026-12-24T17:00:00Z','2026-12-23T23:30:00Z'),['Essai · se termine aujourd’hui',true],'after midnight in Paris');
+ assert.deepEqual(ends('2026-12-24T17:00:00Z','2026-12-22T07:00:00Z'),['Essai · encore 2 jours',true]);
+ assert.deepEqual(ends('2026-12-24T17:00:00Z','2026-12-21T20:00:00Z'),['Essai · encore 3 jours',false]);
+ const ui=read('../src/ui/v2/today/TrialBanner.tsx'),jsx=ui.slice(ui.indexOf(' return <section'));
+ assert.match(jsx,/<details className="pos-trial" key=\{`\$\{projectId\}\|\$\{b\.ending\}`\} open=\{b\.ending\|\|undefined\}>/);
+ assert.match(jsx,/<summary><span><b>\{b\.line\}<\/b><\/span>/);
+ const folded=jsx.slice(jsx.indexOf('</summary>'),jsx.indexOf('</details>'));
+ for(const x of ['{b.body}','{b.cta}','{b.secondary}'])assert.ok(folded.includes(x),`${x} is inside the fold`);
+ assert.ok(jsx.indexOf('data-testid="today-trial-fill"')>jsx.indexOf('</details>'),'what the verification is doing stays visible');
+ assert.match(jsx,/<div role="status">\{b\.fill_text&&/,'said to a screen reader when it changes');
+ assert.match(read('../src/ui/v2/today/today.css'),/\.pos-trial>summary\{[^}]*min-height:44px/);
+ assert.match(read('../src/ui/v2/today/today.css'),/\.pos-trial>summary:focus-visible\{outline:2px solid/);
+ // « Recalculer »: only once the server said there is no trial; a banner that could not be read does not take it away.
+ assert.match(read('../src/ui/v2/today/TodayV2.tsx'),/\{trial===false&&<Button[^>]*data-testid="today-recompute"/);
+ assert.match(ui,/onTrial\?\.\(!!next\)/);assert.match(ui,/catch\(\(\)=>\{if\(live&&tick===0\)onTrial\?\.\(false\)\}\)/);
 });

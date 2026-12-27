@@ -270,7 +270,9 @@ test('UI-5C — the benches are never served in Production: their own opt-in on 
 test('logo — the official green everywhere: v2 mark (both themes), legacy pages, demo share, deliveries, social image',()=>{
  const src=(p:string)=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
  for(const t of [light,dark]){assert.equal(t.effects['mark-bg'],'#236C53');assert.equal(t.effects['mark-fg'],'#D8EB91')}
- for(const p of ['src/ui/v2/public/styles.ts','src/ui/v2/shell/shell.css'])assert.match(src(p),/\.pos-mark circle\{fill:var\(--pos-mark-fg\)/);
+ // Owner request (27 Dec. 2026, one style for ProspectOS): once signed in, the name is written in words: no mark in the application any more.
+ assert.match(src('src/ui/v2/public/styles.ts'),/\.pos-mark circle\{fill:var\(--pos-mark-fg\)/);
+ assert.match(src('src/ui/v2/shell/AppShell.tsx'),/className="pos-brand">ProspectOS</);assert.doesNotMatch(src('src/ui/v2/shell/AppShell.tsx')+src('src/ui/v2/shell/shell.css'),/<Mark|pos-mark/);
  assert.match(src('app/ui-v2/gallery.css'),/\.pos-gal__mark circle\{fill:var\(--pos-mark-fg\)/);
  assert.match(src('app/globals.css'),/--green:#236c53;[^}]*--lime:#d8eb91/);
  assert.match(src('app/globals.css'),/\.logo\{[^}]*background:var\(--green\);color:var\(--lime\)/);

@@ -1,0 +1,140 @@
+/* The record of a company (owner request, 27 Dec. 2026, one style for ProspectOS). Scoped to .pos-ui, tokens only. No card:
+   the name, what has just changed (the only pink), the reason to call, one main button; then the parts one opens, separated by
+   lines. ≥ 1024 px: the human decision (follow-up) in a side column. */
+
+.pos-ui .pos-prec{display:flex;flex-direction:column;gap:var(--pos-space-4);min-width:0}
+.pos-ui .pos-prec__back{align-self:flex-start;margin-left:calc(-1 * var(--pos-space-2))}
+.pos-ui .pos-prec__name{margin:0;font-size:var(--pos-text-3xl);overflow-wrap:anywhere}
+.pos-ui .pos-prec__name:focus{outline:none}
+.pos-ui .pos-prec__name:focus-visible{outline:3px solid var(--pos-focus);outline-offset:4px}
+.pos-ui .pos-prec__meta{margin:var(--pos-space-1) 0 0;color:var(--pos-text-2);font-size:var(--pos-text-base);overflow-wrap:anywhere}
+.pos-ui .pos-prec a:not(.pos-btn){color:var(--pos-text-1);font-weight:var(--pos-weight-semibold);text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px}
+.pos-ui .pos-prec a:not(.pos-btn):hover{text-decoration-thickness:3px}
+.pos-ui .pos-prec__refused{margin:0;padding:var(--pos-space-3) 0;border-width:1px 0;border-style:solid;border-color:var(--pos-border-strong);color:var(--pos-text-1)}
+.pos-ui .pos-prec__grid{display:grid;gap:var(--pos-space-5);min-width:0}
+.pos-ui .pos-prec__col,.pos-ui .pos-prec__side{display:grid;gap:var(--pos-space-4);align-content:start;min-width:0}
+.pos-ui .pos-prec__more{gap:0}
+.pos-ui .pos-prec__situation{margin:0;font-size:var(--pos-text-base);color:var(--pos-text-1)}
+
+/* The three lines: the event with its proof, the reason to call, the action. */
+.pos-ui .pos-pwhy{display:grid;justify-items:start;gap:var(--pos-space-3)}
+.pos-ui .pos-pwhy p{margin:0}
+.pos-ui .pos-pwhy__event{font-size:var(--pos-text-lg)}
+.pos-ui .pos-pwhy__reason{font-size:var(--pos-text-md);line-height:var(--pos-leading-snug)}
+.pos-ui .pos-pwhy__action,.pos-ui .pos-pwhy__identify{width:100%}
+.pos-ui .pos-pwhy>.pos-textlink{margin-top:calc(-1 * var(--pos-space-2))}
+/* « Identifier l'entreprise » is then the one main action. */
+.pos-ui .pos-pwhy__identify .public-records>.actions button{width:100%;min-height:48px;padding:0 var(--pos-space-4);border-color:transparent;background:var(--pos-accent);color:var(--pos-on-accent);font-size:var(--pos-text-md);font-weight:var(--pos-weight-semibold)}
+.pos-ui .pos-pwhy__identify .public-records>.actions button:hover{background:var(--pos-accent-hover)}
+.pos-ui .pos-pwhy__identify .public-records-choice button,.pos-ui .pos-pwhy__identify .public-records-choice input{min-height:var(--pos-size-target)}
+.pos-ui .pos-pwhy__identified{margin:0 0 var(--pos-space-2);font-weight:var(--pos-weight-semibold)}
+.pos-ui .pos-pwhy__more{margin-top:calc(-1 * var(--pos-space-3));font-size:var(--pos-text-sm);color:var(--pos-text-2)}
+.pos-ui .pos-pwhy__more>summary{display:inline-flex;align-items:center;min-height:var(--pos-size-target);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.pos-ui .pos-pwhy__more p+p{margin-top:var(--pos-space-1)}
+
+/* A part of the record: a line above it, its title in plain words. */
+.pos-ui .pos-psec{padding-top:var(--pos-space-4);border-top:1px solid var(--pos-hairline);min-width:0}
+.pos-ui .pos-psec__head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--pos-space-2);margin-bottom:var(--pos-space-3)}
+.pos-ui .pos-psec__title{margin:0;font-family:var(--pos-font-ui);font-size:var(--pos-text-md);font-weight:var(--pos-weight-bold);color:var(--pos-text-1)}
+.pos-ui .pos-psec__actions{display:flex;flex-wrap:wrap;gap:var(--pos-space-2)}
+.pos-ui .pos-psec__sub{margin:var(--pos-space-5) 0 var(--pos-space-2);font-family:var(--pos-font-ui);font-size:var(--pos-text-base);font-weight:var(--pos-weight-bold)}
+.pos-ui .pos-psec__intro{margin:0 0 var(--pos-space-3);font-size:var(--pos-text-sm);color:var(--pos-text-2)}
+.pos-ui .pos-psec__muted{margin:var(--pos-space-2) 0 0;font-size:var(--pos-text-sm);color:var(--pos-text-2)}
+.pos-ui .pos-prec__fold .pos-prec__col>.pos-psec:first-child{border-top:0;padding-top:0}
+
+/* Criteria and their evidence: how each is known, in words. Verified green for « Vérifié » only; what the person declared
+   stays neutral; what is to check takes the « to verify » colour. */
+.pos-ui .pos-pcrit__list,.pos-ui .pos-pev__list{list-style:none;margin:0;padding:0}
+.pos-ui .pos-pcrit{padding:var(--pos-space-3) 0;border-bottom:1px solid var(--pos-hairline)}
+.pos-ui .pos-pcrit:last-child{border-bottom:0}
+.pos-ui .pos-pcrit__head{display:flex;align-items:flex-start;gap:var(--pos-space-2)}
+.pos-ui .pos-pcrit__label{flex:1;min-width:0;font-size:var(--pos-text-base);line-height:var(--pos-leading-snug);overflow-wrap:anywhere}
+.pos-ui .pos-pcrit__label small{display:block;margin-top:2px;font-size:var(--pos-text-sm);color:var(--pos-text-2)}
+.pos-ui .pos-pcrit__label small.pos-pcrit__contrary{color:var(--pos-status-verify-fg);font-weight:600}
+.pos-ui .pos-pcrit[data-state="verified"] .pos-pcrit__label small{color:var(--pos-status-verified-fg)}
+.pos-ui .pos-pcrit[data-state="to_verify"] .pos-pcrit__label small{color:var(--pos-status-verify-fg)}
+.pos-ui .pos-pcrit[data-state="contradicted"] .pos-pcrit__label small{color:var(--pos-status-excluded-fg)}
+.pos-ui .pos-pev__list{display:grid;gap:var(--pos-space-3);margin-top:var(--pos-space-3)}
+.pos-ui .pos-pev{display:grid;justify-items:start;gap:var(--pos-space-1);padding-left:var(--pos-space-3);border-left:2px solid var(--pos-hairline)}
+.pos-ui .pos-pev--verified{border-left-color:var(--pos-status-verified-dot)}
+.pos-ui .pos-pev--declared{border-left-color:var(--pos-status-declared-dot)}
+.pos-ui .pos-pev--to_verify{border-left-color:var(--pos-status-verify-dot)}
+.pos-ui .pos-pev__state{font-size:var(--pos-text-sm)}
+.pos-ui .pos-pev__text{margin:0;font-size:var(--pos-text-sm);color:var(--pos-text-1);overflow-wrap:anywhere}
+.pos-ui .pos-pev__note,.pos-ui .pos-pev__meta{color:var(--pos-text-2)}
+.pos-ui .pos-pev__meta{margin:0;font-size:var(--pos-text-sm)}
+
+/* Message, decision, channels. */
+.pos-ui .pos-pdraft{width:100%;min-height:150px;margin:0 0 var(--pos-space-2);padding:var(--pos-space-3);border:1px solid var(--pos-border-strong);border-radius:var(--pos-radius-md);
+ background:var(--pos-surface-card);color:var(--pos-text-1);font:inherit;font-size:var(--pos-text-base);line-height:var(--pos-leading-normal);resize:vertical}
+.pos-ui .pos-pdraft[readonly]{background:var(--pos-surface-inset)}
+.pos-ui .pos-pdraft:focus-visible{outline:3px solid var(--pos-focus);outline-offset:1px}
+.pos-ui .pos-pdraft__empty{margin:0 0 var(--pos-space-3);color:var(--pos-text-2);font-size:var(--pos-text-sm)}
+.pos-ui .pos-pdraft__status{font-size:var(--pos-text-sm);color:var(--pos-text-2)}
+.pos-ui .pos-pactions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--pos-space-2) var(--pos-space-4);margin-top:var(--pos-space-3)}
+.pos-ui .pos-pcheck{display:flex;gap:var(--pos-space-2);align-items:flex-start;margin:var(--pos-space-2) 0 0;font-size:var(--pos-text-sm);font-weight:var(--pos-weight-regular);color:var(--pos-text-2)}
+.pos-ui .pos-pcheck input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--pos-accent)}
+.pos-ui .pos-pcheck--block{display:grid}
+.pos-ui .pos-perror{margin:var(--pos-space-2) 0 0;color:var(--pos-status-excluded-fg);font-size:var(--pos-text-sm)}
+.pos-ui .pos-pfilter--full{width:100%}
+.pos-ui .pos-pchannels{list-style:none;margin:0;padding:0;display:grid;gap:var(--pos-space-3)}
+.pos-ui .pos-pchannels li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 var(--pos-space-2);font-size:var(--pos-text-base)}
+.pos-ui .pos-pchannels b::first-letter{text-transform:uppercase}
+.pos-ui .pos-pchannels span{overflow-wrap:anywhere}
+.pos-ui .pos-pchannels small{grid-column:2;color:var(--pos-text-2);font-size:var(--pos-text-sm)}
+.pos-ui .pos-papart__message{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--pos-text-2)}
+.pos-ui .pos-phistory{list-style:none;margin:0;padding:0;display:grid;gap:var(--pos-space-2);font-size:var(--pos-text-sm)}
+.pos-ui .pos-phistory small{color:var(--pos-text-2)}
+
+/* What one opens: a line, a title, an arrow. */
+.pos-ui .pos-pdetails{border-top:1px solid var(--pos-hairline)}
+.pos-ui .pos-pdetails>summary{display:flex;align-items:center;justify-content:space-between;gap:var(--pos-space-2);min-height:52px;cursor:pointer;list-style:none;font-weight:var(--pos-weight-semibold);color:var(--pos-text-1)}
+.pos-ui .pos-pdetails>summary:hover{text-decoration:underline;text-underline-offset:4px}
+.pos-ui .pos-pdetails>summary::-webkit-details-marker{display:none}
+.pos-ui .pos-pdetails>summary .pos-icon{transition:transform var(--pos-dur-base) var(--pos-ease-standard)}
+.pos-ui .pos-pdetails[open]>summary .pos-icon{transform:rotate(180deg)}
+.pos-ui .pos-pdetails[open]{padding-bottom:var(--pos-space-4)}
+.pos-ui .pos-prec__more>.pos-pdetails:last-child{border-bottom:1px solid var(--pos-hairline)}
+
+/* Facts, a name and a value per line. */
+.pos-ui .pos-facts{margin:var(--pos-space-3) 0 0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px var(--pos-space-3);font-size:var(--pos-text-sm)}
+.pos-ui .pos-facts dt{color:var(--pos-text-2)}
+.pos-ui .pos-facts dd{margin:0;min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.pos-ui .pos-facts__row{display:contents}
+
+/* ── Island: the existing panels (observations, signals, public content, style, feedback) in v2 colours ──────────────
+   Their markup and behaviour are unchanged; only their legacy look (app/globals.css) is re-said with tokens here. */
+.pos-ui .pos-island{min-width:0;color:var(--pos-text-1);font-size:var(--pos-text-sm)}
+.pos-ui .pos-island:empty{display:none}
+.pos-ui .pos-island+.pos-island{margin-top:var(--pos-space-4)}
+.pos-ui .pos-island :where(p,li){color:var(--pos-text-2)}
+.pos-ui .pos-island :where(h3,h4){font-family:var(--pos-font-ui);font-size:var(--pos-text-base);font-weight:var(--pos-weight-bold);letter-spacing:0;margin:0;color:var(--pos-text-1)}
+.pos-ui .pos-island .muted,.pos-ui .pos-island small{color:var(--pos-text-2)}
+.pos-ui .pos-island summary{display:list-item;padding:11px 0;cursor:pointer}
+.pos-ui .pos-island .section-title{margin:var(--pos-space-3) 0 var(--pos-space-2)}
+.pos-ui .pos-island button{min-height:var(--pos-size-target);border:1px solid var(--pos-border-strong);background:var(--pos-surface-card);color:var(--pos-text-1);border-radius:var(--pos-radius-md);
+ font-size:var(--pos-text-sm);font-weight:var(--pos-weight-semibold)}
+.pos-ui .pos-island button:hover{background:var(--pos-surface-inset)}
+/* One main button per screen: the ones of these panels are buttons among others. */
+.pos-ui .pos-island button.primary{border-color:var(--pos-text-1)}
+.pos-ui .pos-island button.text-button{border:0;background:transparent;color:var(--pos-text-1);padding:var(--pos-space-2) var(--pos-space-1);text-decoration:underline;text-underline-offset:4px}
+.pos-ui .pos-island :where(input,textarea,select){border:1px solid var(--pos-border-strong);background:var(--pos-surface-card);color:var(--pos-text-1);border-radius:var(--pos-radius-md)}
+.pos-ui .pos-island label{color:var(--pos-text-1)}
+.pos-ui .pos-island .note{padding:0;background:none;border:0;border-radius:0;color:var(--pos-text-2)}
+.pos-ui .pos-island .pill{padding:0;background:none;border:0;border-radius:0;color:var(--pos-text-2)}
+.pos-ui .pos-island .evidence-card{padding:var(--pos-space-3) 0;background:none;border:0;border-top:1px solid var(--pos-hairline);border-radius:0;box-shadow:none;color:var(--pos-text-1)}
+/* The quoted source excerpt: the legacy rule paints it a fixed light background while its text follows the theme —
+   unreadable in dark mode. Here both come from the theme, in light and dark. */
+.pos-ui .pos-island .observations blockquote{background:none;border-left:2px solid var(--pos-border-strong);border-radius:0;color:var(--pos-text-1)}
+.pos-ui .pos-island .intent-pill{display:none} /* the INTENT score lives in "Détails avancés" */
+.pos-ui .pos-island :focus-visible{outline:3px solid var(--pos-focus);outline-offset:2px}
+
+@media (min-width:641px){.pos-ui .pos-pwhy__action{width:auto}.pos-ui .pos-prec__name{font-size:var(--pos-text-4xl)}}
+@media (min-width:1024px){
+ .pos-ui .pos-prec__grid{gap:var(--pos-space-6) var(--pos-space-7);grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto 1fr;grid-template-areas:"lead side" "more side";align-items:start}
+ .pos-ui .pos-prec__lead{grid-area:lead}
+ .pos-ui .pos-prec__more{grid-area:more}
+ .pos-ui .pos-prec__side{grid-area:side;position:sticky;top:var(--pos-space-4)}
+}
+@media (prefers-reduced-motion:reduce){.pos-ui .pos-pdetails>summary .pos-icon{transition:none}}
+@media (forced-colors:active){.pos-ui .pos-pev{border-left:2px solid CanvasText}}

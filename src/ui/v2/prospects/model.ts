@@ -187,12 +187,12 @@ export function situationOf(view:CriterionView[],locale:Locale):string{
 // Level 3 (on demand): the numbers the legacy record shows in its hero, for audit only.
 // `intent`: the INTENT score SignalsPanel computes (legacy pill), moved here — no score sits in the context section.
 export function advancedOf(scored:{score:number;coverage:number},fit:FitDisplay,locale:Locale,intent:{score:number;estimated:{score:number}}|null=null):{label:string;value:string}[]{
- const fr=locale==='fr';
+ const fr=locale==='fr',none=fr?'non établi':'not established';
  return [
   ...(intent?[{label:fr?'INTENT (signaux vérifiés)':'INTENT (verified signals)',value:`${intent.score}/100`},
-   {label:fr?'INTENT estimé':'Estimated INTENT',value:intent.estimated.score>intent.score?`${intent.estimated.score}/100`:'—'}]:[]),
-  {label:fr?'FIT vérifié':'Verified FIT',value:fit.verified===null?(fr?'non établi':'not established'):`${fit.verified}/100`},
-  {label:fr?'FIT estimé':'Estimated FIT',value:fit.kind==='estimated'?`${fit.main}/100`:'—'},
+   {label:fr?'INTENT estimé':'Estimated INTENT',value:intent.estimated.score>intent.score?`${intent.estimated.score}/100`:none}]:[]),
+  {label:fr?'FIT vérifié':'Verified FIT',value:fit.verified===null?none:`${fit.verified}/100`},
+  {label:fr?'FIT estimé':'Estimated FIT',value:fit.kind==='estimated'?`${fit.main}/100`:none},
   {label:fr?'Sources à vérifier':'Sources to check',value:fit.toVerify?`${fit.toVerify} (${fit.toVerifyPoints} pt)`:'0'},
   {label:fr?'Couverture des preuves':'Evidence coverage',value:`${scored.coverage}%`},
   {label:fr?'Score vérifié (scoreProspect)':'Verified score (scoreProspect)',value:`${scored.score}/100`},

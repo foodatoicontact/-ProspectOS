@@ -8,6 +8,7 @@
 // Nothing is ever sent from here: a message is prepared, approved and copied by a person.
 import {useEffect,useRef,useState,type KeyboardEvent as ReactKeyboardEvent,type ReactNode} from 'react';
 import './prospects.css';
+import './record.css';
 import {translate} from '../../../i18n/index.ts';
 import type {Locale} from '../../../i18n/locale.ts';
 import {bestChannel,safeLink,type Criterion,type Evidence,type Prospect,type scoreProspect} from '../../../domain/core.ts';
@@ -15,9 +16,10 @@ import type {FitEstimate} from '../../../domain/fit-estimate.ts';
 import type {FitDisplay} from '../../../domain/score-display.ts';
 import type {ReviewSummary} from '../../../components/evidence-presentation.ts';
 import {statusLabel,outreachStatusLabel} from '../../../i18n/labels.ts';
-import {Button,Icon,StatusBadge} from '../primitives.tsx';
+import {Button,Icon} from '../primitives.tsx';
+import {statusLabelV2} from '../status.ts';
 import {FICTIONAL,TO_IDENTIFY,isFictional} from '../../../domain/to-identify.ts';
-import {prospectRows,placeOf,nameOf,chosenStatus,DEFAULT_STATUS,type RowEvents,isRegistryOpposed,registryExclusionOf,setApart,apartStatuses,isUnidentified,workingList,IGNORED_STATUS,fitBadge,criteriaView,keptEvidence,situationOf,advancedOf,type ProspectRow,type CriterionView,type EvidenceItem,type FitKind} from './model.ts';
+import {prospectRows,placeOf,nameOf,DEFAULT_STATUS,type RowEvents,isRegistryOpposed,registryExclusionOf,setApart,apartStatuses,isUnidentified,workingList,IGNORED_STATUS,fitBadge,criteriaView,keptEvidence,situationOf,advancedOf,type ProspectRow,type CriterionView,type EvidenceItem,type FitKind} from './model.ts';
 
 export const PROSPECTS_TEXT:Record<Locale,{
  title:string;export:string;add:string;createProject:string;search:string;searchPlaceholder:string;filter:string;all:string;hiddenIgnored:(n:number)=>string;showIgnored:string;count:(n:number,total:number)=>string;
@@ -25,7 +27,7 @@ export const PROSPECTS_TEXT:Record<Locale,{
  situation:string;context:string;evidence:string;evidenceIntro:string;observations:string;publicContent:string;action:string;message:string;decision:string;
  channels:string;history:string;advanced:string;advancedNote:string;criteria:string;addEvidence:string;analyze:string;addChannel:string;review:string;source:string;
  verify:string;website:string;status:string;contacted:string;ignore:string;prepare:string;regenerate:string;save:string;approve:string;copy:string;linkedin:string;
- noEvidence:string;fitLabel:string;channelToConfirm:string;channelVerified:string;dismiss:string;signalHint:string;apart:(n:number)=>string;apartHint:string;apartEvidence:string;apartMessage:string;unidentified:string;unidentifiedNote:string;fictional:string;fictionalNote:string;
+ noEvidence:string;fitLabel:string;channelToConfirm:string;suggestedNote:string;channelVerified:string;dismiss:string;signalHint:string;apart:(n:number)=>string;apartHint:string;apartEvidence:string;apartMessage:string;unidentified:string;unidentifiedNote:string;fictional:string;fictionalNote:string;
  follow:string;chooseStatus:string;prepareFold:string;proofFold:string}>={
  fr:{title:'Prospects',export:'Exporter en CSV',add:'Ajouter un prospect',createProject:'Créer un projet',search:'Rechercher un prospect',
   searchPlaceholder:'Rechercher par nom…',filter:'Filtrer par statut',all:'Tous les statuts (hors ignorés)',
@@ -40,7 +42,7 @@ export const PROSPECTS_TEXT:Record<Locale,{
   criteria:'Critères',addEvidence:'Ajouter une preuve',analyze:'Analyser un texte public',addChannel:'Ajouter un canal',review:'Revoir les observations',source:'Source',
   verify:'J’ai vérifié la source : valider',website:'Site',status:'Statut du prospect',contacted:'Marquer contacté',ignore:'Ignorer',
   prepare:'Préparer le message',regenerate:'Régénérer',save:'Enregistrer',approve:'Approuver',copy:'Copier',linkedin:'Ouvrir le profil LinkedIn',
-  noEvidence:'Aucune preuve listée ici.',fitLabel:'FIT',channelToConfirm:'à confirmer',channelVerified:'vérifié',dismiss:'Fermer le message',
+  noEvidence:'Aucune preuve listée ici.',fitLabel:'FIT',channelToConfirm:'à confirmer',suggestedNote:'Coordonnée vérifiée, selon l’ordre de préférence de ProspectOS. Autorisation de contact à apprécier séparément.',channelVerified:'vérifié',dismiss:'Fermer le message',
   signalHint:'Les signaux récents et leur source.',
   apart:(n:number)=>`À part (${n})`,apartHint:'À ne plus contacter. Votre historique est conservé.',apartEvidence:'Ce que vous saviez',apartMessage:'Votre message',
   // Owner request (26 Dec. 2026): the label, and one plain sentence.
@@ -60,7 +62,7 @@ export const PROSPECTS_TEXT:Record<Locale,{
   criteria:'Criteria',addEvidence:'Add evidence',analyze:'Analyze a public text',addChannel:'Add a channel',review:'Review the observations',source:'Source',
   verify:'I checked the source: validate',website:'Website',status:'Prospect status',contacted:'Mark contacted',ignore:'Ignore',
   prepare:'Prepare the message',regenerate:'Regenerate',save:'Save',approve:'Approve',copy:'Copy',linkedin:'Open the LinkedIn profile',
-  noEvidence:'No evidence listed here.',fitLabel:'FIT',channelToConfirm:'to confirm',channelVerified:'verified',dismiss:'Dismiss message',
+  noEvidence:'No evidence listed here.',fitLabel:'FIT',channelToConfirm:'to confirm',suggestedNote:'Verified contact info, per ProspectOS’s preference order. Contact authorization should be assessed separately.',channelVerified:'verified',dismiss:'Dismiss message',
   signalHint:'Recent signals and their source.',
   apart:(n:number)=>`Set apart (${n})`,apartHint:'No longer to be contacted. Your history is kept.',apartEvidence:'What you knew',apartMessage:'Your message',
   unidentified:TO_IDENTIFY.en,unidentifiedNote:'Company to identify: until its SIREN is known, we cannot check whether it accepts prospecting. Contact stays closed.',
@@ -95,14 +97,6 @@ export type ProspectsV2Props={locale:Locale;busy:boolean;
  activation:{kind:'target'|'find';onActivate:()=>void}|null;
  top:ReactNode;notice:string;onDismissNotice:()=>void;paywall:{text:string;action:string;onAction:()=>void;onDismiss:()=>void}|null;
  listFooter:ReactNode;record:ProspectRecord|null};
-
-const FIT_ICON:Record<FitKind,'verified'|'info'|'verify'>={verified:'verified',estimated:'info',document:'verify'};
-function FitTag({kind,label,hint,locale}:{kind:FitKind;label:string;hint:string|null;locale:Locale}){
- return <span className={`pos-fit pos-fit--${kind}`} data-fit={kind}>
-  <Icon name={FIT_ICON[kind]} size={14}/><span><span className="pos-visually-hidden">{PROSPECTS_TEXT[locale].fitLabel} : </span>{label}</span>
-  {hint&&<small className="pos-fit__hint" title={hint}>{hint}</small>}
- </span>;
-}
 
 function Row({row,locale,busy,onOpen,refFor}:{row:ProspectRow;locale:Locale;busy:boolean;onOpen:(id:string)=>void;refFor:(id:string,el:HTMLButtonElement|null)=>void}){
  const t=PROSPECTS_TEXT[locale];const tag=row.toIdentify&&row.name!==t.unidentified;
@@ -199,21 +193,16 @@ const BASIS_STATUS={verified:'verified',declared:'declared',to_verify:'verify'} 
 function EvidenceRow({item,locale,busy,onVerify}:{item:EvidenceItem;locale:Locale;busy:boolean;onVerify:(e:Evidence)=>void}){
  const t=PROSPECTS_TEXT[locale];
  return <li className={`pos-pev pos-pev--${item.basis}`} data-basis={item.basis}>
-  <StatusBadge status={BASIS_STATUS[item.basis]} locale={locale} label={item.basis==='to_verify'?item.statusLabel:undefined}/>
-  <p className="pos-pev__text">{item.basis==='declared'?item.text:<q>{item.text}</q>}{item.note&&<span className="pos-pev__note"> — {item.note}</span>}</p>
-  <p className="pos-pev__meta">{item.href&&<><a href={item.href} target="_blank" rel="noopener noreferrer">{t.source}<Icon name="external" size={14}/></a> · </>}{item.date}</p>
+  <b className="pos-pev__state">{item.basis==='to_verify'?item.statusLabel:statusLabelV2(BASIS_STATUS[item.basis],locale)}</b>
+  <p className="pos-pev__text">{item.basis==='declared'?item.text:<q>{item.text}</q>}{item.note&&<span className="pos-pev__note">, {item.note}</span>}</p>
+  <p className="pos-pev__meta">{item.href&&<><a href={item.href} target="_blank" rel="noopener noreferrer">{t.source}</a>, </>}{item.date}</p>
   {item.verifiable&&<Button variant="secondary" size="sm" disabled={busy} onClick={()=>onVerify(item.evidence)}>{t.verify}</Button>}
  </li>;
 }
-const CRITERION_ICON:Record<CriterionView['state'],{icon:'verified'|'declared'|'verify'|'excluded'|'warning'|'info';tone:string}>={
- verified:{icon:'verified',tone:'ok'},verified_false:{icon:'excluded',tone:'neutral'},contradicted:{icon:'warning',tone:'alert'},
- declared:{icon:'declared',tone:'declared'},declared_false:{icon:'declared',tone:'declared'},to_verify:{icon:'verify',tone:'todo'},unknown:{icon:'info',tone:'neutral'},
-};
 function CriterionBlock({c,locale,busy,onVerify,onReview}:{c:CriterionView;locale:Locale;busy:boolean;onVerify:(e:Evidence)=>void;onReview:(a:string)=>void}){
- const t=PROSPECTS_TEXT[locale];const m=CRITERION_ICON[c.state];
+ const t=PROSPECTS_TEXT[locale];
  return <li className="pos-pcrit" data-state={c.state}>
   <div className="pos-pcrit__head">
-   <Icon name={m.icon} size={18} className={`pos-pcrit__icon pos-pcrit__icon--${m.tone}`}/>
    <span className="pos-pcrit__label">{c.label}<small data-testid="criterion-state">{c.stateLabel}</small>{c.contraryLabel&&<small className="pos-pcrit__contrary" data-testid="criterion-contrary" role="note">{c.contraryLabel}</small>}</span>
    {c.reviewAnchor&&<Button variant="quiet" size="sm" onClick={()=>onReview(c.reviewAnchor!)}>{t.review}</Button>}
   </div>
@@ -228,11 +217,12 @@ function Section({id,title,children,actions,className}:{id:string;title:string;c
  </section>;
 }
 
-function Outreach({o,locale,busy,closed}:{o:ProspectsOutreach;locale:Locale;busy:boolean;closed:string|null}){
+// main: the record has no other main button (no « Pourquoi l'appeler »: demo without an account, English).
+function Outreach({o,locale,busy,closed,main}:{o:ProspectsOutreach;locale:Locale;busy:boolean;closed:string|null;main:boolean}){
  const t=PROSPECTS_TEXT[locale];const drafted=!!o.draft;
  // Owner decision (5 Dec. 2026, PR D1): no SIREN, no check of the opposition — no message until the company is identified.
  if(closed)return <Section id="pos-prec-message" title={t.message}><p className="pos-psec__muted" role="note" data-testid="record-outreach-unidentified">{closed}</p></Section>;
- return <Section id="pos-prec-message" title={t.message} actions={<span className="pos-pdraft__status">{outreachStatusLabel(drafted?o.status:'DRAFT',locale)}</span>}>
+ return <Section id="pos-prec-message" title={t.message} actions={drafted&&<span className="pos-pdraft__status">{outreachStatusLabel(o.status,locale)}</span>}>
   <p className="pos-psec__intro">{o.description}</p>
   {o.angle&&<div className="pos-island">{o.angle}</div>}
   {drafted?<textarea className="pos-pdraft" aria-label={translate(locale,'outreach.messageAria')} rows={7} value={o.draft} readOnly={o.status!=='DRAFT'} onChange={e=>o.onChange(e.target.value)}/>
@@ -242,11 +232,11 @@ function Outreach({o,locale,busy,closed}:{o:ProspectsOutreach;locale:Locale;busy
   {o.ai&&<label className="pos-pcheck"><input type="checkbox" checked={o.ai.checked} disabled={busy} onChange={e=>o.ai!.onChange(e.target.checked)}/><span>{o.ai.label}</span></label>}
   {o.error&&<p className="pos-perror" role="alert">{o.error}</p>}
   <div className="pos-pactions">
-   <Button variant="primary" size="md" iconStart="ai" disabled={busy} onClick={o.onGenerate} data-product-event={drafted?undefined:'message_prepare_clicked'}>{drafted?t.regenerate:t.prepare}</Button>
+   <Button variant={main?'primary':'secondary'} size="md" disabled={busy} onClick={o.onGenerate} data-product-event={drafted?undefined:'message_prepare_clicked'}>{drafted?t.regenerate:t.prepare}</Button>
    {drafted&&o.status==='DRAFT'&&o.canSave&&<Button variant="secondary" size="md" disabled={busy} onClick={o.onSave}>{t.save}</Button>}
-   {drafted&&o.status==='DRAFT'&&<Button variant="secondary" size="md" iconStart="check" disabled={busy} onClick={o.onApprove}>{t.approve}</Button>}
+   {drafted&&o.status==='DRAFT'&&<Button variant="secondary" size="md" disabled={busy} onClick={o.onApprove}>{t.approve}</Button>}
    {drafted&&o.status==='APPROVED'&&<Button variant="secondary" size="md" disabled={busy} onClick={o.onCopy}>{t.copy}</Button>}
-   {o.linkedin&&<a className="pos-btn pos-btn--quiet pos-btn--md" href={o.linkedin} target="_blank" rel="noreferrer"><span className="pos-btn__label">{t.linkedin}</span><Icon name="external" size={18}/></a>}
+   {o.linkedin&&<a className="pos-textlink" href={o.linkedin} target="_blank" rel="noreferrer">{t.linkedin}</a>}
   </div>
   {o.style&&<div className="pos-island">{o.style}</div>}
  </Section>;
@@ -272,17 +262,15 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
  const fit=fitBadge(r.fit,r.estimate,locale);const fictional=isFictional(pr),site=fictional?null:safeLink(pr.website);
  // No SIREN, or an example that does not exist: nothing to contact it with.
  const unidentified=isUnidentified(pr)||fictional,closedNote=fictional?t.fictionalNote:t.unidentifiedNote,closedLabel=fictional?t.fictional:t.unidentified;
- const status=chosenStatus(pr.status,locale),tag=unidentified&&name!==closedLabel;
+ const tag=unidentified&&name!==closedLabel;
  const channels=pr.channels??[];const best=bestChannel(channels);
  return <article className="pos-prec" aria-labelledby="pos-prec-name" data-testid="prospect-record">
   <Button variant="quiet" size="sm" iconStart="chevron-left" className="pos-prec__back" onClick={r.back.onBack}>{r.back.label}</Button>
   <header className="pos-prec__hero">
-   <span className="pos-prec__initial" aria-hidden="true">{(name.trim()[0]??'?').toUpperCase()}</span>
-   <div className="pos-prec__id">
-    <h2 id="pos-prec-name" ref={heading} tabIndex={-1} className="pos-prec__name">{name}</h2>
-    <p className="pos-prec__meta">{placeOf(pr,locale)||t.placeUnknown}{site&&<> · <a href={site} target="_blank" rel="noreferrer">{t.website}<Icon name="external" size={14}/></a></>}</p>
-    {(status||r.badge||tag)&&<p className="pos-prec__tags">{status&&<span className="pos-pstatus">{status}</span>}{r.badge&&r.badge!==closedLabel&&<span className="pos-pstatus pos-pstatus--muted">{r.badge}</span>}{tag&&<span className="pos-pstatus pos-pstatus--muted" data-testid="record-unidentified" title={closedNote}>{closedLabel}</span>}</p>}
-   </div>
+   <h2 id="pos-prec-name" ref={heading} tabIndex={-1} className="pos-prec__name">{name}</h2>
+   <p className="pos-prec__meta">{placeOf(pr,locale)||t.placeUnknown}{site&&<>, <a href={site} target="_blank" rel="noreferrer">{t.website}</a></>}</p>
+   {r.badge&&r.badge!==closedLabel&&<p className="pos-prec__meta">{r.badge}</p>}
+   {tag&&<p className="pos-prec__meta" data-testid="record-unidentified">{closedLabel}</p>}
   </header>
   <div className="pos-prec__grid">
    <div className="pos-prec__col pos-prec__lead">
@@ -296,28 +284,28 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
       <select value={pr.status} disabled={busy} onChange={e=>r.onStatus(e.target.value)} data-testid="record-status">
        {(unidentified?apartStatuses(r.statuses,pr.status):r.statuses).map(s=><option key={s} value={s}>{s===DEFAULT_STATUS?t.chooseStatus:statusLabel(s,locale)}</option>)}</select><Icon name="chevron-down" size={16}/></label>
      <div className="pos-pactions">
-      {!unidentified&&<Button variant="secondary" size="sm" iconStart="check" disabled={busy} onClick={()=>r.onStatus('Contacté')}>{t.contacted}</Button>}
-      <Button variant="quiet" size="sm" disabled={busy} onClick={()=>r.onStatus('Ignoré')}>{t.ignore}</Button>
+      {!unidentified&&<Button variant="secondary" size="sm" disabled={busy} onClick={()=>r.onStatus('Contacté')}>{t.contacted}</Button>}
+      <button type="button" className="pos-textlink" disabled={busy} onClick={()=>r.onStatus('Ignoré')}>{t.ignore}</button>
      </div>
     </Section>
    </aside>
    <div className="pos-prec__col pos-prec__more">
     {!unidentified&&<Fold id="record-message-fold" title={t.prepareFold} open={!simple||!!r.outreach.draft}>
-     <Outreach o={r.outreach} locale={locale} busy={busy} closed={unidentified?closedNote:null}/>
+     <Outreach o={r.outreach} locale={locale} busy={busy} closed={unidentified?closedNote:null} main={!simple}/>
      {!unidentified&&r.contact}
-     {!unidentified&&<Section id="pos-prec-channels" title={t.channels} actions={<Button variant="quiet" size="sm" iconStart="plus" onClick={r.onAddChannel}>{t.addChannel}</Button>}>
+     {!unidentified&&<Section id="pos-prec-channels" title={t.channels} actions={<Button variant="secondary" size="sm" onClick={r.onAddChannel}>{t.addChannel}</Button>}>
       {channels.length?<ul className="pos-pchannels">{channels.map((c,i)=><li key={i}><b>{c.kind}</b><span>{c.value}</span>
        <small>{c.verified?t.channelVerified:t.channelToConfirm}</small></li>)}</ul>:<p className="pos-psec__muted">{translate(locale,'detail.noChannels')}</p>}
-      {best&&<p className="pos-psec__muted">{translate(locale,'detail.suggestedChannelPrefix')}<b>{best.kind}</b>{translate(locale,'detail.suggestedChannelSuffix')}</p>}
+      {best&&<p className="pos-psec__muted">{translate(locale,'detail.suggestedChannelPrefix')}<b>{best.kind}</b>. {t.suggestedNote}</p>}
      </Section>}
     </Fold>}
     <Fold id="record-proof-fold" title={t.proofFold} open={!simple}>
      <Section id="pos-prec-situation" title={t.situation}>
-      <p className="pos-prec__situation"><FitTag kind={fit.kind} label={fit.label} hint={null} locale={locale}/> <span>{situationOf(view,locale)}</span></p>
+      <p className="pos-prec__situation" data-fit={fit.kind}><b><span className="pos-visually-hidden">{t.fitLabel} : </span>{fit.label}.</b> {situationOf(view,locale)}</p>
      </Section>
      <Section id="pos-prec-context" title={t.context}>{r.notices&&<div className="pos-island">{r.notices}</div>}<div className="pos-island">{r.signals}</div><div className="pos-island">{r.publicContent}</div></Section>
      <Section id="pos-prec-evidence" title={t.evidence} actions={<>
-      <Button variant="secondary" size="sm" iconStart="plus" onClick={r.onAddEvidence}>{t.addEvidence}</Button>
+      <Button variant="secondary" size="sm" onClick={r.onAddEvidence}>{t.addEvidence}</Button>
       <Button variant="quiet" size="sm" onClick={r.onAnalyze}>{t.analyze}</Button></>}>
       <p className="pos-psec__intro">{t.evidenceIntro}</p>
       <ul className="pos-pcrit__list" data-testid="record-criteria">{view.map(c=><CriterionBlock key={c.key} c={c} locale={locale} busy={busy} onVerify={r.onVerify} onReview={r.onReview}/>)}</ul>
@@ -327,14 +315,14 @@ function Record({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolean}){
      </Section>
      <details className="pos-pdetails" data-testid="record-history">
       <summary>{t.history} {r.history.length?`(${r.history.length})`:''}<Icon name="chevron-down" size={16}/></summary>
-      {r.history.length?<ul className="pos-phistory">{r.history.map((e,i)=><li key={i}>{e.text}<small> · {e.at}</small></li>)}</ul>:<p className="pos-psec__muted">{translate(locale,'outreach.noHistory')}</p>}
+      {r.history.length?<ul className="pos-phistory">{r.history.map((e,i)=><li key={i}>{e.text}<small>, {e.at}</small></li>)}</ul>:<p className="pos-psec__muted">{translate(locale,'outreach.noHistory')}</p>}
      </details>
      <details className="pos-pdetails" data-testid="record-advanced">
       <summary>{t.advanced}<Icon name="chevron-down" size={16}/></summary>
       <p className="pos-psec__muted">{t.advancedNote}</p>
-      <dl className="pos-facts pos-facts--mono">{advancedOf(r.scored,r.fit,locale,r.intent).map(f=><div key={f.label} className="pos-facts__row"><dt>{f.label}</dt><dd>{f.value}</dd></div>)}</dl>
+      <dl className="pos-facts">{advancedOf(r.scored,r.fit,locale,r.intent).map(f=><div key={f.label} className="pos-facts__row"><dt>{f.label}</dt><dd>{f.value}</dd></div>)}</dl>
       <h4 className="pos-psec__sub">{t.criteria}</h4>
-      <dl className="pos-facts pos-facts--mono">{r.scored.breakdown.map(b=><div key={b.key} className="pos-facts__row"><dt>{b.label}</dt><dd>{b.state} · {b.points}/{b.weight}</dd></div>)}</dl>
+      <dl className="pos-facts">{r.scored.breakdown.map(b=><div key={b.key} className="pos-facts__row"><dt>{b.label}</dt><dd>{b.state} · {b.points}/{b.weight}</dd></div>)}</dl>
      </details>
     </Fold>
    </div>
@@ -353,11 +341,8 @@ function ApartRecord({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolea
  return <article className="pos-prec" aria-labelledby="pos-prec-name" data-testid="prospect-record-apart">
   <Button variant="quiet" size="sm" iconStart="chevron-left" className="pos-prec__back" onClick={r.back.onBack}>{r.back.label}</Button>
   <header className="pos-prec__hero">
-   <span className="pos-prec__initial" aria-hidden="true">{(pr.name.trim()[0]??'?').toUpperCase()}</span>
-   <div className="pos-prec__id">
-    <h2 id="pos-prec-name" ref={heading} tabIndex={-1} className="pos-prec__name">{pr.name}</h2>
-    <p className="pos-prec__meta">{pr.city?.trim()||t.placeUnknown}</p>
-   </div>
+   <h2 id="pos-prec-name" ref={heading} tabIndex={-1} className="pos-prec__name">{pr.name}</h2>
+   <p className="pos-prec__meta">{pr.city?.trim()||t.placeUnknown}</p>
   </header>
   <p className="pos-prec__refused" role="note" data-testid="record-refused"><b>{registryExclusionOf(pr,locale)?.note}</b></p>
   <Section id="pos-prec-decision" title={t.decision}>
@@ -369,7 +354,7 @@ function ApartRecord({r,locale,busy}:{r:ProspectRecord;locale:Locale;busy:boolea
    <ul className="pos-pev__list">{known.map(i=><EvidenceRow key={i.id} item={i} locale={locale} busy={busy} onVerify={()=>{}}/>)}</ul></Section>}
   {r.outreach.draft&&<Section id="pos-prec-message" title={t.apartMessage}><p className="pos-papart__message" data-testid="record-apart-message">{r.outreach.draft}</p></Section>}
   {r.history.length>0&&<Section id="pos-prec-history" title={t.history}>
-   <ul className="pos-phistory">{r.history.map((e,i)=><li key={i}>{e.text}<small> · {e.at}</small></li>)}</ul></Section>}
+   <ul className="pos-phistory">{r.history.map((e,i)=><li key={i}>{e.text}<small>, {e.at}</small></li>)}</ul></Section>}
  </article>;
 }
 

@@ -71,10 +71,13 @@ test('4 — the card of a company without SIREN: the owner\'s sentence and butto
 test('3 — the screen: no list while nothing is to contact, the empty state leads to « Votre cible », one folded block',()=>{
  const ui=read('src/ui/v2/today/TodayV2.tsx');
  // Owner decision (20 Dec. 2026, trial PR): the invitation to paste the site only while there is no target.
- assert.match(ui,/\{model&&model\.counts\.contact===0&&hasTarget===false&&<div className="pos-empty pos-card" data-testid="today-no-contact">/);
- assert.match(ui,/\{onTarget\?<Button size="sm" variant="primary" onClick=\{onTarget\}>\{t\.noContactAction\}<\/Button>/);
- assert.match(ui,/\{model&&model\.counts\.contact>0&&visible\.length>0&&<ol className="pos-today__list">/);
- assert.match(ui,/\{model&&model\.counts\.contact>0&&<ChipGroup/);
+ // Owner request (27 Dec. 2026, one style for ProspectOS): no card around it, no filters; every list still waits for a company to
+ // contact (`first`), those to confirm and those being watched included.
+ assert.match(ui,/const \[first,\.\.\.others\]=of\('contact'\);/);
+ assert.match(ui,/const noTarget=!!model&&!first&&hasTarget===false,/);
+ assert.match(ui,/\{noTarget&&<div className="pos-empty" data-testid="today-no-contact">/);
+ assert.match(ui,/\{onTarget\?<Button size="lg" variant="primary" onClick=\{onTarget\}>\{t\.noContactAction\}<\/Button>/);
+ for(const list of ['talking.length>0&&','toConfirm.length>0&&','model!.counts.watched>0&&'])assert.ok(ui.includes(`{first&&${list}<section`),list);
  assert.match(ui,/<IdentifyBlock cards=\{model\.identify\}/);
  assert.match(ui,/const \[open,setOpen\]=useState\(false\)/,'the block starts folded');
  assert.match(ui,/<PublicRecordsControl prospectId=\{current\.prospectId\}/,'« Identifier » opens the register\'s candidates');

@@ -20,13 +20,13 @@ export function NoticesBlock({projectId,api,locale,onOpen}:{projectId:string;api
   api(`projects/${projectId}/notices-pending`).then(r=>{if(live&&Array.isArray(r?.items))setItems(r.items)}).catch(()=>{});
   return()=>{live=false}},[projectId]);
  if(!items.length)return null;
- return <section className="pos-identify pos-card" data-testid="today-notices">
+ return <section className="pos-identify" data-testid="today-notices">
   <button type="button" className="pos-disclosure" aria-expanded={open} aria-controls="pos-notices-list" onClick={()=>setOpen(!open)}>
    <span>{t.block(items.length)}</span><Icon name="chevron-down" size={18} className={open?'pos-disclosure__open':undefined}/></button>
   <ul id="pos-notices-list" className="pos-identify__list" hidden={!open}>{open&&<li className="pos-identify__item"><p className="pos-identify__body">{t.body}</p></li>}
    {open&&items.map(i=><li key={i.prospect_id} className="pos-identify__item">
     <p className="pos-identify__name">{i.name}</p>
-    <Button variant="primary" size="sm" onClick={()=>onOpen(i.prospect_id)}>{t.open}</Button>
+    <Button variant="secondary" size="sm" onClick={()=>onOpen(i.prospect_id)}>{t.open}</Button>
    </li>)}</ul>
  </section>;
 }

@@ -20,14 +20,14 @@ export function ProjectList({projects,currentId,busy,onSelect,onNew,locale,onDon
    {projects.map(p=><li key={p.id}>
     <button type="button" className="pos-menu__item" disabled={busy} aria-current={p.id===currentId?'true':undefined}
      onClick={()=>{onDone();if(p.id!==currentId)onSelect(p.id)}}>
-     <Icon name="project" size={18}/><span className="pos-menu__label">{p.name}</span>
+     <span className="pos-menu__label">{p.name}</span>
      {p.id===currentId&&<Icon name="check" size={18} className="pos-menu__check"/>}
     </button>
    </li>)}
   </ul>}
   <div className="pos-menu__sep" role="presentation"/>
   <button type="button" className="pos-menu__item" disabled={busy} onClick={()=>{onDone();onNew()}}>
-   <Icon name="plus" size={18}/><span className="pos-menu__label">{t.new}</span>
+   <span className="pos-menu__label">{t.new}</span>
   </button>
  </div>;
 }

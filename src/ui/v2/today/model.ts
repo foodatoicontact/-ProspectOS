@@ -18,6 +18,7 @@ import type {Statement} from '../../../nba/engine.ts';
 import {statusForSection,type UiStatus} from '../status.ts';
 import type {Locale} from '../../../i18n/locale.ts';
 import {addressFlagSentence,isAddressFlag,type AddressFlag} from '../../../nba/address-flags.ts';
+import {movePlaces,saidEvent,type Fresh} from '../fresh.ts';
 
 export type V2Signal={kind:'signal'|'conversation';type:string;place:string|null;age:string|null};
 export type V2ActionTone='contact'|'primary';
@@ -28,6 +29,10 @@ export type V2Card={
  // B (owner decision, 12 Dec. 2026): a head-office move's five elements, from the formatter shared with the morning email.
  // When present, they replace the signal line and the one-sentence explanation on the card.
  lead:LeadLines|null;
+ // What has just changed and since when, then where (owner request, 27 Dec. 2026); null without a verifiable source.
+ fresh:Fresh|null;
+ // The official notice (or the page) the event was read on.
+ noticeUrl:string|null;
  // « Trouver le numéro » (21 Dec. 2026): a Google Maps search link (company + commune) the person opens; null for a company
  // not identified yet. Nothing is fetched or stored.
  maps:string|null;
@@ -110,6 +115,16 @@ export function leadOf(r:TodayRow,locale:Locale):LeadLines|null{
   tradeKey:r.lead.trade_key??null,eventKey:other.event,verifiedAt:r.lead.verified_at,addressFlag:r.primary_detail?.address_flag??null});
 }
 
+// « Fonds repris il y a 4 jours », Lyon 3e. The short words only for an event the verification confirmed (leadOf); a move says
+// where from and where to.
+function freshOf(r:TodayRow,locale:Locale,s:V2Signal|null,lead:LeadLines|null):Fresh|null{
+ if(!s)return null;
+ const said=lead?saidEvent(r.primary_signal_type==='TRANSFERT_SIEGE'?'TRANSFERT':r.primary_signal_type==='REPRISE_FONDS'?'REPRISE':'CREATION'):null;
+ const where=(r.primary_detail?.place?placeName(r.primary_detail.place):null)||r.prospects?.city?.trim()||null;
+ return {event:said?[said,s.age].filter(Boolean).join(' '):[s.type,s.age].filter(Boolean).join(', '),
+  place:s.kind==='conversation'?null:movePlaces(lead?.move??null)??where};
+}
+
 // Owner decision (12 Dec. 2026, audit of the « Pourquoi cette recommandation ? » panel) — on a lead (an official event of
 // a project with a watch profile), the three criteria are said in the client's words, the observed FACT apart from the
 // HYPOTHESIS: the address and the event are verified facts of the official notice, the activity a verified fact of the
@@ -164,13 +179,13 @@ export function v2CardOf(c:TodayCard,r:TodayRow,locale:Locale):V2Card{
  const identify=toIdentify(r);
  const action:V2Action=identify?{kind:'IDENTIFY',label:IDENTIFY_TEXT[locale].action,tone:'primary',signalId:null}
   :{kind,label:kind==='NONE'?null:translate(locale,ACTION_KEY[kind]),tone:kind==='NONE'?null:kind==='PREPARE_MESSAGE'?'contact':'primary',signalId:c.primary.signalId??null};
- const src=c.proof?.url??null;
+ const src=c.proof?.url??null;const signal=signalOf(r,locale),lead=identify?null:leadOf(r,locale);
  return {
   id:c.id,prospectId:c.prospectId,name:c.name,initial:(c.name.trim()[0]??'?').toUpperCase(),section:c.section,status:statusForSection(c.section),
-  signal:signalOf(r,locale),lead:identify?null:leadOf(r,locale),maps:identify?null:mapsSearchUrl(c.name,r.prospects?.city??null),explanation:identify?IDENTIFY_TEXT[locale].body:c.whyCompany,note:identify?null:[flagNoteOf(r,locale),noteOf(c,locale)].filter(Boolean).join(' ')||null,action,
+  signal,lead,fresh:freshOf(r,locale,signal,lead),noticeUrl:eventSourceUrl(r),maps:identify?null:mapsSearchUrl(c.name,r.prospects?.city??null),explanation:identify?IDENTIFY_TEXT[locale].body:c.whyCompany,note:identify?null:[flagNoteOf(r,locale),noteOf(c,locale)].filter(Boolean).join(' ')||null,action,
   level2:{source:src||c.proof?{label:sourceLabel(src)??(locale==='fr'?'source non liée':'no linked source'),url:safeUrl(src)}:null,proof:c.proof?.text??null,
    freshness:c.details.timing,place:c.details.place,favourable:c.details.favourable,missing:c.details.missing,
-   ...panelItems(r,!identify&&!!leadOf(r,locale),
+   ...panelItems(r,!!lead,
     c.details.favourable.map(label=>({label,basis:c.details.declared.includes(label)?'declared':c.details.verified===null?'legacy':c.details.verified.includes(label)?'verified':'estimated'})),
     c.details.missing.map(label=>({label,basis:c.details.declaredFalse.includes(label)?'declared_false':'undocumented'})))},
   level3:{scores:c.advanced.scores,rule:c.advanced.rule,

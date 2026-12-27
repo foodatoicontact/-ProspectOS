@@ -3,16 +3,20 @@
 // UI_V2_ENABLED and ZERO_FRICTION_TODAY_ENABLED are both on. Same data and same calls as TodayPanel (ensure-fresh then
 // home, recomputation only when stale or after a data change), same engine order, same ZF1.1 actions. Nothing here
 // sends, posts or contacts anyone, and no information is ever recorded without its source (USER_DECLARED is UI-4).
-import {FIND_PHONE_TEXT} from '../../../contact/maps.ts';
+// Owner request (27 Dec. 2026, one style for ProspectOS): how many companies to call this week, then ONE card, the first
+// company to call, with the only main button; the others are lines. The event and its date come before anything else, the
+// pink marks it once. A state is written only where it changes what the client has to do: the companies to confirm have their
+// own heading, those with nothing to do are folded. The phone number and the reasons are in the record.
 import {useEffect,useRef,useState} from 'react';
 import './today.css';
 import {translate,todaySummary,type TKey} from '../../../i18n/index.ts';
 import type {TodayRow} from '../../../nba/today.ts';
 import type {ZfKind} from '../../../server/ux-events.ts';
 import type {Locale} from '../../../i18n/locale.ts';
-import {Button,Chip,ChipGroup,Icon,StatusBadge} from '../primitives.tsx';
+import {Button,Icon} from '../primitives.tsx';
 import {ContextPanel} from '../panels.tsx';
-import {todayV2,IDENTIFY_TEXT,type V2Card,type V2Signal} from './model.ts';
+import {reasonOf} from '../fresh.ts';
+import {todayV2,IDENTIFY_TEXT,type V2Card} from './model.ts';
 import {PublicRecordsControl} from '../../../components/PublicRecordsControl.tsx';
 import {MorningDigestToggle} from './MorningDigestToggle.tsx';
 import {RecapOffer} from './RecapOffer.tsx';
@@ -22,8 +26,7 @@ import {TendersBlock} from './TendersBlock.tsx';
 import {TrialBanner} from './TrialBanner.tsx';
 
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
-type Filter='contact'|'verify'|'watch';
-type PanelMode='why'|'complete'|'verify'|'declare'|'identify';
+type PanelMode='complete'|'verify'|'declare'|'identify';
 // criteria: the project's ICP (key + label), for a declaration without a source (UI-4).
 export type TodayV2Props={projectId:string;api:Api;locale:Locale;dirty:boolean;onCleaned:()=>void;onOpenProspect:(id:string)=>void;criteria:{key:string;label:string}[];
  track:(k:ZfKind)=>void;onSearch:()=>void;notice:string;onDismissNotice:()=>void;
@@ -34,20 +37,20 @@ export type TodayV2Props={projectId:string;api:Api;locale:Locale;dirty:boolean;o
  onOffers?:()=>void};
 
 export const TODAY_TEXT:Record<Locale,{
- filters:string;contact:string;verify:string;watch:string;why:string;whyTitle:string;completeTitle:string;verifyTitle:string;
- source:string;freshness:string;place:string;sourceSays:string;favourable:string;missing:string;verified:string;undocumented:string;
- nothingVerified:string;nothingMissing:string;advanced:string;advancedNote:string;scores:string;rule:string;evidence:string;provenance:string;
- completeIntro:string;openRecord:string;declare:string;emptyTitle:string;emptyBody:string;search:string;
+ toCall:(n:number)=>string;nothingToCall:string;nothingBody:string;reach:string;notice:string;page:string;toConfirm:(n:number)=>string;talking:(n:number)=>string;watching:(n:number)=>string;
+ completeTitle:string;verifyTitle:string;favourable:string;missing:string;verified:string;undocumented:string;nothingVerified:string;nothingMissing:string;
+ completeIntro:string;openRecord:string;declare:string;search:string;
  declareTitle:string;declareCriterion:string;declareValue:string;declareMet:string;declareNotMet:string;declareNote:string;declareNoteHint:string;
  declareWarning:string;declareSave:string;declareSaved:string;declareError:string;declaredByYou:string;declaredNotMet:string;estimatedToCheck:string;
- filteredEmpty:Record<Filter,string>;showAll:string;signalPrefix:string;close:string;dismiss:string;toDocument:string;recompute:string;recomputing:string;recomputeFailed:string;
+ dismiss:string;recompute:string;recomputing:string;recomputeFailed:string;
  noContactTitle:string;noContactBody:string;noContactAction:string;preview:(n:number,scope?:'department'|'zone')=>string;identifyHint:string;identifySearch:string}>={
- fr:{filters:'Filtrer les recommandations',contact:'à contacter',verify:'à confirmer',watch:'en veille',why:'Voir pourquoi',
-  whyTitle:'Pourquoi cette recommandation ?',completeTitle:'Que manque-t-il pour décider ?',verifyTitle:'Vérifier le signal',
-  source:'Source',freshness:'Fraîcheur',place:'Localisation',sourceSays:'Ce que dit la source',favourable:'Ce qui correspond déjà',
+ fr:{toCall:n=>n===1?'1 entreprise à\u00a0appeler cette semaine':`${n} entreprises à\u00a0appeler cette semaine`,nothingToCall:'Aucune entreprise à\u00a0appeler aujourd’hui',
+  nothingBody:'Nous relisons les annonces officielles chaque nuit. Les nouvelles entreprises s’afficheront ici.',reach:'Voir comment la joindre',notice:'Annonce officielle',page:'Voir la page',
+  toConfirm:n=>n===1?'1 entreprise à confirmer':`${n} entreprises à confirmer`,talking:n=>n===1?'1 conversation en cours':`${n} conversations en cours`,
+  watching:n=>n===1?'1 entreprise en veille, rien à faire pour l’instant':`${n} entreprises en veille, rien à faire pour l’instant`,
+  completeTitle:'Que manque-t-il pour décider ?',verifyTitle:'Vérifier le signal',favourable:'Ce qui correspond déjà',
   missing:'Ce qui manque pour décider',verified:'Vérifié',undocumented:'Non documenté',nothingVerified:'Aucun critère vérifié pour l’instant.',
-  nothingMissing:'Aucune information manquante.',advanced:'Détails avancés',advancedNote:'Données du moteur — pour auditer, jamais nécessaires pour décider.',
-  scores:'Scores',rule:'Règle',evidence:'États des preuves',provenance:'Provenance',
+  nothingMissing:'Aucune information manquante.',
   completeIntro:'Une information compte quand elle est documentée par une source (lien et extrait). Ajoutez-la depuis la fiche de l’entreprise ; la recommandation se met à jour ensuite.',
   openRecord:'Ouvrir la fiche pour ajouter une preuve',declare:'Déclarer une information sans source',
   declareTitle:'Déclarer une information',declareCriterion:'Critère de votre cible',declareValue:'Ce que vous savez',declareMet:'Ce critère est rempli',
@@ -55,19 +58,18 @@ export const TODAY_TEXT:Record<Locale,{
   declareWarning:'Cette information vient de vous. Elle n’est pas considérée comme une preuve vérifiée.',declareSave:'Enregistrer',
   declareSaved:'Information enregistrée. Elle vient de vous : elle n’est pas une preuve vérifiée.',declareError:'L’information n’a pas pu être enregistrée.',
   declaredByYou:'Déclaré par vous',declaredNotMet:'Déclaré non rempli par vous',estimatedToCheck:'Estimé, à vérifier',
-  emptyTitle:'Aucune entreprise à contacter aujourd’hui.',emptyBody:'Une journée normale : rien n’est forcé. Une nouvelle recherche peut faire apparaître de nouveaux signaux.',
-  search:'Lancer une recherche',filteredEmpty:{contact:'Aucune entreprise à contacter aujourd’hui.',verify:'Aucune entreprise à confirmer.',watch:'Aucune entreprise en veille à afficher.'},
-  showAll:'Tout afficher',signalPrefix:'Signal : ',close:'Fermer',dismiss:'Fermer le message',toDocument:'À documenter',recompute:'Recalculer',recomputing:'Recalcul…',recomputeFailed:'Le recalcul n’a pas abouti : les recommandations affichées sont les dernières calculées.',
+  search:'Lancer une recherche',dismiss:'Fermer le message',recompute:'Recalculer',recomputing:'Recalcul…',recomputeFailed:'Le recalcul n’a pas abouti : les recommandations affichées sont les dernières calculées.',
   noContactTitle:'Collez l’adresse de votre site, on vous montre vos premières entreprises',
   noContactBody:'En quelques secondes : les entreprises qui viennent de transférer leur siège, d’être reprises ou créées autour de vous, et que vous pouvez contacter.',
   noContactAction:'Voir mes entreprises',preview:(n,scope)=>{const w=scope==='zone'?'votre zone':'votre département';return n===1?`1 entreprise contactable dans ${w} ce mois-ci`:`${n.toLocaleString('fr-FR')} entreprises contactables dans ${w} ce mois-ci`},
   identifyHint:'Choisissez la bonne entreprise parmi celles du registre. Rien n’est enregistré tant que vous n’avez pas choisi.',identifySearch:'Voir les entreprises du registre'},
- en:{filters:'Filter recommendations',contact:'to contact',verify:'to confirm',watch:'watching',why:'See why',
-  whyTitle:'Why this recommendation?',completeTitle:'What is missing to decide?',verifyTitle:'Check the signal',
-  source:'Source',freshness:'Freshness',place:'Location',sourceSays:'What the source says',favourable:'Already matching',
+ en:{toCall:n=>n===1?'1 company to call this week':`${n} companies to call this week`,nothingToCall:'No company to call today',
+  nothingBody:'We read the official notices again every night. New companies will appear here.',reach:'See how to reach them',notice:'Official notice',page:'See the page',
+  toConfirm:n=>n===1?'1 company to confirm':`${n} companies to confirm`,talking:n=>n===1?'1 conversation in progress':`${n} conversations in progress`,
+  watching:n=>n===1?'1 company watched, nothing to do for now':`${n} companies watched, nothing to do for now`,
+  completeTitle:'What is missing to decide?',verifyTitle:'Check the signal',favourable:'Already matching',
   missing:'Missing to decide',verified:'Verified',undocumented:'Not documented',nothingVerified:'No verified criterion yet.',
-  nothingMissing:'Nothing missing.',advanced:'Advanced details',advancedNote:'Engine data — for auditing, never needed to decide.',
-  scores:'Scores',rule:'Rule',evidence:'Evidence states',provenance:'Provenance',
+  nothingMissing:'Nothing missing.',
   completeIntro:'A piece of information counts once a source documents it (link and excerpt). Add it from the company record; the recommendation is then updated.',
   openRecord:'Open the record to add evidence',declare:'Declare information without a source',
   declareTitle:'Declare information',declareCriterion:'Criterion of your target',declareValue:'What you know',declareMet:'This criterion is met',
@@ -75,57 +77,45 @@ export const TODAY_TEXT:Record<Locale,{
   declareWarning:'This information comes from you. It is not considered verified evidence.',declareSave:'Save',
   declareSaved:'Information saved. It comes from you: it is not verified evidence.',declareError:'The information could not be saved.',
   declaredByYou:'Declared by you',declaredNotMet:'Declared not met by you',estimatedToCheck:'Estimated, to check',
-  emptyTitle:'No company to contact today.',emptyBody:'A normal day: nothing is forced. A new search can bring new signals.',
-  search:'Run a search',filteredEmpty:{contact:'No company to contact today.',verify:'No company to confirm.',watch:'No watched company to show.'},
-  showAll:'Show all',signalPrefix:'Signal: ',close:'Close',dismiss:'Dismiss message',toDocument:'To document',recompute:'Recompute',recomputing:'Recomputing…',recomputeFailed:'The recomputation did not finish: the recommendations shown are the last ones computed.',
+  search:'Run a search',dismiss:'Dismiss message',recompute:'Recompute',recomputing:'Recomputing…',recomputeFailed:'The recomputation did not finish: the recommendations shown are the last ones computed.',
   noContactTitle:'Paste your website address, we show you your first companies',
   noContactBody:'In a few seconds: the companies around you that have just moved their head office, been taken over or been created, and that you can contact.',
   noContactAction:'See my companies',preview:(n,scope)=>{const w=scope==='zone'?'your area':'your department';return n===1?`1 company you can contact in ${w} this month`:`${n.toLocaleString('en-GB')} companies you can contact in ${w} this month`},
   identifyHint:'Pick the right company among those of the register. Nothing is saved until you choose.',identifySearch:'See the companies of the register'},
 };
 
-function SignalLine({s,prefix,id}:{s:V2Signal;prefix:string;id?:string}){
- const meta=[s.place,s.age].filter(Boolean).join(' · ');
- return <div className="pos-signal" id={id}>
-  <p className="pos-signal__type"><span className="pos-sigdot" aria-hidden="true"/><span><span className="pos-visually-hidden">{prefix}</span>{s.type}</span></p>
-  {meta&&<p className="pos-signal__meta">{meta}</p>}
- </div>;
+// « Fonds repris il y a 4 jours, Lyon 3e »: the event and its date first, then the place. The pink only on the first company.
+function Event({c,first}:{c:V2Card;first?:boolean}){
+ if(!c.fresh)return null;
+ return <p className="pos-fresh" data-lead="event">{first?<mark>{c.fresh.event}</mark>:<b>{c.fresh.event}</b>}{c.fresh.place&&<span className="pos-fresh__place">, {c.fresh.place}</span>}</p>;
 }
 
-function ActionButton({card,busy,onAct,full}:{card:V2Card;busy:boolean;onAct:(c:V2Card)=>void;full?:boolean}){
- if(!card.action.label)return null;
- return <Button variant={card.action.tone==='contact'?'contact':'primary'} size="sm" fullWidth={full} disabled={busy} onClick={()=>onAct(card)}
-  data-action={card.action.kind}>{card.action.label}</Button>;
+// The first company to call, the only card and the only main button of the screen.
+// panelOpen: the panel beside it has the main button for now, so that there is never two of them on the screen.
+function FirstCard({card,locale,busy,panelOpen,onAct}:{card:V2Card;locale:Locale;busy:boolean;panelOpen:boolean;onAct:(c:V2Card)=>void}){
+ const t=TODAY_TEXT[locale];const titleId=`pos-tcard-${card.id}`;const why=card.lead?reasonOf(card.lead.whyNow):card.explanation;
+ return <article className="pos-tcard" aria-labelledby={titleId} data-testid="today-v2-card">
+  <h3 id={titleId} className="pos-tcard__name">{card.name}</h3>
+  <Event c={card} first/>
+  {card.lead?.activity&&<p className="pos-tcard__activity" data-lead="activity">{card.lead.activity}</p>}
+  {why&&<p className="pos-tcard__why" data-lead="why">{why}</p>}
+  {card.note&&<p className="pos-tcard__note">{card.note}</p>}
+  <Button variant={panelOpen?'secondary':'primary'} size="lg" fullWidth disabled={busy} onClick={()=>onAct(card)} data-action={card.action.kind}>{t.reach}</Button>
+  {card.noticeUrl&&<a className="pos-textlink" href={card.noticeUrl} target="_blank" rel="noreferrer">{card.lead?t.notice:t.page}</a>}
+ </article>;
 }
 
-// B (owner decision, 12 Dec. 2026): a move's five elements, in this order — the event (next to the name), the activity,
-// the move, the trade's « pourquoi maintenant », the automatic verification's date. Same lines as the morning email.
-function LeadBlock({lead}:{lead:NonNullable<V2Card['lead']>}){
- return <div className="pos-lead" data-testid="today-lead">
-  <p className="pos-signal__type"><span className="pos-sigdot" aria-hidden="true"/><span data-lead="event">{lead.event}</span></p>
-  {lead.activity&&<p className="pos-lead__activity" data-lead="activity">{lead.activity}</p>}
-  {lead.move&&<p className="pos-lead__move" data-lead="move">{lead.move}</p>}
-  {lead.whyNow&&<p className="pos-tcard__why" data-lead="why">{lead.whyNow}</p>}
-  {lead.verified&&<p className="pos-lead__verified" data-lead="verified"><Icon name="check" size={14}/> {lead.verified}</p>}
- </div>;
+// Every other company: one line of the list, the whole line opens it. `action`: what there is to do, when it is not « call ».
+function Row({card,locale,busy,onAct}:{card:V2Card;locale:Locale;busy:boolean;onAct:(c:V2Card)=>void}){
+ const titleId=`pos-tcard-${card.id}`;const todo=card.action.kind==='PREPARE_MESSAGE'?null:card.action.label;
+ return <li className="pos-trow" data-testid="today-v2-row">
+  <h4 id={titleId} className="pos-trow__name"><button type="button" className="pos-trow__open" disabled={busy} data-action={card.action.kind} aria-describedby={todo?`${titleId}-todo`:undefined} onClick={()=>onAct(card)}>{card.name}</button></h4>
+  <Event c={card}/>
+  {card.lead?.activity&&<p className="pos-tcard__activity">{card.lead.activity}</p>}
+  {todo&&<p id={`${titleId}-todo`} className="pos-trow__todo">{todo}</p>}
+ </li>;
 }
-
-function Card({card,locale,busy,onAct,onWhy,whyOpen}:{card:V2Card;locale:Locale;busy:boolean;onAct:(c:V2Card)=>void;onWhy:(c:V2Card)=>void;whyOpen:boolean}){
- const t=TODAY_TEXT[locale];
- const titleId=`pos-tcard-${card.id}`;
- return <li><article className={`pos-tcard pos-tcard--${card.section}`} aria-labelledby={titleId} data-testid="today-v2-card">
-  <div className="pos-tcard__head"><span className="pos-tcard__initial" aria-hidden="true">{card.initial}</span><h3 id={titleId} className="pos-tcard__name">{card.name}</h3></div>
-  {card.lead?<LeadBlock lead={card.lead}/>:card.signal&&<SignalLine s={card.signal} prefix={t.signalPrefix}/>}
-  {/* Owner decision (13 Dec. 2026): « à confirmer », never « à vérifier », for a Today card — the card already says « Vérifiée dans les registres officiels ». */}
-  <StatusBadge status={card.status} locale={locale} label={card.status==='verify'?(locale==='fr'?'À confirmer':'To confirm'):undefined} className="pos-tcard__status"/>
-  {!card.lead&&<p className="pos-tcard__why">{card.explanation}{card.note&&<span className="pos-tcard__note"> {card.note}</span>}</p>}
-  <div className="pos-tcard__actions">
-   {card.action.label?<ActionButton card={card} busy={busy} onAct={onAct}/>:<p className="pos-tcard__none">{translate(locale,'today.noActionNeeded')}</p>}
-   {card.maps&&<a className="pos-btn pos-btn--secondary pos-btn--sm" href={card.maps} target="_blank" rel="noreferrer" title={FIND_PHONE_TEXT[locale].hint} data-testid="today-find-phone">{FIND_PHONE_TEXT[locale].label}</a>}
-   <Button variant="quiet" size="sm" iconEnd="chevron-right" aria-expanded={whyOpen} aria-haspopup="dialog" onClick={()=>onWhy(card)}>{t.why}</Button>
-  </div>
- </article></li>;
-}
+const Rows=({cards,...p}:{cards:V2Card[];locale:Locale;busy:boolean;onAct:(c:V2Card)=>void})=><ol className="pos-trows">{cards.map(c=><Row key={c.id} card={c} {...p}/>)}</ol>;
 
 // How each criterion is known (UI-4): verified (green, with a source), declared by the person (neutral person icon,
 // never green), estimated from a source not yet checked, or not documented. Rows stored before UI-4 keep their display.
@@ -133,18 +123,18 @@ function Favourable({card,locale}:{card:V2Card;locale:Locale}){
  const t=TODAY_TEXT[locale];const items=card.level2.favourableItems;
  if(!items.length)return <p className="pos-l2__empty">{t.nothingVerified}</p>;
  return <ul className="pos-checks">{items.map((f,i)=>f.basis==='declared'
-  ?<li key={i} data-basis="declared"><Icon name="declared" size={18} className="pos-checks__declared"/><span>{f.text??f.label}<small>{t.declaredByYou}</small></span></li>
-  :f.basis==='note'?<li key={i} data-basis="note"><Icon name="info" size={18} className="pos-checks__todo"/><span>{f.text??f.label}</span></li>
-  :f.basis==='estimated'?<li key={i} data-basis="estimated"><Icon name="info" size={18} className="pos-checks__todo"/><span>{f.text??f.label}<small>{t.estimatedToCheck}</small></span></li>
-  :<li key={i} data-basis={f.basis}><Icon name="verified" size={18} className="pos-checks__ok"/><span>{f.text??f.label}<small>{t.verified}</small></span></li>)}</ul>;
+  ?<li key={i} data-basis="declared"><span>{f.text??f.label}<small>{t.declaredByYou}</small></span></li>
+  :f.basis==='note'?<li key={i} data-basis="note"><span>{f.text??f.label}</span></li>
+  :f.basis==='estimated'?<li key={i} data-basis="estimated"><span>{f.text??f.label}<small>{t.estimatedToCheck}</small></span></li>
+  :<li key={i} data-basis={f.basis}><span>{f.text??f.label}<small>{t.verified}</small></span></li>)}</ul>;
 }
 function Missing({card,locale}:{card:V2Card;locale:Locale}){
  const t=TODAY_TEXT[locale];const items=card.level2.missingItems;
  if(!items.length)return <p className="pos-l2__empty">{t.nothingMissing}</p>;
  return <ul className="pos-checks">{items.map((m,i)=>m.basis==='declared_false'
-  ?<li key={i} data-basis="declared_false"><Icon name="declared" size={18} className="pos-checks__declared"/><span>{m.text??m.label}<small>{t.declaredNotMet}</small></span></li>
-  :m.basis==='note'?<li key={i} data-basis="note"><Icon name="verify" size={18} className="pos-checks__todo"/><span>{m.text??m.label}</span></li>
-  :<li key={i} data-basis="undocumented"><Icon name="verify" size={18} className="pos-checks__todo"/><span>{m.text??m.label}<small>{t.undocumented}</small></span></li>)}</ul>;
+  ?<li key={i} data-basis="declared_false"><span>{m.text??m.label}<small>{t.declaredNotMet}</small></span></li>
+  :m.basis==='note'?<li key={i} data-basis="note"><span>{m.text??m.label}</span></li>
+  :<li key={i} data-basis="undocumented"><span>{m.text??m.label}<small>{t.undocumented}</small></span></li>)}</ul>;
 }
 
 // UI-4 — a declaration without a source, in the same panel. The person picks the criterion and what they know; the
@@ -159,7 +149,7 @@ function DeclareForm({card,criteria,locale,busy,error,onSubmit}:{card:V2Card;cri
  return <form className="pos-declare" data-testid="today-declare" aria-describedby={`${id}-warning`}
   onSubmit={e=>{e.preventDefault();if(ready)onSubmit({criterion,value:value!,note:note.trim()})}}>
   <p className="pos-panel__name">{card.name}</p>
-  <p id={`${id}-warning`} className="pos-declare__warning"><Icon name="declared" size={18}/><span>{t.declareWarning}</span></p>
+  <p id={`${id}-warning`} className="pos-declare__warning">{t.declareWarning}</p>
   <label className="pos-field" htmlFor={`${id}-criterion`}><span className="pos-field__label">{t.declareCriterion}</span>
    <select id={`${id}-criterion`} value={criterion} disabled={busy} onChange={e=>setCriterion(e.target.value)}>
     {criteria.map(c=><option key={c.key} value={c.key}>{c.label}</option>)}</select></label>
@@ -175,55 +165,21 @@ function DeclareForm({card,criteria,locale,busy,error,onSubmit}:{card:V2Card;cri
  </form>;
 }
 
-// Level 2 — never a score.
-function Level2({card,locale}:{card:V2Card;locale:Locale}){
- const t=TODAY_TEXT[locale];const l=card.level2;
- return <div className="pos-l2" data-testid="today-level2">
-  <p className="pos-panel__name">{card.name}</p>
-  {card.signal&&<SignalLine s={card.signal} prefix={t.signalPrefix}/>}
-  <dl className="pos-facts">
-   {l.source&&<><dt>{t.source}</dt><dd>{l.source.url?<a href={l.source.url} target="_blank" rel="noreferrer">{l.source.label} <Icon name="external" size={14}/></a>:l.source.label}</dd></>}
-   {l.freshness&&<><dt>{t.freshness}</dt><dd>{l.freshness}</dd></>}
-   {l.place&&<><dt>{t.place}</dt><dd>{l.place}</dd></>}
-  </dl>
-  {card.lead?.whyNow&&<p className="pos-tcard__why" data-lead="why-panel">{card.lead.whyNow}</p>}
-  {l.proof&&<><h3 className="pos-l2__h">{t.sourceSays}</h3><p className="pos-l2__quote">{l.proof}</p></>}
-  <h3 className="pos-l2__h">{t.favourable}</h3>
-  <Favourable card={card} locale={locale}/>
-  <h3 className="pos-l2__h">{t.missing}</h3>
-  <Missing card={card} locale={locale}/>
- </div>;
-}
-
-// Level 3 — the only place where engine scores, rule, evidence states and provenance appear.
-function Level3({card,locale}:{card:V2Card;locale:Locale}){
- const t=TODAY_TEXT[locale];const l=card.level3;
- const safe=(u:string|null)=>{if(!u)return null;try{const x=new URL(u);return x.protocol==='https:'||x.protocol==='http:'?x.href:null}catch{return null}};
- return <div className="pos-l3" data-testid="today-level3">
-  <p className="pos-l3__note">{t.advancedNote}</p>
-  <h3 className="pos-l2__h">{t.scores}</h3>
-  <dl className="pos-facts pos-facts--mono">{l.scores.map(s=><div key={s.label} className="pos-facts__row"><dt>{s.label}</dt><dd>{s.value}</dd></div>)}
-   <div className="pos-facts__row"><dt>{t.rule}</dt><dd>{l.rule}</dd></div></dl>
-  <h3 className="pos-l2__h">{t.evidence}</h3>
-  <dl className="pos-facts pos-facts--mono">{l.evidence.map(e=><div key={e.label} className="pos-facts__row"><dt>{e.label}</dt><dd>{e.value}</dd></div>)}</dl>
-  {l.statements.length>0&&<><h3 className="pos-l2__h">{t.provenance}</h3>
-   <ul className="pos-statements">{l.statements.map((s,i)=><li key={i}><span className="pos-statements__kind">{translate(locale,`nba.kind.${s.kind}` as TKey)}</span> {s.text}
-    {s.refs.map(r=>{const h=safe(r.source_url);return h?<a key={r.id} href={h} target="_blank" rel="noreferrer"> {translate(locale,'nba.openSource')} <Icon name="external" size={13}/></a>:null})}</li>)}</ul></>}
- </div>;
-}
+// The company a panel speaks about: its name, then what has just changed.
+function PanelTop({card}:{card:V2Card}){return <><p className="pos-panel__name">{card.name}</p><Event c={card}/></>}
 
 // Owner decision (6 Dec. 2026): the companies not identified yet are never listed one by one — one folded block, its count,
 // and for each one the same plain sentence and « Identifier l'entreprise », which opens the register's candidates.
 function IdentifyBlock({cards,locale,busy,onIdentify}:{cards:V2Card[];locale:Locale;busy:boolean;onIdentify:(c:V2Card)=>void}){
  const [open,setOpen]=useState(false);const x=IDENTIFY_TEXT[locale];
  if(!cards.length)return null;
- return <section className="pos-identify pos-card" data-testid="today-identify">
+ return <section className="pos-identify" data-testid="today-identify">
   <button type="button" className="pos-disclosure" aria-expanded={open} aria-controls="pos-identify-list" onClick={()=>setOpen(!open)}>
    <span>{x.block(cards.length)}</span><Icon name="chevron-down" size={18} className={open?'pos-disclosure__open':undefined}/></button>
   <ul id="pos-identify-list" className="pos-identify__list" hidden={!open}>{open&&cards.map(c=><li key={c.id} className="pos-identify__item">
    <p className="pos-identify__name">{c.name}</p>
    <p className="pos-identify__body">{c.explanation}</p>
-   <Button variant="primary" size="sm" disabled={busy} onClick={()=>onIdentify(c)} data-action="IDENTIFY">{c.action.label}</Button>
+   <Button variant="secondary" size="sm" disabled={busy} onClick={()=>onIdentify(c)} data-action="IDENTIFY">{c.action.label}</Button>
   </li>)}</ul>
  </section>;
 }
@@ -231,8 +187,7 @@ function IdentifyBlock({cards,locale,busy,onIdentify}:{cards:V2Card[];locale:Loc
 export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,criteria,track,onSearch,notice,onDismissNotice,paywall,onTarget,onOffers}:TodayV2Props){
  const t=TODAY_TEXT[locale];const tr=(k:TKey)=>translate(locale,k);
  const [rows,setRows]=useState<TodayRow[]|null>(null);const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading');
- const [filter,setFilter]=useState<Filter|null>(null);
- const [panel,setPanel]=useState<{id:string;mode:PanelMode}|null>(null);const [advanced,setAdvanced]=useState(false);
+ const [panel,setPanel]=useState<{id:string;mode:PanelMode}|null>(null);const [watchedOpen,setWatchedOpen]=useState(false);
  const [busy,setBusy]=useState(false);const [note,setNote]=useState('');const [declareError,setDeclareError]=useState('');
  const mounted=useRef(false);const declaring=useRef(false);
  // Owner decision (7 Dec. 2026): right after « C'est bon », the morning recap is offered once (it says « Votre cible est
@@ -241,9 +196,9 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
  // The confirmed target (watch_profiles, migration 072) and the empty day's count: read once per project, never blocking.
  // 094: each time the trial's verification moved, Today and its blocks are read again.
  const [verifiedTick,setVerifiedTick]=useState(0);
- const [hasTarget,setHasTarget]=useState<boolean|null>(null);const [preview,setPreview]=useState<number|null>(null);const [previewScope,setPreviewScope]=useState<'department'|'zone'>('department');
+ const [hasTarget,setHasTarget]=useState<boolean|null|undefined>(null);const [preview,setPreview]=useState<number|null>(null);const [previewScope,setPreviewScope]=useState<'department'|'zone'>('department');// undefined: could not be read
  useEffect(()=>{let live=true;setHasTarget(null);setPreview(null);
-  api(`projects/${projectId}/watch-profile`).then(r=>{if(live)setHasTarget(!!r?.profile)}).catch(()=>{});
+  api(`projects/${projectId}/watch-profile`).then(r=>{if(live)setHasTarget(!!r?.profile)}).catch(()=>{if(live)setHasTarget(undefined)});
   api(`projects/${projectId}/home-preview`).then(r=>{if(live&&typeof r?.contactable==='number'&&(r?.department||r?.scope==='zone')){setPreviewScope(r.scope==='zone'?'zone':'department');setPreview(r.contactable)}}).catch(()=>{});
   return()=>{live=false}// Read once per project: the page's api wrapper is a new function at every render.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -260,7 +215,8 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
  };
  // Owner decision (12 Dec. 2026): « Recalculer » on Aujourd'hui, on every screen size — the same action and rule as the
  // button of « À faire » (POST …/compute: entitlement checked by the server), then the same read as the screen.
- const [trial,setTrial]=useState<boolean|null>(null);
+ // explains: the trial's banner already says why the list is empty (being verified, area not read yet…): nothing is added to it.
+ const [trial,setTrial]=useState<boolean|null>(null);const [explains,setExplains]=useState(false);
  const [recomputing,setRecomputing]=useState(false);const [recomputeError,setRecomputeError]=useState(false);
  const recompute=async()=>{
   setRecomputing(true);setRecomputeError(false);
@@ -273,7 +229,7 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
  const current=panel&&model?[...model.cards,...model.watched,...model.identify].find(c=>c.id===panel.id)??null:null;
  useEffect(()=>{if(panel&&model&&!current)setPanel(null)},[panel,model,current]);
 
- const openPanel=(c:V2Card,mode:PanelMode)=>{setAdvanced(false);setDeclareError('');setPanel({id:c.id,mode});if(mode==='why')track('ZF_WHY_OPENED')};
+ const openPanel=(c:V2Card,mode:PanelMode)=>{setDeclareError('');setPanel({id:c.id,mode})};
  // ZF1.1 actions: CONTACT / ENGAGE open the record; a signal to check and missing information open the panel.
  const act=(c:V2Card)=>{
   if(c.action.kind==='VERIFY_SIGNAL'&&c.action.signalId){openPanel(c,'verify');return}
@@ -296,49 +252,45 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
   catch(e){setDeclareError(`${t.declareError} ${String((e as Error)?.message??'')}`.trim())}
   finally{declaring.current=false;setBusy(false)}
  };
- const toggle=(f:Filter)=>(on:boolean)=>setFilter(on?f:null);
- const visible=!model?[]:filter==='watch'?model.watched:model.cards.filter(c=>!filter||c.section===filter);
- const panelTitle=panel?.mode==='identify'?IDENTIFY_TEXT[locale].title:panel?.mode==='complete'?t.completeTitle:panel?.mode==='verify'?t.verifyTitle:panel?.mode==='declare'?t.declareTitle:t.whyTitle;
+ const of=(section:V2Card['section'])=>model?model.cards.filter(c=>c.section===section):[];
+ const [first,...others]=of('contact');const toConfirm=of('verify'),talking=of('engage');const list={locale,busy,onAct:act};
+ // No company to call = a useful empty day, never a list of companies waiting (owner decision, 6 Dec. 2026).
+ const noTarget=!!model&&!first&&hasTarget===false,calm=!!model&&!first&&hasTarget!==false&&hasTarget!==null&&trial!==null&&!explains;
+ const title=first?t.toCall(model!.counts.contact):calm?t.nothingToCall:tr('today.title');
+ const panelTitle=panel?.mode==='identify'?IDENTIFY_TEXT[locale].title:panel?.mode==='complete'?t.completeTitle:panel?.mode==='verify'?t.verifyTitle:t.declareTitle;
 
  return <div className="pos-today">
   <div className="pos-today__main">
-   <header className="pos-today__head">
-    <h2 className="pos-today__title">{tr('today.title')}</h2>
-    {model&&model.counts.contact>0&&<ChipGroup label={t.filters} variant="segmented">
-     <Chip tone="contact" count={model.counts.contact} pressed={filter==='contact'} onPressedChange={toggle('contact')}>{t.contact}</Chip>
-     <Chip tone="verify" count={model.counts.verify} pressed={filter==='verify'} onPressedChange={toggle('verify')}>{t.verify}</Chip>
-     <Chip tone="watch" count={model.counts.watched} pressed={filter==='watch'} onPressedChange={toggle('watch')}>{t.watch}</Chip>
-    </ChipGroup>}
-    {/* v1.3.x: accounts whose FIT is not documented yet — counted apart from the ones set aside; no card, so no filter. */}
-    {model&&model.counts.document>0&&<p className="pos-today__document" data-testid="today-document">{t.toDocument} · {model.counts.document}</p>}
-    {/* Owner decision (22 Dec. 2026): not during a trial (its companies are verified by themselves); shown once the server said there is none. */}
-    {trial===false&&<Button size="sm" variant="secondary" className="pos-today__recompute" data-testid="today-recompute" loading={recomputing} onClick={()=>void recompute()}>{recomputing?t.recomputing:t.recompute}</Button>}
-   </header>
-   {recomputeError&&<p className="pos-banner pos-banner--verify" role="status" data-testid="today-recompute-error">{t.recomputeFailed}</p>}
+   {!noTarget&&<h2 className="pos-today__title">{title}</h2>}
+   {recomputeError&&<p className="pos-banner" role="status" data-testid="today-recompute-error">{t.recomputeFailed}</p>}
    {model&&<p className="pos-visually-hidden" role="status">{todaySummary(locale,{contact:model.counts.contact,verify:model.counts.verify,watched:model.counts.watched}).join(' ')}</p>}
-   {paywall&&<div className="pos-banner pos-banner--verify" role="status"><p>{paywall.text}</p><Button size="sm" variant="primary" onClick={paywall.onAction}>{paywall.action}</Button>
+   {paywall&&<div className="pos-banner" role="status"><p>{paywall.text}</p><Button size="sm" variant="secondary" onClick={paywall.onAction}>{paywall.action}</Button>
     <button type="button" className="pos-iconbtn" aria-label={t.dismiss} onClick={paywall.onDismiss}><Icon name="close" size={18}/></button></div>}
    {/* Migration 093: the trial of the watch (title, the watch first, then Solo or Pro). Nothing outside a trial. */}
-   <TrialBanner projectId={projectId} api={api} onOffers={onOffers} onTrial={setTrial} onVerified={()=>{setVerifiedTick(n=>n+1);void load('data_changed')}}/>
+   <TrialBanner projectId={projectId} api={api} onOffers={onOffers} onTrial={(on,said)=>{setTrial(on);setExplains(!!said)}} onVerified={()=>{setVerifiedTick(n=>n+1);void load('data_changed')}}/>
    {offer&&<RecapOffer api={api} locale={locale} onClose={()=>setOffer(false)}/>}
    {(note||(!offer&&notice))&&<div className="pos-banner" role="status"><p>{note||notice}</p><button type="button" className="pos-iconbtn" aria-label={t.dismiss} onClick={()=>{setNote('');onDismissNotice()}}><Icon name="close" size={18}/></button></div>}
    {status==='loading'&&!model&&<div className="pos-today__skeleton" role="status" aria-label={tr('today.loading')}><span/><span/></div>}
    {status==='error'&&<div className="pos-banner pos-banner--error" role="alert"><p>{tr('today.error')}</p><Button size="sm" variant="secondary" onClick={()=>void load('open')}>{tr('today.retry')}</Button></div>}
-   {/* Owner decision (6 Dec. 2026): no company to contact = a useful empty day, never a list of companies waiting. */}
-   {/* Owner decision (6 Dec. 2026, after the Today fix): the empty day stays inside the app — no external link. Its button opens
+   {/* Owner decision (6 Dec. 2026, after the Today fix): the empty day stays inside the app, no external link. Its button opens
        « Votre cible » on the website field; the count comes from watch_preview for the organization's own department, and
        only when that department is known (nothing otherwise, never a guess). */}
    {/* Owner decision (20 Dec. 2026): this invitation to paste the site disappears once the target is saved (a watch profile). */}
-   {model&&model.counts.contact===0&&hasTarget===false&&<div className="pos-empty pos-card" data-testid="today-no-contact"><p className="pos-empty__title">{t.noContactTitle}</p>
+   {noTarget&&<div className="pos-empty" data-testid="today-no-contact"><h2 className="pos-today__title">{t.noContactTitle}</h2>
     <p className="pos-empty__body">{t.noContactBody}</p>
     {preview!==null&&preview>0&&<p className="pos-empty__preview" data-testid="today-home-preview">{t.preview(preview,previewScope)}</p>}
-    {onTarget?<Button size="sm" variant="primary" onClick={onTarget}>{t.noContactAction}</Button>
-     :<Button size="sm" variant="secondary" iconStart="search" onClick={onSearch}>{t.search}</Button>}</div>}
-   {model&&model.counts.contact>0&&visible.length===0&&filter&&<div className="pos-empty pos-card"><p className="pos-empty__title">{t.filteredEmpty[filter]}</p>
-    <Button size="sm" variant="secondary" onClick={()=>setFilter(null)}>{t.showAll}</Button></div>}
-   {model&&model.counts.contact>0&&visible.length>0&&<ol className="pos-today__list">
-    {visible.map(c=><Card key={c.id} card={c} locale={locale} busy={busy} onAct={act} onWhy={x=>openPanel(x,'why')} whyOpen={panel?.id===c.id&&panel.mode==='why'}/>)}
-   </ol>}
+    {onTarget?<Button size="lg" variant="primary" onClick={onTarget}>{t.noContactAction}</Button>
+     :<Button size="lg" variant="secondary" onClick={onSearch}>{t.search}</Button>}</div>}
+   {calm&&<p className="pos-empty__body" data-testid="today-nothing">{t.nothingBody}</p>}
+   {first&&<FirstCard card={first} panelOpen={!!current} {...list}/>}
+   {others.length>0&&<Rows cards={others} {...list}/>}
+   {first&&talking.length>0&&<section className="pos-today__part"><h3>{t.talking(talking.length)}</h3><Rows cards={talking} {...list}/></section>}
+   {first&&toConfirm.length>0&&<section className="pos-today__part"><h3>{t.toConfirm(toConfirm.length)}</h3><Rows cards={toConfirm} {...list}/></section>}
+   {first&&model!.counts.watched>0&&<section className="pos-identify" data-testid="today-watched">
+    <button type="button" className="pos-disclosure" aria-expanded={watchedOpen} aria-controls="pos-watched-list" onClick={()=>setWatchedOpen(!watchedOpen)}>
+     <span>{t.watching(model!.counts.watched)}</span><Icon name="chevron-down" size={18} className={watchedOpen?'pos-disclosure__open':undefined}/></button>
+    <div id="pos-watched-list" hidden={!watchedOpen}>{watchedOpen&&<Rows cards={model!.watched} {...list}/>}</div>
+   </section>}
    {model&&<IdentifyBlock cards={model.identify} locale={locale} busy={busy} onIdentify={c=>openPanel(c,'identify')}/>}
    {/* Migration 075: the official notices waiting for a person's one-click confirmation (each opens its record). */}
    <NoticesBlock key={`notices-${verifiedTick}`} projectId={projectId} api={api} locale={locale} onOpen={onOpenProspect}/>
@@ -347,19 +299,12 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
    {/* Morning recap (migration 040): the member's own opt-in, shown only where the server can send it. Owner decision
        (6 Dec. 2026): hidden here until the target is confirmed (a watch profile exists); always in the settings. */}
    {hasTarget&&<MorningDigestToggle api={api} locale={locale}/>}
+   {/* Owner decision (22 Dec. 2026): not during a trial (its companies are verified by themselves); shown once the server said there is none. */}
+   {trial===false&&model&&<button type="button" className="pos-textlink pos-today__recompute" data-testid="today-recompute" disabled={recomputing} aria-busy={recomputing||undefined} onClick={()=>void recompute()}>{recomputing?t.recomputing:t.recompute}</button>}
   </div>
   <ContextPanel open={!!current} onClose={()=>setPanel(null)} title={panelTitle} locale={locale}>
-   {current&&panel?.mode==='why'&&<>
-    <Level2 card={current} locale={locale}/>
-    <div className="pos-panel__actions"><ActionButton card={current} busy={busy} onAct={act} full/></div>
-    <button type="button" className="pos-disclosure" aria-expanded={advanced} aria-controls={`pos-l3-${current.id}`}
-     onClick={()=>{const next=!advanced;setAdvanced(next);if(next)track('ZF_ADVANCED_DETAILS_OPENED')}}>
-     <span>{t.advanced}</span><Icon name="chevron-down" size={18} className={advanced?'pos-disclosure__open':undefined}/></button>
-    <div id={`pos-l3-${current.id}`} hidden={!advanced}>{advanced&&<Level3 card={current} locale={locale}/>}</div>
-   </>}
    {current&&panel?.mode==='complete'&&<div className="pos-complete" data-testid="today-complete">
-    <p className="pos-panel__name">{current.name}</p>
-    {current.signal&&<SignalLine s={current.signal} prefix={t.signalPrefix}/>}
+    <PanelTop card={current}/>
     <p className="pos-complete__intro">{t.completeIntro}</p>
     <h3 className="pos-l2__h">{t.favourable}</h3>
     <Favourable card={current} locale={locale}/>
@@ -367,7 +312,7 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
     <Missing card={current} locale={locale}/>
     <div className="pos-panel__actions">
      <Button variant="primary" size="md" fullWidth disabled={busy} onClick={()=>{track('ZF_FIRST_MEANINGFUL_ACTION');setPanel(null);onOpenProspect(current.prospectId)}}>{t.openRecord}</Button>
-     <Button variant="secondary" size="md" fullWidth iconStart="declared" disabled={busy||!criteria.length} onClick={()=>openPanel(current,'declare')}>{t.declare}</Button>
+     <Button variant="secondary" size="md" fullWidth disabled={busy||!criteria.length} onClick={()=>openPanel(current,'declare')}>{t.declare}</Button>
     </div>
    </div>}
    {current&&panel?.mode==='declare'&&<DeclareForm key={current.id} card={current} criteria={criteria} locale={locale} busy={busy} error={declareError}
@@ -379,10 +324,9 @@ export function TodayV2({projectId,api,locale,dirty,onCleaned,onOpenProspect,cri
      onSaved={async()=>{track('ZF_FIRST_MEANINGFUL_ACTION');setPanel(null);await load('data_changed')}}/>
    </div>}
    {current&&panel?.mode==='verify'&&<div className="pos-verify" data-testid="today-verify">
-    <p className="pos-panel__name">{current.name}</p>
-    {current.signal&&<SignalLine s={current.signal} prefix={t.signalPrefix}/>}
+    <PanelTop card={current}/>
     {current.level2.proof&&<p className="pos-l2__quote">{current.level2.proof}</p>}
-    {current.level2.source?.url&&<p><a href={current.level2.source.url} target="_blank" rel="noreferrer">{tr('nba.openSource')} — {current.level2.source.label} <Icon name="external" size={14}/></a></p>}
+    {current.level2.source?.url&&<p><a href={current.level2.source.url} target="_blank" rel="noreferrer">{tr('nba.openSource')} ({current.level2.source.label})</a></p>}
     <p className="pos-complete__intro">{tr('today.verifyHint')}</p>
     <div className="pos-panel__actions">
      <Button variant="primary" size="md" fullWidth disabled={busy} loading={busy} onClick={()=>void review(current,'verify')}>{tr('today.verifyConfirm')}</Button>

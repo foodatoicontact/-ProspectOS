@@ -17,12 +17,12 @@ const TEXT:Record<Locale,{label:string;help:string;on:string;off:string;error:st
   on:'Morning recap enabled.',off:'Morning recap disabled.',error:'Preference not saved. Try again.'},
 };
 const CSS=`
-.pos-digest{display:flex;gap:12px;align-items:flex-start;margin-top:var(--pos-space-5,20px);padding:var(--pos-space-4,16px);background:var(--pos-surface-card);border:1px solid var(--pos-border);border-radius:var(--pos-radius-lg,12px)}
-.pos-digest input{width:22px;height:22px;margin:2px 0 0;flex-shrink:0;accent-color:var(--pos-accent,currentColor)}
+.pos-digest{display:flex;gap:12px;align-items:flex-start;margin-top:var(--pos-space-5);padding-top:var(--pos-space-4);border-top:1px solid var(--pos-hairline)}
+.pos-digest input{width:22px;height:22px;margin:2px 0 0;flex-shrink:0;accent-color:var(--pos-accent)}
 .pos-digest label{display:grid;gap:4px;cursor:pointer;min-height:44px}
 .pos-digest b{color:var(--pos-text-1)}
-.pos-digest small{color:var(--pos-text-3);font-size:var(--pos-text-sm,14px)}
-.pos-digest__status{margin:6px 0 0;font-size:var(--pos-text-sm,14px);color:var(--pos-text-2)}
+.pos-digest small{color:var(--pos-text-2);font-size:var(--pos-text-sm)}
+.pos-digest__status{margin:6px 0 0;font-size:var(--pos-text-sm);color:var(--pos-text-2)}
 `;
 
 export function MorningDigestToggle({api,locale}:{api:Api;locale:Locale}){

@@ -101,8 +101,7 @@
  .pos-ui .pos-aind{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media (min-width:1024px){
- .pos-ui .pos-activity{min-height:calc(100dvh - 2 * var(--pos-shell-gap,12px));background:var(--pos-surface-shell);border:1px solid var(--pos-glass-border);border-radius:26px;
-  box-shadow:var(--pos-glass-highlight),var(--pos-shadow-float);overflow:hidden}
+ .pos-ui .pos-activity{min-height:100dvh}
  .pos-ui .pos-activity__main{max-width:880px;margin:0 auto;padding:var(--pos-space-8)}
 }
 @media (prefers-reduced-motion:reduce){.pos-ui .pos-adetails>summary .pos-icon{transition:none}}

@@ -131,9 +131,11 @@ test('the record — three lines and the follow-up; everything else folded, and 
 });
 test('the three lines — the event with its proof, the reason, one action; the rest behind « En savoir plus »',async()=>{
  const {WhyCallView}=await import('../src/ui/v2/prospects/WhyCallBlock.tsx');
- const w={event:'Transfert de siège',date:'18 décembre 2026',source_url:'https://www.bodacc.fr/x',why_now:'Une entreprise qui change de locaux revoit souvent ses prestataires.',activity:'Restauration',move:'A transféré son siège de Blagnac à Toulouse',verified:'Vérifiée dans les registres officiels le 22 décembre 2026'};
+ const w={event:'Transfert de siège',date:'18 décembre 2026',source_url:'https://www.bodacc.fr/x',why_now:'Elle a transféré son siège : une entreprise qui change de locaux revoit souvent ses prestataires.',activity:'Restauration',move:'A transféré son siège de Blagnac à Toulouse',verified:'Vérifiée dans les registres officiels le 22 décembre 2026'};
  const html=renderToStaticMarkup(createElement(WhyCallView,{w,maps:'https://www.google.com/maps/search/?api=1&query=x'}));
- assert.equal(seen(html).trim().replace(/\s+/g,' '),'Pourquoi l’appeler A transféré son siège de Blagnac à Toulouse 18 décembre 2026 · Voir l’annonce Une entreprise qui change de locaux revoit souvent ses prestataires. Trouver le numéro En savoir plus');
+ assert.equal(seen(html).trim().replace(/\s+/g,' '),'Pourquoi l’appeler Siège transféré le 18 décembre 2026 , de Blagnac à Toulouse Une entreprise qui change de locaux revoit souvent ses prestataires. Trouver le numéro Annonce officielle En savoir plus');
+ // Owner request (27 Dec. 2026, one style for ProspectOS): the event and its date before anything else, the only pink; the title for screen readers.
+ assert.ok(html.includes('class="pos-visually-hidden">Pourquoi l’appeler'));assert.equal(html.match(/<mark>/g)!.length,1);assert.ok(html.indexOf('<mark>')<html.indexOf('data-testid="record-why-now"'));
  assert.equal(html.match(/pos-btn--primary/g)!.length,1);assert.ok(html.includes('Restauration')&&html.includes('Vérifiée dans les registres'));
  // No event: one action, and no sentence about what is missing.
  const none=renderToStaticMarkup(createElement(WhyCallView,{w:null,maps:'https://www.google.com/maps/search/?api=1&query=x'}));

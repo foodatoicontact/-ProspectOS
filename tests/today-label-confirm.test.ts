@@ -8,12 +8,12 @@ import {todaySummary} from '../src/i18n/format.ts';
 import {HOME_COPY} from '../src/ui/v2/home/copy.ts';
 const read=(p:string)=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
 
-test('Today: chip, section, card badge and summary say « à confirmer »', ()=>{
+test('Today: the heading, the count and the summary say « à confirmer »', ()=>{
  const ui=read('src/ui/v2/today/TodayV2.tsx');
- assert.match(ui,/verify:'à confirmer'/);
- assert.match(ui,/verify:'Aucune entreprise à confirmer\.'/);
- assert.match(ui,/label=\{card\.status==='verify'\?\(locale==='fr'\?'À confirmer':'To confirm'\):undefined\}/);
- assert.doesNotMatch(ui.replace(/^\s*\/\/.*$/gm,''),/verify:'à vérifier'|Aucune entreprise à vérifier/);
+ // Owner request (27 Dec. 2026, one style for ProspectOS): no chip nor badge any more, one heading above these companies.
+ assert.match(ui,/toConfirm:n=>n===1\?'1 entreprise à confirmer':`\$\{n\} entreprises à confirmer`/);
+ assert.match(ui,/<h3>\{t\.toConfirm\(toConfirm\.length\)\}<\/h3>/);
+ assert.doesNotMatch(ui.replace(/^\s*\/\/.*$/gm,''),/verify:'à vérifier'|entreprises? à vérifier/);
  assert.deepEqual(todaySummary('fr',{contact:0,verify:2,watched:0}),['Aucune entreprise à contacter aujourd’hui.','2 entreprises sont à confirmer.']);
 });
 

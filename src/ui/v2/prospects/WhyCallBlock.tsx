@@ -5,30 +5,33 @@
 // confirm, never a person's name.
 // No event to show: « n'affiche pas « Il manque l'événement ». Montre une seule action, qui doit vraiment être possible » —
 // find the phone number of an identified company, or identify it.
+// Owner request (27 Dec. 2026, one style): the event and its date come first, in pink, the only pink of the record; then where,
+// the reason, one main button, and the notice as a link. The section keeps its title for screen readers.
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {IdentifiedNote} from './IdentifiedNote.tsx';
 import type {Locale} from '../../../i18n/locale.ts';
 import {FIND_PHONE_TEXT,mapsSearchUrl} from '../../../contact/maps.ts';
 import {PublicRecordsControl} from '../../../components/PublicRecordsControl.tsx';
-import {Icon} from '../primitives.tsx';
+import {eventOn,movePlaces,reasonOf} from '../fresh.ts';
 
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
 export type WhyCall={event:string;date:string|null;source_url:string;why_now:string|null;activity:string|null;move:string|null;verified:string|null};
 // The company has no SIREN yet: the one action is to say which company it is (nothing is guessed, nothing is contacted).
 export type Identify={disabled:boolean;onBusyChange:(active:boolean)=>void;onSaved:()=>Promise<void>};
 
-export const WHY_CALL_TEXT={title:'Pourquoi l’appeler',source:'Voir l’annonce',more:'En savoir plus',identify:'Identifier l’entreprise',identified:'Entreprise identifiée.'} as const;
+export const WHY_CALL_TEXT={title:'Pourquoi l’appeler',source:'Annonce officielle',more:'En savoir plus',identify:'Identifier l’entreprise',identified:'Entreprise identifiée.'} as const;
 
 export function WhyCallView({w,maps,identify}:{w:WhyCall|null;maps?:string|null;identify?:ReactNode}){
- const t=WHY_CALL_TEXT;
+ const t=WHY_CALL_TEXT;const places=movePlaces(w?.move??null);
  const action=identify?<div className="pos-island pos-pwhy__identify" data-testid="record-identify">{identify}</div>
-  :maps?<p className="pos-pwhy__action"><a className="pos-btn pos-btn--primary pos-btn--md" href={maps} target="_blank" rel="noreferrer" title={FIND_PHONE_TEXT.fr.hint} data-testid="record-find-phone">{FIND_PHONE_TEXT.fr.label}</a></p>:null;
- if(!w)return action&&<section className="pos-psec pos-psec--lead" aria-label={identify?t.identify:FIND_PHONE_TEXT.fr.label} data-testid="record-one-action">{action}</section>;
- return <section className="pos-psec pos-psec--lead pos-pwhy" aria-labelledby="pos-prec-whycall" data-testid="record-why-call">
-  <div className="pos-psec__head"><h3 id="pos-prec-whycall" className="pos-psec__title">{t.title}</h3></div>
-  <p className="pos-pwhy__event"><b>{w.move??w.event}</b>{w.date&&<>{w.date} · </>}<a href={w.source_url} target="_blank" rel="noreferrer">{t.source}<Icon name="external" size={14}/></a></p>
-  {w.why_now&&<p className="pos-pwhy__reason" data-testid="record-why-now">{w.why_now}</p>}
+  :maps?<p className="pos-pwhy__action"><a className="pos-btn pos-btn--primary pos-btn--lg pos-btn--full" href={maps} target="_blank" rel="noreferrer" title={FIND_PHONE_TEXT.fr.hint} data-testid="record-find-phone">{FIND_PHONE_TEXT.fr.label}</a></p>:null;
+ if(!w)return action&&<section className="pos-pwhy" aria-label={identify?t.identify:FIND_PHONE_TEXT.fr.label} data-testid="record-one-action">{action}</section>;
+ return <section className="pos-pwhy" aria-labelledby="pos-prec-whycall" data-testid="record-why-call">
+  <h3 id="pos-prec-whycall" className="pos-visually-hidden">{t.title}</h3>
+  <p className="pos-fresh pos-pwhy__event"><mark>{eventOn(w.event,w.date)}</mark>{places&&<span className="pos-fresh__place">, {places}</span>}</p>
+  {w.why_now&&<p className="pos-pwhy__reason" data-testid="record-why-now">{reasonOf(w.why_now)}</p>}
   {action}
+  <a className="pos-textlink" href={w.source_url} target="_blank" rel="noreferrer">{t.source}</a>
   {(w.activity||w.verified)&&<details className="pos-pwhy__more" data-testid="record-why-more"><summary>{t.more}</summary>
    {w.activity&&<p>{w.activity}</p>}{w.verified&&<p>{w.verified}</p>}</details>}
  </section>;

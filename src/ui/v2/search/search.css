@@ -146,8 +146,7 @@
  .pos-ui .pos-search .pos-sres__actions{grid-column:2;grid-row:1/span 4;align-self:start;flex-direction:column;align-items:stretch;margin-top:0}
 }
 @media (min-width:1024px){
- .pos-ui .pos-search{min-height:calc(100dvh - 2 * var(--pos-shell-gap,12px));border-radius:26px;overflow:hidden;background:var(--pos-surface-shell);
-  border:1px solid var(--pos-glass-border);box-shadow:var(--pos-glass-highlight),var(--pos-shadow-float)}
+ .pos-ui .pos-search{min-height:100dvh}
  .pos-ui .pos-search__main{max-width:1280px;margin:0 auto;padding:var(--pos-space-8)}
  .pos-ui .pos-search .pos-sform__grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }

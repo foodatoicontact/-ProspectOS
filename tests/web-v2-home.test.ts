@@ -167,7 +167,7 @@ test('contrast — every text role of the page passes AA on paper, on night and 
  over(HOT.on,HOT.fill,4.5,'ink on pink');
  for(const c of [MAP_RAMP[3],MAP_RAMP[4]])over(HOT.on,c,4.5,`town name on ${c}`);
  over(MAP_RAMP[3],MAP_RAMP[0],3,'a busy commune against a quiet one');
- const p=homePaletteCss();assert.ok(p.startsWith('.pos-ui.pos-home{'));assert.match(p,/\.pos-home__night,\.pos-public__top,\.pos-public__footer/);assert.match(p,/--pos-halo:none/);
+ const p=homePaletteCss();assert.ok(p.startsWith('.pos-ui.pos-public{'),'owner request (27 Dec. 2026): the palette of every public page, the homepage included');assert.match(p,/\.pos-home__night,\.pos-public__top,\.pos-public__footer/);assert.match(p,/--pos-halo:none/);
  // The shared tokens keep their own contrasts (the other public pages and the application use them).
  for(const t of [light,dark]){
   const c=t.colors;const canvases=[c.bg,...t.haloTints.map(h=>composite(h,c.bg))];

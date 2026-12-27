@@ -3,6 +3,7 @@ import {Fragment,type ReactNode} from 'react';
 import {relatedPages,faqJsonLd,breadcrumbJsonLd,type SeoBlock,type SeoPage} from '../domain/seo';
 import {WEB_V2} from '../ui/v2/public/flag.ts';
 import {PublicSiteShell,PublicHero,PublicCTA} from '../ui/v2/public/PublicSite.tsx';
+import {forDisplay} from '../ui/v2/public/text.ts';
 
 // Server component (no client directive): the whole article is in the prerendered HTML, readable without JS.
 
@@ -72,7 +73,8 @@ export function PublicSeoPage({page,children}:{page:SeoPage;children?:ReactNode}
 // WEB-2 (docs/UI_V2.md): the same article in the ProspectOS 2.0 public envelope, rendered instead of the page above only when
 // the site is built with NEXT_PUBLIC_WEB_V2_ENABLED. Same H1, sections, H2/H3, blocks, FAQ, call to action, related links and
 // structured data — only the presentation changes.
-function SeoPageV2({page,jsonLd,children}:{page:SeoPage;jsonLd:string;children?:ReactNode}){
+function SeoPageV2({page:source,jsonLd,children}:{page:SeoPage;jsonLd:string;children?:ReactNode}){
+  const page=forDisplay(source);
   return <PublicSiteShell>
     <main className="pos-public__main" data-seo-page={page.slug}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{__html:jsonLd}}/>
@@ -94,7 +96,7 @@ function SeoPageV2({page,jsonLd,children}:{page:SeoPage;jsonLd:string;children?:
       </article>
       <nav className="pos-public__related" aria-label="Ressources liées"><div className="pos-public__wrap">
         <span className="pos-public__related-h">À découvrir</span>
-        <div className="pos-public__related-list">{relatedPages(page).map(other=><Link key={other.slug} href={`/${other.slug}`} className="pos-public__related-link">{other.navLabel} <span aria-hidden="true">→</span></Link>)}</div>
+        <div className="pos-public__related-list">{relatedPages(page).map(other=><Link key={other.slug} href={`/${other.slug}`} className="pos-public__related-link">{other.navLabel}</Link>)}</div>
       </div></nav>
     </main>
   </PublicSiteShell>;

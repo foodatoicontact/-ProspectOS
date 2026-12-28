@@ -1,0 +1,10 @@
+# Liste des coupes de demo/montage.sh pour une prise complète de demo/record.mjs (« <écran> <plan> [première] [dernière] »).
+1 carton-debut
+2 02-france
+3 03-zone
+4 04-region
+5 05-recherche
+6 06-fiche
+7 07-angle
+9 09-veille
+9 carton-fin

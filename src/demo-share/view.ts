@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {isCreationNotice,type NoticeWords} from '../domain/creation-notice.ts';
 // What the public demo page shows (read_demo_share, migration 042), validated again here: company data only.
 // The page never shows a phone number or an email — none is read, and the schema below has no place for one.
 const DemoKeys=z.object({
@@ -33,9 +34,10 @@ export const signalLabel=(type:string):string=>SIGNAL_LABELS[type]??'Signal publ
 // Owner decision (20 Dec. 2026): a demo card says which official event it shows — creation, takeover or head-office
 // transfer — read from the notice saved for it (its title, or a takeover's type). Anything else is not one of the three.
 export const DEMO_EVENT_LABEL:Record<DemoEvent,string>={CREATION:'Création',REPRISE:'Reprise de fonds de commerce',TRANSFERT:'Transfert de siège'};
-export function demoEventOf(s:{signal_type:string;title:string}|null|undefined):DemoEvent|null{
+// Owner decision (27 Dec. 2026): « Création » only for an official creation notice, never for a page of a website.
+export function demoEventOf(s:({signal_type:string;title:string}&NoticeWords)|null|undefined):DemoEvent|null{
  if(!s)return null;const t=s.title.trim().toLowerCase();
- if(t.startsWith('création'))return 'CREATION';
+ if(isCreationNotice(s))return 'CREATION';
  if(t.startsWith('transfert de siège'))return 'TRANSFERT';
  if(s.signal_type==='acquisition'||t.startsWith('reprise'))return 'REPRISE';
  return null;

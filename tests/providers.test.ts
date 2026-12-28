@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {FixtureProvider} from '../src/discovery/providers/fixture.ts';import {BraveProvider} from '../src/discovery/providers/brave.ts';
+import test from 'node:test';import assert from 'node:assert/strict';import {FixtureProvider} from '../src/discovery/providers/fixture-source.ts';import {BraveProvider} from '../src/discovery/providers/brave.ts';
 const input={project_id:'p',query:'burger',location:'Toulouse',categories:['restaurant'],max_results:2,optional_filters:{}};
 test('fixture provider is explicitly synthetic and limited',async()=>{const p=new FixtureProvider();const rows=await p.searchCompanies(input);assert.equal(rows.length,2);assert.equal(p.mode,'test');assert.match(p.normalizeResult(rows[0]).name,/TEST/)});
 // Website resolution (entity-resolution.ts) can now populate `website` from a conservative,

@@ -4,6 +4,7 @@
 // (fictitious companies, .example sources); every action is listed on the page instead of being performed.
 import {useState} from 'react';
 import {AppShell} from '../shell/AppShell.tsx';
+import '../shell/screens.tsx';// every style of the application, as in the real page
 import {ActivityV2,ActionsNative,ActivityOverview} from './ActivityV2.tsx';
 import type {ActionRow,ActionsView} from '../../../components/ActionsPanel.tsx';
 

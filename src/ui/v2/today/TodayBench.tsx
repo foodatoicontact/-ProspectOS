@@ -4,6 +4,7 @@
 // the ZF events it would send are listed on the page instead.
 import {useState} from 'react';
 import {AppShell} from '../shell/AppShell.tsx';
+import '../shell/screens.tsx';// every style of the application, as in the real page
 import {TodayV2} from './TodayV2.tsx';
 import {CANARY_ROWS,ALL_STATES_ROWS,DEMO_ROWS,EXAMPLE_ROWS,CALM_ROWS,BENCH_CRITERIA} from './fixture.ts';
 import {trialBanner} from '../../../trial/model.ts';

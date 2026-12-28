@@ -71,19 +71,27 @@ try {
   });
 
   await check('one register limit for everybody — 5 a second, then a wait; never more than 6', async () => {
-    await sql(`delete from prospectos_private.register_pace`);
-    await sql(`begin`);
-    try {
-      await sql('set local role service_role');
-      const got = [];
-      for (let i = 0; i < 8; i++) got.push((await sql(`select public.take_register_read(5) w`)).rows[0].w);
-      // Inside one transaction clock_timestamp() moves, but 8 calls take far less than a second: at most 5 granted.
-      assert.ok(got.filter(w => w === 0).length <= 5, JSON.stringify(got));
-      assert.ok(got.some(w => w > 0 && w <= 1000), 'a wait in milliseconds');
-      const big = [];
-      for (let i = 0; i < 20; i++) big.push((await sql(`select public.take_register_read(500) w`)).rows[0].w);
-      assert.ok(big.filter(w => w === 0).length <= 6, 'capped at 6 a second whatever the caller asks (owner decision, 20 Dec. 2026)');
-    } finally { await sql('rollback'); }
+    // Counted per second of the database's own clock: the calls may well cross from one second to the next (27 Dec. 2026: a slow
+    // CI machine did, and the total over two seconds was read as a limit exceeded).
+    const perSecond = async (max, calls) => {
+      await sql(`delete from prospectos_private.register_pace`);
+      await sql(`begin`);
+      try {
+        await sql('set local role service_role');
+        const waits = [];
+        for (let i = 0; i < calls; i++) waits.push((await sql(`select public.take_register_read($1) w`, [max])).rows[0].w);
+        await sql('reset role');
+        const seconds = (await sql(`select reads from prospectos_private.register_pace`)).rows.map(r => r.reads);
+        return { waits, seconds, granted: waits.filter(w => w === 0).length };
+      } finally { await sql('rollback'); }
+    };
+    for (const [asked, limit] of [[5, 5], [500, 6]]) {
+      const { waits, seconds, granted } = await perSecond(asked, 60);
+      const why = JSON.stringify({ asked, seconds, waits });
+      assert.ok(Math.max(...seconds) === limit, `${limit} in a full second, whatever the caller asks: ${why}`);
+      assert.ok(granted <= limit * seconds.length, `never more than ${limit} for each second: ${why}`);
+      assert.ok(waits.every(w => w >= 0 && w <= 1000) && waits.some(w => w > 0), `then a wait in milliseconds: ${why}`);
+    }
   });
 
   await check('register_pace stays small — the rows older than one minute are deleted at each new second', async () => {

@@ -9,17 +9,8 @@
 // budget checked before every additional pass. No LLM, no network here (the pass runner is injected).
 import {planSearchQueries,signalQueriesOf,type PlanInput} from './query-plan.ts';
 
-export const SEARCH_MODES = ['all', 'new_first', 'search_new'] as const;
-export type SearchMode = typeof SEARCH_MODES[number];
-// Hard cap — never configurable above it in V1 (the existing per-run ceiling of the multi-query plan).
-export const MAX_PROVIDER_CALLS = 3;
-// A Brave request times out after 12 s (providers/brave.ts): a new pass starts only if it can end before
-// the budget, which leaves the rest of the 60 s function (memory, save, novelty) untouched.
-export const PASS_TIMEOUT_MS = 12_000;
-export const TIME_BUDGET_MS = 40_000;
-
-export type StopReason = 'TARGET_REACHED' | 'MAX_PROVIDER_CALLS' | 'NO_MORE_VARIANTS' | 'NO_NEW_RESULTS' | 'PROVIDER_ERROR' | 'TIME_BUDGET';
-export const STOP_REASONS: readonly StopReason[] = ['TARGET_REACHED', 'MAX_PROVIDER_CALLS', 'NO_MORE_VARIANTS', 'NO_NEW_RESULTS', 'PROVIDER_ERROR', 'TIME_BUDGET'];
+import {MAX_PROVIDER_CALLS,PASS_TIMEOUT_MS,TIME_BUDGET_MS,type StopReason} from './search-modes.ts';
+export * from './search-modes.ts';
 
 export type SearchVariant = {query: string; kind: 'plan' | 'signal' | 'category'};
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();

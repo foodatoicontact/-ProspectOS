@@ -1,5 +1,5 @@
-import type {SignalType,SignalStatus} from '../signals/types.ts';
-import {SIGNAL_TYPES} from '../signals/types.ts';
+import type {SignalType,SignalStatus} from '../signals/kinds.ts';
+import {SIGNAL_TYPES} from '../signals/kinds.ts';
 import {ageInParisDays} from './paris-day.ts';
 // INTENT score (Signal Engine S5, docs/SIGNAL_ENGINE_V1_PLAN.md §8–9): "is there a recent reason to contact this company
 // now?". A second dimension next to FIT (core.ts), never mixed with it: FIT reads the ICP criteria, INTENT reads

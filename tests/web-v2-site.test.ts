@@ -84,7 +84,8 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner decision (26 nov. 2026, RGPD, PWA — migration 057): section 3.8 (installed app and notifications, the four measured
   // facts), section 6 the browsers' push services, section 7 the local storage and cache of the installed app, section 8.
   // Owner decision (13 Dec. 2026, partner space 088): section 13.2 states what a partner sees (the validated paragraph).
-  'app/confidentialite/page.tsx':'c6705546772a8406ff3fceffdf8ff39006dad56bdf838d300d648f302bee9880',
+  // Owner decision (28 Dec. 2026, department pages): section 7 states the anonymous counts of these pages and the use of the IP address.
+  'app/confidentialite/page.tsx':'1efc5fc638ee4efabb310192db7efa791e65e86e171dd42198de67b051178c3b',
   'app/mentions-legales/page.tsx':'2efbad023e459aa36de624415f119b61f8372d80cecd1c60722f1a9f23b0f65e',
   // Owner decision (14 nov. 2026): ACTIVITY_FORMALITY.filedAt corrected to 13/11/2026, the date the INPI formality was signed.
   // Owner decision (18 nov. 2026, RGPD): PRIVACY_VERSION 2026-11-18 for the retention lines above; terms unchanged.
@@ -93,7 +94,8 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // transfer text prepared behind STRIPE_SCC_CONFIRMED (false: the policy is unchanged); RCS untouched.
   // Owner decision (26 nov. 2026, RGPD): PRIVACY_VERSION 2026-11-26 for the forms stored above; terms unchanged.
   // Owner decision (13 Dec. 2026, partner space 088): PRIVACY_VERSION 2026-12-14 for the partner paragraph of section 13.2.
-  'src/domain/legal.ts':'8f80f79116661a5fc216317d99445e7288d315bd3cec89c734052b9bef3ecfe3',
+  // Owner decision (28 Dec. 2026): PRIVACY_VERSION 2026-12-28 for the counts of section 7; terms unchanged.
+  'src/domain/legal.ts':'3334ed0bdb80bfec57f506e13d54ea076c6ad41189566341d1c79d223f0e4fca',
   // WEB-2.1 / 2.2: the /a-propos entry (demo wording, recommendation instead of score, its date) and the /prospection-b2b
   // closing call to action only; every other page is main's text.
   // Owner decision (11 nov. 2026, SEO): the /tarifs and /a-propos titles, descriptions and dates rewritten.

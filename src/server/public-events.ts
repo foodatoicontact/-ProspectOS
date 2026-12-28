@@ -1,7 +1,8 @@
 // The counts of the department pages, server side (src/analytics/public-events.ts). No migration: each count is one line of the existing
 // append-only journal public.events, kept under the administrator's own organization (the journal wants one; the visitor has none), so
 // that nobody else can read it. A line holds the kind, the department and the day: no address, no browser, no account, no text.
-// The visitor's address only serves the shared limit (src/server/rate-limit.ts), as a truncated hash erased within two hours.
+// The visitor's address only serves the shared limit (src/server/rate-limit.ts), as a truncated hash erased the following night at the
+// latest (app/api/cron/retention/route.ts; some of the hits also erase what is older than two hours, migration 047).
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {z} from 'zod';
 import {BROWSER_KINDS,PUBLIC_KINDS,type PublicKind} from '../analytics/public-events.ts';

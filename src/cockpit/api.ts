@@ -21,7 +21,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {FEED_KINDS,PIPELINE_STAGES,TRIAL_REACTIVATION_DAYS} from './model.ts';
 import {stripeDashboard,type InvoiceReader} from './clients.ts';
 import type {TestAlert} from '../server/ops-alert.ts';
-import type {PublicCounts} from '../server/public-events.ts';
+import {PUBLIC_EVENT_PREFIX,type PublicCounts} from '../server/public-events.ts';
 type Json=(value:unknown,status?:number)=>Response;
 const day=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>!Number.isNaN(Date.parse(`${v}T00:00:00Z`)));
 const Feed=z.object({kinds:z.array(z.enum(FEED_KINDS)).max(FEED_KINDS.length),from:day.nullable(),to:day.nullable(),
@@ -54,6 +54,13 @@ const TEST_ALERT:Record<Exclude<TestAlert,'SENT'>,[string,number]>={
  NOT_CONFIGURED:['L’envoi d’e-mails n’est pas réglé sur ce site.',503],
  UNSURE:['Envoi incertain. Regardez votre boîte mail avant de réessayer.',502],
  NOT_SENT:['L’alerte de test n’est pas partie. Réessayez dans quelques minutes.',502]};
+// Owner request (28 Dec. 2026): the anonymous counts of the department pages are never anyone's activity. The journal keeps them under the
+// administrator's own organization (src/server/public-events.ts), the only one whose last activity they could move: it is read without them.
+type Active={last_activity?:string|null};
+async function ownActivity(db:SupabaseClient,org:string){
+ const {data}=await db.from('events').select('created_at').eq('organization_id',org).not('kind','like',`${PUBLIC_EVENT_PREFIX}%`).order('created_at',{ascending:false}).limit(1).maybeSingle();
+ return (data as {created_at?:string}|null)?.created_at??null;
+}
 export async function handleCockpit(request:Request,path:string[],db:SupabaseClient,json:Json,deps:{invoices?:InvoiceReader;testAlert?:()=>Promise<TestAlert>;publicCounts?:(days:number)=>Promise<PublicCounts|null>}={}):Promise<Response|null>{
  if(path[0]!=='cockpit')return null;
  if(path[1]==='activation'&&request.method==='GET'&&path.length===2){
@@ -113,7 +120,10 @@ export async function handleCockpit(request:Request,path:string[],db:SupabaseCli
   if(request.method==='GET'&&path.length===2){
    const q=new URL(request.url).searchParams;const query=(q.get('q')??'').trim().slice(0,80);const offset=Math.max(0,Math.min(100000,Number(q.get('offset'))||0));
    const {data,error}=await db.rpc('admin_clients',{p_query:query||null,p_limit:50,p_offset:offset});
-   return error?refusal(error,json):json(data);
+   if(error)return refusal(error,json);
+   const list=((data as {clients?:unknown}|null)?.clients??[]) as (Active&{id:string;plan?:string|null})[];
+   await Promise.all(list.filter(c=>c.plan==='INTERNAL').map(async c=>{c.last_activity=await ownActivity(db,c.id)}));
+   return json(data);
   }
   const id=path[2];
   if(!id||!uuid.safeParse(id).success)return json({error:'Organisation introuvable.',code:'NOT_FOUND'},404);
@@ -121,7 +131,8 @@ export async function handleCockpit(request:Request,path:string[],db:SupabaseCli
    const {data,error}=await db.rpc('admin_client',{p_org:id});
    if(error)return refusal(error,json);
    // Only now, the database having checked the administrator: the invoices, from Stripe.
-   const sheet=data as {billing?:{customer_id?:string|null}|null};
+   const sheet=data as {billing?:{customer_id?:string|null}|null;entitlement?:{plan?:string}|null;usage?:Active};
+   if(sheet?.entitlement?.plan==='INTERNAL'&&sheet.usage)sheet.usage.last_activity=await ownActivity(db,id);
    const customer=sheet?.billing?.customer_id;
    const read=customer&&/^cus_[A-Za-z0-9]+$/.test(customer)&&deps.invoices?await deps.invoices(customer):null;
    return json({...(data as Record<string,unknown>),stripe:read?{mode:read.mode,customer_url:stripeDashboard(read.mode,`customers/${customer}`),invoices:read.invoices}

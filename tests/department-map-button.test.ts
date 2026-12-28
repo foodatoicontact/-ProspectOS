@@ -136,3 +136,19 @@ test('the cockpit — the administrator only',async()=>{
  assert.deepEqual(departmentPageLines({days:30,dep_page_viewed:80,dep_map_clicked:20,dep_map_clicked_client:3,dep_trial_started:1}).map(l=>[l.value,l.detail]),[['80','sur 30 jours'],['20','25 % des visites'],['3','comptés à part'],['1','5 % des clics']]);
  assert.deepEqual(departmentPageLines({days:7,dep_page_viewed:0,dep_map_clicked:0,dep_map_clicked_client:0,dep_trial_started:0}).map(l=>l.detail),['sur 7 jours','aucune visite sur la période','comptés à part','aucun clic sur la période']);
 });
+// Owner request (28 Dec. 2026): « confirme que ces comptes n'apparaissent jamais dans l'activité d'un projet ou d'un client ».
+test('the counts are never the activity of a project or of a client',async()=>{
+ // A project: the history of a company asks for the lines of that company only, and a count names none (prospect_id null, above).
+ assert.match(read('app/api/v1/[...path]/route.ts'),/resource==='events'&&request\.method==='GET'\)\{const pid=[^;]+;return json\(await checked\(db\.from\('events'\)\.select\('\*'\)\.eq\('prospect_id',pid\?\?''\)/);
+ // The cockpit: the administrator's own line and sheet are read again without them; a client's line is not touched.
+ const own='00000000-0000-4000-8000-0000000000a1',client='00000000-0000-4000-8000-0000000000c1',json=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status});const asked:unknown[][]=[];
+ const db={rpc:async(fn:string,a:{p_org?:string})=>({error:null,data:fn==='admin_clients'?{total:2,clients:[{id:own,plan:'INTERNAL',last_activity:'2026-12-28T00:00:00Z'},{id:client,plan:'PRO',last_activity:'2026-12-20T08:00:00Z'}]}
+   :{organization:{id:a.p_org},billing:null,entitlement:{plan:a.p_org===own?'INTERNAL':'PRO'},usage:{last_activity:'2026-12-28T00:00:00Z'}}}),
+  from:(t:string)=>{const c:Record<string,unknown>={};for(const k of ['select','eq','not','order','limit'])c[k]=(...x:unknown[])=>{asked.push([t,k,...x]);return c};c.maybeSingle=async()=>({data:{created_at:'2026-12-22T07:00:00Z'}});return c}};
+ const get=async(...path:string[])=>(await handleCockpit(new Request(`https://x/api/v1/cockpit/${path.join('/')}`),['cockpit',...path],db as never,json,{}))!.json() as Promise<any>;
+ assert.deepEqual((await get('clients')).clients.map((c:{last_activity:string})=>c.last_activity),['2026-12-22T07:00:00Z','2026-12-20T08:00:00Z']);
+ assert.ok(asked.some(a=>a.join()==='events,not,kind,like,public.%')&&asked.some(a=>a.join()===`events,eq,organization_id,${own}`)&&!asked.some(a=>a.includes(client)));
+ assert.equal((await get('clients',own)).usage.last_activity,'2026-12-22T07:00:00Z');assert.equal((await get('clients',client)).usage.last_activity,'2026-12-28T00:00:00Z');
+ // The other figures of the cockpit count named kinds or an account (actor): a count has neither.
+ for(const f of ['071_measure_test_accounts','077_target_total_demo_audit'])for(const m of read(`db/migrations/${f}.sql`).matchAll(/from public\.events e where ([^;)]+)/g))assert.match(m[1]!,/e\.kind='product\.|e\.kind in \('product\.|e\.actor_id=/,f);
+});

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {TABLE} from '../src/onboarding/target-table.ts';
 import {HOME_TRADES,WHY_EN} from '../src/ui/v2/home/trades.ts';
+import {CARD_WHY,CARD_WHY_EN,cardWhy} from '../src/ui/v2/home/card-why.ts';
 import {seoPages} from '../src/domain/seo-content.ts';
 
 export const NEED_CERTAIN=/(?<!\p{L})(?:(?:cherche|cherchent|chercher|(?:a|ont)\s+(?:souvent\s+)?besoin|va|vont|doit|doivent|devra|devront|il\s+faut)(?!\p{L})|besoin\s+d(?:e|’|'))/iu;
@@ -41,7 +42,8 @@ test('need wording: every sentence of every event of the trade table',()=>{
 });
 test('need wording: the home page (French and English)',()=>{
  for(const t of HOME_TRADES)for(const w of t.why)if(w)assert.equal(hit(w),null,`${t.key}: ${w}`);
- for(const w of WHY_EN)assert.doesNotMatch(w,NEED_CERTAIN_EN,w);
+ for(const w of [...WHY_EN,...CARD_WHY_EN])assert.doesNotMatch(w,NEED_CERTAIN_EN,w);
+ for(const t of Object.keys(CARD_WHY))for(const k of [0,1,2]){const w=cardWhy(t,k,'fr');if(w)assert.equal(hit(w),null,`${t}: ${w}`)}
 });
 test('need wording: the public pages about creations, takeovers and transfers',()=>{
  const texts=(o:unknown):string[]=>typeof o==='string'?[o]:Array.isArray(o)?o.flatMap(texts):o&&typeof o==='object'?Object.values(o).flatMap(texts):[];

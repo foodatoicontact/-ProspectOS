@@ -4,10 +4,11 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Locale} from '../../../i18n/locale.ts';
 import {HOME_REGION,type MapRegion} from '../../../home/map-regions.ts';
-import {dayBefore,showcaseTown,sumNotices,type MapKind} from '../../../home/notices-map.ts';
+import {dayBefore,SHOWCASE_MIN,showcaseTown,sumNotices,type MapKind} from '../../../home/notices-map.ts';
+import {cardWhy,wholeDepartment} from './card-why.ts';
 import {HOME_COPY} from './copy.ts';
 import {NoticeMap,readTowns,setLevels,type RawTown,type Town} from './map-canvas.ts';
-import {whyNow,type HomeTrade} from './trades.ts';
+import type {HomeTrade} from './trades.ts';
 import {count,day,period,plural} from './words.ts';
 import {zoneCounts,type Notices} from './use-notices.ts';
 import {inZone,zoneName} from './zones.ts';
@@ -15,7 +16,7 @@ import {inZone,zoneName} from './zones.ts';
 const label=(t:Town,twins:Set<string>)=>twins.has(t.name)?`${t.name} (${t.code.slice(0,2)})`:t.name;
 
 // The list of regions and departments stays in HomeV2.tsx: this component starts afresh with each region.
-export default function NoticesMap({locale,trade,region,zone,notices,demoHref}:{locale:Locale;trade:HomeTrade;region:MapRegion;zone:string;notices:Notices;demoHref:(zone:string)=>string}){
+export default function NoticesMap({locale,trade,region,zone,notices,demoHref,onZone}:{locale:Locale;trade:HomeTrade;region:MapRegion;zone:string;notices:Notices;demoHref:(zone:string)=>string;onZone:(zone:string)=>void}){
  const c=HOME_COPY[locale].map,data=notices.data,last=(data?.days??30)-1;
  const [towns,setTowns]=useState<Town[]|null>(null);const [failed,setFailed]=useState(false);
  const [kind,setKind]=useState<MapKind|null>(null);const [range,setRange]=useState<[number,number]>([last-6,last]);
@@ -61,8 +62,17 @@ export default function NoticesMap({locale,trade,region,zone,notices,demoHref}:{
  const find=(v:string)=>{const t=towns?.find(x=>label(x,twins).toLowerCase()===v.trim().toLowerCase());if(t){setChosen(t);map.current?.select(t,true)}};
 
  const got=chosen&&([0,1,2] as const).map(k=>sumNotices(chosen.events,from,to,k));
- const reason=got&&([0,2,1] as const).filter(k=>got[k]&&(kind===null||kind===k)).map(k=>whyNow(trade,k,locale)).find(Boolean);
+ const reason=got&&([0,2,1] as const).filter(k=>got[k]&&(kind===null||kind===k)).map(k=>cardWhy(trade.key,k,locale)).find(Boolean);
  const any=!!got&&got.some(Boolean),lost=failed||notices.state==='failed';
+ // Owner request (28 Dec. 2026): a kind without a notice goes grey, under the others, and is never hidden. A commune with fewer than
+ // SHOWCASE_MIN notices (the number under which the card never opens on it by itself) also shows its whole department, same days.
+ // While the month is replayed, the order and that line follow the whole month: nothing jumps from one day to the next.
+ const still=chosen&&(playing?([0,1,2] as const).map(k=>sumNotices(chosen.events,0,last,k)):got);
+ const order=still?[...([0,1,2] as const)].sort((a,b)=>Number(!still[a])-Number(!still[b])):[];
+ const dep=chosen?.code.slice(0,2)??'',where=chosen?wholeDepartment(zoneName(region,dep),inZone(region,dep,'fr'),locale):null;
+ const few=!!still&&still[0]!+still[1]!+still[2]!<SHOWCASE_MIN;
+ const around=useMemo(()=>data&&few&&where?zoneCounts(data,dep,from,to):null,[data,few,where,dep,from,to]);
+ const showDepartment=()=>{onZone(dep);view.current?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
  return <div className="pos-home__stage" data-testid="home-map" data-ready={towns?'':undefined}>
   <div className="pos-home__tools">
    <div className="pos-home__kinds" role="group" aria-label={c.filter}>{c.kinds.map((k,i)=><button key={k} type="button" aria-pressed={kind===(i?i-1:null)} onClick={()=>{setPlaying(false);setKind(i?(i-1) as MapKind:null)}}>{k}</button>)}</div>
@@ -92,8 +102,9 @@ export default function NoticesMap({locale,trade,region,zone,notices,demoHref}:{
   <article className="pos-home__card pos-home__light" aria-live={playing?'off':'polite'}>
    {chosen&&got&&data&&<>
     <h3>{chosen.name}</h3><p className="pos-home__small">{zoneName(region,chosen.code.slice(0,2))} ({chosen.code.slice(0,2)}), {period(iso(from),iso(to),locale)}</p>
-    <dl>{([0,1,2] as const).map(k=><div key={k}><dt>{plural(got[k]!,c.counts[k],locale)}</dt><dd>{count(got[k]!,locale)}</dd></div>)}</dl>
-    <p className="pos-home__card-why">{reason??(any?c.other:c.none)}</p>
+    <dl>{order.map(k=><div key={k} className={still![k]?undefined:'pos-home__zero'}><dt>{plural(got[k]!,c.counts[k],locale)}</dt><dd>{count(got[k]!,locale)}</dd></div>)}</dl>
+    <div className="pos-home__card-say"><p className="pos-home__card-why">{reason??(any?c.other:c.none)}</p>
+     {around&&(playing||around.some(Boolean))&&<button type="button" className="pos-home__textlink" onClick={showDepartment} data-testid="home-card-department">{where}{locale==='en'?':':'\u00a0:'} {([0,2,1] as const).map(k=>`${count(around[k],locale)} ${plural(around[k],c.counts[k],locale)}`).join(', ')}</button>}</div>
     {reason||from===0?<a className="pos-btn pos-btn--primary pos-btn--full" href={demoHref(chosen.code.slice(0,2))}>{HOME_COPY[locale].hero.demo}</a>
      :<button type="button" className="pos-btn pos-btn--primary pos-btn--full" onClick={()=>days(30)}>{c.more}</button>}
    </>}

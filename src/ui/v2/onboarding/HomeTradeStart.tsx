@@ -41,7 +41,7 @@ export function HomeTradeStart({api,busy,remembered,resume,onStart,onForget,chil
   {state==='reading'?<p role="status">Nous préparons votre cible.</p>:<>
    <h2>Votre métier</h2>
    <label>{asked?'Choisissez votre métier':'Choisi sur l’accueil, modifiable'}<select value={key} onChange={e=>{setKey(e.target.value);inAddress(e.target.value)}}>
-    {asked&&!key&&<option value="" disabled>Votre métier</option>}
+    {asked&&!key&&<option value="" disabled>Choisissez…</option>}
     {trades.map(t=><option key={t.trade_key} value={t.trade_key}>{t.label}</option>)}</select></label>
    {zone&&<p>Votre zone : <b>{zone.name}</b></p>}
    <button type="button" className="primary" disabled={busy||!key} onClick={()=>onStart(choice())}>Continuer</button>

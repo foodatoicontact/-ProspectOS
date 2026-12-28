@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import {FICTIONAL,isFictional} from '../src/domain/to-identify.ts';
 import {isUnidentified,prospectRows,prospectsCsv} from '../src/ui/v2/prospects/model.ts';
 import {scoreProspect,FOODATOI_CRITERIA,NO_UNAUTHORIZED_LINKEDIN_AUTOMATION} from '../src/domain/core.ts';
-import {FIXTURE_COMPANIES,GENERIC_FIXTURE_COMPANIES,FIXTURE_LABEL} from '../src/discovery/providers/fixture.ts';
+import {FIXTURE_COMPANIES,GENERIC_FIXTURE_COMPANIES,FIXTURE_LABEL} from '../src/discovery/providers/fixture-source.ts';
 import {fr} from '../src/i18n/fr.ts';
 import {evidenceStatusLabel} from '../src/i18n/labels.ts';
 

@@ -40,7 +40,8 @@ test('wiring — Activité 2.0 only inside the v2 shell, same panel element, sam
  assert.match(v2,/onStatus=\{s=>\{setFilter\(s\);setFromList\(false\);setV2Record\(''\);setV2Focus\(null\);setView\('prospects'\)\}\}/);
  for(const k of ['metrics.prospectsInProject','metrics.toContact','metrics.avgScore','metrics.conversations','dashboard.pipelineNote'])assert.ok(v2.includes(`tr('${k}')`),k);
  assert.match(v2,/pipeline=\{STATUSES\.map\(s=>\(\{status:s,label:statusLabel\(s,locale\),count:kept\.listed\.filter\(p=>p\.status===s\)\.length\}\)\)\}/);
- assert.match(read('../src/ui/v2/shell/AppShell.tsx'),/export \{ActivityV2,ActionsNative,ActivityOverview\} from '\.\.\/activity\/ActivityV2\.tsx';/);
+ // Owner request (27 Dec. 2026: the homepage at 95 at least on a phone): the screens are in screens.tsx, loaded with the shell's first drawing.
+ assert.match(read('../src/ui/v2/shell/screens.tsx'),/export \{ActivityV2,ActionsNative,ActivityOverview\} from '\.\.\/activity\/ActivityV2\.tsx';/);
 });
 
 test('functional parity — every legacy action of "À faire" is offered, with the same request',()=>{

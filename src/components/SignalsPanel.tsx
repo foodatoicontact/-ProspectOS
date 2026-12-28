@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import type {Prospect} from '../domain/core';
 import {scoreIntent,DEFAULT_INTENT_WEIGHTS,type IntentScore,type IntentSignal,type IntentLine} from '../domain/intent';
-import {SIGNAL_TYPES,signalConfidence,type SignalType,type SignalStatus} from '../signals/types';
+import {SIGNAL_TYPES,signalConfidence,type SignalType,type SignalStatus} from '../signals/kinds';
 import {FixtureSignalProvider} from '../signals/providers/fixture';
 import {translate,type Locale,type TKey} from '../i18n';
 import {installMoment} from '../pwa/client';

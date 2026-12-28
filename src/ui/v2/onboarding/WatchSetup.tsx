@@ -21,15 +21,8 @@ import {useEffect,useRef,useState} from 'react';
 import {eventShown} from '../../../onboarding/event-sources.ts';
 import {CORPS} from '../../../tenders/table.ts';
 import {homeTradeFrom,withHomeTrade,HOME_TRADE_PARAM} from '../../../onboarding/home-trade.ts';
+import {takeSiteFocus,takeWiden} from './focus.ts';
 import {carryZone,completeDepartment,hasZone,isDepartment,stepOf,widened,zoneWords} from '../../../onboarding/cible-step.ts';
-
-// Owner decision (6 Dec. 2026): « Voir mes entreprises » on the empty « Aujourd'hui » opens this screen straight on the website
-// field. A one-shot request: the next WatchSetup to mount focuses the field, then forgets it.
-let focusSiteNext=false;
-export function requestSiteFocus(){focusSiteNext=true}
-// Owner request (27 Dec. 2026): « Agrandir ma zone » (the empty « Aujourd'hui ») opens the saved target on « Ajouter un département ».
-let widenNext=false;
-export function requestWiden(){widenNext=true}
 
 type Target={key:string;label:string;priority?:number;by_default:boolean};
 type Ev={key:string;label:string;why:string};
@@ -80,7 +73,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  const measure=(kind:'cible_proposee')=>{try{void fetch('/api/v1/product-events',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({kind,project_id:projectId})}).catch(()=>{})}catch{}};
  const [site,setSite]=useState(website??'');const [sell,setSell]=useState('');const [clients,setClients]=useState('');
  const siteField=useRef<HTMLInputElement>(null);
- useEffect(()=>{if(!focusSiteNext)return;focusSiteNext=false;const el=siteField.current;if(el){el.scrollIntoView({block:'center'});el.focus()}},[]);
+ useEffect(()=>{if(!takeSiteFocus())return;const el=siteField.current;if(el){el.scrollIntoView({block:'center'});el.focus()}},[]);
  const [answer,setAnswer]=useState<Answer|null>(null);const [pick,setPick]=useState<Proposal|null>(null);
  const [targets,setTargets]=useState<string[]>([]);const [events,setEvents]=useState<string[]>([]);
  const [counts,setCounts]=useState<Counts|null>(null);const [editing,setEditing]=useState(false);
@@ -111,7 +104,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
     setTrades(list);choose(chosen);setSource('QUESTIONS');setHomeTrade('shown');return}
    if(homeTrade!=='none'){inAddress(null);setHomeTrade('none')}
    const {trades:all,other:free}=await call('onboarding/trades') as {trades:Proposal[];other?:Proposal};const t=[...all,...(free?[free]:[])].find(x=>x.trade_key===profile.trade_key);if(!t||!live||turn.current)return;// the person has already started something else
-   setPick({...t,sentence:undefined,zone:profile.zone});setTargets(profile.targets.map(x=>x.key));setEvents(profile.events.filter(eventShown));setSource(profile.source);setSavedSiren(profile.client_siren);setCorps(profile.boamp_corps??[]);setCorpsFrom(profile.boamp_corps?.length?'saved':null);setSaved(true);setRestored(true);if(widenNext){widenNext=false;setDep('');setZoneAdd(true)}})().catch(()=>{if(live)setHomeTrade('none')});
+   setPick({...t,sentence:undefined,zone:profile.zone});setTargets(profile.targets.map(x=>x.key));setEvents(profile.events.filter(eventShown));setSource(profile.source);setSavedSiren(profile.client_siren);setCorps(profile.boamp_corps??[]);setCorpsFrom(profile.boamp_corps?.length?'saved':null);setSaved(true);setRestored(true);if(takeWiden()){setDep('');setZoneAdd(true)}})().catch(()=>{if(live)setHomeTrade('none')});
   return ()=>{live=false};
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[projectId]);

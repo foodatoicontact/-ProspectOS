@@ -158,7 +158,8 @@ test('flag — Today 2.0 only with UI_V2_ENABLED (shell loaded) AND ZERO_FRICTIO
  assert.doesNotMatch(read('../src/components/TodayPanel.tsx'),/ui\/v2|TodayV2|ZF_WHY_OPENED/);
  const shell=read('../src/ui/v2/shell/AppShell.tsx');
  assert.match(shell,/\{screen\?\?<div className="pos-legacy">\{children\}<\/div>\}/);
- assert.match(shell,/export \{TodayV2\} from '\.\.\/today\/TodayV2\.tsx';/,'loaded with the shell, never statically by the page');
+ // Owner request (27 Dec. 2026: the homepage at 95 at least on a phone): the screens are in screens.tsx, loaded with the shell's first drawing.
+ assert.match(read('../src/ui/v2/shell/screens.tsx'),/export \{TodayV2\} from '\.\.\/today\/TodayV2\.tsx';/,'loaded with the shell, never statically by the page');
  // The bench lives under /ui-v2 (404 unless UI_V2_ENABLED).
  assert.match(read('../app/ui-v2/today/page.tsx'),/TodayBench/);
 });

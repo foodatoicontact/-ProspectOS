@@ -5,7 +5,7 @@ import { strict as assert } from 'node:assert';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { ObservationService } from '../src/discovery/observations.ts';
-import { FIXTURE_HTML, GENERIC_FIXTURE_COMPANIES, createCompositePageFetcher } from '../src/discovery/providers/fixture.ts';
+import { FIXTURE_HTML, GENERIC_FIXTURE_COMPANIES, createCompositePageFetcher } from '../src/discovery/providers/fixture-source.ts';
 import { CompanyAnalysisService } from '../src/discovery/services.ts';
 import { toStorageSafeObservation } from '../src/discovery/repository.ts';
 import { FOODATOI_CRITERIA, scoreProspect, safeLink } from '../src/domain/core.ts';

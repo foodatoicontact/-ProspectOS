@@ -60,7 +60,7 @@ test('« Agrandir ma zone » — opens the saved target on one more department, 
  assert.match(read('src/onboarding/api.ts'),/departments:z\.array\(Dep\)\.max\(20\)/);
  const page=read('app/page.tsx');assert.match(page.slice(page.indexOf(' if(v2){')),/onWiden=\{\(\)=>\{v2\.requestWiden\(\);v2Navigate\('settings'\)\}\}/);
  const cible=read('src/ui/v2/onboarding/WatchSetup.tsx');
- assert.match(cible,/if\(widenNext\)\{widenNext=false;setDep\(''\);setZoneAdd\(true\)\}/,'once the saved target is there');assert.match(cible,/zoneAdd\?widened\(pick!\.zone!,dep\):pick!\.zone!/);
+ assert.match(cible,/if\(takeWiden\(\)\)\{setDep\(''\);setZoneAdd\(true\)\}/,'once the saved target is there');assert.match(cible,/zoneAdd\?widened\(pick!\.zone!,dep\):pick!\.zone!/);
  assert.match(cible,/\(zoneAdd&&dep!==''&&!isDepartment\(dep\)\)/,'a department half typed is never saved as no change');
 });
 test('the date — in words, Paris time',()=>{

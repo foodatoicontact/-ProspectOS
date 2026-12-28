@@ -220,7 +220,8 @@ test('screen — mobile first and one-handed: decisive buttons in a bottom bar, 
  // signed-in user on a real project.
  assert.match(page.slice(page.indexOf(' if(v2){')),/view==='icp'&&project&&<v2\.TargetScreen [^]*?advanced=\{<>\{mode==='live'&&<v2\.IcpImport key=\{project\.id\}/,'only for a signed-in user on a real project');
  assert.doesNotMatch(page.slice(0,page.indexOf(' if(v2){')),/IcpImport/);
- assert.match(src('../src/ui/v2/shell/AppShell.tsx'),/export \{IcpImport\} from '\.\.\/\.\.\/\.\.\/components\/IcpImport\.tsx';/);
+ // Owner request (27 Dec. 2026: the homepage at 95 at least on a phone): the screens are in screens.tsx, loaded with the shell's first drawing.
+ assert.match(src('../src/ui/v2/shell/screens.tsx'),/export \{IcpImport\} from '\.\.\/\.\.\/\.\.\/components\/IcpImport\.tsx';/);
  assert.match(ui,/\.pos-ui \.icp-bar\{bottom:calc\(var\(--pos-bottomnav-h/,'above the bottom navigation on a phone');
 });
 

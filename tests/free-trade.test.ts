@@ -116,6 +116,9 @@ test('the register code never decides alone: a site that says nothing of the tra
   assert.equal(recognise(naf,P(...said)).kind,'UNKNOWN',`${naf} ${said[0]}`);
  // The site names another trade: that one is proposed, the code adds nothing to it.
  assert.deepEqual(recognise('69.20Z',P('Nettoyage de bureaux à Nantes')).trades.map(t=>t.key),['nettoyage']);
+ // A partner named in a paragraph is not the trade: those shared codes need the title or the headings.
+ for(const [naf,title,aside] of [['71.20B','Coordonnateur SPS','Nous travaillons avec le bureau de contrôle'],['68.31Z','Agence immobilière, vente et location','Maisons, terrains et locaux commerciaux'],['41.10A','Promoteur immobilier','Menuiserie aluminium et carrelage']] as const)
+  assert.equal(recognise(naf,[{text:title,weight:1.5},{text:aside,weight:.4,aside:true}]).kind,'UNKNOWN',title);
  // The same codes, when the site does say it.
  for(const [naf,said,key] of [['71.20B','Bureau de contrôle, vérifications réglementaires','controle-reglementaire'],['68.31Z','Immobilier d’entreprise, bureaux à louer','immobilier-entreprise'],['41.20A','Maçonnerie et charpente','btp-second-oeuvre']] as const)
   assert.deepEqual(recognise(naf,P(said)).trades.map(t=>t.key),[key],naf);
@@ -126,22 +129,37 @@ test('no site could be read: the code is proposed, to be confirmed, except the c
   const r=recognise(naf,[]);assert.deepEqual([r.kind,r.trades.map(t=>t.key)],['CLOSE',[key]],naf)}
 });
 // The other side of the same decision: « vérifier qu'on ne pose pas la question pour rien ». Twenty official sites read on 28 Dec. 2026
-// (their own pages carry the company's number), whose trade was already found: the answer is the same, word for word.
-test('twenty real sites whose trade was well recognised keep it: the question is not asked for nothing',()=>{
- type Known={site:string;expected:string;naf:string;said:Passage[]};
+// (their own pages carry the company's number), whose trade was already found: the answer is the same, word for word. And six more
+// (`byCode`) that a weak word of the site and the register's code name together: the ones this decision could have lost.
+test('twenty-six real sites whose trade was well recognised keep it: the question is not asked for nothing',()=>{
+ type Known={site:string;expected:string;naf:string;byCode?:boolean;said:Passage[]};
  const sites:Known[]=JSON.parse(readFileSync(new URL('./fixtures/trade-sites-code.json',import.meta.url),'utf8'));
- assert.equal(sites.length,20);assert.equal(new Set(sites.map(s=>s.expected)).size,14);
+ assert.equal(sites.length,26);assert.equal(new Set(sites.map(s=>s.expected)).size,14);
  const answers=sites.map(s=>recognise(s.naf,s.said));
- for(const [i,s] of sites.entries())assert.deepEqual(answers[i]!.trades.map(t=>t.key),[s.expected],s.site);
+ for(const [i,s] of sites.entries()){const keys=answers[i]!.trades.map(t=>t.key);assert.equal(keys[0],s.expected,s.site);if(s.site!=='reconnu-26')assert.equal(keys.length,1,s.site)}
+ for(const s of sites.filter(x=>x.byCode))assert.ok(!recognise(null,s.said).trades.some(t=>t.key===s.expected),`${s.site}: the code is needed`);
+ assert.equal(sites.filter(x=>x.byCode).length,6);
  assert.equal(answers.filter(a=>a.kind==='RECOGNISED').length,15);
  for(const s of sites){assert.match(s.site,/^reconnu-\d\d$/);
   for(const p of s.said){assert.doesNotMatch(p.text,/[A-Z@\d]/,`${s.site}: ${p.text}`);
    for(const run of p.text.split(/(?<![\p{L}\p{N}])x(?![\p{L}\p{N}])/u))assert.ok((run.match(/[\p{L}\p{N}][\p{L}\p{N}’'-]*/gu)??[]).length<=6,`${s.site}: ${run}`)}}
 });
+// The words the code used to hide the lack of (second review, 28 Dec. 2026): the trade is on the site, so it is proposed; the same words
+// typed after « Que vendez-vous ? » find it too.
+test('the other ways to say a trade are read on a site and when typed',()=>{
+ for(const [naf,said,key] of [['41.20A','Constructeur de maisons individuelles','btp-second-oeuvre'],['41.20B','Gros œuvre, béton armé','btp-second-oeuvre'],['43.32B','Serrurerie et métallerie','btp-second-oeuvre'],
+  ['43.34Z','Ravalement de façades','btp-second-oeuvre'],['43.32A','Fenêtres, portes et volets sur mesure','btp-second-oeuvre'],['43.33Z','Pose de parquet','btp-second-oeuvre'],['43.22A','Installation de pompes à chaleur','btp-second-oeuvre'],
+  ['43.21A','Installateur photovoltaïque','btp-second-oeuvre'],['73.11Z','Agence de communication digitale','agence-web-seo'],['62.01Z','Applications web et mobiles','agence-web-seo'],['66.30Z','Gestion patrimoniale indépendante','gestion-patrimoine'],
+  ['81.22Z','Lavage de vitres','nettoyage'],['66.22Z','Votre assureur local','courtage-assurance'],['78.10Z','Executive search','recrutement-interim'],['71.20B','Contrôles périodiques obligatoires','controle-reglementaire'],['68.20B','Location de locaux professionnels','immobilier-entreprise']] as const)
+  assert.deepEqual(recognise(naf,[{text:said,weight:1.5}]).trades.map(t=>t.key),[key],said);
+ for(const [said,key] of [['construction de maisons individuelles','btp-second-oeuvre'],['constructeur de maisons','btp-second-oeuvre'],['serrurerie et métallerie','btp-second-oeuvre'],['gros œuvre','btp-second-oeuvre'],['second œuvre','btp-second-oeuvre'],['agence de communication digitale','agence-web-seo'],['lavage de vitres','nettoyage']] as const)
+  assert.deepEqual(recognise(null,typed(said)).trades.map(t=>t.key),[key],said);
+});
 test('« bienvenue sur notre site web » speaks of the page, never of a web agency; « votre site web » still does',()=>{
- for(const t of ['Bienvenue sur notre site web','Notre nouveau site internet est en ligne','Bienvenue sur le site internet de la maison'])for(const naf of ['68.31Z','62.01Z',null])
+ for(const t of ['Bienvenue sur notre site web','Notre nouveau site internet est en ligne','Bienvenue sur le site internet de la maison','Bienvenue sur mon site internet','Site internet officiel de la société','Site web en construction'])for(const naf of ['68.31Z','62.01Z',null])
   assert.equal(recognise(naf,[{text:t,weight:1.2}]).kind,'UNKNOWN',`${naf} ${t}`);
- for(const t of ['Nous créons votre site web','Création de site internet','Nos sites internet pour artisans'])assert.deepEqual(recognise('62.01Z',[{text:t,weight:1.5}]).trades.map(x=>x.key),['agence-web-seo'],t);
+ for(const t of ['Nous créons votre site web','Création de site internet','Nos sites internet pour artisans','Notre site vitrine à 990 €','Notre site internet clé en main dès 49 €'])assert.deepEqual(recognise('62.01Z',[{text:t,weight:1.5}]).trades.map(x=>x.key),['agence-web-seo'],t);
+ assert.deepEqual(recognise(null,typed('je vends notre site web clé en main')).trades.map(x=>x.key),['agence-web-seo'],'what a person types is always their trade');
 });
 test('every trade of the table has its words, written in the compared form',()=>{
  assert.deepEqual(Object.keys(TRADE_WORDS).sort(),TABLE.map(t=>t.key).sort());

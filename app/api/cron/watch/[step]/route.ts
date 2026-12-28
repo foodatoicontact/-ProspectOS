@@ -1,3 +1,4 @@
+import {after} from 'next/server';
 import {randomUUID} from 'node:crypto';
 import {createAdminClient} from '../../../../../src/server/admin-client';
 import {cronAuthorized} from '../../../../../src/signals/monitor';
@@ -9,6 +10,7 @@ import {dedicatedNotifyEmail} from '../../../../../src/dedicated/flag';
 import {mondayOf,customerDeliveryEmail,scopeLabel} from '../../../../../src/watch/model';
 import {enrichDepartments} from '../../../../../src/collect/config';
 import {runCoverageCheck,MAIL_COVERAGE_FAILED} from '../../../../../src/watch/coverage';
+import {sendOwedWatchMails} from '../../../../../src/watch/send';
 import {runWatchPrepare,runWatchRemind,watchDeliveryDirect} from '../../../../../src/watch/run';
 // Veille en libre-service (migration 090, src/watch): « prepare » on Monday morning, « remind » around noon (Paris).
 // The reminder runs from two UTC slots, « remind » and « noon » (summer/winter time) and only acts from 12:00 Paris; each list is reminded once
@@ -33,6 +35,8 @@ export async function GET(request:Request,{params}:{params:Promise<{step:string}
   try{return (await t.send({to,subject:mail.subject,text:mail.text,messageId:`<watch-${randomUUID()}@${cfg.fromEmail.split('@')[1]}>`})).kind==='SENT'}catch{return false}finally{await t.close().catch(()=>{})}
  };
  const notifyAdmin=(mail:{subject:string;text:string})=>send(dedicatedNotifyEmail(process.env,EDITOR.legalEmail),mail);
+ // The e-mails after a subscription still waiting (migration 098): a second chance every day, once the step below has answered.
+ after(async()=>{await sendOwedWatchMails()});
  const now=new Date();const week=mondayOf(now);
  try{
   if(step==='coverage'){

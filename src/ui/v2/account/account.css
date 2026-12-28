@@ -1,0 +1,38 @@
+/* « Votre veille » and « Abonnement » (owner request, 28 Dec. 2026): one reading column in the style of « Aujourd'hui », whose card, lines and
+   fields they reuse (today.css). Scoped to .pos-ui, tokens only. Mobile first. */
+.pos-ui .pos-plainbar{display:flex;align-items:center;min-height:56px;padding:0 var(--pos-space-4);border-bottom:1px solid var(--pos-hairline)}
+.pos-ui .pos-plainbar .pos-brand{display:inline-flex;align-items:center;min-height:var(--pos-size-target);color:var(--pos-text-1);text-decoration:none}
+.pos-ui.pos-app:has(.pos-plainbar){display:block;min-height:100dvh;background:var(--pos-bg);color:var(--pos-text-1)}
+.pos-ui .pos-page{box-sizing:border-box;max-width:720px;min-width:0;padding:var(--pos-space-5) var(--pos-space-4) var(--pos-space-7)}
+.pos-ui .pos-page h2{margin:0 0 var(--pos-space-3);font-size:var(--pos-text-3xl);text-wrap:balance}
+.pos-ui .pos-page h3{margin:0 0 var(--pos-space-3);font-size:var(--pos-text-xl);text-wrap:balance}
+.pos-ui .pos-page p{margin:0;text-wrap:pretty}
+.pos-ui .pos-page .pos-page__lead{font-size:var(--pos-text-lg);line-height:var(--pos-leading-snug)}
+.pos-ui .pos-page .pos-page__soft{color:var(--pos-text-2);font-size:var(--pos-text-sm)}
+.pos-ui .pos-page__lead+.pos-page__soft{margin-top:var(--pos-space-2)}
+.pos-ui .pos-page__part{display:grid;justify-items:start;gap:var(--pos-space-2);min-width:0;margin-top:var(--pos-space-6);padding-top:var(--pos-space-5);border-top:1px solid var(--pos-hairline)}
+.pos-ui .pos-page__part>h3{margin:0 0 var(--pos-space-1)}
+.pos-ui .pos-page__part>:is(.pos-tcard,.pos-trows){width:100%;box-sizing:border-box}
+.pos-ui .pos-page__go{margin-top:var(--pos-space-4)}
+.pos-ui .pos-page a.pos-btn{text-decoration:none}
+.pos-ui .pos-page a:not(.pos-btn):not(.pos-textlink){color:var(--pos-text-1);text-underline-offset:3px}
+.pos-ui .pos-page__links{display:flex;flex-wrap:wrap;gap:0 var(--pos-space-5)}
+/* The form: a question, then its choices, each at least 44 px high. */
+.pos-ui .pos-page__form{display:grid;gap:var(--pos-space-6);margin-top:var(--pos-space-6)}
+.pos-ui .pos-page__form fieldset{min-width:0;margin:0;padding:0;border:0}
+.pos-ui .pos-page__form legend{padding:0;margin:0 0 var(--pos-space-2);font-family:var(--pos-font-display);font-size:var(--pos-text-xl);line-height:var(--pos-leading-title);color:var(--pos-text-1)}
+.pos-ui .pos-page__choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:0 var(--pos-space-5)}
+.pos-ui .pos-page label.pos-radio{margin:0;font-weight:var(--pos-weight-regular)}
+.pos-ui .pos-page label.pos-radio input{min-height:0;padding:0}
+.pos-ui .pos-page__off{display:flex;align-items:center;min-height:var(--pos-size-target);color:var(--pos-text-2)}
+.pos-ui .pos-page__total{font-size:var(--pos-text-lg)}
+.pos-ui .pos-page__pay{display:grid;justify-items:start;gap:var(--pos-space-3)}
+@media (min-width:641px){
+ .pos-ui .pos-page{padding:var(--pos-space-6) var(--pos-space-6) var(--pos-space-8)}
+ .pos-ui .pos-page h2{font-size:var(--pos-text-4xl)}
+}
+@media (min-width:1024px){
+ .pos-ui.pos-app:has(.pos-plainbar) .pos-page{margin:0 auto}
+ .pos-ui .pos-app__main .pos-page{max-width:calc(720px + 2 * var(--pos-space-8));margin:0 auto;padding:var(--pos-space-7) var(--pos-space-8) var(--pos-space-8)}
+}
+.pos-ui .pos-page__interval{margin:0;padding:0;border:0}

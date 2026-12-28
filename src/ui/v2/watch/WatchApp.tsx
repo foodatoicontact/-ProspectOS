@@ -1,44 +1,59 @@
 'use client';
-// « Votre veille » (/veille, migration 090): subscribe to the weekly company watch by yourself, then find each Monday's
+// « Votre veille » (/veille, migration 095): subscribe to the weekly company watch by yourself, then find each Monday's
 // list (with its PDF and CSV). The signed-in session of ProspectOS (the same Supabase session as the application) calls
 // /api/v1/watch/…; the server builds the Stripe lines from what it stored — the browser never names a price or a quantity.
+// Owner request (28 Dec. 2026): the common menu and style; right after the payment, « C'est fait, votre veille est active. », the
+// date of the first list, and the companies to call today instead of waiting for Monday.
 import {useCallback,useEffect,useMemo,useState} from 'react';
-import {createClient} from '@supabase/supabase-js';
 import {WATCH_REGIONS,WATCH_PRICES,ANNUAL_BADGE,watchAmount,watchWeeklyLimit,euros,type BillingInterval} from '../../../domain/billing-catalog.ts';
 import {TABLE} from '../../../onboarding/target-table.ts';
 import {VAT_PRICE_NOTE} from '../../../domain/legal.ts';
-import '../dedicated/dedicated.css';
-const sbUrl=process.env.NEXT_PUBLIC_SUPABASE_URL,sbKey=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const auth=sbUrl&&sbKey?createClient(sbUrl,sbKey):null;
-const message=(e:unknown)=>e instanceof Error&&e.message?e.message:'Action impossible pour le moment.';
+import {DEFAULT_CRITERIA} from '../../../domain/core.ts';
+import {authReturnFromUrl} from '../../../domain/auth-ux.ts';
+import {FIND_PHONE_TEXT} from '../../../contact/maps.ts';
+import {todayTarget,type StarterCompany} from '../../../watch/starter.ts';
+import {AccountPage,said,type PageContext} from '../account/AccountPage.tsx';
+import {WATCH_SIGN_UP,appAddress} from '../shell/address.ts';
+import {Button} from '../primitives.tsx';
 const TRADES=TABLE.filter(t=>t.status==='VALIDE');
 type Watch={id:string;scope:'REGIONS'|'FRANCE';regions:string[];trade_key:string;billing_interval:BillingInterval;status:string;
  current_period_end:string|null;cancel_at_period_end:boolean;first_delivery_on:string|null;scope_label:string;payer:boolean};
 type Data={organization_id:string|null;watch:Watch|null;deliveries:{id:string;week_start:string;item_count:number}[];
  prefill:{trade_key:string|null;regions:string[]}|null;offers:{month:boolean;year:boolean};france_suggested_from:number;
  covered_regions:string[];france_available:boolean};
-const fr=(iso:string)=>new Date(`${iso.slice(0,10)}T12:00:00Z`).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
-const per=(i:BillingInterval)=>i==='year'?'/ an':'/ mois';
+const day=(iso:string,o:Intl.DateTimeFormatOptions={day:'numeric',month:'long',year:'numeric'})=>new Date(`${iso.slice(0,10)}T12:00:00Z`).toLocaleDateString('fr-FR',{...o,timeZone:'UTC'}).replace(/(^|\s)1 (?=\p{L})/u,'$11er ').replace(/(\d(?:er)?) (?=\p{L})/u,'$1\u00a0');
+const monday=(iso:string)=>day(iso,{weekday:'long',day:'numeric',month:'long'});
+// The end of a paid period is an instant: its day is the one in Paris.
+const instantDay=(iso:string)=>day(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(iso)));
+const per=(i:BillingInterval)=>i==='year'?'par an':'par mois';
+const scopeOf=(w:Pick<Watch,'scope'|'regions'>)=>w.scope==='FRANCE'?{scope:'FRANCE' as const}:{scope:'REGIONS' as const,regions:w.regions};
+const companies=(n:number)=>`${n} entreprise${n>1?'s':''}`;
 
+// An expired confirmation link that was to lead here: the sign-up page knows how to say it and to send another one.
+const opened=typeof window==='undefined'?'':window.location.href;
 export function WatchApp(){
- const [token,setToken]=useState<string|null|undefined>(undefined);
+ useEffect(()=>{if(authReturnFromUrl(opened)==='LINK_INVALID')window.location.replace(WATCH_SIGN_UP.replace('#inscription',new URL(opened).hash||'#inscription'))},[]);
+ return <AccountPage title="Votre veille" signedOut={<><h2>Votre veille</h2>
+  <p className="pos-page__lead">Créez votre compte ou connectez-vous, puis choisissez votre métier et votre zone.</p>
+  <p className="pos-page__soft">Vous reviendrez ici juste après.</p>
+  <a className="pos-btn pos-btn--primary pos-btn--lg pos-page__go" href={WATCH_SIGN_UP}>Créer mon compte ou me connecter</a></>}>
+  {c=><WatchScreen {...c}/>}
+ </AccountPage>;
+}
+
+function WatchScreen({api,file,account,projects}:PageContext){
  const [data,setData]=useState<Data|null>(null);const [error,setError]=useState('');const [notice,setNotice]=useState('');const [busy,setBusy]=useState(false);
- useEffect(()=>{if(!auth){setToken(null);return}auth.auth.getSession().then(({data})=>setToken(data.session?.access_token??null)).catch(()=>setToken(null))},[]);
- const api=useCallback(async(path:string,method='GET',body?:unknown)=>{
-  const res=await fetch(`/api/v1/${path}`,{method,headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
-  const d=await res.json().catch(()=>({}));if(!res.ok)throw Error(typeof d?.error==='string'?d.error:'Action impossible pour le moment.');return d;
- },[token]);
- const load=useCallback(async()=>{try{setData(await api('watch'));setError('')}catch(e){setError(message(e))}},[api]);
- useEffect(()=>{if(token)load()},[token,load]);
+ const load=useCallback(async()=>{try{setData(await api('watch'));setError('')}catch(e){setError(said(e))}},[api]);
+ useEffect(()=>{void load()},[load]);
  // Back from the Stripe page: until the webhook has activated the watch, never show the payment form again (a second
  // payment would be a second subscription). Re-read every 3 seconds, for one minute at most.
- const [paid,setPaid]=useState(false);const [reads,setReads]=useState(0);
+ const [paid,setPaid]=useState(false);const [reads,setReads]=useState(0);const [justPaid,setJustPaid]=useState(false);
  useEffect(()=>{setPaid(new URLSearchParams(window.location.search).get('souscription')==='ok')},[]);
  const live=!!data?.watch&&data.watch.status!=='CANCELED';
  const waiting=paid&&!!data&&!live;
  // Activated: the address loses its marker, so a later visit never says « Paiement reçu » again.
- useEffect(()=>{if(paid&&live){window.history.replaceState(null,'',window.location.pathname);setPaid(false)}},[paid,live]);
- useEffect(()=>{if(!waiting||reads>=20)return;const t=setTimeout(()=>{setReads(n=>n+1);load()},3000);return()=>clearTimeout(t)},[waiting,reads,load]);
+ useEffect(()=>{if(paid&&live){window.history.replaceState(null,'',window.location.pathname);setPaid(false);setJustPaid(true)}},[paid,live]);
+ useEffect(()=>{if(!waiting||reads>=20)return;const t=setTimeout(()=>{setReads(n=>n+1);void load()},3000);return()=>clearTimeout(t)},[waiting,reads,load]);
  // A new account that comes straight here has no organization yet: the first one is created with the click on « Payer »,
  // exactly as the first project does (read again first: another tab may just have created it).
  const firstOrganization=async():Promise<string>=>{
@@ -46,58 +61,79 @@ export function WatchApp(){
   const id=known[0]?.id??await api('organizations','POST',{name:'Mon organisation'}) as string;
   setData(d=>d&&{...d,organization_id:id});return id;
  };
- const download=async(id:string,format:'pdf'|'csv')=>{
-  try{const res=await fetch(`/api/v1/watch/deliveries/${id}?format=${format}`,{headers:{Authorization:`Bearer ${token}`}});
-   if(!res.ok)throw Error('Téléchargement impossible pour le moment.');
-   const url=URL.createObjectURL(await res.blob());const a=document.createElement('a');a.href=url;a.download=`veille-${id.slice(0,8)}.${format}`;a.click();URL.revokeObjectURL(url)}
-  catch(e){setError(message(e))}
- };
- if(token===undefined)return <div className="pos-ded"><p className="pos-ded__muted">Chargement…</p></div>;
- if(token===null)return <div className="pos-ded"><h2>Votre veille</h2>
-  <p className="pos-ded__muted">Connectez-vous à ProspectOS (ou créez votre compte, l’essai est gratuit) pour souscrire la veille.</p>
-  <div className="pos-ded__actions"><a className="pos-ded__btn pos-ded__btn--primary" href="/#inscription">Se connecter ou créer mon compte</a></div>
-  <p className="pos-ded__muted">Une fois connecté, revenez sur cette page.</p></div>;
- return <div className="pos-ded" data-testid="watch-app">
-  <h2>Votre veille</h2>
-  {error&&<p className="pos-ded__note pos-ded__note--error" role="alert">{error}</p>}
-  {notice&&<p className="pos-ded__note" role="status">{notice}</p>}
-  {!data&&!error&&<p className="pos-ded__muted">Chargement…</p>}
-  {waiting&&<p className="pos-ded__note" role="status" data-testid="watch-activating">{reads<20
-   ?'Paiement reçu : votre veille s’active, cela prend quelques instants. Ne payez pas une seconde fois.'
-   :'Votre paiement est enregistré par Stripe, mais l’activation prend plus de temps que prévu. Ne payez pas une seconde fois : écrivez-nous à contact@prospectos.fr, nous vérifions tout de suite.'}</p>}
+ const act=async(fn:()=>Promise<void>)=>{setBusy(true);setError('');setNotice('');try{await fn()}catch(e){setError(said(e))}finally{setBusy(false)}};
+ const download=(id:string,format:'pdf'|'csv')=>act(async()=>{
+  const url=URL.createObjectURL(await file(`watch/deliveries/${id}?format=${format}`));const a=document.createElement('a');a.href=url;a.download=`veille-${id.slice(0,8)}.${format}`;a.click();URL.revokeObjectURL(url)});
+ // « Aujourd'hui » needs a project: the first one takes the trade and the zone just paid for (never asked twice). The trial of a new
+ // account starts here, as it does at the first opening of the application.
+ const openToday=()=>act(async()=>{
+  const watch=data!.watch!,target=todayTarget(watch);
+  if(projects&&!projects.length&&target){
+   if(!account?.entitlement&&account?.role!=='member')await api('account/activate-trial','POST',{}).catch(()=>{});
+   const p=await api('projects','POST',{name:'Mon projet',organization_id:data!.organization_id,offer:''}) as {id:string};
+   await api('icps','POST',{project_id:p.id,criteria:DEFAULT_CRITERIA});
+   // Not saved: « Aujourd'hui » opens all the same and asks for the target.
+   await api(`projects/${p.id}/watch-profile`,'PUT',target.profile).catch(()=>{});
+  }
+  window.location.assign(appAddress({nav:'today'}))});
+ return <div data-testid="watch-app">
+  {error&&<p className="pos-banner pos-banner--error" role="alert">{error}</p>}
+  {notice&&<p className="pos-banner" role="status">{notice}</p>}
+  {!data&&<><h2>Votre veille</h2>{!error&&<p className="pos-page__soft">Chargement…</p>}</>}
+  {waiting&&<div role="status" data-testid="watch-activating"><h2>{reads<20?'Paiement reçu':'Votre veille n’est pas encore active'}</h2>
+   <p className="pos-page__lead">{reads<20?'Votre veille s’active, cela prend quelques instants. Ne payez pas une seconde fois.'
+    :'Votre paiement est enregistré par Stripe, mais l’activation prend plus de temps que prévu. Ne payez pas une seconde fois : écrivez-nous à contact@prospectos.fr, nous vérifions tout de suite.'}</p></div>}
   {data&&!waiting&&(data.watch&&data.watch.status!=='CANCELED'
-   ?<WatchStatus data={data} busy={busy} onDownload={download}
-    onManage={async()=>{setBusy(true);setError('');
-     // The customer portal's address comes from the server (POST billing/portal): nothing is built here.
-     try{const r=await api('billing/portal','POST',{});if(typeof r.url==='string'){window.location.assign(r.url);return}}catch(e){setError(message(e))}setBusy(false)}}
-    onAnnual={async()=>{
-     if(!window.confirm(`Passer votre veille à la facturation annuelle ? Votre carte est débitée aujourd’hui de ${euros(watchAmount(data.watch!.scope==='FRANCE'?{scope:'FRANCE'}:{scope:'REGIONS',regions:data.watch!.regions},'year'))}, moins le montant non utilisé du mois en cours.`))return;
-     setBusy(true);setError('');setNotice('');try{await api('watch/annual','POST',{organization_id:data.organization_id});setNotice('C’est fait : votre veille passe à l’année. L’affichage se met à jour dans quelques instants.');await load()}catch(e){setError(message(e))}finally{setBusy(false)}}}/>
-   :<WatchSubscribe data={data} busy={busy} onSubmit={async choice=>{
-     setBusy(true);setError('');
-     try{const r=await api('watch/checkout','POST',{organization_id:data.organization_id??await firstOrganization(),...choice});if(typeof r.url==='string'&&r.url.startsWith('https://checkout.stripe.com/'))window.location.assign(r.url)}
-     catch(e){setError(message(e))}finally{setBusy(false)}}}/>)}
+   ?<WatchStatus data={data} busy={busy} justPaid={justPaid} api={api} onDownload={download} onToday={!projects||!account||account.entitlement&&!account.entitlement.active?null:openToday}
+    // The customer portal's address comes from the server (POST billing/portal): nothing is built here.
+    onManage={()=>act(async()=>{const r=await api('billing/portal','POST',{});if(typeof r.url==='string')window.location.assign(r.url)})}
+    onAnnual={()=>{
+     if(!window.confirm(`Passer votre veille à la facturation annuelle ? Votre carte est débitée aujourd’hui de ${euros(watchAmount(scopeOf(data.watch!),'year'))}, moins le montant non utilisé du mois en cours.`))return;
+     void act(async()=>{await api('watch/annual','POST',{organization_id:data.organization_id});await load();setNotice('C’est fait : votre veille passe à l’année. L’affichage se met à jour dans quelques instants.')})}}/>
+   :<WatchSubscribe data={data} busy={busy} onSubmit={choice=>act(async()=>{
+     const r=await api('watch/checkout','POST',{organization_id:data.organization_id??await firstOrganization(),...choice});if(typeof r.url==='string'&&r.url.startsWith('https://checkout.stripe.com/'))window.location.assign(r.url)})}/>)}
  </div>;
 }
 
-function WatchStatus({data,busy,onDownload,onAnnual,onManage}:{data:Data;busy:boolean;onDownload:(id:string,f:'pdf'|'csv')=>void;onAnnual:()=>void;onManage:()=>void}){
- const w=data.watch!;
+// One company to call: the first one is the only card, the pink only on what has just changed; the others are lines.
+function Company({c,first}:{c:StarterCompany;first?:boolean}){
+ const links=<div className="pos-page__links">{c.phone&&<a className="pos-textlink" href={c.phone} target="_blank" rel="noopener noreferrer" title={FIND_PHONE_TEXT.fr.hint}>{FIND_PHONE_TEXT.fr.label}</a>}
+  <a className="pos-textlink" href={c.notice} target="_blank" rel="noopener noreferrer">Voir l’annonce officielle</a></div>;
+ const said=<><p className="pos-fresh">{first?<mark>{c.event}</mark>:c.event}</p>{c.detail&&<p className="pos-tcard__activity">{c.detail}</p>}</>;
+ return first?<article className="pos-tcard" data-testid="watch-first"><h4 className="pos-tcard__name">{c.name}</h4>{said}
+   {c.why&&<p className="pos-tcard__why">{c.why}</p>}{c.note&&<p className="pos-tcard__note">{c.note}</p>}{links}</article>
+  :<li className="pos-trow"><h4 className="pos-trow__name">{c.name}</h4>{said}{links}</li>;
+}
+
+function WatchStatus({data,busy,justPaid,api,onDownload,onAnnual,onManage,onToday}:{data:Data;busy:boolean;justPaid:boolean;api:PageContext['api'];onDownload:(id:string,f:'pdf'|'csv')=>void;onAnnual:()=>void;onManage:()=>void;onToday:(()=>void)|null}){
+ const w=data.watch!,first=!data.deliveries.length,active=w.status==='ACTIVE';
+ const [starter,setStarter]=useState<StarterCompany[]|null>(null);
+ // Between the payment and the first list: what the watch would find today. Not read: the page simply says when the list arrives.
+ useEffect(()=>{if(!first||!active)return;let on=true;api('watch/starter').then(r=>{if(on)setStarter(r.companies??[])}).catch(()=>{if(on)setStarter([])});return()=>{on=false}},[api,first,active]);
+ const trade=TRADES.find(t=>t.key===w.trade_key)?.label??w.trade_key;
  return <>
-  <p><b>{w.scope_label}</b> · {TRADES.find(t=>t.key===w.trade_key)?.label??w.trade_key} · facturation {w.billing_interval==='year'?'annuelle':'mensuelle'}</p>
-  {w.status==='PAST_DUE'&&<p className="pos-ded__note pos-ded__note--error">Le dernier paiement n’a pas abouti : {w.payer?'mettez à jour votre moyen de paiement avec « Gérer mon abonnement », plus bas.':'la personne qui a souscrit doit mettre à jour son moyen de paiement.'}</p>}
-  {w.cancel_at_period_end&&w.current_period_end&&<p className="pos-ded__muted">Résiliée : vos livraisons continuent jusqu’au {fr(w.current_period_end)}.</p>}
-  <p className="pos-ded__muted">Chaque lundi, au plus {watchWeeklyLimit(w.scope==='FRANCE'?{scope:'FRANCE'}:{scope:'REGIONS',regions:w.regions})} entreprises, triées par priorité. Aucun volume minimum n’est promis.</p>
-  {w.payer&&w.billing_interval==='month'&&data.offers.year&&w.status==='ACTIVE'&&!w.cancel_at_period_end&&<div className="pos-ded__actions">
-   <button type="button" className="pos-ded__btn" disabled={busy} onClick={onAnnual}>Passer à l’année ({ANNUAL_BADGE})</button></div>}
-  <h3>Vos listes</h3>
-  {!data.deliveries.length&&<p className="pos-ded__muted">{w.first_delivery_on?`Votre première liste arrive le lundi ${fr(w.first_delivery_on)}.`:'Votre première liste arrive le lundi qui suit votre souscription.'}</p>}
-  <ul style={{paddingLeft:18}}>{data.deliveries.map(d=><li key={d.id} style={{marginBottom:6}}>Semaine du {fr(d.week_start)} — {d.item_count} entreprise{d.item_count>1?'s':''}{' '}
-   <button type="button" className="pos-ded__btn" onClick={()=>onDownload(d.id,'pdf')}>PDF</button>{' '}
-   <button type="button" className="pos-ded__btn" onClick={()=>onDownload(d.id,'csv')}>CSV</button></li>)}</ul>
-  <h3>Votre abonnement</h3>
-  {w.payer?<><p className="pos-ded__muted">Résilier, changer de carte ou retrouver vos factures :</p>
-   <div className="pos-ded__actions"><button type="button" className="pos-ded__btn" disabled={busy} onClick={onManage}>Gérer mon abonnement</button></div></>
-   :<p className="pos-ded__muted">La personne qui a souscrit cette veille gère le paiement et la résiliation depuis son compte.</p>}
+  <h2>{!active?'Votre veille':first?(justPaid?'C’est fait, votre veille est active.':'Votre veille est active.'):'Votre veille'}</h2>
+  {w.status==='PAST_DUE'&&<p className="pos-banner pos-banner--error" role="alert">Le dernier paiement n’a pas abouti : {w.payer?'mettez à jour votre carte avec « Gérer mon abonnement », plus bas.':'la personne qui a souscrit doit mettre à jour sa carte.'}</p>}
+  {active&&first&&<p className="pos-page__lead">{w.first_delivery_on?`Votre première liste arrive le ${monday(w.first_delivery_on)}.`:'Votre première liste arrive lundi.'}</p>}
+  <p className="pos-page__soft">{trade}, {w.scope_label}. Au plus {companies(watchWeeklyLimit(scopeOf(w)))} chaque lundi.</p>
+  {first&&!!starter?.length&&<section className="pos-page__part" aria-labelledby="watch-now"><h3 id="watch-now">En attendant, voici les entreprises à appeler dès aujourd’hui</h3>
+   <Company c={starter[0]!} first/>
+   {starter.length>1&&<ul className="pos-trows">{starter.slice(1).map(c=><Company key={c.notice+c.name} c={c}/>)}</ul>}
+   {onToday&&<Button variant="primary" size="lg" className="pos-page__go" disabled={busy} loading={busy} onClick={onToday}>Ouvrir « Aujourd’hui »</Button>}
+  </section>}
+  {first&&active&&starter&&!starter.length&&<section className="pos-page__part"><p>Aucune annonce récente ne correspond aujourd’hui à votre métier dans votre zone. De nouvelles annonces sont lues chaque nuit.</p>
+   {onToday&&<Button variant="primary" size="lg" className="pos-page__go" disabled={busy} loading={busy} onClick={onToday}>Ouvrir « Aujourd’hui »</Button>}</section>}
+  {!first&&<section className="pos-page__part" aria-labelledby="watch-lists"><h3 id="watch-lists">Vos listes</h3>
+   <ul className="pos-trows">{data.deliveries.map(d=><li key={d.id} className="pos-trow"><h4 className="pos-trow__name">Semaine du {day(d.week_start)}</h4><p>{companies(d.item_count)}</p>
+    <div className="pos-page__links"><button type="button" className="pos-textlink" disabled={busy} onClick={()=>onDownload(d.id,'pdf')}>Télécharger en PDF</button>
+     <button type="button" className="pos-textlink" disabled={busy} onClick={()=>onDownload(d.id,'csv')}>Télécharger en CSV</button></div></li>)}</ul></section>}
+  <section className="pos-page__part" aria-labelledby="watch-plan"><h3 id="watch-plan">Votre abonnement</h3>
+   <p>{euros(watchAmount(scopeOf(w),w.billing_interval))} {per(w.billing_interval)}.{w.current_period_end&&active&&(w.cancel_at_period_end?` Résilié : vos listes continuent jusqu’au ${instantDay(w.current_period_end)}.`:` Prochain paiement le ${instantDay(w.current_period_end)}.`)}</p>
+   {w.payer?<><p className="pos-page__soft">Vos factures, votre carte et la résiliation :</p>
+     <Button size="lg" disabled={busy} onClick={onManage}>Gérer mon abonnement</Button>
+     {w.payer&&w.billing_interval==='month'&&data.offers.year&&active&&!w.cancel_at_period_end&&<button type="button" className="pos-textlink" disabled={busy} onClick={onAnnual}>Passer à l’année : {ANNUAL_BADGE}</button>}</>
+    :<p className="pos-page__soft">La personne qui a souscrit cette veille gère le paiement et la résiliation depuis son compte.</p>}
+  </section>
  </>;
 }
 
@@ -113,30 +149,35 @@ function WatchSubscribe({data,busy,onSubmit}:{data:Data;busy:boolean;onSubmit:(c
  const open=interval==='year'?data.offers.year:data.offers.month;
  const suggestFrance=data.france_available&&!france&&regions.length>=data.france_suggested_from;
  const toggle=(code:string)=>setRegions(r=>r.includes(code)?r.filter(x=>x!==code):[...r,code].sort());
- return <form onSubmit={e=>{e.preventDefault();if(trade&&(france||regions.length))onSubmit({scope:scope.scope,regions:france?[]:regions,trade_key:trade,interval})}}>
-  <p className="pos-ded__muted">Chaque lundi, les entreprises de votre zone qui viennent de se créer, de transférer leur siège, de reprendre un fonds ou d’ouvrir un établissement, avec la raison de les appeler et la source officielle. Sans exclusivité ; aucun volume minimum promis.</p>
-  {data.prefill&&<p className="pos-ded__muted">Prérempli depuis « Votre cible » : modifiez si besoin.</p>}
-  <fieldset><legend>Facturation</legend>
-   <label className="pos-ded__choice"><input type="radio" name="interval" checked={interval==='month'} onChange={()=>setInterval('month')}/> Mensuelle</label>{' '}
-   <label className="pos-ded__choice"><input type="radio" name="interval" checked={interval==='year'} onChange={()=>setInterval('year')}/> Annuelle <b>{ANNUAL_BADGE}</b></label>
-  </fieldset>
-  <fieldset><legend>Votre métier</legend>
+ const later=WATCH_REGIONS.filter(r=>!covered.has(r.code));
+ return <><h2>Votre veille</h2>
+  <p className="pos-page__lead">Chaque lundi, les entreprises de votre zone qui viennent d’être créées, de transférer leur siège ou d’être reprises, avec la raison de les appeler et l’annonce officielle.</p>
+  <p className="pos-page__soft">Sans exclusivité. Aucun volume minimum n’est promis.</p>
+  <form className="pos-page__form" onSubmit={e=>{e.preventDefault();if(trade&&(france||regions.length))onSubmit({scope:scope.scope,regions:france?[]:regions,trade_key:trade,interval})}}>
+  <fieldset className="pos-field"><legend>Votre métier</legend>
    <select value={trade} onChange={e=>setTrade(e.target.value)} required aria-label="Votre métier">
     <option value="">Choisissez…</option>{TRADES.map(t=><option key={t.key} value={t.key}>{t.label}</option>)}</select>
+   {data.prefill?.trade_key&&trade===data.prefill.trade_key&&<p className="pos-page__soft">Repris de « Votre cible » : modifiez si besoin.</p>}
   </fieldset>
   <fieldset><legend>Votre zone</legend>
-   {data.france_available&&<label className="pos-ded__choice"><input type="checkbox" checked={france} onChange={e=>setFrance(e.target.checked)}/> France entière — {euros(WATCH_PRICES.WATCH_FRANCE[interval])} {per(interval)}</label>}
-   {!france&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(210px,1fr))',gap:4,marginTop:8}}>
-    {WATCH_REGIONS.map(r=>covered.has(r.code)
-     ?<label key={r.code} className="pos-ded__choice"><input type="checkbox" checked={regions.includes(r.code)} onChange={()=>toggle(r.code)}/> {r.name}</label>
-     :<label key={r.code} className="pos-ded__choice pos-ded__choice--off"><input type="checkbox" disabled checked={false} readOnly/> <span>{r.name} · <a href="/demande-veille">Bientôt disponible, demandez un devis</a></span></label>)}</div>}
-   {!data.france_available&&<p className="pos-ded__muted">France entière : <a href="/demande-veille">sur devis</a>.</p>}
-   {!france&&<p className="pos-ded__muted">1 région : {euros(WATCH_PRICES.WATCH_REGION[interval])} {per(interval)}, puis {euros(WATCH_PRICES.WATCH_EXTRA[interval])} {per(interval)} par région supplémentaire.</p>}
-   {suggestFrance&&<p className="pos-ded__note">À partir de {data.france_suggested_from} régions, la France entière ({euros(WATCH_PRICES.WATCH_FRANCE[interval])} {per(interval)}) vous coûte moins cher.</p>}
+   {!france&&<p className="pos-page__soft">{euros(WATCH_PRICES.WATCH_REGION[interval])} {per(interval)} pour une région, puis {euros(WATCH_PRICES.WATCH_EXTRA[interval])} par région en plus.</p>}
+   {data.france_available&&<label className="pos-radio"><input type="checkbox" checked={france} onChange={e=>setFrance(e.target.checked)}/> France entière : {euros(WATCH_PRICES.WATCH_FRANCE[interval])} {per(interval)}</label>}
+   {!france&&<div className="pos-page__choices">
+    {WATCH_REGIONS.filter(r=>covered.has(r.code)).map(r=><label key={r.code} className="pos-radio"><input type="checkbox" checked={regions.includes(r.code)} onChange={()=>toggle(r.code)}/> {r.name}</label>)}</div>}
+   {!france&&later.length>0&&<p className="pos-page__soft">Bientôt : {later.map(r=>r.name).join(', ')}.</p>}
+   {(later.length>0||!data.france_available)&&<a className="pos-textlink" href="/demande-veille">{data.france_available?'Demander un devis pour une autre région':'Demander un devis pour une autre zone'}</a>}
+   {suggestFrance&&<p>À partir de {data.france_suggested_from} régions, la France entière ({euros(WATCH_PRICES.WATCH_FRANCE[interval])} {per(interval)}) vous coûte moins cher.</p>}
   </fieldset>
-  {total!==null&&<p><b>Total : {euros(total)} {per(interval)}</b> — {VAT_PRICE_NOTE} · au plus {watchWeeklyLimit(scope)} entreprises par semaine.</p>}
-  {!open&&<p className="pos-ded__note">La souscription en ligne n’est pas encore ouverte. <a href="/demande-veille">Demandez la veille</a> : nous revenons vers vous.</p>}
-  <div className="pos-ded__actions"><button type="submit" className="pos-ded__btn pos-ded__btn--primary" disabled={busy||!open||!trade||(!france&&!regions.length)}>Payer et activer ma veille</button></div>
-  <p className="pos-ded__muted">Paiement sécurisé sur la page Stripe. Votre première liste arrive le lundi suivant. Sans engagement en mensuel ; résiliable depuis votre compte.</p>
- </form>;
+  <fieldset><legend>Votre paiement</legend>
+   <label className="pos-radio"><input type="radio" name="interval" checked={interval==='month'} onChange={()=>setInterval('month')}/> Chaque mois</label>
+   <label className="pos-radio"><input type="radio" name="interval" checked={interval==='year'} onChange={()=>setInterval('year')}/> Chaque année : {ANNUAL_BADGE}</label>
+  </fieldset>
+  <div className="pos-page__pay">
+   {total!==null&&<p className="pos-page__total"><b>Total : {euros(total)} {per(interval)}</b></p>}
+   {total!==null&&<p className="pos-page__soft">{VAT_PRICE_NOTE}. Au plus {companies(watchWeeklyLimit(scope))} par semaine.</p>}
+   {!open&&<p className="pos-banner">La souscription en ligne n’est pas encore ouverte. <a href="/demande-veille">Demandez la veille</a> : nous revenons vers vous.</p>}
+   <Button type="submit" variant="primary" size="lg" disabled={busy||!open||!trade||(!france&&!regions.length)} loading={busy}>Payer et activer ma veille</Button>
+   <p className="pos-page__soft">Paiement sécurisé sur la page Stripe. Votre première liste arrive le lundi suivant. Sans engagement en mensuel : vous résiliez depuis votre compte.</p>
+  </div>
+ </form></>;
 }

@@ -58,7 +58,7 @@ formule au résultat et l'exclusivité.
 
 - La mesure est calculée par la base (`watch_department_rates`) au plus une fois par heure : l'écran « Votre veille » et le paiement lisent la valeur en cache, jamais un recomptage à chaque affichage.
 - Le serveur refuse une région fermée même si la requête est forgée (400 `WATCH_ZONE_NOT_COVERED`, aucun appel Stripe). Si la mesure échoue, rien n'est proposé.
-- Une région fermée reste affichée « Bientôt disponible, demandez un devis ». « France entière » n'est proposée en ligne que si toutes les régions sont ouvertes ; sinon, sur devis.
+- Une région fermée est nommée sur la ligne « Bientôt », avec un lien « Demander un devis ». « France entière » n'est proposée en ligne que si toutes les régions sont ouvertes ; sinon, sur devis.
 - Chaque jour à 7 h 37 (heure de Paris, 6 h 37 UTC) (après la dernière relecture de la nuit), `/api/cron/watch/coverage` refait la mesure et prévient l'administrateur par e-mail quand une région ferme (les nouvelles souscriptions s'arrêtent, les abonnements en cours ne changent pas) ou ouvre. Aucun e-mail si rien ne change.
 - Si cette vérification échoue, ou si elle n'a pas eu lieu depuis plus de 26 heures (contrôlé par la tâche du cockpit à 8 h 37, heure de Paris), l'administrateur reçoit le même type d'e-mail et une ligne apparaît dans le fil du cockpit : la vente en ligne est peut-être bloquée, Île-de-France comprise.
 - Ces tâches ne font que prévenir l'administrateur : elles n'écrivent à aucun client, ne publient rien et ne changent aucun abonnement.
@@ -75,6 +75,27 @@ formule au résultat et l'exclusivité.
   pas validée. Jamais d'envoi automatique.
 - Après validation : e-mail au client, PDF et CSV téléchargeables dans `/veille`, avec un lien « Trouver le numéro »
   (recherche Google Maps sur l'entreprise et sa commune ; aucun numéro n'est lu ni stocké).
+
+## Après le paiement (demandes du 28 décembre 2026)
+
+- `/veille` a le même menu que les autres pages (`src/ui/v2/account/AccountPage.tsx`). On y vient par le menu du compte, par
+  `/abonnement`, par le compte, et directement après une inscription commencée depuis « Souscrire la veille »
+  (`/?suite=veille`, un seul mot connu : l'adresse ne porte jamais de destination).
+- Tant qu'aucune liste n'est partie, la page montre les trois premières entreprises que la veille trouverait aujourd'hui
+  (`GET watch/starter`, annonces des 14 derniers jours, règles de la liste du lundi). Rien n'est enregistré : une entreprise
+  montrée là peut revenir dans la liste du lundi.
+- « Ouvrir « Aujourd'hui » » crée le premier projet avec le métier et la zone payés (20 départements au plus). La veille ne
+  donne aucun droit sur l'application : l'accès reste celui de l'essai ou d'un abonnement Solo, Pro ou Équipe.
+
+## E-mails d'une veille (migration 098)
+
+- Au client, une fois par veille : « Votre veille est active ». À l'administrateur : nouvel abonnement, paiement refusé (une
+  fois par période impayée), résiliation (une fois, à la demande ou à la fin). Zone, métier et montant, jamais le nom du client.
+- L'e-mail dû est écrit par la base dans la même opération que le changement de la veille (`prospectos_private.watch_mails`),
+  puis envoyé (`src/watch/outbox.ts`) après la réponse à Stripe, à la visite de `/veille` et par les tâches de chaque jour.
+- Refusé avant le départ : nouvel essai plus tard, douze fois et sept jours au plus. Peut-être parti : jamais renvoyé, et une
+  ligne apparaît dans le cockpit. Un envoi en échec ne change jamais la veille.
+- Sans réglage d'envoi (toutes les Preview), rien n'est pris ni envoyé.
 
 ## Interrupteurs
 

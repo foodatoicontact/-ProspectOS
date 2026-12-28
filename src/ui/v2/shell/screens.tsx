@@ -37,3 +37,5 @@ export {MorningDigestToggle} from '../today/MorningDigestToggle.tsx';
 // « Confirmer l'entreprise » (migration 075): the official notices of the record, one-click confirmation, append-only journal.
 export {NoticeConfirm} from '../prospects/NoticeConfirm.tsx';
 export {WhyCallBlock} from '../prospects/WhyCallBlock.tsx';
+// « /app#prospects »: the screen, the part of the account or the project the address asks for (owner request, 28 Dec. 2026).
+export {OpenFromAddress} from './OpenFromAddress.tsx';

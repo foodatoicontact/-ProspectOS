@@ -1,6 +1,7 @@
 // Veille en libre-service — routes /api/v1/watch/… (migration 090, docs/WATCH_SELF_SERVICE.md). Every read runs as the
 // signed-in user: the database decides what they see (RLS: members of the organization; a delivery only once SENT).
 //   GET  watch                              the caller's organization: its watch, its sent deliveries, the prefill from « Votre cible »
+//   GET  watch/starter                      active, no list sent yet: the first companies of its zone and trade, nothing recorded
 //   GET  watch/deliveries/<id>?format=csv|pdf   one sent delivery (JSON by default)
 //   POST watch/checkout                     {organization_id,scope,regions,trade_key,interval} → Stripe Checkout URL
 //   POST watch/annual                       {organization_id} → the watch moves to annual billing (Stripe proration)
@@ -11,7 +12,8 @@ import {z} from 'zod';
 import {regionOfDepartment,WATCH_FRANCE_SUGGESTED_FROM} from '../domain/billing-catalog.ts';
 import {NO_COVERAGE,type Coverage} from '../domain/watch-coverage.ts';
 import {tradeByKey} from '../onboarding/target-table.ts';
-import {deliveryCsv,deliveryPdf,scopeLabel,type DeliveryItem} from './model.ts';
+import {deliveryCsv,deliveryPdf,scopeLabel,toItem,watchQuery,type Candidate,type DeliveryItem,type WatchSpec} from './model.ts';
+import {starterCompanies,starterSince,STARTER_LIMIT} from './starter.ts';
 import type {BillingResult} from '../server/billing/checkout.ts';
 type Json=(value:unknown,status?:number)=>Response;
 export type WatchApiDeps={
@@ -20,6 +22,8 @@ export type WatchApiDeps={
  annual:(body:unknown)=>Promise<BillingResult>;
  availability:()=>{month:boolean;year:boolean};
  coverage:()=>Promise<Coverage>;
+ // The query of the Monday list (watch_candidates, 095), for a watch the caller can read.
+ candidates:(args:{p_watch_id:string;p_departments:string[];p_kinds:string[];p_naf_prefixes:string[];p_since:string;p_limit:number})=>Promise<Candidate[]>;
  notifyCustomer:(validated:{owner_user_id:string;week_start:string;count:number;subscription_id:string})=>Promise<void>;
 };
 const uuid=z.string().uuid();
@@ -69,6 +73,19 @@ export async function handleWatch(request:Request,path:string[],db:SupabaseClien
   // payer: may this person change the billing (annual, portal)? The payer's id itself is not sent.
   const view=watch?(({owner_user_id,...w})=>({...w,payer:owner_user_id===deps.user.id,scope_label:scopeLabel(w)}))(watch):null;
   return json({organization_id:org,watch:view,deliveries,prefill:await prefill(db,org),...await offer(deps)});
+ }
+ if(method==='GET'&&a==='starter'&&!b){
+  // RLS decides which watch is the caller's; only then does the server run its query. Once a list was sent, the lists speak.
+  const org=await callerOrganization(db);if(!org)return json({companies:[]});
+  const {data,error}=await db.from('watch_subscriptions').select('id,scope,regions,trade_key').eq('organization_id',org).eq('status','ACTIVE').limit(1);
+  if(error)throw Error('DATABASE_REQUEST_FAILED');
+  const watch=(data??[])[0] as (WatchSpec&{id:string})|undefined;const q=watch&&watchQuery(watch);if(!watch||!q)return json({companies:[]});
+  const sent=await db.from('watch_deliveries').select('id').eq('subscription_id',watch.id).eq('status','SENT').limit(1);
+  if(sent.error)throw Error('DATABASE_REQUEST_FAILED');if(sent.data?.length)return json({companies:[]});
+  const now=new Date();
+  // A few more than shown: a company without a name is left out.
+  const found=await deps.candidates({p_watch_id:watch.id,p_departments:q.departments,p_kinds:q.kinds,p_naf_prefixes:q.nafPrefixes,p_since:starterSince(now),p_limit:STARTER_LIMIT*2});
+  return json({companies:starterCompanies(found.map(c=>({...toItem(c,watch.trade_key),named:!!c.name?.trim()})),now)});
  }
  if(method==='GET'&&a==='deliveries'&&b&&!c){
   if(!uuid.safeParse(b).success)return json({error:'Livraison introuvable.'},404);

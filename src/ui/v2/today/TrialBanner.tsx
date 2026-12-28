@@ -31,7 +31,7 @@ export function TrialBanner({projectId,api,onOffers,onVerified,onTrial}:{project
  if(!b)return null;
  return <section className="pos-banner pos-banner--trial" data-testid="today-trial-banner">
   <details className="pos-trial" key={`${projectId}|${b.ending}`} open={b.ending||undefined}>
-   <summary><span><b>{b.line}</b></span><span className="pos-trial__open">Voir l’offre <Icon name="chevron-down" size={16}/></span></summary>
+   <summary><span><b>{b.line}</b></span><span className="pos-trial__open">{b.open??'Voir l’offre'} <Icon name="chevron-down" size={16}/></span></summary>
    <p>{b.body}</p>
    <div className="pos-banner__actions"><a className="pos-btn pos-btn--secondary pos-btn--sm" href={b.cta_href}>{b.cta}</a>
    {onOffers&&<button type="button" className="pos-textlink" onClick={onOffers}>{b.secondary}</button>}</div>

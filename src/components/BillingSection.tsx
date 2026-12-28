@@ -56,6 +56,8 @@ export function BillingSection({locale,offers,status,usage,busy,entitlementPlan,
    {portalAccess(offers.portal===true)}
    {portalError&&<p className="reached" role="alert">{portalError}</p>}
   </section>}
+  {/* Owner request (28 Dec. 2026): the way to the watch from the account; with the offers, their first card is that way. */}
+  {!showPlans&&<p className="muted"><a href="/veille">{locale==='fr'?'Votre veille : la liste du lundi':'Your watch: the Monday list'}</a></p>}
   {showPlans&&<PricingPlans locale={locale} context="account" availability={offers} busy={busy} onChoose={onCheckout} layout="stack"/>}
   {/* Owner decision (13 Dec. 2026): every offer can also be billed annually, chosen on /abonnement. */}
   {showPlans&&locale==='fr'&&<p className="muted"><a href="/abonnement">Payer à l’année : 2 mois offerts</a></p>}

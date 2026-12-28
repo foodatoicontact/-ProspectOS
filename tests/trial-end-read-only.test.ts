@@ -45,7 +45,8 @@ test('screen — an ended access (not a team member, not internal) gets the full
  assert.doesNotMatch(page.slice(0,at),/TrialEnded|accessEnded/,'the legacy screens are unchanged');
  const v2=page.slice(at);
  assert.match(v2,/const accessEnded=mode==='live'&&!!token&&paywallReasonForAccount\(\{mode,active:betaActive,role,plan:entitlementPlan\}\)==='expired';/);
- assert.match(v2,/const trialEnded=accessEnded&&<v2\.TrialEnded locale=\{locale\} onOffers=\{\(\)=>setModal\('pricing'\)\} onExport=\{\(\)=>openAccount\('privacy'\)\}\/>;/);
+ // Owner request (28 Dec. 2026): `api` only tells the screen whether the account already pays for a watch (src/ui/v2/watch/state.ts).
+ assert.match(v2,/const trialEnded=accessEnded&&<v2\.TrialEnded api=\{api\} locale=\{locale\} onOffers=\{\(\)=>setModal\('pricing'\)\} onExport=\{\(\)=>openAccount\('privacy'\)\}\/>;/);
  assert.match(v2,/const v2Paywall=todayPaywall&&!paywallDismissed&&!accessEnded\?/,'no dismissible banner on top of it');
  assert.match(v2,/<\/Shell>\{overlays\}\{productTracker\}\{trialEnded\}<\/>\}/,'outside the shell, after the dialogs');
  assert.match(read('../src/domain/paywall.ts'),/i\.role==='member'\|\|i\.plan==='INTERNAL'\|\|i\.plan==='ENTERPRISE'/,'never for a team member or an internal account');
@@ -63,6 +64,10 @@ test('screen — offers, consult (read-only bar without a close button), export;
  assert.equal((bar.match(/<button/g)??[]).length,1,'one button on the bar: the offers — no close');
  assert.match(bar,/onClick=\{onOffers\}/);
  assert.doesNotMatch(ui,/fetch\(|api\(|checkout|stripe/i,'it never starts a payment by itself');
+ // Owner request (28 Dec. 2026): a customer of the watch reads that it goes on, never the offer to buy it.
+ for(const t of ['Votre veille continue : votre liste arrive chaque lundi.','Ouvrir « Votre veille »','Activer ma veille'])assert.ok(ui.includes(t),t);
+ assert.match(ui,/watch==='mine'\?t\.mine:t\.watch/);assert.match(ui,/watch==='none'\?DEMO_HREF:WATCH_HREF/);
+ const st=read('../src/ui/v2/watch/state.ts');assert.match(st,/api\('watch'\)/);assert.doesNotMatch(st,/POST|checkout|stripe/i,'a reading, never a payment');
  assert.match(ui,/\.pos-ui \.pos-trialend\{position:fixed;inset:0;z-index:8;/,'above the shell (5), below the dialogs (10)');
  assert.match(read('../app/globals.css'),/\.modal-backdrop\{position:fixed;inset:0;z-index:10;/);
 });

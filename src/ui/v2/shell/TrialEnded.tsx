@@ -6,24 +6,29 @@
 // offers dialog (above this screen); it never starts a payment by itself.
 import {useState} from 'react';
 import {ThemeProvider} from '../ThemeProvider.tsx';
+import {useWatchState} from '../watch/state.ts';
 import type {Locale} from '../../../i18n/locale.ts';
 
 // Owner decision (20 Dec. 2026): the 7-day trial is the watch's trial. The watch comes first (179 € per month per region,
 // « Recevoir une démo et un devis » until the online watch is live), then the software (Solo, Pro) for those who prefer to
 // search themselves. No long dash anywhere.
+// Owner request (28 Dec. 2026): where the watch can be bought online, the button leads to it; and someone who already pays for a watch
+// is told that it goes on, instead of being offered it.
 const TEXT={
  fr:{title:'Votre essai est terminé',lead:'Vos entreprises, leurs sources et vos statuts sont conservés.',
   watch:'Continuer avec la veille : chaque lundi, les entreprises à appeler dans votre zone, avec la raison et la source officielle. 179 € par mois par région, sans engagement.',
   demo:'Recevoir une démo et un devis',self:'Ou chercher vous-même : le logiciel en libre-service : Solo 49 €/mois, Pro 99 €/mois.',offers:'Voir Solo et Pro',
+  activate:'Activer ma veille',mine:'Votre veille continue : votre liste arrive chaque lundi.',openMine:'Ouvrir « Votre veille »',
   consult:'Consulter mes données',export:'Exporter mes données',note:'Sans offre, ProspectOS reste en lecture seule : rien n’est supprimé.',
   bar:'Lecture seule. Votre essai est terminé.',barAction:'Continuer avec la veille'},
  en:{title:'Your trial has ended',lead:'Your companies, their sources and your statuses are kept.',
   watch:'Continue with the watch: every Monday, the companies to call in your area, with the reason and the official source. €179 per month per region, no commitment.',
   demo:'Get a demo and a quote',self:'Or search yourself: the self-service software: Solo €49/month, Pro €99/month.',offers:'See Solo and Pro',
+  activate:'Start my watch',mine:'Your watch goes on: your list arrives every Monday.',openMine:'Open “Your watch”',
   consult:'View my data',export:'Export my data',note:'Without a plan, ProspectOS stays read-only: nothing is deleted.',
   bar:'Read-only. Your trial has ended.',barAction:'Continue with the watch'},
 } as const;
-const DEMO_HREF='/demande-veille';
+const DEMO_HREF='/demande-veille',WATCH_HREF='/veille';
 
 // One style with the homepage (owner request, 27 Dec. 2026): a page of paper, not a card; one main button, the rest in links.
 const CSS=`
@@ -44,19 +49,21 @@ body:has(.pos-readonly) .pos-ui .pos-app__main{padding-bottom:calc(var(--pos-bot
  .pos-ui .pos-trialend__page h1{font-size:var(--pos-text-4xl)}}
 `;
 
-export function TrialEnded({locale,onOffers,onExport}:{locale:Locale;onOffers:()=>void;onExport:()=>void}){
+export function TrialEnded({api,locale,onOffers,onExport}:{api?:(path:string)=>Promise<any>;locale:Locale;onOffers:()=>void;onExport:()=>void}){
  const t=TEXT[locale==='en'?'en':'fr'];const [consulting,setConsulting]=useState(false);
+ // Neither an offer nor « Votre veille continue » is said before knowing.
+ const watch=useWatchState(api);
  // Rendered outside the shell (like the dialogs): its own theme root, so the colour tokens apply (shell z 5 < this 8 < dialogs 10).
  return <ThemeProvider className="pos-app pos-trialroot">
   <style href="pos-trial-ended" precedence="default">{CSS}</style>
   {consulting
-   ?<div className="pos-readonly" role="status" data-testid="trial-read-only"><span>{t.bar}</span><button type="button" className="pos-textlink" onClick={onOffers}>{t.barAction}</button></div>
+   ?<div className="pos-readonly" role="status" data-testid="trial-read-only"><span>{t.bar}</span>{watch==='mine'?<a className="pos-textlink" href={WATCH_HREF}>{t.openMine}</a>:<button type="button" className="pos-textlink" onClick={onOffers}>{t.barAction}</button>}</div>
    :<div className="pos-trialend" role="dialog" aria-modal="true" aria-labelledby="pos-trialend-title" data-testid="trial-ended">
     <section className="pos-trialend__page">
      <h1 id="pos-trialend-title">{t.title}</h1>
      <p>{t.lead}</p>
-     <p>{t.watch}</p>
-     <a className="pos-btn pos-btn--primary pos-btn--lg" href={DEMO_HREF} autoFocus>{t.demo}</a>
+     {watch&&<><p>{watch==='mine'?t.mine:t.watch}</p>
+     <a className="pos-btn pos-btn--primary pos-btn--lg" href={watch==='none'?DEMO_HREF:WATCH_HREF} autoFocus>{watch==='mine'?t.openMine:watch==='online'?t.activate:t.demo}</a></>}
      <div className="pos-trialend__self"><p>{t.self}</p>
       <button type="button" className="pos-textlink" onClick={onOffers}>{t.offers}</button></div>
      <div className="pos-trialend__self"><p className="pos-trialend__note">{t.note}</p>

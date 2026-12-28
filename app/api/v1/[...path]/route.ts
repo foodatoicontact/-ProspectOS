@@ -72,7 +72,8 @@ import {billingDeps,appOrigin,supabaseWatchStore} from '../../../../src/server/b
 import {startWatchCheckout,switchWatchToAnnual} from '../../../../src/server/billing/watch';
 import {enrichDepartments} from '../../../../src/collect/config';
 import {handleWatch} from '../../../../src/watch/api';
-import {notifyWatchCustomer} from '../../../../src/watch/send';
+import {notifyWatchCustomer,sendOwedWatchMails} from '../../../../src/watch/send';
+import type {Candidate} from '../../../../src/watch/model';
 import {loadWatchCoverage} from '../../../../src/watch/coverage';
 import {sellableCoverage} from '../../../../src/domain/watch-coverage';
 import {billingConfig,checkoutAvailability,watchTestOpenRegions} from '../../../../src/server/billing/config';
@@ -192,7 +193,10 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
   annual:b=>{const d=billingDeps();return switchWatchToAnnual({userId:user.id,body:b},{...d,watch:supabaseWatchStore(db)})},
   availability:()=>checkoutAvailability(billingConfig()).watch,
   coverage:watchCoverage,
+  candidates:async args=>{const {data,error}=await createAdminClient().rpc('watch_candidates',args);if(error)throw Error('DATABASE_REQUEST_FAILED');return (data??[]) as Candidate[]},
   notifyCustomer:async v=>{await notifyWatchCustomer(v)}});
+ // Back from the payment, the customer opens this page: an e-mail still waiting (migration 098) gets another try.
+ if(watchResponse&&path[0]==='watch'&&!path[1])after(async()=>{await sendOwedWatchMails()});
  if(watchResponse)return watchResponse;
  // Programme partenaires (migration 052, src/partners/api.ts): the partner space and the administrator's dashboard, behind
  // NEXT_PUBLIC_PARTNERS_ENABLED; the database checks the partner and the administrator.
@@ -233,7 +237,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  const noticesResponse=await handleNotices(request,path,body,db,json,{registerFacts:readRegisterFacts,writeCompanyCache:async rows=>{const {error}=await createAdminClient().rpc('upsert_company_cache',{p_rows:rows});if(error)throw Error('COMPANY_CACHE_UNAVAILABLE')},
   log:event=>console.info(JSON.stringify(event))});if(noticesResponse)return noticesResponse;
  // The watch's trial banner on « Aujourd'hui » (migration 093, src/trial/api.ts): read as the member, nothing outside a trial.
- const trialResponse=await handleTrial(request,path,db,json);if(trialResponse)return trialResponse;
+ const trialResponse=await handleTrial(request,path,db,json,process.env,Date.now(),()=>checkoutAvailability(billingConfig()).watch.month);if(trialResponse)return trialResponse;
  // « Afficher le téléphone » (PR B2, src/contact/phone-api.ts): the official site, then Google Places only once its key is
  // set (absent = off, silently). Only a number shown is counted (migration 064); the number is never stored nor logged.
  const google=googlePlacesConfig(process.env);

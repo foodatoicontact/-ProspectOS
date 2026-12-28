@@ -76,7 +76,8 @@ export function createStripeClient(secretKey:string,fetchImpl:typeof fetch=fetch
  const id=(v:string,prefix:string)=>{if(!new RegExp(`^${prefix}_[A-Za-z0-9]+$`).test(v))throw Error('INVALID_STRIPE_ID');return v};
  return {
   retrievePrice:async(priceId,withTiers)=>call('GET',`/prices/${id(priceId,'price')}`,withTiers?{expand:['tiers']}:undefined),
-  createCustomer:({email,userId,partnerId},key)=>call('POST','/customers',{...(email?{email}:{}),metadata:{prospectos_user_id:userId,...(partnerId?{prospectos_partner_id:partnerId}:{})}},key),
+  // French invoices (28 Dec. 2026: the first test invoice had an English line, the customer having no language of their own).
+  createCustomer:({email,userId,partnerId},key)=>call('POST','/customers',{...(email?{email}:{}),preferred_locales:['fr'],metadata:{prospectos_user_id:userId,...(partnerId?{prospectos_partner_id:partnerId}:{})}},key),
   createCheckoutSession:(params,key)=>call('POST','/checkout/sessions',params,key),
   createPortalSession:params=>call('POST','/billing_portal/sessions',params),
   retrieveSubscription:async subId=>call('GET',`/subscriptions/${id(subId,'sub')}`,{expand:['latest_invoice']}),

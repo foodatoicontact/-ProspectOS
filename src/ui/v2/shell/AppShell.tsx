@@ -205,3 +205,4 @@ export const AdvancedTarget=dynamic(()=>screens().then(m=>m.AdvancedTarget,none)
 export const MorningDigestToggle=dynamic(()=>screens().then(m=>m.MorningDigestToggle,none));
 export const NoticeConfirm=dynamic(()=>screens().then(m=>m.NoticeConfirm,none));
 export const WhyCallBlock=dynamic(()=>screens().then(m=>m.WhyCallBlock,none));
+export const OpenFromAddress=dynamic(()=>screens().then(m=>m.OpenFromAddress,none));

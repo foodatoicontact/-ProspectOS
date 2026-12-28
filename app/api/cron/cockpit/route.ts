@@ -1,3 +1,4 @@
+import {after} from 'next/server';
 import {createAdminClient} from '../../../../src/server/admin-client';
 import {cronAuthorized} from '../../../../src/signals/monitor';
 import {sendPendingPush} from '../../../../src/cockpit/dispatch';
@@ -7,6 +8,7 @@ import {smtpConfig} from '../../../../src/mail/config';
 import {smtpTransportFrom} from '../../../../src/mail/transport';
 import {EDITOR} from '../../../../src/domain/legal';
 import {dedicatedNotifyEmail} from '../../../../src/dedicated/flag';
+import {sendOwedWatchMails} from '../../../../src/watch/send';
 import {runCoverageFreshnessCheck} from '../../../../src/watch/coverage';
 // Cockpit administrateur (migration 056) — daily (vercel.json crons): records the trials that ended (TRIAL_ENDED, read from
 // the end date of each trial), then sends the push notifications still waiting (a backstop: they are normally sent right
@@ -32,6 +34,8 @@ export async function GET(request:Request){
  };
  const rpc=async(name:string,args:Record<string,unknown>)=>{const r=await admin.rpc(name,args);if(r.error)throw Error('DATABASE_REQUEST_FAILED');return r.data};
  const coverage=await runCoverageFreshnessCheck({rpc,now:new Date(),notifyAdmin}).catch(()=>({state:'UNREADABLE',alerted:false}));
+ // The e-mails after a watch subscription still waiting (migration 098), once this job has answered.
+ after(async()=>{await sendOwedWatchMails()});
  const push=await sendPendingPush(admin);
  // The end-of-trial web push queued by the sweep (migration 057), and any other still waiting.
  const webPush=await sendQueuedWebPush(admin);

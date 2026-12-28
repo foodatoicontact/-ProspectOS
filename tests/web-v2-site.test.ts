@@ -146,7 +146,8 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   'src/components/PricingPage.tsx':'adc0f8b848ea6b848951594e6466f1604ccb071e53ae208fa9caa4267a3d2206',
   // Owner decision (20 Dec. 2026, trial of the watch): inside the app only, the watch card (179 € per month per region,
   // « Recevoir une démo et un devis ») comes before the software plans. Public pages, prices and quotas unchanged.
-  'src/components/PricingPlans.tsx':'51424507195826c8381a9cc0e832f8986e464bb4ccbcc13cf38bad723c87b98c',
+  // Owner request (28 Dec. 2026): that card moves to WatchCard.tsx, where a customer of the watch finds it instead of its price.
+  'src/components/PricingPlans.tsx':'5e90b01eb0194f7ad298da47a96e36938ebf5bf283f5a649ebe8fdb74b2f844b',
   'src/domain/plans.ts':'cf5e701c415bb9cfbadf4caf1d60e3e9b6d80822de5d30ed3648b7d1c2e60a02',
   // Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon in the interface (« votre cible », « vos critères »), the
   // « Information de contexte… » sentence withdrawn, and the phone card titled « Numéro de téléphone publié sur le site ».

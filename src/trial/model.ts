@@ -18,6 +18,8 @@ export type TrialStatus={trial:boolean;trial_ends_at:string|null;filled:number;d
 export type FillState='filled'|'few'|'none'|'reading'|'zone_not_read'|'no_target'|'verifying'|'verify_tonight';
 export type TrialBanner={days_left:number;ending:boolean;fill:FillState;price:boolean;cta_href:string;title:string;line:string;body:string;fill_text:string|null;
  cta:string;secondary:string;
+ // The words that unfold the line; absent: « Voir l’offre ».
+ open?:string;
  // 094: the screen reads the banner again every few seconds while the verification runs, then refreshes « Aujourd'hui ».
  refresh?:true};
 // Fewer than this and the screen says so honestly; under this share of the zone already read, « lecture en cours ».
@@ -74,7 +76,12 @@ export function endingTitle(days:number){return days<=0?'Votre essai se termine 
 // The banner's one line (owner decision, 22 Dec. 2026): « Essai · encore 5 jours », « Essai · se termine demain ».
 export function trialLine(days:number){return `Essai · ${days<=0?'se termine aujourd’hui':days===1?'se termine demain':`encore ${days} jours`}`}
 
-export function trialBanner(s:TrialStatus,read:readonly string[],now:number):TrialBanner|null{
+// Owner request (28 Dec. 2026). online: the watch can be bought online here, so « Activer la veille <région> » leads to it instead
+// of the request form (owner decision, 20 Dec. 2026: the form only « tant que #177 n'est pas en prod »). subscribed: the organization
+// already pays for a watch, so nothing is sold to it again.
+export type TrialWatch={online:boolean;subscribed:boolean};
+export const WATCH_BODY='Votre veille est active : votre liste arrive chaque lundi, même après l’essai.',WATCH_CTA='Voir ma veille';
+export function trialBanner(s:TrialStatus,read:readonly string[],now:number,watch:TrialWatch={online:false,subscribed:false}):TrialBanner|null{
  if(!s.trial||!s.trial_ends_at)return null;
  // Calendar days in Paris: a trial that ends this evening « se termine aujourd’hui », not « demain ».
  const left=Math.max(0,dayNumber(parisDay(new Date(s.trial_ends_at)))-dayNumber(parisDay(new Date(now))));
@@ -91,7 +98,9 @@ export function trialBanner(s:TrialStatus,read:readonly string[],now:number):Tri
  :fill==='zone_not_read'||fill==='none'||fill==='no_target'||fill==='verifying'||fill==='verify_tonight'||((s.verified??1)===0)
    ?`Avec la veille, vous recevez chaque lundi les entreprises de votre zone à appeler, et pourquoi maintenant.${price?` ${PRICE}`:''}`
    :`Voici les entreprises de votre zone à appeler en ce moment. Avec la veille, vous en recevez de nouvelles chaque lundi, avec la raison d’appeler.${price?` ${PRICE}`:''}`;
- return {days_left:left,ending,fill,price,cta_href:dep?`/demande-veille?departement=${encodeURIComponent(dep)}`:'/demande-veille',
+ if(watch.subscribed)return {days_left:left,ending,fill,price:false,cta_href:'/veille',title,line:trialLine(left),body:WATCH_BODY,fill_text:fillText(fill,s),cta:WATCH_CTA,secondary:CTA_SELF,open:WATCH_CTA,
+  ...(fill==='verifying'?{refresh:true}:{})};
+ return {days_left:left,ending,fill,price,cta_href:watch.online&&price?'/veille':dep?`/demande-veille?departement=${encodeURIComponent(dep)}`:'/demande-veille',
   title,line:trialLine(left),body,fill_text:fillText(fill,s),cta:watchCta(s.departments,read),secondary:CTA_SELF,
   ...(fill==='verifying'?{refresh:true}:{})};
 }

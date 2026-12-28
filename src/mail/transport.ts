@@ -3,7 +3,9 @@
 // user or a password.
 import type {SmtpConfig} from './config.ts';
 // unsubscribeUrl: a signed one-click link (RFC 8058) offered next to the mailto (the morning recap, src/digest).
-export type OutgoingMail={to:string;subject:string;text:string;messageId:string;inReplyTo?:string|null;unsubscribeUrl?:string|null};
+// html: the same message as a page, beside the text. replyTo: where an answer goes. transactional: a message about the person's own
+// contract (a paid watch) — nothing to unsubscribe from: a « se désabonner » beside it would read as ending the contract.
+export type OutgoingMail={to:string;subject:string;text:string;messageId:string;inReplyTo?:string|null;unsubscribeUrl?:string|null;html?:string;replyTo?:string;transactional?:boolean};
 // SENT accepted by the server · RETRY not accepted, temporary · FAILED not accepted, permanent · BOUNCED recipient
 // refused · UNCERTAIN the server may have accepted it (never re-sent automatically) · AUTH authorization problem: stop.
 export type SendResult={kind:'SENT';providerMessageId:string|null}|{kind:'RETRY';code:string;retryAfterSeconds:number}|{kind:'FAILED'|'BOUNCED'|'UNCERTAIN'|'AUTH';code:string};
@@ -33,8 +35,8 @@ export function smtpTransportFrom(cfg:SmtpConfig,nodemailer:Nodemailer|{default:
   async send(m){
    try{
     const info=await t.sendMail({from:{name:cfg.fromName||cfg.fromEmail,address:cfg.fromEmail},to:m.to,subject:m.subject,text:m.text,messageId:m.messageId,
-     ...(m.inReplyTo?{inReplyTo:m.inReplyTo,references:[m.inReplyTo]}:{}),
-     headers:m.unsubscribeUrl&&/^https:\/\/[^\s<>,]+$/.test(m.unsubscribeUrl)
+     ...(m.html?{html:m.html}:{}),...(m.replyTo?{replyTo:m.replyTo}:{}),...(m.inReplyTo?{inReplyTo:m.inReplyTo,references:[m.inReplyTo]}:{}),
+     headers:m.transactional?{}:m.unsubscribeUrl&&/^https:\/\/[^\s<>,]+$/.test(m.unsubscribeUrl)
       ?{'List-Unsubscribe':`<${m.unsubscribeUrl}>, <mailto:${cfg.fromEmail}?subject=STOP>`,'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}
       :{'List-Unsubscribe':`<mailto:${cfg.fromEmail}?subject=STOP>`}});
     if((info.rejected??[]).length&&!(info.accepted??[]).length)return {kind:'BOUNCED',code:'SMTP_RECIPIENT_REJECTED'};

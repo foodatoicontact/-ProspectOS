@@ -4,6 +4,7 @@
 // an account (Supabase's own anti-enumeration behaviour is kept: a sign-up for an existing confirmed address
 // answers like a new one, and the screen says "already have an account? sign in" to everybody).
 import {homeTradeQuery} from '../onboarding/home-trade.ts';
+import {comesFromWatch} from '../ui/v2/shell/address.ts';
 export type AuthView='signup'|'login';
 // Seconds before the confirmation e-mail can be sent again from this screen. Supabase Auth applies its own
 // server-side limit on top of it (over_email_send_rate_limit), which stays the real authority.
@@ -30,9 +31,10 @@ export function authOutcome(error:unknown):AuthOutcome{
 // `search` (owner decision, 23 Dec. 2026): the trade chosen on the home page (?metier=…, in the address of the sign-up page)
 // comes back with the link, even when it is opened on another device. Nothing else of the address is ever carried
 // (src/onboarding/home-trade.ts).
+// Owner request (28 Dec. 2026): someone who signs up from « Souscrire la veille » comes back to /veille, never elsewhere.
 const addressSearch=()=>typeof window==='undefined'?'':window.location.search;
 export function confirmationRedirect(origin:string,search=addressSearch()):string|undefined{
- try{const u=new URL(origin);return u.protocol==='https:'||u.hostname==='localhost'?`${u.origin}/${homeTradeQuery(search)}`:undefined}catch{return undefined}
+ try{const u=new URL(origin);return u.protocol==='https:'||u.hostname==='localhost'?`${u.origin}/${comesFromWatch(search)?'veille':homeTradeQuery(search)}`:undefined}catch{return undefined}
 }
 export const resendSecondsLeft=(lastSentAt:number,now:number)=>Math.max(0,Math.ceil((lastSentAt+RESEND_COOLDOWN_SECONDS*1000-now)/1000));
 

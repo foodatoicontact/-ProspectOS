@@ -93,7 +93,7 @@ export async function startWatchCheckout(input:{userId:string;email:string|null;
  const metadata={prospectos_kind:'watch',prospectos_watch_id:intent.id,prospectos_user_id:input.userId,prospectos_organization_id:b.organization_id,
   ...(partnerId?{prospectos_partner_id:partnerId}:{})};
  const session=await stripe.createCheckoutSession({
-  mode:'subscription',customer:customerId,client_reference_id:input.userId,
+  mode:'subscription',locale:'fr',customer:customerId,client_reference_id:input.userId,
   // The quantity of regions is fixed by the server (owner decision): never adjustable on the Stripe page.
   line_items:priced,
   success_url:`${input.origin}/veille?souscription=ok`,cancel_url:`${input.origin}/veille`,

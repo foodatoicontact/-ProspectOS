@@ -83,7 +83,7 @@ function Gallery(){
 
    <Section title="Button" note="Une seule action principale par décision. Cible tactile ≥ 44 px pour toutes les tailles.">
     <div className="pos-gal__row">
-     <Button variant="primary" iconEnd="arrow-right">Compléter les informations</Button>
+     <Button variant="primary" iconEnd="arrow-right">Voir ce qui manque</Button>
      <Button variant="secondary">Action secondaire</Button>
      <Button variant="quiet" iconEnd="chevron-right">Voir pourquoi</Button>
      <Button variant="danger">Exclure</Button>

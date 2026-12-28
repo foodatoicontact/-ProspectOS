@@ -75,12 +75,12 @@ export function QuickStart({locale,aiAvailable,busy,onApi,resume=null}:{locale:L
     <div><dt>{tr('quick.labelTarget')}</dt><dd>{current.discovery.query||<span className="quick-missing">{tr('quick.toSpecify')}</span>}</dd></div>
     <div><dt>{tr('quick.labelZone')}</dt><dd>{current.locations.value.length?current.locations.value.join(', '):<span className="quick-missing">{tr('quick.toSpecify')}</span>}</dd></div>
     <div><dt>{tr('quick.labelCriteria')}</dt><dd><ul className="quick-criteria">
-     <li>✓ {tr('quick.critTarget')} {[...current.categories.value,...current.locations.value].length?<span className="muted">({[...current.categories.value,...current.locations.value].join(' · ')})</span>:null} <span className="quick-weight">{current.criteria[0].weight} pts</span></li>
-     <li>✓ {tr('quick.critNeed')} {current.signals.value.length?<span className="muted">({current.signals.value.join(' · ')})</span>:<span className="muted">({tr('quick.critNeedNone')})</span>} <span className="quick-weight">{current.criteria[1].weight} pts</span></li>
-     <li>✓ {tr('quick.critSignal')} <span className="quick-weight">{current.criteria[2].weight} pts</span></li>
-     <li>✓ {tr('quick.critContact')} <span className="quick-weight">{current.criteria[3].weight} pts</span></li>
+     <li>{tr('quick.critTarget')} {[...current.categories.value,...current.locations.value].length?<span className="muted">({[...current.categories.value,...current.locations.value].join(' · ')})</span>:null} <span className="quick-weight">{current.criteria[0].weight} pts</span></li>
+     <li>{tr('quick.critNeed')} {current.signals.value.length?<span className="muted">({current.signals.value.join(' · ')})</span>:<span className="muted">({tr('quick.critNeedNone')})</span>} <span className="quick-weight">{current.criteria[1].weight} pts</span></li>
+     <li>{tr('quick.critSignal')} <span className="quick-weight">{current.criteria[2].weight} pts</span></li>
+     <li>{tr('quick.critContact')} <span className="quick-weight">{current.criteria[3].weight} pts</span></li>
     </ul><p className="muted quick-hint">{tr('quick.criteriaNote')}</p></dd></div>
-    {current.notes.length>0&&<div><dt>{tr('quick.labelNotes')}</dt><dd>{current.notes.join(' · ')} <span className="muted">— {tr('quick.notesExplain')}</span></dd></div>}
+    {current.notes.length>0&&<div><dt>{tr('quick.labelNotes')}</dt><dd>{current.notes.join(' · ')} <span className="muted">({tr('quick.notesExplain')})</span></dd></div>}
    </dl>:<div className="quick-edit">
     <label>{tr('quick.labelOffer')}<textarea rows={3} maxLength={4000} value={edits.offer} onChange={e=>setEdits(x=>({...x,offer:e.target.value}))}/></label>
     {proposal?.offerSummary&&<button type="button" className="text-button" onClick={()=>setEdits(x=>({...x,offer:proposal.offerSummary!.value}))}>{tr('quick.useAiSummary')}</button>}

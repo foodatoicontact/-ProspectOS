@@ -171,7 +171,8 @@ test('panel — mounted in the v2 shell on « Recherche » only, for a live proj
  assert.match(readFileSync(new URL('../src/ui/v2/search/SearchV2.tsx',import.meta.url),'utf8'),/<div className="pos-search__main">\s*\{p\.top\}/,'the top slot is rendered first');
  assert.equal((page.match(/<v2\.TendersPanel /g)??[]).length,1);
  assert.ok(page.indexOf('<v2.TendersPanel ')>page.indexOf(' if(v2){'),'v2 branch only: the legacy screens are unchanged');
- assert.match(readFileSync(new URL('../src/ui/v2/shell/AppShell.tsx',import.meta.url),'utf8'),/export \{TendersPanel\} from '\.\.\/\.\.\/\.\.\/components\/TendersPanel\.tsx';/);
+ // Owner request (27 Dec. 2026: the homepage at 95 at least on a phone): the screens are in screens.tsx, loaded with the shell's first drawing.
+ assert.match(readFileSync(new URL('../src/ui/v2/shell/screens.tsx',import.meta.url),'utf8'),/export \{TendersPanel\} from '\.\.\/\.\.\/\.\.\/components\/TendersPanel\.tsx';/);
  const ui=readFileSync(new URL('../src/components/TendersPanel.tsx',import.meta.url),'utf8');
  assert.match(ui,/if\(!enabled\)return null;/);
  assert.match(ui,/<a href=\{x\.url\} target="_blank" rel="noopener noreferrer">/);

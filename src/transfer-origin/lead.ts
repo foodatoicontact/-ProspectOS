@@ -36,7 +36,7 @@ export function leadLines(f:LeadFacts):LeadLines{
  const when=dateFr(f.verifiedAt);
  return {name:line(f.name,120),event:line(f.eventLabel,80),activity:nafLabel(f.naf),
   move:f.move?`${moveSentence(f.move)}${f.ageDays===null?'':` · ${ageFr(f.ageDays)}`}`:null,
-  whyNow:isAddressFlag(f.addressFlag)?addressFlagSentence(f.addressFlag,true):whyNowOf(f.tradeKey,f.eventKey),verified:when?`Vérifiée dans les registres officiels le ${when}`:null};
+  whyNow:(isAddressFlag(f.addressFlag)?addressFlagSentence(f.addressFlag,!!f.move||f.eventKey==='TRANSFERT'):null)??whyNowOf(f.tradeKey,f.eventKey),verified:when?`Vérifiée dans les registres officiels le ${when}`:null};
 }
 // The same lines, in the email's text order (one per element, in the card's order).
 export function leadText(l:LeadLines):string[]{

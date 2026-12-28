@@ -34,12 +34,14 @@ test('wiring — Activité 2.0 only inside the v2 shell, same panel element, sam
  assert.match(v2,/:view==='actions'&&mode==='live'&&\(nbaOn\|\|zfOn\)&&project\?<v2\.ActivityV2 locale=\{locale\} intro="actions"/);
  assert.match(v2,/<ActionsPanel key=\{projectId\} projectId=\{projectId\} api=\{api\} locale=\{locale\} disabled=\{busy\} onOpenProspect=\{id=>\{setSelected\(id\);setV2Record\(id\);setFromDiscovery\(false\);setFromList\(false\);setView\('prospects'\)\}\} view=\{m=><v2\.ActionsNative m=\{m\}\/>\}\/>/);
  assert.match(legacy,/\{view==='actions'&&mode==='live'&&\(nbaOn\|\|zfOn\)&&project&&<ActionsPanel key=\{projectId\} projectId=\{projectId\} api=\{api\} locale=\{locale\} disabled=\{busy\} onOpenProspect=\{id=>\{setSelected\(id\);setV2Record\(id\);setFromDiscovery\(false\);setFromList\(false\);setView\('prospects'\)\}\}\/>\}/,'legacy element unchanged');
- // The overview: the same figures and pipeline as the legacy dashboard; a status opens the filtered list.
+ // The overview: the same figures and pipeline as the legacy dashboard; a status opens the filtered list. Owner request (25 Dec. 2026):
+ // counted without the companies that refused prospecting.
  assert.match(v2,/:view==='dashboard'&&!showQuickStart\?<v2\.ActivityV2 locale=\{locale\} intro="overview"/);
  assert.match(v2,/onStatus=\{s=>\{setFilter\(s\);setFromList\(false\);setV2Record\(''\);setV2Focus\(null\);setView\('prospects'\)\}\}/);
  for(const k of ['metrics.prospectsInProject','metrics.toContact','metrics.avgScore','metrics.conversations','dashboard.pipelineNote'])assert.ok(v2.includes(`tr('${k}')`),k);
- assert.match(v2,/pipeline=\{STATUSES\.map\(s=>\(\{status:s,label:statusLabel\(s,locale\),count:all\.filter\(p=>p\.status===s\)\.length\}\)\)\}/);
- assert.match(read('../src/ui/v2/shell/AppShell.tsx'),/export \{ActivityV2,ActionsNative,ActivityOverview\} from '\.\.\/activity\/ActivityV2\.tsx';/);
+ assert.match(v2,/pipeline=\{STATUSES\.map\(s=>\(\{status:s,label:statusLabel\(s,locale\),count:kept\.listed\.filter\(p=>p\.status===s\)\.length\}\)\)\}/);
+ // Owner request (27 Dec. 2026: the homepage at 95 at least on a phone): the screens are in screens.tsx, loaded with the shell's first drawing.
+ assert.match(read('../src/ui/v2/shell/screens.tsx'),/export \{ActivityV2,ActionsNative,ActivityOverview\} from '\.\.\/activity\/ActivityV2\.tsx';/);
 });
 
 test('functional parity — every legacy action of "À faire" is offered, with the same request',()=>{
@@ -59,7 +61,7 @@ test('surface — what, which company, why now, when on the face; scores and eng
  const item=ui.slice(ui.indexOf('function ActionItem('),ui.indexOf('export function ActionsNative('));
  const face=item.slice(0,item.indexOf('<details className="pos-adetails">'));
  for(const k of ['opportunity_score','fit_score','intent_score','timing_score','freshness_score','evidence_quality_score','row.rule','row.id}</','primary_signal_type}'])assert.ok(!face.includes(k),`not on the face: ${k}`);
- for(const k of ["nba.action.${row.recommended_action}",'row.prospects?.name','why.text','{what}{age?'])assert.ok(face.includes(k),`on the face: ${k}`);
+ for(const k of ["nba.action.${row.recommended_action}",'row.prospects?.name','said(why)','{line}</p>'])assert.ok(face.includes(k),`on the face: ${k}`);
  const details=item.slice(item.indexOf('<details className="pos-adetails">'));
  for(const k of ['opportunity_score','fit_score','intent_score','timing_score','freshness_score','evidence_quality_score'])assert.ok(details.includes(k),`kept in Détails: ${k}`);
  assert.doesNotMatch(ui,/fetch\(|api\(/,'the view calls nothing');

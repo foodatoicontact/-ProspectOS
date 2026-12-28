@@ -13,6 +13,7 @@
 // Polite reading: the prospect's own registrable domain only, robots.txt respected, an identifying user agent
 // (safe-fetch.ts), at most one request per second per host; the register under its rate limit, retried on 429.
 // No personal data: an excluded company is reported by its reason only; no executive is read.
+import {attribute,characterOf,elements,withoutBlocks,withoutTags} from './html-scan.ts';
 import {lookup as dnsLookup} from 'node:dns/promises';
 import {createSafeFetch,nativeRequest,registrableDomainOf} from './safe-fetch.ts';
 import {comparableName,namesOf,resolveCompany,PublicRecordsError,SIRENE_SEARCH,SIREN,type SireneCompany,type RegistryCandidate} from './public-records.ts';
@@ -44,12 +45,12 @@ const validSiren=(s:string)=>SIREN.test(s)&&luhn(s)&&s!=='000000000';
 const validSiret=(s:string)=>/^\d{14}$/.test(s)&&validSiren(s.slice(0,9))&&(luhn(s)||s.startsWith('356000000'));
 
 const ENTITIES:Record<string,string>={nbsp:' ',amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",eacute:'é',egrave:'è',ecirc:'ê',agrave:'à',ccedil:'ç',ocirc:'ô',ucirc:'û',icirc:'î',rsquo:'’',laquo:'«',raquo:'»',deg:'°',ordm:'º'};
-// The visible text of a page, one block per line.
+// The visible text of a page, one block per line. Read once from left to right (src/discovery/html-scan.ts): a page made to
+// slow the reading down costs no more than another.
+const NEW_LINE=/^<(?:br\s*\/?>|\/?(?:p|div|li|ul|ol|tr|td|th|table|h[1-6]|section|article|footer|header|address|dd|dt|dl|blockquote)\b)/i;
 export function pageText(html:string):string{
- return html.replace(/<!--[\s\S]*?-->/g,' ').replace(/<(script|style|noscript|template|svg)\b[\s\S]*?<\/\1\s*>/gi,' ')
-  .replace(/<br\s*\/?>/gi,'\n').replace(/<\/?(p|div|li|ul|ol|tr|td|th|table|h[1-6]|section|article|footer|header|address|dd|dt|dl|blockquote)\b[^>]*>/gi,'\n')
-  .replace(/<[^>]+>/g,' ')
-  .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,(m,e:string)=>e[0]==='#'?String.fromCodePoint(e[1]==='x'||e[1]==='X'?parseInt(e.slice(2),16):parseInt(e.slice(1),10)):ENTITIES[e.toLowerCase()]??m)
+ return withoutTags(withoutBlocks(html),tag=>NEW_LINE.test(tag)?'\n':' ')
+  .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,(m,e:string)=>e[0]==='#'?characterOf(e[1]==='x'||e[1]==='X'?parseInt(e.slice(2),16):parseInt(e.slice(1),10)):ENTITIES[e.toLowerCase()]??m)
   .replace(/[ \t   ]+/g,' ').split('\n').map(l=>l.trim()).filter(Boolean).join('\n');
 }
 
@@ -97,9 +98,9 @@ export function registryNumbers(text:string):{found:FoundNumber[];rejected:Rejec
 const LEGAL_LINK=/mentions?[\s_-]*l[eé]gales?|informations?[\s_-]*l[eé]gales?|legal[\s_-]*notice|\blegal\b|impressum|imprint/i;
 export function legalNoticeLinks(html:string,base:string):string[]{
  const out=new Set<string>();const domain=registrableDomainOf(new URL(base).hostname);
- for(const m of html.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi)){
-  if(!LEGAL_LINK.test(m[1])&&!LEGAL_LINK.test(pageText(m[2])))continue;
-  try{const u=new URL(m[1],base);if((u.protocol==='https:'||u.protocol==='http:')&&registrableDomainOf(u.hostname)===domain){u.hash='';out.add(u.href)}}catch{/* not a URL */}
+ for(const a of elements(html,'a')){
+  const href=attribute(a.tag,'href');if(!href||href.includes('#')||!LEGAL_LINK.test(href)&&!LEGAL_LINK.test(pageText(a.inner)))continue;
+  try{const u=new URL(href,base);if((u.protocol==='https:'||u.protocol==='http:')&&registrableDomainOf(u.hostname)===domain){u.hash='';out.add(u.href)}}catch{/* not a URL */}
  }
  return [...out].slice(0,2);
 }

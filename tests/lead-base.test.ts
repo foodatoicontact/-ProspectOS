@@ -49,7 +49,7 @@ test('API: the database refusals become sentences — admin only, profile missin
 test('wiring: after the veille handler, behind DEDICATED_TRACKING_ENABLED; a delivery of a lead held by a competitor is explained',()=>{
  const route=read('app/api/v1/[...path]/route.ts');
  assert.ok(route.indexOf('handleLeads(request')>route.indexOf('handleDedicated(request'));
- assert.match(route,/handleLeads\(request,path,db,json,\{enabled:dedicatedTrackingEnabled\(process\.env\)\}\)/);
+ assert.match(route,/handleLeads\(request,path,db,json,\{enabled:dedicatedTrackingEnabled\(process\.env\),registerFacts:readRegisterFacts,refresh:refreshRegister\}\)/,'Owner request (25 Dec. 2026): the register read again before a delivery');
  assert.match(read('src/dedicated/api.ts'),/lead_reserved_for_other_client:\['Une entreprise de cette livraison est réservée à un autre client du même métier/);
  assert.match(read('src/ui/v2/dedicated/Dedicated.tsx'),/leads=\{\(contractId,prepare,clientName\)=><LeadBase api=\{api\} contractId=\{contractId\} clientName=\{clientName\} onPrepare=\{prepare\} onDelivered=\{load\}\/>\}/);
  assert.doesNotMatch(read('src/ui/v2/dedicated/LeadBase.tsx'),/#[0-9a-f]{3,6}\b|rgba?\(/i,'theme tokens only');

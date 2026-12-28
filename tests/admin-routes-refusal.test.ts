@@ -28,12 +28,14 @@ const ITEM={siren:'123456789',name:'Une société',city:'Serris',department:'77'
  source_url:'https://www.bodacc.fr/x',source_label:'BODACC',section_key:'transferts'};
 type Case=[string,string,unknown?];
 const ROUTES:Record<string,{handle:(r:Request,p:string[])=>Promise<Response|null>;cases:Case[]}>={
- cockpit:{handle:(r,p)=>handleCockpit(r,p,db,json,{invoices:async()=>{throw Error('never read before the database said yes')}}),cases:[
+ cockpit:{handle:(r,p)=>handleCockpit(r,p,db,json,{invoices:async()=>{throw Error('never read before the database said yes')},testAlert:async()=>{throw Error('never sent before the database said yes')}}),cases:[
   ['GET','cockpit/activation?days=30'],['GET','cockpit/test-accounts'],['GET','cockpit/clients'],[`GET`,`cockpit/clients/${ID}`],
   ['POST',`cockpit/clients/${ID}/notes`,{body:'Une note'}],['POST',`cockpit/clients/${ID}/test-account`,{test:true}],['POST',`cockpit/clients/${ID}/reactivate-trial`,{}],
   ['GET','cockpit/pipeline'],['POST',`cockpit/pipeline/${ID}`,{stage:'CONTACTED',version:1}],['GET','cockpit/feed'],
   // Owner decision (13 Dec. 2026, demo link 087): the cockpit's demo links refuse an ordinary account like every admin route.
-  ['GET','cockpit/demo-links'],['POST','cockpit/demo-links',{project_id:ID}],['POST',`cockpit/demo-links/${ID}/revoke`,{}]]},
+  ['GET','cockpit/demo-links'],['POST','cockpit/demo-links',{project_id:ID}],['POST',`cockpit/demo-links/${ID}/revoke`,{}],
+  // Owner request (27 Dec. 2026): the test alert is sent by the administrator only.
+  ['POST','cockpit/test-alert']]},
  leads:{handle:(r,p)=>handleLeads(r,p,db,json,{enabled:true}),cases:[
   ['GET',`leads/contracts/${ID}/pool`],['POST',`leads/contracts/${ID}/profile`,{trade_label:'Sécurité incendie',departments:['77'],kinds:['TRANSFERT_SIEGE'],naf_prefixes:[]}],
   ['POST',`leads/contracts/${ID}/deliver`,{client_name:'Client'}],['POST',`leads/contracts/${ID}/reserve`,{sirens:['123456789']}],

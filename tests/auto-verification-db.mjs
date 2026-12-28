@@ -189,6 +189,24 @@ try {
     assert.match(ex, /55\.10Z — Siège administratif transféré à Paris 8e \(activité principale exercée à Vauvenargues, 13\) — classée : bureaux \/ siège administratif\./);
   });
 
+  await check('« TOUTES » WITH ITS LIST (26 Dec. 2026): any activity is proved; a bakery and distance selling are verified without the activity proof', async () => {
+    const { storedTargets } = await import('../src/onboarding/preview-naf.ts');
+    const { tradeByKey } = await import('../src/onboarding/target-table.ts');
+    const { activityTarget } = await import('../src/autoverify/rules.ts');
+    const targets = storedTargets(tradeByKey('protection-sociale').targets);
+    const every = await newProject('Toutes', ['TRANSFERT', 'REPRISE', 'CREATION']);
+    await sql(`update public.watch_profiles set targets=$2::jsonb where project_id=$1`, [every, JSON.stringify(targets)]);
+    const label = 'toutes les sociétés';
+    for (const [siren, naf, proved] of [['370000001', '86.21Z', true], ['370000002', '43.22A', true], ['370000003', '10.71C', false], ['370000004', '47.91B', false]]) {
+      const r = await record(siren, { naf, project: every });
+      const target = activityTarget(naf, targets, { kind: naf === '47.91B' ? 'DISTANCE_SELLING' : 'ACTIVITY', label: 'x' });
+      assert.equal(target, proved ? 'toutes' : null, naf);
+      // Asking for the activity of the last two would refuse the whole notice (migration 080).
+      if (!proved) assert.deepEqual(await auto(r.s, { event: ['event'], zone: ['zone'], activity: ['activity'] }, { target: 'toutes', label, category: naf === '47.91B' ? 'DISTANCE_SELLING' : 'ACTIVITY' }), { ok: false, reason: 'ACTIVITY_INVALID' });
+      const out = await auto(r.s, { event: ['event'], zone: ['zone'], activity: target ? ['activity'] : [] }, target ? { target, label, category: 'ACTIVITY' } : null);
+      assert.equal(out.ok, true, `${naf} ${JSON.stringify(out)}`); assert.equal(out.evidence_ids.length, proved ? 3 : 2, naf);
+    }
+  });
   await check('CRITERIA: only the project\'s own keys, each once', async () => {
     const r = await record('370000001');
     assert.deepEqual(await auto(r.s, { event: ['event'], zone: ['inconnu'], activity: [] }), { ok: false, reason: 'CRITERIA_INVALID' });
@@ -223,7 +241,17 @@ try {
     const m = (await as(A, `insert into public.outreach(organization_id,prospect_id,content,evidence_ids,signal_ids,provider) values($1,$2,'Bonjour.','[]'::jsonb,$3::jsonb,'rule_based_v1') returning id`,
       [orgA, r.p, JSON.stringify([r.s])])).rows[0].id;
     await as(A, `update public.outreach set status='APPROVED' where id=$1`, [m]);
+    // The morning recap (src/transfer-origin/facts.ts, read by the server): « à appeler » while confirmed, never after « Pas
+    // pertinent » — the revocation row the database writes has no notice, only its signal.
+    const { readDigestLeadFacts } = await import('../src/transfer-origin/facts.ts');
+    const reader = { from: t => ({ select: cols => { const w = [], v = []; const q = { in: (c, a) => { v.push(a); w.push(`${c}::text = any($${v.length}::text[])`); return q; }, eq: (c, x) => { v.push(x); w.push(`${c} = $${v.length}`); return q; },
+      then: (ok, ko) => sql(`select ${cols} from public.${t} where ${w.join(' and ')}`, v).then(x => ok({ data: x.rows, error: null }), ko) }; return q; } }) };
+    const noticeOf = (await sql(`select substring(source_url from 'id:(.+)$') n from public.signals where id=$1`, [r.s])).rows[0].n;
+    const eventSaid = async () => (await readDigestLeadFacts(reader, [{ signal_id: r.s, notice_id: noticeOf }]))[r.s]?.event ?? null;
+    assert.equal(await eventSaid(), 'TRANSFERT');
     assert.equal((await as(A, `select public.revoke_official_notice($1,'Pas pertinent') r`, [r.s])).rows[0].r.ok, true);
+    assert.deepEqual((await sql(`select notice from public.notice_reviews where signal_id=$1 and action='REVOKED'`, [r.s])).rows, [{ notice: null }]);
+    assert.equal(await eventSaid(), null, 'the recap no longer says « à appeler »');
     assert.equal(await visible(out.evidence_ids), 0);
     const j = (await sql(`select action,actor_kind,actor_id from public.notice_reviews where signal_id=$1 order by seq`, [r.s])).rows;
     assert.deepEqual(j.map(x => [x.action, x.actor_kind, x.actor_id]), [['CONFIRMED', 'SYSTEM', null], ['REVOKED', 'PERSON', A]]);

@@ -55,7 +55,7 @@ export function ContactSheet({api,prospectId,draft,locale,disabled}:{api:Api;pro
  const ready=letterReady(sender,draft);
  return <section className="pos-psec" aria-labelledby="pos-prec-contact" data-testid="record-contact">
   <div className="pos-psec__head"><h3 id="pos-prec-contact" className="pos-psec__title">{t.title}</h3>
-   <div className="pos-psec__actions"><a className="pos-btn pos-btn--quiet pos-btn--sm" href={sheet.source_url} target="_blank" rel="noopener noreferrer"><span className="pos-btn__label">{t.registry}</span><Icon name="external" size={14}/></a></div></div>
+   <div className="pos-psec__actions"><a className="pos-textlink" href={sheet.source_url} target="_blank" rel="noopener noreferrer">{t.registry}</a></div></div>
   <p className="pos-psec__intro">{t.intro}</p>
   <PhoneBlock api={api} prospectId={prospectId} locale={locale} disabled={disabled}/>
   {sheet.people.length?<ul className="pos-pchannels" data-testid="contact-people">{sheet.people.map((p,i)=><li key={i}><b>{personName(p)}</b><span>{p.role}</span>
@@ -65,7 +65,7 @@ export function ContactSheet({api,prospectId,draft,locale,disabled}:{api:Api;pro
   <h4 className="pos-psec__sub">{t.letter}</h4>
   {sheet.people.length>0&&<label className="pos-pfilter pos-pfilter--full"><span>{t.to}</span>
    <select value={who} onChange={e=>setWho(Number(e.target.value))} data-testid="contact-recipient">
-    {sheet.people.map((p,i)=><option key={i} value={i}>{personName(p)} — {p.role}</option>)}<option value={-1}>{t.noOne}</option></select><Icon name="chevron-down" size={16}/></label>}
+    {sheet.people.map((p,i)=><option key={i} value={i}>{personName(p)}, {p.role}</option>)}<option value={-1}>{t.noOne}</option></select><Icon name="chevron-down" size={16}/></label>}
   <label className="pos-pcheck pos-pcheck--block"><span>{t.sender}</span>
    <textarea className="pos-pdraft" rows={3} value={sender} onChange={e=>setSender(e.target.value)} autoComplete="off" data-testid="contact-sender"/></label>
   <p className="pos-psec__muted">{t.senderHint}</p>

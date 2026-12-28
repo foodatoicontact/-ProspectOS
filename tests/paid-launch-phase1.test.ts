@@ -72,7 +72,7 @@ test('pricing — annual billing only as decided, no fake scarcity, no unsupport
 
 // ---------------------------------------------------------------- trial copy
 test('trial — 7 days, no card, said on the home page, /tarifs and the CGV; no subscription starts by itself',async()=>{
- assert.equal(fr['landing.trialCta'],'Démarrer mon essai gratuit — 7 jours');
+ assert.equal(fr['landing.trialCta'],'Démarrer mon essai gratuit de 7 jours');// Owner rule (27 Dec. 2026): no long dash
  assert.equal(fr['landing.trialSub'],'Aucune carte bancaire requise pour commencer.');
  assert.match(pricingPage,/Essai gratuit de 7 jours, sans carte bancaire/);
  assert.match(pricingPage,/Aucun abonnement n’est souscrit automatiquement à la fin de l’essai\./);

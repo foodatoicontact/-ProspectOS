@@ -3,7 +3,7 @@
 import {exportUrl,parseBodacc,FAMILIES,type EventKind} from './bodacc.ts';
 import {parseCompany,RECHERCHE,type CompanyRow} from './enrich.ts';
 export type Fetcher=(url:string,timeoutMs:number)=>Promise<unknown>;
-type Rpc=(name:string,args:Record<string,unknown>)=>Promise<unknown>;
+export type Rpc=(name:string,args:Record<string,unknown>)=>Promise<unknown>;
 export type CollectConfig={days:string[];enrich:{departments:string[];kinds:EventKind[];since:string;limit:number}|null;deadline:number;now:()=>number;
  sleep:(ms:number)=>Promise<void>};
 export type CollectReport={days:{day:string;family:string;fetched:number;inserted:number;skippedPersons:number;error?:string}[];enriched:number;enrichFailed:number};
@@ -33,20 +33,34 @@ export const REGISTER_MAX_PER_SECOND=6;
 export const ENRICH_PRIORITY:EventKind[]=['VENTE_FONDS','TRANSFERT_SIEGE','ETABLISSEMENT','CREATION'];
 // tiers (owner decision, 23 Dec. 2026): read in this order — the regions open to sale (recent notices first), then the
 // next regions to open, then the rest. Absent: one tier with every department since `since` (unchanged behaviour).
-export type EnrichTier={departments:string[];since:string};
+// kinds: only these kinds (default: the run's). before: only notices published strictly before that day (src/collect/absent.ts).
+export type EnrichTier={departments:string[];since:string;kinds?:EventKind[];before?:string};
 export type EnrichConfig={enrich:{departments:string[];kinds:EventKind[];since:string;limit:number;tiers?:EnrichTier[]};deadline:number;now:()=>number;sleep:(ms:number)=>Promise<void>};
 export async function enrichCompanies(rpc:Rpc,fetchJson:Fetcher,c:EnrichConfig,report:{enriched:number;enrichFailed:number;rateLimited?:number}):Promise<void>{
  const list:string[]=[];const seen=new Set<string>();
  const tiers=c.enrich.tiers?.filter(t=>t.departments.length);
- for(const tier of tiers?.length?tiers:[{departments:c.enrich.departments,since:c.enrich.since}]){
-  for(const kind of ENRICH_PRIORITY.filter(k=>c.enrich.kinds.includes(k))){
+ const plan:EnrichTier[]=tiers?.length?tiers:[{departments:c.enrich.departments,since:c.enrich.since}];
+ const siren=(s:string|{sirens_to_enrich:string})=>typeof s==='string'?s:s.sirens_to_enrich;
+ for(const tier of plan){
+  for(const kind of ENRICH_PRIORITY.filter(k=>(tier.kinds??c.enrich.kinds).includes(k))){
    const room=c.enrich.limit-list.length;if(room<=0)break;
    // A later tier can return SIRENs an earlier tier already took (same department, longer horizon): ask for that many
    // more, so the room is filled with new ones.
-   const sirens=await rpc('sirens_to_enrich',{p_departments:tier.departments,p_kinds:[kind],p_since:tier.since,p_limit:tiers?.length?room+list.length:room}) as string[]|{sirens_to_enrich:string}[];
-   for(const s of sirens??[]){if(list.length>=c.enrich.limit)break;const siren=typeof s==='string'?s:s.sirens_to_enrich;if(!seen.has(siren)){seen.add(siren);list.push(siren)}}
+   const ask=async(since:string,limit:number)=>(await rpc('sirens_to_enrich',{p_departments:tier.departments,p_kinds:[kind],p_since:since,p_limit:limit}) as (string|{sirens_to_enrich:string})[]|null??[]).map(siren);
+   let sirens:string[];
+   // The database only knows a first day: the notices published since `before` are asked for apart, then taken out.
+   if(tier.before){const newer=new Set(await ask(tier.before,5000));sirens=(await ask(tier.since,5000)).filter(s=>!newer.has(s))}
+   else sirens=await ask(tier.since,tiers?.length?room+list.length:room);
+   for(const s of sirens){if(list.length>=c.enrich.limit)break;if(!seen.has(s)){seen.add(s);list.push(s)}}
   }
  }
+ await readCompanies(rpc,fetchJson,list,c,report);
+}
+
+// The register read for these SIRENs, at the common pace, into the cache. Also used for the companies already on a list
+// (src/collect/listed.ts) and before a sending (src/server/opposition.ts).
+export type ReadPace=Pick<EnrichConfig,'deadline'|'now'|'sleep'>;
+export async function readCompanies(rpc:Rpc,fetchJson:Fetcher,list:readonly string[],c:ReadPace,report:{enriched:number;enrichFailed:number;rateLimited?:number}):Promise<void>{
  // Up to 6 requests run at once, but one gate spaces their starts by 170 ms at least (≈ 6 per second, under the API's 7):
  // the API answers in ~0.7 s, so one request at a time only enriched ~70 companies in the 55 s budget (first night,
  // 16 nov. 2026).

@@ -32,7 +32,11 @@
 // telephony words join « Intégrateurs réseau, télécoms et sécurité »; « ménage » and other everyday words join
 // « Nettoyage et propreté ». Mutual insurance puts takeovers and transfers before creations (a company just created often
 // has no employee yet). Every other trade, target, event and sentence is unchanged.
-export const TABLE_VERSION='v10-2026-12-23';
+// v11 (owner request, 27 Dec. 2026): a head-office transfer is never said to be a change of premises, not even as a condition: « Quand
+// une entreprise transfère son siège, elle revoit souvent ses prestataires. » The 18 transfer sentences that said it are reworded;
+// they no longer start with « Elle a transféré son siège : », which would say it twice (the event is always written just above).
+// Every other trade, target, event and sentence is unchanged.
+export const TABLE_VERSION='v11-2026-12-27';
 export const TABLE_HISTORY=Object.freeze([
  {version:'v1-2026-12-06',change:'Table frozen by the owner (PR C, step C1).'},
  {version:'v2-2026-12-07',change:'Boulangeries-pâtisseries (10.71C, 10.71D) classées « commerces » (établissement recevant du public), plus « industrie » ; vente à distance (47.91A, 47.91B) jamais en cible prioritaire : cible secondaire « bureaux / entrepôt ».'},
@@ -44,6 +48,7 @@ export const TABLE_HISTORY=Object.freeze([
  {version:'v8-2026-12-22',change:'Phrases « pourquoi maintenant » : jamais « cherche », « a besoin de », « va », « doit » ; l’entreprise « revoit », « choisit », « met en place » souvent (accueil et table, mêmes mots). Les 10 phrases « nouvel établissement » retirées (aucune source branchée ; l’événement reste dans la liste pour la future source Sirene).'},
  {version:'v9-2026-12-22',change:'La fusion n’est plus jamais montrée : les 10 phrases « fusion » retirées, l’événement n’est plus proposé ni coché par défaut (il reste dans la liste interne ; les annonces de fusion restent collectées pour la règle de groupe).'},
  {version:'v10-2026-12-23',change:'Dix nouveaux métiers (vérifications réglementaires des bâtiments, logiciel pour commerces de bouche, production vidéo, formation cybersécurité, mutuelle et prévoyance, aménagement de bureaux et commerces, mobilier de bureau, signalétique et enseignes, alarme et vidéoprotection, logiciel de gestion pour PME) avec leurs mots équivalents ; mots de la téléphonie ajoutés à « Intégrateurs réseau, télécoms et sécurité » ; « ménage » et mots courants ajoutés à « Nettoyage et propreté ». Les autres métiers sont inchangés. « Brasseurs et fournisseurs de boissons » s’affiche « Bières et boissons » (nom seul, rien d’autre ne change).'},
+ {version:'v11-2026-12-27',change:'Transferts de siège : jamais l’idée de changer de locaux ; « Quand une entreprise transfère son siège, elle revoit souvent… » (18 phrases). Le reste de la table est inchangé.'},
 ] as const);
 // Table v2 — the two reclassifications, by exact activity code (never a prefix).
 //  - shop: a bakery-pastry shop is a shop open to the public — the target « boulangeries » when the trade has it, else
@@ -128,7 +133,7 @@ export const TABLE:readonly Trade[]=Object.freeze([
   // ERP first; offices and other tertiary activities yes, after the ERP.
   targets:[t(T.restaurants),t(T.hotels),t(T.commerces),t(T.entrepots),t(T.industrie),t(T.ehpad),t(T.ecoles),t(T.tertiaire,2)],
   events:[
-   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle fait souvent équiper et vérifier ses locaux (extincteurs, alarme, registre de sécurité).'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle revoit souvent sa sécurité incendie (extincteurs, alarme, registre de sécurité).'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les vérifications de sécurité et les prestataires.'},
    {key:'CREATION',why:'Elle vient d’être créée : une jeune entreprise a souvent des locaux à équiper et à faire vérifier.'},
   ]},
@@ -146,14 +151,14 @@ export const TABLE:readonly Trade[]=Object.freeze([
   events:[
    {key:'CREATION',why:'Elle vient d’être créée : une jeune entreprise met souvent en place ses outils, son site et sa présence en ligne dans les premiers mois.'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les outils, le site et les process dans les premiers mois.'},
-   {key:'TRANSFERT',why:'Elle a transféré son siège : si elle a changé de locaux, elle en profite souvent pour remettre à plat ses outils et ses supports.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle en profite souvent pour remettre à plat ses outils et ses supports.'},
   ]},
  {key:'nettoyage',label:'Nettoyage et propreté',who:'dans le nettoyage et la propreté',status:'VALIDE',
   recognise:{naf:['81.21Z','81.22Z'],keywords:['nettoyage','proprete','entretien de locaux','menage','entretien de bureaux','nettoyage de bureaux','agent d entretien','societe de nettoyage','menage de bureaux']},
   // Restaurants: not by default (they often clean themselves), offered under « Modifier ».
   targets:[t(T.tertiaire),t(T.commerces),t(T.medical),t(T.syndics),t(T.entrepots),t(T.industrie),t(T.hotels),t(T.restaurants,2,false)],
   events:[
-   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle revoit souvent son nettoyage.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle revoit souvent son nettoyage.'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les prestataires, dont le nettoyage.'},
    {key:'CREATION',why:'Elle vient d’être créée : elle choisit souvent ses premiers prestataires dans les premiers mois.'},
   ]},
@@ -172,7 +177,7 @@ export const TABLE:readonly Trade[]=Object.freeze([
   events:[
    {key:'CREATION',why:'Elle vient d’être créée : elle a souvent ses premiers contrats d’assurance à souscrire.'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : les contrats d’assurance sont souvent à revoir.'},
-   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, ses contrats d’assurance sont souvent à revoir.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, ses contrats d’assurance sont souvent à revoir.'},
   ]},
  {key:'btp-second-oeuvre',label:'BTP et second œuvre',who:'dans le BTP et le second œuvre',status:'VALIDE',
   recognise:{naf:['41','43.21A','43.22A','43.31Z','43.32A','43.32B','43.33Z','43.34Z'],keywords:['renovation','platrerie','peinture','menuiserie','electricite','plomberie']},
@@ -180,7 +185,7 @@ export const TABLE:readonly Trade[]=Object.freeze([
   targets:[t(T.commerces),t(T.restaurants),t(T.hotels),t(T.tertiaire),t(T.promoteurs,2,false),t(T.marchands,2,false)],
   events:[
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur décide souvent de travaux d’aménagement dans les premières semaines.'},
-   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, des travaux d’aménagement se décident souvent dans les premières semaines.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle revoit souvent ses prestataires, dont ceux du bâtiment.'},
    {key:'CREATION',why:'Elle vient d’être créée : des travaux d’aménagement se décident souvent dans les premières semaines.'},
   ]},
  {key:'recrutement-interim',label:'Recrutement et intérim',who:'dans le recrutement et l’intérim',status:'VALIDE',
@@ -188,7 +193,7 @@ export const TABLE:readonly Trade[]=Object.freeze([
   targets:[t(T.btp),t(T.logistique),t(T.industrie),t(T.restauration),t(T.commerces),t(T.transport)],
   events:[
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur renforce souvent l’équipe.'},
-   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, une partie de l’équipe est souvent à recruter sur place.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, une partie de l’équipe est souvent à recruter sur place.'},
    {key:'CREATION',why:'Elle vient d’être créée : ses premiers recrutements arrivent souvent dans les premiers mois.'},
   ]},
  {key:'immobilier-entreprise',label:'Immobilier d’entreprise',who:'dans l’immobilier d’entreprise',status:'VALIDE',
@@ -196,7 +201,7 @@ export const TABLE:readonly Trade[]=Object.freeze([
   targets:[t(T.toutes)],
   events:[
    {key:'CREATION',why:'Elle vient d’être créée : elle s’installe souvent dans ses premiers locaux.'},
-   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, l’ancien local se libère souvent.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle revoit souvent ses besoins immobiliers.'},
   ]},
  {key:'fournisseurs-restauration',label:'Fournisseurs de la restauration (caisse, paiement, équipement)',who:'fournisseur de la restauration (caisse, paiement, équipement)',status:'VALIDE',
   recognise:{naf:['46.66Z','46.69B','66.19B','47.41Z'],keywords:['caisse enregistreuse','terminal de paiement','terminaux de paiement','equipement de cuisine','chr']},
@@ -220,7 +225,7 @@ export const TABLE:readonly Trade[]=Object.freeze([
   recognise:{naf:[],keywords:['integrateur reseau','integrateur telecom','integrateur telecoms','integrateur reseaux','telephonie d entreprise','telephonie ip','infrastructure reseau','reseaux et telecoms','cybersecurite','securite informatique','telephonie','standard telephonique','ligne pro','lignes pro','voip','forfait mobile pro','operateur telecom']},
   targets:[t(T.toutes)],
   events:[
-   {key:'TRANSFERT',why:'Elle a transféré son siège : une entreprise qui change de locaux revoit souvent son réseau, sa téléphonie et sa sécurité informatique.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle revoit souvent son réseau, sa téléphonie et sa sécurité informatique.'},
    {key:'CREATION',why:'Elle vient d’être créée : son réseau, sa téléphonie et sa sécurité informatique sont souvent à mettre en place.'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent le réseau, la téléphonie et la sécurité en place.'},
   ]},
@@ -229,7 +234,7 @@ export const TABLE:readonly Trade[]=Object.freeze([
   recognise:{naf:['71.20B'],keywords:['bureau de controle','verification periodique','verifications periodiques','controle electrique','verification electrique','controle reglementaire','verifications reglementaires','inspection technique','controle technique batiment','controle ascenseur']},
   targets:[t(T.restaurants),t(T.hotels),t(T.commerces),t(T.ecoles),t(T.ehpad),t(T.medical),t(T.industrie),t(T.entrepots),t(T.tertiaire,2)],
   events:[
-   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle en fait souvent vérifier les installations.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle fait souvent vérifier ses installations.'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur fait souvent vérifier les installations reprises.'},
    {key:'CREATION',why:'Elle vient d’être créée : ses premières vérifications d’installations sont souvent à planifier.'},
   ]},
@@ -238,14 +243,14 @@ export const TABLE:readonly Trade[]=Object.freeze([
   targets:[t(T.commercesBouche)],
   events:[
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent la caisse et les outils du commerce.'},
-   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle revoit souvent ses outils de caisse et de gestion.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle revoit souvent ses outils de caisse et de gestion.'},
    {key:'CREATION',why:'Elle vient d’être créée : sa caisse et ses outils de gestion sont souvent à choisir.'},
   ]},
  {key:'production-video',label:'Production vidéo',who:'dans la production vidéo',status:'VALIDE',
   recognise:{naf:['59.11A','59.11B','59.11C'],keywords:['production video','video d entreprise','film d entreprise','videaste','motion design','tournage','realisation video','film institutionnel']},
   targets:[t(T.commerces),t(T.restaurants),t(T.services),t(T.artisans,2)],
   events:[
-   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle met souvent à jour sa présentation et ses contenus.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle met souvent à jour sa présentation et ses contenus.'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur refait souvent sa communication.'},
    {key:'CREATION',why:'Elle vient d’être créée : ses premiers contenus de présentation sont souvent à créer.'},
   ]},
@@ -253,7 +258,7 @@ export const TABLE:readonly Trade[]=Object.freeze([
   recognise:{naf:[],keywords:['formation cybersecurite','sensibilisation cybersecurite','cybersecurite','phishing','sensibilisation phishing','formation securite informatique','hygiene informatique']},
   targets:[t(T.tertiaire),t(T.services),t(T.medical)],
   events:[
-   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle revoit souvent ses accès et ses usages informatiques.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle revoit souvent ses accès et ses usages informatiques.'},
    {key:'CREATION',why:'Elle vient d’être créée : les bons réflexes informatiques de l’équipe sont souvent à mettre en place.'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les accès et les usages informatiques.'},
   ]},
@@ -263,14 +268,14 @@ export const TABLE:readonly Trade[]=Object.freeze([
   targets:[t(T.toutes)],
   events:[
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les contrats en place, dont la mutuelle et la prévoyance des salariés.'},
-   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle revoit souvent ses contrats, dont la mutuelle.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle revoit souvent ses contrats, dont la mutuelle.'},
    {key:'CREATION',why:'Elle vient d’être créée : la mutuelle et la prévoyance des salariés sont souvent à mettre en place.'},
   ]},
  {key:'travaux-amenagement',label:'Aménagement de bureaux et commerces',who:'dans l’aménagement de bureaux et commerces',status:'VALIDE',
   recognise:{naf:[],keywords:['amenagement de bureaux','amenagement de boutique','amenagement interieur','travaux d amenagement','agencement','agenceur','agencement de magasin','cloisons','faux plafonds']},
   targets:[t(T.commerces),t(T.restaurants),t(T.tertiaire),t(T.medical),t(T.hotels,2)],
   events:[
-   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle fait souvent aménager les lieux.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle revoit souvent l’aménagement de ses bureaux.'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur rafraîchit souvent les lieux dans les premiers mois.'},
    {key:'CREATION',why:'Elle vient d’être créée : ses locaux sont souvent à aménager.'},
   ]},
@@ -278,7 +283,7 @@ export const TABLE:readonly Trade[]=Object.freeze([
   recognise:{naf:['46.65Z','31.01Z'],keywords:['mobilier de bureau','mobilier professionnel','mobilier pro','sieges de bureau','fauteuils de bureau','bureaux operatifs','amenagement de bureau']},
   targets:[t(T.tertiaire),t(T.services)],
   events:[
-   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle renouvelle souvent une partie de son mobilier.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle renouvelle souvent une partie de son mobilier.'},
    {key:'CREATION',why:'Elle vient d’être créée : ses bureaux sont souvent à équiper.'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur renouvelle souvent une partie du mobilier.'},
   ]},
@@ -287,7 +292,7 @@ export const TABLE:readonly Trade[]=Object.freeze([
   targets:[t(T.commerces),t(T.restaurants),t(T.medical),t(T.services,2)],
   events:[
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur change souvent l’enseigne et la vitrine.'},
-   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle refait souvent son enseigne et sa signalétique.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle refait souvent son enseigne et sa signalétique.'},
    {key:'CREATION',why:'Elle vient d’être créée : son enseigne et sa signalétique sont souvent à faire.'},
   ]},
  {key:'alarme-videoprotection',label:'Alarme et vidéoprotection',who:'dans l’alarme et la vidéoprotection',status:'VALIDE',
@@ -295,14 +300,14 @@ export const TABLE:readonly Trade[]=Object.freeze([
   targets:[t(T.commerces),t(T.restaurants),t(T.boulangeries),t(T.artisans),t(T.medical)],
   events:[
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent l’alarme et les accès.'},
-   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle fait souvent installer une alarme et un contrôle d’accès.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle fait souvent installer une alarme et un contrôle d’accès.'},
    {key:'CREATION',why:'Elle vient d’être créée : la protection de ses locaux est souvent à installer.'},
   ]},
  {key:'logiciel-gestion-pme',label:'Logiciel de gestion pour PME',who:'éditeur ou intégrateur de logiciels de gestion',status:'VALIDE',
   recognise:{naf:['58.29A','58.29B','58.29C'],keywords:['logiciel de gestion','erp','logiciel devis facture','devis et facturation','logiciel de facturation','gestion commerciale','logiciel metier']},
   targets:[t(T.btp),t(T.commerces),t(T.transport),t(T.restaurants),t(T.services)],
   events:[
-   {key:'TRANSFERT',why:'Elle a transféré son siège : quand une entreprise change de locaux, elle revoit souvent ses outils de gestion.'},
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle revoit souvent ses outils de gestion.'},
    {key:'CREATION',why:'Elle vient d’être créée : ses outils de devis et de facturation sont souvent à choisir.'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les outils de gestion.'},
   ]},
@@ -325,6 +330,13 @@ export const TABLE:readonly Trade[]=Object.freeze([
 ] satisfies Trade[]);
 
 export const tradeByKey=(key:string)=>TABLE.find(x=>x.key===key)??null;
+// Owner decision (23 Dec. 2026) — a trade that is not in the list: the person chooses its customers, its events and its zone,
+// and sees the companies WITHOUT a sentence « pourquoi maintenant » (whyNowOf reads the table above, this one is not in it).
+// Kept apart on purpose: never proposed as a trade, never counted among the trades, never sold as one.
+export const OTHER_TRADE:Trade=Object.freeze({key:'autre',label:'Autre métier',who:'',status:'VALIDE',recognise:{naf:[],keywords:[]},
+ targets:[t(T.toutes),...[T.commerces,T.restauration,T.tertiaire,T.artisans,T.industrie,T.btp,T.medical,T.transport].map(x=>t(x,1,false))],
+ events:(['TRANSFERT','REPRISE','CREATION'] as const).map(key=>({key,why:''}))} satisfies Trade);
+export const tradeOrOther=(key:string)=>key===OTHER_TRADE.key?OTHER_TRADE:tradeByKey(key);
 // The targets proposed by default, priority first (the order of the table inside a priority).
 export const defaultTargets=(trade:Trade)=>trade.targets.filter(x=>x.byDefault).sort((a,b)=>a.priority-b.priority);
 // The priority of a company's target (owner decision, 7 Dec. 2026): distance selling (category DISTANCE_SELLING, codes

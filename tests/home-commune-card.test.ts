@@ -52,7 +52,10 @@ test('« Dans toute l’Essonne »: the 96 departments, by hand',()=>{
 test('few notices: one line with the department, from the figures already loaded, that shows it on the map',()=>{
  assert.match(map,/<SHOWCASE_MIN;/,'the number under which the card never opens on a commune by itself');
  assert.match(map,/zoneCounts\(data,dep,from,to\)/,'same days as the card');
- assert.match(map,/const showDepartment=\(\)=>\{onZone\(dep\);view\.current\?\.scrollIntoView/);
+ assert.match(map,/const showDepartment=\(\)=>\{if\(zone===dep\)map\.current\?\.setZone\(dep\);else onZone\(dep\);view\.current\?\.scrollIntoView/,'also when the department is already chosen');
+ // That line makes the card taller, so the map smaller: brought closer by the visitor, it stays where it was.
+ const canvas=readFileSync(new URL('../src/ui/v2/home/map-canvas.ts',import.meta.url),'utf8');
+ assert.match(canvas,/still=!old\|\|\(at\.k===old\.k&&at\.x===old\.x&&at\.y===old\.y\)/);assert.match(canvas,/if\(still\)\{[^}]*this\.v=\{\.\.\.this\.rest\(\)\}\}else\{this\.v=moved\(this\.v\)/);
  assert.match(map,/<button type="button" className="pos-home__textlink" onClick=\{showDepartment\}/);
  assert.equal((map.match(/fetch\(/g)??[]).length,1,'no new request: the outlines only, as before');
  const home=readFileSync(new URL('../src/ui/v2/home/HomeV2.tsx',import.meta.url),'utf8');assert.match(home,/onZone=\{z=>setPlace\(\{region,zone:z\}\)\}/);

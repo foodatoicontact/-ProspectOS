@@ -72,7 +72,8 @@ export default function NoticesMap({locale,trade,region,zone,notices,demoHref,on
  const dep=chosen?.code.slice(0,2)??'',where=chosen?wholeDepartment(zoneName(region,dep),inZone(region,dep,'fr'),locale):null;
  const few=!!still&&still[0]!+still[1]!+still[2]!<SHOWCASE_MIN;
  const around=useMemo(()=>data&&few&&where?zoneCounts(data,dep,from,to):null,[data,few,where,dep,from,to]);
- const showDepartment=()=>{onZone(dep);view.current?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+ // Already chosen, but the map was brought closer: shown whole again.
+ const showDepartment=()=>{if(zone===dep)map.current?.setZone(dep);else onZone(dep);view.current?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
  return <div className="pos-home__stage" data-testid="home-map" data-ready={towns?'':undefined}>
   <div className="pos-home__tools">
    <div className="pos-home__kinds" role="group" aria-label={c.filter}>{c.kinds.map((k,i)=><button key={k} type="button" aria-pressed={kind===(i?i-1:null)} onClick={()=>{setPlaying(false);setKind(i?(i-1) as MapKind:null)}}>{k}</button>)}</div>

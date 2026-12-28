@@ -8,6 +8,7 @@ import dynamic from 'next/dynamic';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import '../foundations.css';
 import './home.css';
+import {OpeningCurtain,OpeningScreen,dropCurtain} from './Opening.tsx';
 import {Icon} from '../primitives.tsx';
 import {PublicFooter,PublicHeader,PublicSiteShell} from '../public/PublicSite.tsx';
 import type {Locale} from '../../../i18n/locale.ts';
@@ -24,14 +25,20 @@ import {inZone,zoneChoice,zoneGroups,zoneValue} from './zones.ts';
 import {HOME_REGION} from '../../../home/map-regions.ts';
 import {dayBefore} from '../../../home/notices-map.ts';
 import {forgetRealDemo} from '../../../domain/demo.ts';
+import type {Opening} from '../../../domain/opening.ts';
 
 const NoticesMap=dynamic(()=>import('./NoticesMap.tsx'),{ssr:false});
 
 export type HomeV2Props={locale:Locale;localeSwitch:ReactNode;authCard:ReactNode;onLocale:(l:Locale)=>void;
- cta:{label:string;sub:string|null};demoLabel:string;onDemo:()=>void;loginLabel:string;onLogin:()=>void;contactLabel:string;children?:ReactNode};
+ cta:{label:string;sub:string|null};demoLabel:string;onDemo:()=>void;loginLabel:string;onLogin:()=>void;contactLabel:string;children?:ReactNode;
+ // Someone who comes back with a session (owner request, 28 Dec. 2026): the opening screen, never the homepage.
+ opening?:Opening|null;onRetry?:()=>void;onSignIn?:()=>void};
 const demoHref=(zone:string)=>zone?`/demande-veille?departement=${zone}`:'/demande-veille';
 
-export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDemo,loginLabel,onLogin,contactLabel,children}:HomeV2Props){
+export function HomeV2({opening,onRetry,onSignIn,...home}:HomeV2Props){
+ return opening?<OpeningScreen opening={opening} locale={home.locale} onRetry={onRetry??(()=>window.location.reload())} onSignIn={onSignIn??(()=>{})}/>:<Home {...home} opening={opening}/>;
+}
+function Home({opening,locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDemo,loginLabel,onLogin,contactLabel,children}:HomeV2Props){
  const copy=HOME_COPY[locale];
  const [tradeAt,setTrade]=useState(DEFAULT_TRADE);const trade=HOME_TRADES[tradeAt]!;
  // Owner decision (26 Dec. 2026): the region is chosen on the map; those not open yet are listed under « Bientôt ».
@@ -58,6 +65,8 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
  },[]);// eslint-disable-line react-hooks/exhaustive-deps
  // Owner decision (26 Dec. 2026): the demo shows fictional examples only, also on a device that had opened the former one.
  useEffect(()=>{forgetRealDemo()},[]);
+ // Nobody to open a workspace for (null; undefined: not known yet): the curtain of the first paint, if it was drawn, leaves.
+ useEffect(()=>{if(opening===null)dropCurtain()},[opening]);
  // The map is fetched when it comes into the visitor's screen, never before the text is there.
  const [near,setNear]=useState(false);
  useEffect(()=>{const el=mapRef.current;if(!el||near)return;const io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting))setNear(true)},{rootMargin:'0px 0px -15% 0px'});io.observe(el);return ()=>io.disconnect()},[near]);
@@ -75,6 +84,7 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
   login={<button type="button" className="pos-pbtn pos-pbtn--secondary pos-pbtn--sm" onClick={login}>{loginLabel}</button>}/>;
  return <PublicSiteShell className="pos-home" lang={locale} header={header} footer={<PublicFooter labels={{...copy.footer,contact:contactLabel}}/>}>
   <style href="pos-home-palette" precedence="default">{HOME_FONT_CSS+homePaletteCss()}</style>
+  <OpeningCurtain/>
   <div data-testid="home-v2">
   <main>
    <section className="pos-home__hero pos-home__night" aria-labelledby="pos-home-title">

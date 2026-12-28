@@ -169,7 +169,7 @@ test('access gate: a team member is checked against the EFFECTIVE entitlement (o
 
 test('account: the access shown is the effective one; a team member is never offered a subscription of its own',async()=>{
  const route=await read('../app/api/v1/[...path]/route.ts');
- assert.match(route,/const entitlement=await effectiveEntitlement\(db,user\.id\)/);
+ assert.match(route,/\[\{membership,organization\},entitlement,usageAnswer,billingAnswer,dedicated\]=await Promise\.all\(\[own,[\s\S]{0,200}effectiveEntitlement\(db,user\.id\)\.then/); // read with the others (owner request, 28 Dec. 2026)
  const page=await read('../app/page.tsx');
  assert.match(page,/<BillingSection [^\n]*teamMember=\{role==='member'\}/);
  const billing=await read('../src/components/BillingSection.tsx');

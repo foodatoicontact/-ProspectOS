@@ -35,8 +35,9 @@ export async function GET(request:Request,{params}:{params:Promise<{step:string}
   try{return (await t.send({to,subject:mail.subject,text:mail.text,messageId:`<watch-${randomUUID()}@${cfg.fromEmail.split('@')[1]}>`})).kind==='SENT'}catch{return false}finally{await t.close().catch(()=>{})}
  };
  const notifyAdmin=(mail:{subject:string;text:string})=>send(dedicatedNotifyEmail(process.env,EDITOR.legalEmail),mail);
- // The e-mails after a subscription still waiting (migration 098): a second chance every day, once the step below has answered.
- after(async()=>{await sendOwedWatchMails()});
+ // The e-mails after a subscription still waiting (migration 098): a second chance every day, once the step below has answered; not after
+ // the lists of Monday, which may need the whole minute.
+ if(step!=='prepare')after(async()=>{await sendOwedWatchMails()});
  const now=new Date();const week=mondayOf(now);
  try{
   if(step==='coverage'){

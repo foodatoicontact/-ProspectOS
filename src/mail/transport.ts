@@ -11,7 +11,11 @@ export type OutgoingMail={to:string;subject:string;text:string;messageId:string;
 export type SendResult={kind:'SENT';providerMessageId:string|null}|{kind:'RETRY';code:string;retryAfterSeconds:number}|{kind:'FAILED'|'BOUNCED'|'UNCERTAIN'|'AUTH';code:string};
 export interface MailTransport{readonly name:string;send(mail:OutgoingMail):Promise<SendResult>;close():Promise<void>}
 
-type SmtpErr={code?:string;responseCode?:number;command?:string};
+type SmtpErr={code?:string;responseCode?:number;command?:string;syscall?:string;message?:string};
+// nodemailer says « CONN » for every timeout or lost socket, even once the message has been handed over: only what can happen before
+// the server has answered at all is known to be safe.
+const BEFORE_ANYTHING=(err:SmtpErr,code:string)=>['EDNS','ETLS','ECONNREFUSED','EHOSTUNREACH','ENOTFOUND','EGREETING'].includes(code)
+ ||err.syscall==='connect'||/^(Connection timeout|Greeting never received)\b/.test(err.message??'');
 // Where the SMTP conversation failed decides whether the message could have been accepted.
 export function classifySmtpError(e:unknown):SendResult{
  const err=(e&&typeof e==='object'?e:{}) as SmtpErr;const rc=err.responseCode??0;const cmd=(err.command??'').toUpperCase();const code=(err.code??'').toUpperCase();
@@ -19,11 +23,11 @@ export function classifySmtpError(e:unknown):SendResult{
  if(cmd.startsWith('RCPT')&&rc>=550&&rc<560)return {kind:'BOUNCED',code:`SMTP_${rc}`};
  if(rc>=500&&rc<600)return {kind:'FAILED',code:`SMTP_${rc}`};
  if(rc>=400&&rc<500)return {kind:'RETRY',code:`SMTP_${rc}`,retryAfterSeconds:900};
- // No reply code: a connection / TLS / DNS failure before the message was handed over is safe to retry; a timeout or a
- // lost socket while (or after) sending DATA may have delivered it.
- if(cmd==='DATA'||cmd==='API'||code==='ETIMEDOUT'&&(cmd===''||cmd==='DATA'))return {kind:'UNCERTAIN',code:code?`SMTP_${code.replace(/^E/,'')}`:'SMTP_UNKNOWN'};
- if(['ECONNECTION','EDNS','ESOCKET','ETLS','ECONNREFUSED','EHOSTUNREACH','ENOTFOUND','ETIMEDOUT','EGREETING'].includes(code))return {kind:'RETRY',code:`SMTP_${code.replace(/^E/,'')}`,retryAfterSeconds:900};
- return {kind:'UNCERTAIN',code:'SMTP_UNKNOWN'};
+ // No reply code: a connection, TLS or DNS failure before the message was handed over is safe to retry; any other timeout or lost
+ // socket may have come after it, so the message may have left.
+ const short=code?`SMTP_${code.replace(/^E/,'')}`:'SMTP_UNKNOWN';
+ if(cmd!=='DATA'&&cmd!=='API'&&BEFORE_ANYTHING(err,code))return {kind:'RETRY',code:short,retryAfterSeconds:900};
+ return {kind:'UNCERTAIN',code:short};
 }
 
 type Nodemailer={createTransport:(o:Record<string,unknown>)=>{sendMail:(m:Record<string,unknown>)=>Promise<{messageId?:string;rejected?:unknown[];accepted?:unknown[]}>;close:()=>void}};

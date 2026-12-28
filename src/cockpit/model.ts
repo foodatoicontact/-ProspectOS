@@ -66,7 +66,7 @@ export function eventSummary(e:FeedEvent):string{
    if(code==='COVERAGE_STALE')return 'Veille en ligne : la mesure de couverture a plus de 26 heures — la vente en ligne est peut-être bloquée';
    if(code==='WATCH_PREPARE_FAILED')return 'Veille en ligne : au moins une liste du lundi n’a pas pu être préparée — le client concerné n’a rien reçu';
    // The e-mails after a subscription (migration 098): said once, never sent again by itself.
-   if(code==='WATCH_MAIL_CUSTOMER')return 'Veille en ligne : un client n’a peut-être pas reçu « Votre veille est active ». Sa veille est active : écrivez-lui';
+   if(code==='WATCH_MAIL_CUSTOMER')return 'Veille en ligne : un client n’a peut-être pas reçu « Votre veille est active ». Vérifiez son abonnement dans Stripe, puis écrivez-lui';
    if(code==='WATCH_MAIL_ADMIN')return 'Veille en ligne : une alerte ne vous est peut-être pas parvenue (abonnement, paiement refusé ou résiliation). Vérifiez dans Stripe';
    return `Tâche ${s(e.detail.job)??'—'} — ${code??'erreur'}`;}
   case 'INSTALL_PROMPT_SHOWN':case 'INSTALL_PROMPT_REFUSED':case 'APP_INSTALLED':case 'PUSH_ENABLED':

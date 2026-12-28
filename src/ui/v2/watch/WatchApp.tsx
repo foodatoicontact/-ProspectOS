@@ -61,37 +61,46 @@ function WatchScreen({api,file,account,projects}:PageContext){
   const id=known[0]?.id??await api('organizations','POST',{name:'Mon organisation'}) as string;
   setData(d=>d&&{...d,organization_id:id});return id;
  };
- const act=async(fn:()=>Promise<void>)=>{setBusy(true);setError('');setNotice('');try{await fn()}catch(e){setError(said(e))}finally{setBusy(false)}};
+ // fn answers true when the browser is leaving for another page: the button stays off until then (a second click would do it all twice).
+ const act=async(fn:()=>Promise<boolean|void>)=>{setBusy(true);setError('');setNotice('');let leaving:boolean|void=false;try{leaving=await fn()}catch(e){setError(said(e))}finally{if(!leaving)setBusy(false)}};
+ // Back with the browser's button: the page comes back as it was left, its buttons must work again.
+ useEffect(()=>{const back=(e:PageTransitionEvent)=>{if(e.persisted)setBusy(false)};window.addEventListener('pageshow',back);return()=>window.removeEventListener('pageshow',back)},[]);
  const download=(id:string,format:'pdf'|'csv')=>act(async()=>{
   const url=URL.createObjectURL(await file(`watch/deliveries/${id}?format=${format}`));const a=document.createElement('a');a.href=url;a.download=`veille-${id.slice(0,8)}.${format}`;a.click();URL.revokeObjectURL(url)});
  // « Aujourd'hui » needs a project: the first one takes the trade and the zone just paid for (never asked twice). The trial of a new
  // account starts here, as it does at the first opening of the application.
  const openToday=()=>act(async()=>{
   const watch=data!.watch!,target=todayTarget(watch);
-  if(projects&&!projects.length&&target){
+  // Read again: another tab, or a first try that failed halfway, may have created it.
+  if(target&&!(await api('projects') as unknown[]).length){
    if(!account?.entitlement&&account?.role!=='member')await api('account/activate-trial','POST',{}).catch(()=>{});
-   const p=await api('projects','POST',{name:'Mon projet',organization_id:data!.organization_id,offer:''}) as {id:string};
-   await api('icps','POST',{project_id:p.id,criteria:DEFAULT_CRITERIA});
-   // Not saved: « Aujourd'hui » opens all the same and asks for the target.
-   await api(`projects/${p.id}/watch-profile`,'PUT',target.profile).catch(()=>{});
+   // Refused (no trial place left): the application opens all the same and says why.
+   const p=await api('projects','POST',{name:'Mon projet',organization_id:data!.organization_id,offer:''}).catch(()=>null) as {id:string}|null;
+   if(p){
+    await api('icps','POST',{project_id:p.id,criteria:DEFAULT_CRITERIA});
+    // Not saved: « Aujourd'hui » opens all the same and asks for the target.
+    await api(`projects/${p.id}/watch-profile`,'PUT',target.profile).catch(()=>{});
+   }
   }
-  window.location.assign(appAddress({nav:'today'}))});
+  window.location.assign(appAddress({nav:'today'}));return true});
  return <div data-testid="watch-app">
   {error&&<p className="pos-banner pos-banner--error" role="alert">{error}</p>}
   {notice&&<p className="pos-banner" role="status">{notice}</p>}
   {!data&&<><h2>Votre veille</h2>{!error&&<p className="pos-page__soft">Chargement…</p>}</>}
-  {waiting&&<div role="status" data-testid="watch-activating"><h2>{reads<20?'Paiement reçu':'Votre veille n’est pas encore active'}</h2>
+  {/* One place, always there, for what changes by itself after the payment: a screen reader hears both sentences. */}
+  <p className="pos-page__said" role="status">{waiting?(reads<20?'Paiement reçu. Votre veille s’active.':'Votre veille n’est pas encore active.'):justPaid?'C’est fait, votre veille est active.':''}</p>
+  {waiting&&<div data-testid="watch-activating"><h2>{reads<20?'Paiement reçu':'Votre veille n’est pas encore active'}</h2>
    <p className="pos-page__lead">{reads<20?'Votre veille s’active, cela prend quelques instants. Ne payez pas une seconde fois.'
     :'Votre paiement est enregistré par Stripe, mais l’activation prend plus de temps que prévu. Ne payez pas une seconde fois : écrivez-nous à contact@prospectos.fr, nous vérifions tout de suite.'}</p></div>}
   {data&&!waiting&&(data.watch&&data.watch.status!=='CANCELED'
    ?<WatchStatus data={data} busy={busy} justPaid={justPaid} api={api} onDownload={download} onToday={!projects||!account||account.entitlement&&!account.entitlement.active?null:openToday}
     // The customer portal's address comes from the server (POST billing/portal): nothing is built here.
-    onManage={()=>act(async()=>{const r=await api('billing/portal','POST',{});if(typeof r.url==='string')window.location.assign(r.url)})}
+    onManage={()=>act(async()=>{const r=await api('billing/portal','POST',{});if(typeof r.url!=='string')return;window.location.assign(r.url);return true})}
     onAnnual={()=>{
      if(!window.confirm(`Passer votre veille à la facturation annuelle ? Votre carte est débitée aujourd’hui de ${euros(watchAmount(scopeOf(data.watch!),'year'))}, moins le montant non utilisé du mois en cours.`))return;
      void act(async()=>{await api('watch/annual','POST',{organization_id:data.organization_id});await load();setNotice('C’est fait : votre veille passe à l’année. L’affichage se met à jour dans quelques instants.')})}}/>
    :<WatchSubscribe data={data} busy={busy} onSubmit={choice=>act(async()=>{
-     const r=await api('watch/checkout','POST',{organization_id:data.organization_id??await firstOrganization(),...choice});if(typeof r.url==='string'&&r.url.startsWith('https://checkout.stripe.com/'))window.location.assign(r.url)})}/>)}
+     const r=await api('watch/checkout','POST',{organization_id:data.organization_id??await firstOrganization(),...choice});if(typeof r.url!=='string'||!r.url.startsWith('https://checkout.stripe.com/'))return;window.location.assign(r.url);return true})}/>)}
  </div>;
 }
 

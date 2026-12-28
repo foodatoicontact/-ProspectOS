@@ -46,6 +46,9 @@ plafond horaire d'envois très bas et sans engagement de délivrabilité. Un SMT
 - **Où** : Authentication → URL Configuration.
 - **Vérifier** : `Site URL` = `https://prospectos-v0.vercel.app` (jamais `localhost`). Ajouter
   `https://prospectos-v0.vercel.app/` aux *Redirect URLs*. N'ajouter une Preview que si on veut y tester l'inscription.
+- **28 décembre 2026** : `https://prospectos.fr/**` est dans la liste de production. Une inscription commencée depuis
+  « Souscrire la veille » revient sur `https://prospectos.fr/veille` : cette adresse doit rester acceptée. La base de test
+  n'accepte aucune Preview : après la confirmation, il faut y rouvrir la Preview à la main.
 - **Pourquoi** : l'application envoie désormais `emailRedirectTo` = le site d'inscription. Supabase ne l'honore que s'il
   figure dans la liste, sinon il renvoie vers la `Site URL`. Une `Site URL` en `localhost` casserait la confirmation.
 - **Rollback** : remettre les valeurs précédentes (les noter avant toute modification).

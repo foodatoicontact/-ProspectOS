@@ -59,11 +59,14 @@ export function watchMail(w:WatchMailFacts,siteUrl:string,contact:string):WatchM
   rows:[...rows,['Première liste',w.first_delivery_on?day(w.first_delivery_on,true):'le lundi qui vient']],button,
   after:[`Chaque lundi, sa liste est à valider avant l’envoi : ${siteUrl}/cockpit#veille`],sign:'ProspectOS'});
  if(w.kind==='ADMIN_PAYMENT_FAILED')return render(`Paiement refusé : ${about}`,{title:'Paiement refusé',
-  intro:w.status==='ACTIVE'?'Le renouvellement d’une veille avait été refusé. Le paiement est passé depuis : rien à faire.':'Le renouvellement d’une veille a été refusé. Aucune liste ne part tant que le paiement n’est pas passé.',
-  rows,button,after:w.status==='ACTIVE'?[]:['Le client le voit dans « Votre veille » et peut y changer sa carte.'],sign:'ProspectOS'});
+  intro:w.status==='ACTIVE'?'Le renouvellement d’une veille avait été refusé. Le paiement est passé depuis : rien à faire.'
+   :w.status==='CANCELED'?'Le renouvellement d’une veille a été refusé, puis la veille s’est terminée. Plus aucune liste ne part.'
+   :'Le renouvellement d’une veille a été refusé. Aucune liste ne part tant que le paiement n’est pas passé.',
+  rows,button,after:w.status!=='PAST_DUE'?[]:['Le client le voit dans « Votre veille » et peut y changer sa carte.'],sign:'ProspectOS'});
  const over=w.status==='CANCELED',kept=!over&&!w.cancel_at_period_end;
  return render(`Résiliation : ${about}`,{title:'Résiliation',
   intro:over?'Une veille est terminée. Plus aucune liste ne part.':kept?'Un client avait résilié sa veille, puis il l’a gardée : rien à faire.'
+   :w.status==='PAST_DUE'?'Un client a résilié sa veille. Son dernier paiement a été refusé : aucune liste ne part tant qu’il n’est pas passé.'
    :`Un client a résilié sa veille. Ses listes continuent jusqu’${end?`au ${end}`:'à la fin de la période payée'}, puis s’arrêtent.`,
   rows:over||kept||!end?rows:[...rows,['Fin',end]],button,after:[],sign:'ProspectOS'});
 }

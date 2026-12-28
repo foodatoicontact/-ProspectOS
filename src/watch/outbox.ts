@@ -9,8 +9,10 @@ export type OwedMail=WatchMailFacts&{id:number;owner_user_id:string|null};
 export type OutboxDeps={rpc:(name:string,args:Record<string,unknown>)=>Promise<unknown>;
  // The customer's address, read when it is needed: null = the account has none; a failure is tried again.
  addressOf:(userId:string)=>Promise<string|null>;
- send:(m:OutgoingMail)=>Promise<SendResult>;adminTo:string;contact:string;siteUrl:string;mailDomain:string};
-export const OUTBOX_BATCH=5;
+ send:(m:OutgoingMail)=>Promise<SendResult>;now?:()=>number;adminTo:string;contact:string;siteUrl:string;mailDomain:string};
+// One e-mail is claimed at a time, five at most, none after 20 seconds: a server stopped in between leaves at most one e-mail unsure,
+// never those it had not begun.
+export const OUTBOX_MAX=5,OUTBOX_MS=20_000;
 
 // Refused by the mail server's sign-in: nothing left, and it will not be better in five minutes.
 const AUTH_WAIT=3600;
@@ -24,9 +26,11 @@ function finished(r:SendResult):Finish{
 }
 
 export async function sendWatchMails(d:OutboxDeps):Promise<{sent:number;later:number;lost:number}>{
- const owed=await d.rpc('claim_watch_mails',{p_limit:OUTBOX_BATCH}) as OwedMail[];
+ const now=d.now??Date.now,start=now();
  const out={sent:0,later:0,lost:0};
- for(const m of Array.isArray(owed)?owed:[]){
+ for(let i=0;i<OUTBOX_MAX&&now()-start<OUTBOX_MS;i++){
+  const owed=await d.rpc('claim_watch_mails',{p_limit:1}) as OwedMail[];
+  const m=Array.isArray(owed)?owed[0]:undefined;if(!m)break;
   let f:Finish;
   try{
    const to=!WATCH_MAIL_KINDS.includes(m.kind)?null:m.kind==='CUSTOMER_ACTIVE'?(m.owner_user_id?await d.addressOf(m.owner_user_id):null):d.adminTo;
@@ -41,6 +45,8 @@ export async function sendWatchMails(d:OutboxDeps):Promise<{sent:number;later:nu
   if(f.result==='SENT')out.sent++;else if(f.result==='RETRY')out.later++;else out.lost++;
   // Not written down: the row stays claimed and becomes « perhaps sent » after ten minutes. Never a second message.
   await d.rpc('finish_watch_mail',{p_id:m.id,p_result:f.result,p_code:f.code,p_retry_seconds:f.wait??900}).catch(()=>{});
+  // The mail server does not answer, or refuses the sign-in: the others wait for the next time, untouched.
+  if(f.result==='RETRY'&&!/^(SMTP_\d+|NOT_READY)$/.test(f.code??''))break;
  }
  return out;
 }

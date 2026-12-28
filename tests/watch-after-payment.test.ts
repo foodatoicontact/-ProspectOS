@@ -4,9 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createServer} from 'node:net';
 import {watchMail,WATCH_MAIL_KINDS,type WatchMailFacts} from '../src/watch/mails.ts';
-import {sendWatchMails,OUTBOX_BATCH,type OwedMail} from '../src/watch/outbox.ts';
-import {smtpTransportFrom,type OutgoingMail,type SendResult} from '../src/mail/transport.ts';
+import {sendWatchMails,OUTBOX_MAX,OUTBOX_MS,type OwedMail} from '../src/watch/outbox.ts';
+import {smtpTransportFrom,classifySmtpError,type OutgoingMail,type SendResult} from '../src/mail/transport.ts';
 import {starterCompanies,starterSince,todayTarget,STARTER_LIMIT,TODAY_DEPARTMENTS} from '../src/watch/starter.ts';
 import {appAddress,placeFrom,comesFromWatch,WATCH_SIGN_UP,type AppPlace} from '../src/ui/v2/shell/address.ts';
 import {confirmationRedirect} from '../src/domain/auth-ux.ts';
@@ -44,6 +45,9 @@ test('administrator — a new watch, a refused payment, a cancellation: zone, tr
  assert.match(m('ADMIN_CANCELED',{cancel_at_period_end:true}).text,/continuent jusqu’au 28 janvier 2027/);
  assert.match(m('ADMIN_CANCELED',{status:'CANCELED'}).text,/Plus aucune liste ne part/);
  assert.match(m('ADMIN_CANCELED').text,/puis il l’a gardée : rien à faire/);
+ // Never a sentence the watch contradicts.
+ const unpaid=m('ADMIN_CANCELED',{status:'PAST_DUE',cancel_at_period_end:true}).text;assert.match(unpaid,/aucune liste ne part tant qu’il n’est pas passé/);assert.doesNotMatch(unpaid,/continuent/);
+ const over=m('ADMIN_PAYMENT_FAILED',{status:'CANCELED'}).text;assert.match(over,/Plus aucune liste ne part/);assert.doesNotMatch(over,/changer sa carte/);
 });
 test('every e-mail — house wording: no long dash, no « HT », no promise the product does not keep; nothing loaded from outside; values escaped',()=>{
  for(const k of WATCH_MAIL_KINDS){const m=watchMail(facts(k),SITE,CONTACT);
@@ -56,12 +60,12 @@ test('every e-mail — house wording: no long dash, no « HT », no promise the 
  assert.ok(!odd.html.includes('<b>x</b>'));assert.doesNotMatch(odd.subject,/[\r\n]/);
 });
 
-function outbox(owed:Partial<OwedMail>[],answer:(m:OutgoingMail)=>SendResult|Promise<SendResult>,o:{address?:string|null|Error}={}){
- const finished:any[]=[],sent:OutgoingMail[]=[];let claims=0;
- return {finished,sent,claims:()=>claims,run:()=>sendWatchMails({rpc:async(n,a)=>{if(n==='claim_watch_mails'){claims++;assert.equal(a.p_limit,OUTBOX_BATCH);return owed}
+function outbox(owed:Partial<OwedMail>[],answer:(m:OutgoingMail)=>SendResult|Promise<SendResult>,o:{address?:string|null|Error;now?:()=>number}={}){
+ const finished:any[]=[],sent:OutgoingMail[]=[],left=[...owed];let claims=0;
+ return {finished,sent,claims:()=>claims,run:()=>sendWatchMails({rpc:async(n,a)=>{if(n==='claim_watch_mails'){claims++;assert.equal(a.p_limit,1,'one at a time: a server stopped in between leaves one e-mail unsure at most');return left.splice(0,1)}
    assert.equal(n,'finish_watch_mail');finished.push([a.p_id,a.p_result,a.p_code,a.p_retry_seconds]);return {outcome:'recorded'}},
   addressOf:async()=>{if(o.address instanceof Error)throw o.address;return o.address===undefined?'client@exemple.fr':o.address},
-  send:async m=>{sent.push(m);return answer(m)},adminTo:CONTACT,contact:CONTACT,siteUrl:SITE,mailDomain:'prospectos.fr'})};
+  send:async m=>{sent.push(m);return answer(m)},now:o.now,adminTo:CONTACT,contact:CONTACT,siteUrl:SITE,mailDomain:'prospectos.fr'})};
 }
 const row=(id:number,kind:WatchMailFacts['kind']):Partial<OwedMail>=>({...facts(kind),id,owner_user_id:'u1'});
 test('sending — the customer’s to the account’s address, the alerts to the administrator; each result written down once',async()=>{
@@ -71,10 +75,16 @@ test('sending — the customer’s to the account’s address, the alerts to the
  assert.deepEqual(x.finished.map(f=>f.slice(0,3)),[[1,'SENT',null],[2,'SENT',null]]);
 });
 test('sending — refused before leaving: later, same identifier; perhaps gone: never again; one failure never stops the next e-mail',async()=>{
- const answers:SendResult[]=[{kind:'RETRY',code:'SMTP_451',retryAfterSeconds:300},{kind:'AUTH',code:'SMTP_AUTH'},{kind:'UNCERTAIN',code:'SMTP_TIMEOUT'},{kind:'BOUNCED',code:'SMTP_RECIPIENT_REJECTED'}];
- const x=outbox([1,2,3,4].map(i=>row(i,'CUSTOMER_ACTIVE')),()=>answers.shift()!);
- assert.deepEqual(await x.run(),{sent:0,later:2,lost:2});
- assert.deepEqual(x.finished,[[1,'RETRY','SMTP_451',300],[2,'RETRY','SMTP_AUTH',3600],[3,'UNCERTAIN','SMTP_TIMEOUT',900],[4,'FAILED','SMTP_RECIPIENT_REJECTED',900]]);
+ const answers:SendResult[]=[{kind:'RETRY',code:'SMTP_451',retryAfterSeconds:300},{kind:'UNCERTAIN',code:'SMTP_TIMEDOUT'},{kind:'BOUNCED',code:'SMTP_RECIPIENT_REJECTED'}];
+ const x=outbox([1,2,3].map(i=>row(i,'CUSTOMER_ACTIVE')),()=>answers.shift()!);
+ assert.deepEqual(await x.run(),{sent:0,later:1,lost:2});
+ assert.deepEqual(x.finished,[[1,'RETRY','SMTP_451',300],[2,'UNCERTAIN','SMTP_TIMEDOUT',900],[3,'FAILED','SMTP_RECIPIENT_REJECTED',900]]);
+ for(const [r,wait] of [[{kind:'AUTH',code:'SMTP_AUTH'},3600],[{kind:'RETRY',code:'SMTP_TIMEDOUT',retryAfterSeconds:900},900]] as [SendResult,number][]){
+  const down=outbox([row(1,'CUSTOMER_ACTIVE'),row(2,'ADMIN_NEW')],()=>r);await down.run();
+  assert.deepEqual(down.finished.map(f=>[f[0],f[1],f[3]]),[[1,'RETRY',wait]],'the mail server is down: the next e-mail is not even begun');}
+ let t=0;const slow=outbox([1,2,3,4].map(i=>row(i,'ADMIN_NEW')),()=>{t+=OUTBOX_MS/2;return {kind:'SENT',providerMessageId:null}},{now:()=>t});
+ assert.equal((await slow.run()).sent,2,'none begun after the time allowed');
+ const many=outbox([1,2,3,4,5,6,7].map(i=>row(i,'ADMIN_NEW')),()=>({kind:'SENT',providerMessageId:null}));assert.equal((await many.run()).sent,OUTBOX_MAX);
  const broken=outbox([row(1,'CUSTOMER_ACTIVE'),row(2,'ADMIN_NEW')],m=>{if(m.to===CONTACT)return {kind:'SENT',providerMessageId:null};throw Error('client@exemple.fr refused')});
  await broken.run();assert.deepEqual(broken.finished.map(f=>f.slice(0,3)),[[1,'UNCERTAIN','SEND_FAILED'],[2,'SENT',null]],'an unclear end is never tried again, and no address is written down');
 });
@@ -82,6 +92,26 @@ test('sending — an address not read is tried again; an account without address
  const later=outbox([row(1,'CUSTOMER_ACTIVE')],()=>assert.fail('not sent'),{address:Error('x')});await later.run();assert.deepEqual(later.finished,[[1,'RETRY','NOT_READY',900]]);
  const none=outbox([row(1,'CUSTOMER_ACTIVE')],()=>assert.fail('not sent'),{address:null});await none.run();assert.deepEqual(none.finished.map(f=>f.slice(0,3)),[[1,'FAILED','NO_ADDRESS']]);
  const empty=outbox([],()=>assert.fail('not sent'));assert.deepEqual(await empty.run(),{sent:0,later:0,lost:0});assert.deepEqual(empty.finished,[]);
+});
+// The mail library itself, against a server on this machine that behaves badly at a chosen moment (same order of waits as the real one:
+// the greeting gives up before the socket).
+async function badServer(at:'silent'|'greeting'|'body-silent'|'body-cut'|'body-451'|'cut-before'){
+ const s=createServer(c=>{c.on('error',()=>{});let body=false;if(at==='silent')return;c.write('220 test\r\n');
+  let buf='';c.on('data',d=>{buf+=d;
+   if(body){if(!buf.includes('\r\n.\r\n'))return;if(at==='body-cut')c.destroy();else if(at==='body-451')c.write('451 later\r\n');return}
+   for(let i;(i=buf.indexOf('\r\n'))>=0;){const l=buf.slice(0,i);buf=buf.slice(i+2);
+    if(/^DATA/.test(l)){body=true;c.write('354 go\r\n')}else if(at==='cut-before'&&/^RCPT/.test(l)){c.destroy();return}else c.write('250 ok\r\n')}})});
+ await new Promise<void>(r=>s.listen(0,'127.0.0.1',r));return {port:(s.address() as {port:number}).port,close:()=>{s.close()}};
+}
+test('never twice — once the message has been handed over, a silence or a lost connection is never tried again; before anything left, it is',async()=>{
+ const nodemailer=(await import('nodemailer')).default;
+ const tryAt=async(port:number):Promise<SendResult>=>{const t=nodemailer.createTransport({host:'127.0.0.1',port,secure:false,ignoreTLS:true,connectionTimeout:400,greetingTimeout:400,socketTimeout:900} as never);
+  try{await t.sendMail({from:'a@b.fr',to:'c@d.fr',subject:'s',text:'t'});return {kind:'SENT',providerMessageId:null}}catch(e){return classifySmtpError(e)}finally{t.close()}};
+ const kinds=await Promise.all((['silent','body-silent','body-cut','body-451','cut-before'] as const).map(async at=>{const s=await badServer(at);try{return [at,(await tryAt(s.port)).kind]}finally{s.close()}}));
+ assert.deepEqual(Object.fromEntries(kinds),{silent:'RETRY','body-silent':'UNCERTAIN','body-cut':'UNCERTAIN','body-451':'RETRY','cut-before':'UNCERTAIN'});
+ const gone=await badServer('silent');gone.close();assert.equal((await tryAt(gone.port)).kind,'RETRY','nobody there');
+ assert.equal(classifySmtpError(Object.assign(Error('Connection timeout'),{code:'ETIMEDOUT',command:'CONN'})).kind,'RETRY');
+ assert.equal(classifySmtpError(Object.assign(Error('x'),{code:'EDNS',command:'CONN'})).kind,'RETRY');
 });
 test('transport — the page beside the text, an address to answer, and no « se désabonner » on a message about a paid contract',async()=>{
  const seen:any[]=[];const t=smtpTransportFrom({host:'h',port:465,secure:true,user:'u',pass:'p',fromEmail:CONTACT,fromName:'ProspectOS'} as never,{createTransport:()=>({sendMail:async(m:unknown)=>{seen.push(m);return {accepted:['x'],rejected:[],messageId:'1'}},close(){}})} as never);
@@ -93,6 +123,7 @@ test('wiring — the e-mails leave after Stripe has its answer, only for a watch
  const hook=read('../app/api/v1/billing/stripe/webhook/route.ts');
  assert.match(hook,/if\(result\.status===200&&result\.body\.watch\)after\(async\(\)=>\{await sendOwedWatchMails\(\)\}\);/);
  for(const p of ['../app/api/cron/cockpit/route.ts','../app/api/cron/watch/[step]/route.ts','../app/api/v1/[...path]/route.ts'])assert.match(read(p),/after\(async\(\)=>\{await sendOwedWatchMails\(\)\}\)/,p);
+ assert.match(read('../app/api/cron/watch/[step]/route.ts'),/if\(step!=='prepare'\)after\(/,'never behind the lists of Monday, which may use the whole minute');
  const send=read('../src/watch/send.ts');assert.ok(send.indexOf('const cfg=smtpConfig(env);if(!cfg)return null;')<send.indexOf('sendWatchMails({'));
  for(const [c,s] of [['WATCH_MAIL_CUSTOMER','« Votre veille est active »'],['WATCH_MAIL_ADMIN','une alerte ne vous est peut-être pas parvenue']] as const)assert.ok(eventSummary({kind:'COLLECT_FAILED',detail:{job:'x',code:c}} as never).includes(s),c);
 });
@@ -161,6 +192,16 @@ test('trial — a customer of the watch is never offered it again; where it is s
  const none=trialBanner(s,['75'],now)!,online=trialBanner(s,['75'],now,{online:true,subscribed:false})!,mine=trialBanner(s,['75'],now,{online:true,subscribed:true})!;
  assert.match(none.cta_href,/^\/demande-veille/);assert.equal(online.cta_href,'/veille');assert.equal(online.cta,none.cta);
  assert.deepEqual([mine.cta_href,mine.body,mine.price,mine.cta],['/veille',WATCH_BODY,false,'Voir ma veille']);assert.doesNotMatch(mine.body,/€|devis/);
+});
+test('« Ouvrir « Aujourd’hui » » — one project whatever happens: the list is read again at the click, and the button stays off while the browser leaves',()=>{
+ const ui=read('../src/ui/v2/watch/WatchApp.tsx'),open=ui.slice(ui.indexOf('const openToday='),ui.indexOf(' return <div data-testid="watch-app">'));
+ assert.ok(open.indexOf("await api('projects') as unknown[]).length")<open.indexOf("api('projects','POST'"),'read again just before');
+ assert.match(open,/window\.location\.assign\(appAddress\(\{nav:'today'\}\)\);return true\}\)/);
+ assert.match(ui,/finally\{if\(!leaving\)setBusy\(false\)\}/);assert.match(ui,/addEventListener\('pageshow'/);
+ // A screen reader hears the activation: one status line that is always there.
+ assert.match(ui,/<p className="pos-page__said" role="status">\{waiting\?/);
+ // Not known yet whether the watch is theirs: neither a price nor a button.
+ const card=read('../src/components/WatchCard.tsx');assert.match(card,/\{watch&&<p className="plan-price">/);assert.match(card,/\{watch&&<div className="plan-cta">/);
 });
 test('Stripe — French invoices and payment page',()=>{
  assert.match(read('../src/server/billing/stripe-client.ts'),/createCustomer:[^\n]*preferred_locales:\['fr'\]/);assert.match(read('../src/server/billing/watch.ts'),/mode:'subscription',locale:'fr'/);

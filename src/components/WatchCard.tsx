@@ -12,11 +12,11 @@ const WATCH={fr:{title:'La veille',price:'179 € par mois par région',points:[
   mine:'Your watch',active:'Your list arrives every Monday. Your lists and invoices are in “Your watch”.',open:'Open “Your watch”'}} as const;
 export function WatchCard({locale}:{locale:Locale}){
  const w=WATCH[locale==='en'?'en':'fr'],watch=useAppWatch();
- const mine=watch==='mine';
- return <article className="plan-card plan-emphasis" aria-labelledby="plan-watch-title" data-testid="plan-watch">
+ const mine=watch==='mine';// null: not known yet, so neither a price nor a button that may be wrong
+ return <article className="plan-card plan-emphasis" aria-labelledby="plan-watch-title" data-testid="plan-watch" aria-busy={!watch}>
   <header className="plan-head"><h3 id="plan-watch-title">{mine?w.mine:w.title}</h3></header>
-  {mine?<p>{w.active}</p>:<><p className="plan-price"><b>{w.price}</b></p>
+  {mine?<p>{w.active}</p>:<>{watch&&<p className="plan-price"><b>{w.price}</b></p>}
   <ul className="plan-points">{w.points.map(x=><li key={x}>{x}</li>)}</ul></>}
-  <div className="plan-cta"><a className="button primary" href={mine||watch==='online'?'/veille':'/demande-veille'}>{mine?w.open:watch==='online'?w.online:w.cta}</a></div>
+  {watch&&<div className="plan-cta"><a className="button primary" href={mine||watch==='online'?'/veille':'/demande-veille'}>{mine?w.open:watch==='online'?w.online:w.cta}</a></div>}
  </article>;
 }

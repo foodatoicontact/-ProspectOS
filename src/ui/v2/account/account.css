@@ -36,3 +36,5 @@
  .pos-ui .pos-app__main .pos-page{max-width:calc(720px + 2 * var(--pos-space-8));margin:0 auto;padding:var(--pos-space-7) var(--pos-space-8) var(--pos-space-8)}
 }
 .pos-ui .pos-page__interval{margin:0;padding:0;border:0}
+/* Said to a screen reader, not shown: the title beside it says the same. */
+.pos-ui .pos-page__said{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

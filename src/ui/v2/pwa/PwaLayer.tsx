@@ -58,7 +58,10 @@ export function InstallBanner({kind,locale,onInstall,onLater,onNever,static:stil
  </aside>;
 }
 
-export function PwaLayer({api,locale}:{api:Api;locale:Locale}){
+export function PwaLayer({api:given,locale}:{api:Api;locale:Locale}){
+ // The application makes a new `api` at every drawing: the settings are read once per opening, always through the latest one.
+ const latest=useRef(given);useEffect(()=>{latest.current=given});
+ const api=useCallback<Api>((...call)=>latest.current(...call),[]);
  const p=PUSH_COPY[locale];
  const [settings,setSettings]=useState<Settings|null>(null);
  const [invite,setInvite]=useState<null|'ios'|'android'>(null);

@@ -30,7 +30,7 @@ test('the arrival — one department of the list, anything else leaves the map a
  for(const bad of ['','?departement=','?departement=974','?departement=66&departement=31','?departement=66%20','?departement=%3Cscript%3E','?zone=66'])assert.equal(mapPlaceFrom(bad),null,bad);
  const home=read('src/ui/v2/home/HomeV2.tsx');
  assert.ok(home.includes('id={MAP_ANCHOR} ref={mapRef}'));assert.equal(MAP_ANCHOR,'carte');
- assert.match(home,/const place=mapPlaceFrom\(window\.location\.search\);\n  if\(place\)\{setPlace\(place\)/);
+ assert.match(home,/const place=mapPlaceFrom\(window\.location\.search\);/);assert.match(home,/if\(place\)setPlace\(place\);/);
 });
 test('the page — the button right under the title, one main button, nothing changed for the search engines',()=>{
  const button=read('src/components/DepartmentMapButton.tsx'),block=read('src/components/CompanyCreations.tsx');

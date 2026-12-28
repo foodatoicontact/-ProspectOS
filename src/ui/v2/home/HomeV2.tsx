@@ -53,7 +53,12 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
   // Owner request (28 Dec. 2026): the button of a department page opens the map, already set on its department. The address keeps it:
   // the page opened again shows the same department, and a trial started from here is counted (src/onboarding/home-source.ts).
   const place=mapPlaceFrom(window.location.search);
-  if(place){setPlace(place);if(u.hash===`#${MAP_ANCHOR}`)mapRef.current?.scrollIntoView({block:'start',behavior:'instant'})}
+  if(place)setPlace(place);
+  // The browser scrolls to the map (#carte) by itself. On a slow phone the typefaces come later and the title above changes height:
+  // the map is brought back once, when that movement is over (two at a time would add up), unless the visitor has already moved.
+  if(place&&u.hash===`#${MAP_ANCHOR}`){let moved=false;
+   for(const g of ['wheel','pointerdown','keydown'])window.addEventListener(g,()=>{moved=true},{once:true,passive:true});
+   void document.fonts?.ready.then(()=>setTimeout(()=>{if(!moved)mapRef.current?.scrollIntoView({block:'start'})},900))}
   // A trade in the address: shown when it is in our list, removed from the address otherwise.
   const named=homeTradeFrom(window.location.search,HOME_TRADES.map(t=>t.key));
   if(named)setTrade(HOME_TRADES.findIndex(t=>t.key===named));

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 // @ts-ignore — plain ES module, no types
-import { checkPullRequest, readTree } from '../scripts/check-migration-files.mjs';
+import { checkPullRequest, parseOpen, readTree } from '../scripts/check-migration-files.mjs';
 
 // Owner decision (20 Dec. 2026): pull requests are checked on their files only (no database, no secret).
 // The four failure cases: an applied migration modified or deleted, a duplicate number, a number not above main,
@@ -64,4 +64,22 @@ test('a migration added to main after the branch was created is seen',()=>{
  assert.deepEqual(checkPullRequest({base,head:branchOnly}),[]);
  // A stale branch that simply lacks a later migration of main is not blamed: the merged tree still contains it.
  assert.deepEqual(checkPullRequest({base:mainNow,head:new Map([...mainNow,['db/migrations/095_ok.sql','select 4;\n']])}),[]);
+});
+
+// Owner request (28 Dec. 2026): « ajoute un contrôle qui refuse deux migrations avec le même numéro ». Two open pull requests both held
+// a 098 and each one alone was correct against main.
+test('case 5: a number already taken by another open pull request fails, on both sides, and names the other one',()=>{
+ const head=new Map([...base,['db/migrations/098_watch_mails.sql','select 3;\n']]),run=(open:unknown)=>checkPullRequest({base,head,open}) as string[];
+ const e=run([{pull:252,path:'db/migrations/098_demo_today_reason.sql'}]);
+ assert.equal(e.length,1);assert.match(e[0]!,/098_watch_mails\.sql: number 098 is also used by db\/migrations\/098_demo_today_reason\.sql in pull request #252; one of the two takes the next free number/);
+ assert.equal(checkPullRequest({base,head:new Map([...base,['db/migrations/098_demo_today_reason.sql','select 4;\n']]),open:[{pull:177,path:'db/migrations/098_watch_mails.sql'}]}).length,1);
+ assert.deepEqual(run([{pull:252,path:'db/migrations/100_demo_today_reason.sql'},{pull:254,path:'db/migrations/099_data_runner.sql'}]),[],'other numbers');
+ assert.deepEqual(run([{pull:243,path:'db/migrations/098_watch_mails.sql'}]),[],'the same file, in a pull request stacked on this one');
+ assert.deepEqual(checkPullRequest({base,head:base,open:[{pull:1,path:'db/migrations/093_old.sql'}]}),[],'a pull request without a new migration is never blamed for the others');
+});
+
+test('the list of the other pull requests: a number and a path per line, anything else stops the check',()=>{
+ assert.deepEqual(parseOpen('252 db/migrations/098_demo.sql\n254 db/migrations/099_data_runner.sql\n'),[{pull:252,path:'db/migrations/098_demo.sql'},{pull:254,path:'db/migrations/099_data_runner.sql'}]);
+ assert.deepEqual(parseOpen(''),[]);
+ for(const bad of ['x','252','252 src/a.ts','::error::x','252 db/migrations/a b.sql'])assert.throws(()=>parseOpen(bad),/unexpected line/,bad);
 });

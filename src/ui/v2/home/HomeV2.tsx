@@ -8,6 +8,7 @@ import dynamic from 'next/dynamic';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import '../foundations.css';
 import './home.css';
+import {OpeningCurtain,OpeningScreen,dropCurtain} from './Opening.tsx';
 import {Icon} from '../primitives.tsx';
 import {PublicFooter,PublicHeader,PublicSiteShell} from '../public/PublicSite.tsx';
 import type {Locale} from '../../../i18n/locale.ts';
@@ -16,27 +17,36 @@ import {BETA_OFFER} from '../../../domain/pricing.ts';
 import {HOME_COPY} from './copy.ts';
 import {DEFAULT_TRADE,HOME_TRADES,tradeOrder,whyNow} from './trades.ts';
 import {HOME_TRADE_PARAM,homeTradeFrom,withHomeTrade} from '../../../onboarding/home-trade.ts';
+import {HOME_ZONE_PARAM,homePlaceFrom,homeZoneValue,withHomeZone} from '../../../onboarding/home-zone.ts';
 import {useNotices,zoneCounts} from './use-notices.ts';
 import {count,euros,homePlans,period,plural} from './words.ts';
 import {inZone,zoneChoice,zoneGroups,zoneValue} from './zones.ts';
-import {HOME_REGION} from '../../../home/map-regions.ts';
+import {HOME_REGION,MAP_REGIONS} from '../../../home/map-regions.ts';
 import {dayBefore} from '../../../home/notices-map.ts';
 import {forgetRealDemo} from '../../../domain/demo.ts';
+import type {Opening} from '../../../domain/opening.ts';
 
 const NoticesMap=dynamic(()=>import('./NoticesMap.tsx'),{ssr:false});
 
 export type HomeV2Props={locale:Locale;localeSwitch:ReactNode;authCard:ReactNode;onLocale:(l:Locale)=>void;
- cta:{label:string;sub:string|null};demoLabel:string;onDemo:()=>void;loginLabel:string;onLogin:()=>void;contactLabel:string;children?:ReactNode};
+ cta:{label:string;sub:string|null};demoLabel:string;onDemo:()=>void;loginLabel:string;onLogin:()=>void;contactLabel:string;children?:ReactNode;
+ // Someone who comes back with a session (owner request, 28 Dec. 2026): the opening screen, never the homepage.
+ opening?:Opening|null;onRetry?:()=>void;onSignIn?:()=>void};
 const demoHref=(zone:string)=>zone?`/demande-veille?departement=${zone}`:'/demande-veille';
 
-export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDemo,loginLabel,onLogin,contactLabel,children}:HomeV2Props){
+export function HomeV2({opening,onRetry,onSignIn,...home}:HomeV2Props){
+ return opening?<OpeningScreen opening={opening} locale={home.locale} onRetry={onRetry??(()=>window.location.reload())} onSignIn={onSignIn??(()=>{})}/>:<Home {...home} opening={opening}/>;
+}
+function Home({opening,locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDemo,loginLabel,onLogin,contactLabel,children}:HomeV2Props){
  const copy=HOME_COPY[locale];
  const [tradeAt,setTrade]=useState(DEFAULT_TRADE);const trade=HOME_TRADES[tradeAt]!;
  // Owner decision (26 Dec. 2026): the region is chosen on the map; those not open yet are listed under « Bientôt ».
- const [{region,zone},setPlace]=useState({region:HOME_REGION,zone:''});const notices=useNotices(region),soon=notices.state==='soon';
+ const [place,setPlace]=useState({region:HOME_REGION,zone:''}),{region,zone}=place;const notices=useNotices(region),soon=notices.state==='soon';
  // Owner decision (23 Dec. 2026): a trade the visitor CHOOSES here follows into the trial, in the address (?metier=…). The one
  // shown by default is not a choice: it is never carried.
  const chooseTrade=(i:number)=>{setTrade(i);window.history.replaceState(window.history.state,'',withHomeTrade(window.location.href,HOME_TRADES[i]!.key))};
+ // Owner request (28 Dec. 2026): so does the zone, chosen in the list or on the map (?zone=31).
+ const choosePlace=(p:typeof place)=>{setPlace(p);window.history.replaceState(window.history.state,'',withHomeZone(window.location.href,homeZoneValue(p)))};
  const authRef=useRef<HTMLDivElement>(null),mapRef=useRef<HTMLDivElement>(null);
  // "Me connecter": the existing sign-in view of the existing card, then the card itself (focus on its first field).
  function login(){
@@ -53,9 +63,14 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
   const named=homeTradeFrom(window.location.search,HOME_TRADES.map(t=>t.key));
   if(named)setTrade(HOME_TRADES.findIndex(t=>t.key===named));
   else if(u.searchParams.has(HOME_TRADE_PARAM))window.history.replaceState(window.history.state,'',withHomeTrade(window.location.href,null));
+  const chosen=homePlaceFrom(window.location.search,MAP_REGIONS);
+  if(chosen)setPlace(chosen);
+  else if(u.searchParams.has(HOME_ZONE_PARAM))window.history.replaceState(window.history.state,'',withHomeZone(window.location.href,null));
  },[]);// eslint-disable-line react-hooks/exhaustive-deps
  // Owner decision (26 Dec. 2026): the demo shows fictional examples only, also on a device that had opened the former one.
  useEffect(()=>{forgetRealDemo()},[]);
+ // Nobody to open a workspace for (null; undefined: not known yet): the curtain of the first paint, if it was drawn, leaves.
+ useEffect(()=>{if(opening===null)dropCurtain()},[opening]);
  // The map is fetched when it comes into the visitor's screen, never before the text is there.
  const [near,setNear]=useState(false);
  useEffect(()=>{const el=mapRef.current;if(!el||near)return;const io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting))setNear(true)},{rootMargin:'0px 0px -15% 0px'});io.observe(el);return ()=>io.disconnect()},[near]);
@@ -65,13 +80,14 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
  const reason=whyNow(trade,kindNow,locale)??'';const plans=homePlans(locale);
  const trades=(id:string)=><select id={id} value={tradeAt} onChange={e=>chooseTrade(Number(e.target.value))}>{tradeOrder(locale).map(i=><option key={HOME_TRADES[i]!.key} value={i}>{HOME_TRADES[i]!.label[locale]}</option>)}</select>;
  // One choice, shown twice on a phone: in the first screen, and above the map it changes.
- const zones=(id:string)=><select id={id} value={zoneValue(region,zone)} onChange={e=>{const p=zoneChoice(e.target.value,region);if(p)setPlace(p)}}>{zoneGroups(region,locale,copy.hero).map(g=><optgroup key={g.key} label={g.label}>{g.options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</optgroup>)}</select>;
+ const zones=(id:string)=><select id={id} value={zoneValue(region,zone)} onChange={e=>{const p=zoneChoice(e.target.value,region);if(p)choosePlace(p)}}>{zoneGroups(region,locale,copy.hero).map(g=><optgroup key={g.key} label={g.label}>{g.options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</optgroup>)}</select>;
  // Never inside the map, which starts afresh with each region: the list would lose the keyboard at every change.
  const onMap=<label className="pos-home__where" htmlFor="pos-home-zone-2">{copy.map.region}{zones('pos-home-zone-2')}</label>;
  const demo=<a className="pos-home__textlink" href={demoHref(zone)} data-testid="home-demo-cta">{copy.hero.demo}</a>;
  const header=<PublicHeader labels={{...copy.nav,login:loginLabel,creations:locale==='en'?'New businesses (FR)':'Créations d’entreprises'}} locale={localeSwitch}
   login={<button type="button" className="pos-pbtn pos-pbtn--secondary pos-pbtn--sm" onClick={login}>{loginLabel}</button>}/>;
  return <PublicSiteShell className="pos-home" lang={locale} header={header} footer={<PublicFooter labels={{...copy.footer,contact:contactLabel}}/>}>
+  <OpeningCurtain/>
   <div data-testid="home-v2">
   <main>
    <section className="pos-home__hero pos-home__night" aria-labelledby="pos-home-title">
@@ -93,7 +109,7 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
     <div className={soon?'pos-home__map pos-home__map--soon':'pos-home__map'} ref={mapRef}>{onMap}{soon?<div className="pos-home__stage" data-testid="home-soon">
       <article className="pos-home__card pos-home__light"><h3>{copy.soon.title(inZone(region,'',locale))}</h3><p className="pos-home__card-why">{copy.soon.body}</p>
        <a className="pos-btn pos-btn--primary pos-btn--full" href={demoHref('')}>{copy.soon.ask}</a></article></div>
-     :near&&<NoticesMap key={region.slug} locale={locale} trade={trade} region={region} zone={zone} notices={notices} demoHref={demoHref} onZone={z=>setPlace({region,zone:z})}/>}</div>
+     :near&&<NoticesMap key={region.slug} locale={locale} trade={trade} region={region} zone={zone} notices={notices} demoHref={demoHref} onZone={z=>choosePlace({region,zone:z})}/>}</div>
    </section>
 
    <section className="pos-home__band pos-home__wrap" aria-labelledby="pos-home-call">

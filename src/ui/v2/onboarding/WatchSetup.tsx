@@ -21,6 +21,8 @@ import {useEffect,useRef,useState} from 'react';
 import {eventShown} from '../../../onboarding/event-sources.ts';
 import {CORPS} from '../../../tenders/table.ts';
 import {homeTradeFrom,withHomeTrade,HOME_TRADE_PARAM} from '../../../onboarding/home-trade.ts';
+import {homePlaceFrom,homeZoneOf,withHomeZone} from '../../../onboarding/home-zone.ts';
+import {MAP_REGIONS} from '../../../home/map-regions.ts';
 import {takeSiteFocus,takeWiden} from './focus.ts';
 import {carryZone,completeDepartment,hasZone,isDepartment,stepOf,widened,zoneWords} from '../../../onboarding/cible-step.ts';
 
@@ -86,7 +88,8 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  // kept: the zone of the target just left (its trade is being changed). zoneEdit: the person types another department.
  // touched: the targets, the events or the zone are no longer those of the proposal, its sentence would be wrong. refused: a
  // trade was said not to be the right one, « Mon métier n'est pas dans la liste » is then one click away.
- const [kept,setKept]=useState<Zone|null>(null);const [zoneEdit,setZoneEdit]=useState(false);const [zoneAdd,setZoneAdd]=useState(false);const [touched,setTouched]=useState(false);const [refused,setRefused]=useState(false);
+ // Owner request (28 Dec. 2026): it starts with the zone chosen on the homepage (?zone=31, src/onboarding/home-zone.ts), if any.
+ const [kept,setKept]=useState<Zone|null>(()=>typeof window==='undefined'?null:homeZoneOf(homePlaceFrom(window.location.search,MAP_REGIONS)));const [zoneEdit,setZoneEdit]=useState(false);const [zoneAdd,setZoneAdd]=useState(false);const [touched,setTouched]=useState(false);const [refused,setRefused]=useState(false);
  const [corps,setCorps]=useState<string[]>([]);const [corpsFrom,setCorpsFrom]=useState<string|null>(null);
  const [previewFailed,setPreviewFailed]=useState(false);const [restored,setRestored]=useState(false);const [savedSiren,setSavedSiren]=useState<string|null>(null);
  // Owner decision (23 Dec. 2026): the trade chosen on the home page (?metier=…, src/onboarding/home-trade.ts) is already filled
@@ -94,6 +97,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  // cleaned as soon as the trade is saved or left for the site.
  const [homeTrade,setHomeTrade]=useState<'none'|'reading'|'shown'>(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).has(HOME_TRADE_PARAM)?'reading':'none');
  const inAddress=(key:string|null)=>{try{window.history.replaceState(window.history.state,'',withHomeTrade(window.location.href,key))}catch{/* history unavailable */}};
+ const zoneSaved=()=>{try{window.history.replaceState(window.history.state,'',withHomeZone(window.location.href,null))}catch{/* history unavailable */}};
  // A saved profile is shown again (its trade, targets, zone and events), never the empty site field.
  useEffect(()=>{let live=true;
   (async()=>{const {profile}=await call(`projects/${projectId}/watch-profile`) as {profile:SavedProfile|null};if(!live)return;
@@ -102,7 +106,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
     const key=homeTradeFrom(window.location.search,list.map(x=>x.trade_key));const chosen=list.find(x=>x.trade_key===key);
     if(!chosen){inAddress(null);setHomeTrade('none');return}
     setTrades(list);choose(chosen);setSource('QUESTIONS');setHomeTrade('shown');return}
-   if(homeTrade!=='none'){inAddress(null);setHomeTrade('none')}
+   zoneSaved();if(homeTrade!=='none'){inAddress(null);setHomeTrade('none')}
    const {trades:all,other:free}=await call('onboarding/trades') as {trades:Proposal[];other?:Proposal};const t=[...all,...(free?[free]:[])].find(x=>x.trade_key===profile.trade_key);if(!t||!live||turn.current)return;// the person has already started something else
    setPick({...t,sentence:undefined,zone:profile.zone});setTargets(profile.targets.map(x=>x.key));setEvents(profile.events.filter(eventShown));setSource(profile.source);setSavedSiren(profile.client_siren);setCorps(profile.boamp_corps??[]);setCorpsFrom(profile.boamp_corps?.length?'saved':null);setSaved(true);setRestored(true);if(takeWiden()){setDep('');setZoneAdd(true)}})().catch(()=>{if(live)setHomeTrade('none')});
   return ()=>{live=false};
@@ -117,7 +121,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  const leave=()=>{turn.current++;setBusy(false);setError(null)};
  // The screen is left (another tab, another project): what was asked is dropped.
  useEffect(()=>()=>{turn.current++},[]);
- const choose=(q:Proposal)=>{const p=carryZone(q,kept,found?.zone);setPick(p);setTargets(p.targets.filter(t=>t.by_default).map(t=>t.key));setEvents(p.events.map(e=>e.key));
+ const choose=(q:Proposal,left:Zone|null=kept)=>{const p=carryZone(q,left,found?.zone);setPick(p);setTargets(p.targets.filter(t=>t.by_default).map(t=>t.key));setEvents(p.events.map(e=>e.key));
   setCorps(p.boamp?.preselected??[]);setCorpsFrom(p.boamp?.from??null);setSaved(false);setCounts(null);setTouched(false);setZoneEdit(false);setZoneAdd(false)};
  const change=()=>{leave();setTouched(true);setSaved(false)};
  // From the site: « recognised » is shown to be confirmed, « close » is asked even when there is one proposal only. Typed by
@@ -145,7 +149,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  },[pick,targets.join(),events.join(),dep,zoneEdit]);
  const save=()=>run(async live=>{const z=zone();
   await call(`projects/${projectId}/watch-profile`,{method:'PUT',body:JSON.stringify({source,client_siren:found?.client.siren??savedSiren,trade_key:pick!.trade_key,targets,
-   departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events,radius_km:z.radius_km,centre_label:z.centre_label,...(pick!.trade_key===BTP?{boamp_corps:corps}:{})})});if(homeTrade!=='none'){inAddress(null);setHomeTrade('none')}if(live()&&zoneAdd&&!typedZone){setPick(p=>p&&{...p,zone:z,sentence:undefined});setZoneAdd(false);setDep('')}markTargetConfirmed(projectId);if(!live())return;setSaved(true);setEditing(false);onConfirmed?.()});
+   departments:z.departments,communes:z.communes,postal_codes:z.postal_codes??[],events,radius_km:z.radius_km,centre_label:z.centre_label,...(pick!.trade_key===BTP?{boamp_corps:corps}:{})})});zoneSaved();if(homeTrade!=='none'){inAddress(null);setHomeTrade('none')}if(live()&&zoneAdd&&!typedZone){setPick(p=>p&&{...p,zone:z,sentence:undefined});setZoneAdd(false);setDep('')}markTargetConfirmed(projectId);if(!live())return;setSaved(true);setEditing(false);onConfirmed?.()});
  const toggle=(list:string[],set:(v:string[])=>void,k:string)=>set(list.includes(k)?list.filter(x=>x!==k):[...list,k]);
  // « Toutes les sociétés » and one kind of company cannot both be ticked for a trade outside the list.
  const toggleTarget=(k:string)=>{change();if(pick?.trade_key!==OTHER)return toggle(targets,setTargets,k);if(k===EVERY)return setTargets([EVERY]);toggle(targets.filter(x=>x!==EVERY),setTargets,k)};
@@ -194,7 +198,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
    <button type="button" className="link" onClick={()=>setFallback(1)}>Revenir en arrière</button></div>}
   {pick&&<div className="card">
    {homeTrade==='shown'&&<div data-testid="cible-home-trade"><h2>Votre cible</h2>
-    <label className="field">Votre métier<select value={pick.trade_key} onChange={e=>{const t=trades.find(x=>x.trade_key===e.target.value);if(t){leave();choose(t);inAddress(t.trade_key)}}}>
+    <label className="field">Votre métier<select value={pick.trade_key} onChange={e=>{const t=trades.find(x=>x.trade_key===e.target.value);if(t){const z=zone();leave();choose(t,hasZone(z)?z:kept);inAddress(t.trade_key)}}}>
      {[...trades].sort((a,b)=>a.label.localeCompare(b.label,'fr')).map(t=><option key={t.trade_key} value={t.trade_key}>{t.label}</option>)}</select></label>
     <button type="button" className="link" onClick={()=>{inAddress(null);setHomeTrade('none');setSource('SITE');restart()}}>Partir plutôt de mon site</button></div>}
    {homeTrade!=='shown'&&(pick.trade_key!==OTHER||saved)&&<h2>Votre cible</h2>}

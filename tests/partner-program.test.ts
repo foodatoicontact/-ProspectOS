@@ -41,7 +41,7 @@ test('ref link: ?ref=CODE on any page is normalized and kept in sessionStorage o
 test('sign-up: the code (from the link or typed, optional, editable) goes with the account; an empty or malformed one sends nothing',()=>{
  assert.deepEqual(partnerSignupData('agencea'),{partner_code:'AGENCEA'});assert.deepEqual(partnerSignupData(''),{});assert.deepEqual(partnerSignupData('?!'),{});
  const page=read('../app/page.tsx');
- assert.match(page,/data:\{terms_accepted_at:new Date\(\)\.toISOString\(\),terms_version:TERMS_VERSION,privacy_version:PRIVACY_VERSION,\.\.\.\(PARTNERS\?partnerSignupData\(partnerCode\):\{\}\)\}/);
+ assert.match(page,/data:\{terms_accepted_at:new Date\(\)\.toISOString\(\),terms_version:TERMS_VERSION,privacy_version:PRIVACY_VERSION,\.\.\.\(PARTNERS\?partnerSignupData\(partnerCode\):\{\}\),\.\.\.signupChoiceData\(window\.location\.search\)\}/);
  assert.match(page,/\{PARTNERS&&authView==='signup'&&<SignupCode value=\{partnerCode\} onChange=\{setPartnerCode\} locale=\{locale\}\/>\}/,'the field only with the flag, only at sign-up');
  const field=read('../src/partners/SignupCode.tsx');
  assert.match(field,/Code partenaire/);assert.doesNotMatch(field,/<input[^>]*\srequired/,'optional');

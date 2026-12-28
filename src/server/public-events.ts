@@ -56,7 +56,7 @@ export async function countTrialStarted(page:string|null,expires:unknown,deps:De
  }catch{return 'failed'}
 }
 
-// What the cockpit shows: three totals over a period, asked for after the administrator has been recognised (src/cockpit/api.ts).
+// What the cockpit shows: the totals over a period, asked for after the administrator has been recognised (src/cockpit/api.ts).
 export type PublicCounts=Record<PublicKind,number>;
 export async function readPublicCounts(db:SupabaseClient,days:number,now:Date):Promise<PublicCounts|null>{
  const since=new Date(now.getTime()-days*86400000).toISOString();

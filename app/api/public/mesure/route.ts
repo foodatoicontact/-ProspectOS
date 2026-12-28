@@ -1,7 +1,7 @@
 import {createAdminClient} from '../../../../src/server/admin-client';
 import {recordPublicEvent} from '../../../../src/server/public-events';
 
-// The three counts of the department pages (src/analytics/public-events.ts, owner request of 28 Dec. 2026). Posts of our own pages only,
+// The counts of the department pages (src/analytics/public-events.ts, owner request of 28 Dec. 2026). Posts of our own pages only,
 // a few characters, and always the same empty answer: a count never tells a visitor anything and never breaks a page.
 export const dynamic='force-dynamic';
 export const runtime='nodejs';

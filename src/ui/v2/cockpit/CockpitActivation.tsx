@@ -27,7 +27,7 @@ export function CockpitActivation({api,refresh=0}:{api:Api;refresh?:number}){
  </section>;
 }
 
-// The department pages (owner request, 28 Dec. 2026): how many visits, how many clicks on « Voir les dernières annonces », how many trials.
+// The department pages (owner request, 28 Dec. 2026): how many visits, how many clicks on « Voir la carte », how many trials.
 export function CockpitDepartmentPages({api}:{api:Api}){
  const [days,setDays]=useState<number>(30);const [p,setP]=useState<DepartmentPages|null>(null);const [error,setError]=useState('');
  useEffect(()=>{let live=true;setError('');

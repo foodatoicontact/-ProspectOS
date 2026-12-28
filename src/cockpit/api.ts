@@ -7,7 +7,7 @@
 //   GET cockpit/pipeline?kinds=WATCH                     the requests of the two public forms, by stage (migration 060)
 //   POST cockpit/pipeline/<id> {stage,version}           one move; a stale version → 409, the screen reloads
 //   GET cockpit/activation?days=30                       the 48-hour indicator (migration 071): counts only
-//   GET cockpit/department-pages?days=30                 the three anonymous counts of the department pages (28 Dec. 2026)
+//   GET cockpit/department-pages?days=30                 the anonymous counts of the department pages (28 Dec. 2026)
 //   GET cockpit/test-accounts                            the organizations marked « compte de test » (ids and dates)
 //   POST cockpit/clients/<id>/test-account {test}        mark or unmark a test account (left out of every measure)
 //   GET cockpit/demo-links                               every demo link with its openings (date and time only), and the

@@ -1,18 +1,20 @@
-// Owner request (28 Dec. 2026) — the department pages: « Tout en haut, un bouton « Voir les dernières
-// annonces » suivi du département. Il ouvre la carte de l'accueil, déjà réglée sur ce département. » No empty button where the map has
-// no region; an anonymous count of the visits, the clicks and the trials; nothing Google reads of the page changes.
+// Owner request (28 Dec. 2026) — the department pages: « Tout en haut, un bouton [...] suivi du
+// département. Il ouvre la carte de l'accueil, déjà réglée sur ce département. » No empty button where the map has
+// no region; an anonymous count of the visits, the clicks and the trials; nothing Google reads of the page changes. Later the same day:
+// « le bouton devient « Voir la carte » suivi du département » and « Un clic de client déjà connecté est compté à part ».
 import test from 'node:test';
 import {strict as assert} from 'node:assert';
 import {readFileSync} from 'node:fs';
 import {mapHref,mapPlace,mapPlaceFrom,MAP_ANCHOR} from '../src/home/map-link.ts';
 import {MAP_REGIONS,regionOpen} from '../src/home/map-regions.ts';
-import {CREATIONS_DEPARTMENTS} from '../src/domain/company-creations.ts';
+import {CREATIONS_DEPARTMENTS,ofDepartment} from '../src/domain/company-creations.ts';
 import {SALE_OPEN_REGIONS} from '../src/domain/sale-regions.ts';
 import {sourceFrom,sourceQuery} from '../src/onboarding/home-source.ts';
 import {confirmationRedirect} from '../src/domain/auth-ux.ts';
 import {BROWSER_KINDS} from '../src/analytics/public-events.ts';
 import {countTrialStarted,isRobot,recordPublicEvent,readPublicCounts,PublicEventBody,PUBLIC_DAILY_CAP} from '../src/server/public-events.ts';
 import {departmentPageLines} from '../src/cockpit/department-pages.ts';
+import {signedIn} from '../src/components/signed-in.ts';
 import {handleCockpit} from '../src/cockpit/api.ts';
 const read=(p:string)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 
@@ -25,6 +27,12 @@ test('the button — on every department the map covers, and on no other',()=>{
  for(const r of MAP_REGIONS.filter(regionOpen))for(const [code] of r.departments)assert.equal(mapPlace(code)?.region.slug,r.slug);
  for(const code of ['971','974','00','','7','2a','__proto__'])assert.equal(mapHref(code),null,code);
 });
+test('the words — « Voir la carte de la Haute-Garonne »: the right form for every department',()=>{
+ const said=Object.fromEntries(CREATIONS_DEPARTMENTS.map(d=>[d.code,ofDepartment(d)]));
+ assert.deepEqual(['31','32','11','75','40','78','07','35','38','28','41','47','49','2B','974'].map(c=>said[c]),['de la Haute-Garonne','du Gers','de l’Aude','de Paris','des Landes','des Yvelines','de l’Ardèche',
+  'de l’Ille-et-Vilaine','de l’Isère','de l’Eure-et-Loir','du Loir-et-Cher','du Lot-et-Garonne','du Maine-et-Loire','de la Haute-Corse','de La Réunion']);
+ for(const d of CREATIONS_DEPARTMENTS){const s=said[d.code]!;assert.ok(s.endsWith(d.name),s);assert.doesNotMatch(s,/^(?:de la|du) [aeiouyéèêîœ]/i,s);assert.doesNotMatch(s,/de l’H(?!érault)/,s)}
+});
 test('the arrival — one department of the list, anything else leaves the map as it is',()=>{
  assert.deepEqual([mapPlaceFrom('?departement=66')?.region.name,mapPlaceFrom('?departement=66')?.zone],['Occitanie','66']);
  for(const bad of ['','?departement=','?departement=974','?departement=66&departement=31','?departement=66%20','?departement=%3Cscript%3E','?zone=66'])assert.equal(mapPlaceFrom(bad),null,bad);
@@ -34,7 +42,7 @@ test('the arrival — one department of the list, anything else leaves the map a
 });
 test('the page — the button right under the title, one main button, nothing changed for the search engines',()=>{
  const button=read('src/components/DepartmentMapButton.tsx'),block=read('src/components/CompanyCreations.tsx');
- assert.match(block,/label=\{`Voir les dernières annonces \$\{department\.in\}`\}/);
+ assert.match(block,/label=\{`Voir la carte \$\{ofDepartment\(department\)\}`\}/);
  assert.match(button,/data-nosnippet=""/);assert.match(button,/rel="nofollow"/);
  assert.match(button,/<a className="pos-pbtn pos-pbtn--primary pos-pbtn--lg" href=\{href\}/,'a plain link: it works before anything is loaded');
  const hero=read('src/ui/v2/public/PublicSite.tsx');
@@ -72,6 +80,16 @@ test('the count — the kind and the department, nothing about the visitor',asyn
  const client=read('src/analytics/public-events.ts');
  assert.match(client,/credentials:'omit'/);assert.doesNotMatch(client.replace(/\/\/.*$/gm,''),/localStorage|sessionStorage|cookie|referrer|randomUUID/);
 });
+test('the click of a client already signed in is counted apart, without reading the session',()=>{
+ const g=globalThis as {window?:unknown},before=g.window;let read=0;
+ const store=(...keys:string[])=>{const o:Record<string,unknown>={};for(const k of keys)Object.defineProperty(o,k,{enumerable:true,get:()=>{read++;return 'x'}});return {localStorage:o}};
+ try{
+  g.window=store('sb-projet-auth-token','theme');assert.equal(signedIn(),true);
+  for(const w of [store(),store('theme'),store('sb-projet-auth-token-code-verifier'),{get localStorage(){throw Error('refused')}}]){g.window=w;assert.equal(signedIn(),false)}
+  assert.equal(read,0,'only the names of the entries are looked at');
+ }finally{g.window=before}
+ assert.match(readFileSync(new URL('../src/components/DepartmentMapButton.tsx',import.meta.url),'utf8'),/countPublic\(signedIn\(\)\?'dep_map_clicked_client':'dep_map_clicked',code\)/);
+});
 test('the count — refused: other bodies, uncovered departments, robots, too many',async()=>{
  for(const bad of [null,{},{kind:'dep_page_viewed'},{kind:'autre',department:'66'},{kind:'dep_trial_started',department:'66'},{kind:'dep_page_viewed',department:'974'},{kind:'dep_page_viewed',department:'66',email:'a@b.fr'},{kind:'dep_page_viewed',department:66}])
   assert.equal(PublicEventBody.safeParse(bad).success,false,JSON.stringify(bad));
@@ -98,17 +116,17 @@ test('the trial — counted once, when it opens; an existing client, a reload or
  assert.ok(count>route.indexOf("throw Error('DATABASE_REQUEST_FAILED')",at)&&count<route.indexOf('return json(data,201)',at),'only after the database opened it');
  assert.match(read('next.config.ts'),/'Referrer-Policy',value:'strict-origin-when-cross-origin'/,'our own requests say the page they come from');
 });
-test('the cockpit — three numbers, the administrator only',async()=>{
+test('the cockpit — the administrator only',async()=>{
  const counted=(n:Record<string,number>)=>({from:()=>({select:()=>{let kind='';const c={eq:(_:string,v:string)=>{kind=v;return c},gte:()=>c,then:(r:(v:unknown)=>void)=>r({count:n[kind]??0,error:null})};return c}})});
- const n={'public.dep_page_viewed':80,'public.dep_map_clicked':20,'public.dep_trial_started':1};
- assert.deepEqual(await readPublicCounts(counted(n) as never,30,new Date()),{dep_page_viewed:80,dep_map_clicked:20,dep_trial_started:1});
+ const n={'public.dep_page_viewed':80,'public.dep_map_clicked':20,'public.dep_map_clicked_client':3,'public.dep_trial_started':1};
+ assert.deepEqual(await readPublicCounts(counted(n) as never,30,new Date()),{dep_page_viewed:80,dep_map_clicked:20,dep_map_clicked_client:3,dep_trial_started:1});
  let asked=0;const json=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status}),ask=(db:unknown,days='30')=>handleCockpit(new Request(`https://x/api/v1/cockpit/department-pages?days=${days}`),['cockpit','department-pages'],db as never,json,
   {publicCounts:async d=>{asked++;return readPublicCounts(counted(n) as never,d,new Date())}});
  const ok=await ask({rpc:async()=>({data:[],error:null})});
- assert.deepEqual(await ok!.json(),{days:30,dep_page_viewed:80,dep_map_clicked:20,dep_trial_started:1});
+ assert.deepEqual(await ok!.json(),{days:30,dep_page_viewed:80,dep_map_clicked:20,dep_map_clicked_client:3,dep_trial_started:1});
  assert.equal((await ask({rpc:async()=>({data:null,error:{message:'Admin access required',code:'42501'}})}))!.status,403);
  assert.equal(asked,1,'nothing is counted for anyone else');
  assert.equal((await ask({},'12'))!.status,422);
- assert.deepEqual(departmentPageLines({days:30,dep_page_viewed:80,dep_map_clicked:20,dep_trial_started:1}).map(l=>[l.value,l.detail]),[['80','sur 30 jours'],['20','25 % des visites'],['1','5 % des clics']]);
- assert.deepEqual(departmentPageLines({days:7,dep_page_viewed:0,dep_map_clicked:0,dep_trial_started:0}).map(l=>l.detail),['sur 7 jours','aucune visite sur la période','aucun clic sur la période']);
+ assert.deepEqual(departmentPageLines({days:30,dep_page_viewed:80,dep_map_clicked:20,dep_map_clicked_client:3,dep_trial_started:1}).map(l=>[l.value,l.detail]),[['80','sur 30 jours'],['20','25 % des visites'],['3','comptés à part'],['1','5 % des clics']]);
+ assert.deepEqual(departmentPageLines({days:7,dep_page_viewed:0,dep_map_clicked:0,dep_map_clicked_client:0,dep_trial_started:0}).map(l=>l.detail),['sur 7 jours','aucune visite sur la période','comptés à part','aucun clic sur la période']);
 });

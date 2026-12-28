@@ -1,9 +1,11 @@
 /* The screen between the return from the confirmation e-mail and the workspace (Opening.tsx): night, words, one line that moves. */
 .pos-ui .pos-opening{position:fixed;inset:0;z-index:60;overflow:auto;background:var(--pos-bg)}
 .pos-ui .pos-opening[hidden],.pos-ui .pos-opening [hidden]{display:none}
+/* While it is up, the page underneath is out of reach of the keyboard and of screen readers. */
+.pos-ui .pos-opening:not([hidden])~*{visibility:hidden}
 .pos-ui .pos-opening__in{display:flex;flex-direction:column;gap:32px;min-height:100%;padding:24px var(--pos-home-gutter) 40px}
 .pos-ui .pos-opening__brand{display:flex;align-items:center;gap:12px;margin:0;font-size:var(--pos-text-lg);font-weight:650}
-.pos-ui .pos-opening__words{margin-top:14vh}
+.pos-ui .pos-opening__words{margin-top:14vh;outline:none}
 .pos-ui.pos-home .pos-opening__title{max-width:14ch;margin:0;font-family:var(--pos-font-display);font-weight:var(--pos-weight-regular);font-size:clamp(44px,12vw,88px);line-height:.96;text-wrap:balance}
 .pos-ui .pos-opening__line{max-width:34ch;margin:20px 0 0;font-size:var(--pos-text-lg);line-height:1.45}
 .pos-ui .pos-opening__line:empty{display:none}

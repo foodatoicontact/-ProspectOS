@@ -94,7 +94,7 @@ const enterFn=page.slice(page.indexOf('async function enterWorkspace('),page.ind
 test('#11 A/B — a session from the confirmation link or a reload enters the app: loadProjects + loadAccount + live mode, no second login',()=>{
  assert.ok(page.includes('async function enterWorkspace('),'one shared entry for a session that did not come from login()');
  // Owner request (28 Dec. 2026): read at the same time, and the workspace opens only when both answered (tests/opening.test.ts).
- assert.match(enterFn,/await Promise\.all\(\[loadProjects\(t\),loadAccount\(t\),v2Ready\.current\]\);if\(!read\)throw Error\('ACCOUNT_UNREAD'\);setMode\('live'\)/);
+ assert.match(enterFn,/await Promise\.all\(\[loadProjects\(t\),loadAccount\(t\),HomeV2\?v2Ready\.current:null\]\);if\(turn!==attempt\.current\)return;if\(HomeV2&&!read&&!known\)throw Error\('ACCOUNT_UNREAD'\);setMode\('live'\)/);
  assert.match(listener,/if\(event==='SIGNED_IN'\|\|event==='INITIAL_SESSION'\)/);
  assert.match(listener,/modeRef\.current==='welcome'&&!loginInFlight\.current\?void enterWorkspace\(t\):void loadAccount\(t\)/,'the welcome screen enters the app; an in-flight login or any other mode keeps the previous behaviour (no double load)');
  assert.match(page,/loginInFlight\.current=true;try\{/);assert.match(page,/finally\{loginInFlight\.current=false\}/);

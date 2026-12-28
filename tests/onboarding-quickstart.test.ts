@@ -107,7 +107,7 @@ test('10 — Discovery unchanged: the form is pre-filled once, never launched; t
 });
 test('11, 12 — auth and billing untouched by the quick start',()=>{
  for(const src of [quick,domain])assert.doesNotMatch(code(src),/\bauth\b|supabase|signIn|signUp|billing|checkout|portal|entitlement|price_/i);
- assert.match(page,/Promise\.all\(\[loadProjects\(t\),loadAccount\(t\),v2Ready\.current\]\);if\(!read\)throw Error\('ACCOUNT_UNREAD'\);setMode\('live'\)/,'session entry: read together since 28 Dec. 2026 (owner request), otherwise unchanged');
+ assert.match(page,/Promise\.all\(\[loadProjects\(t\),loadAccount\(t\),HomeV2\?v2Ready\.current:null\]\);if\(turn!==attempt\.current\)return;if\(HomeV2&&!read&&!known\)throw Error\('ACCOUNT_UNREAD'\);setMode\('live'\)/,'session entry: read together since 28 Dec. 2026 (owner request), otherwise unchanged');
 });
 test('14 — existing users: the quick start appears only without a project, for an unfinished onboarding project, or on demand',()=>{
  assert.match(page,/const showQuickStart=mode==='live'&&view==='prospects'&&\(!projects\.length\|\|!!resumeProject\);/);

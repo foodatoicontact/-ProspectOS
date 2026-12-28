@@ -114,17 +114,17 @@ export default function Home(){
  // A session that did not come from login() (confirmation link, reload): entered once, never twice, never in demo.
  const modeRef=useRef(mode);modeRef.current=mode;const loginInFlight=useRef(false);const confirmedShown=useRef(false);
  // The opening screen (homepage 2.0 only): from the first moment for someone who comes back with a session, until the workspace is there.
- const [opening,setOpening]=useState<Opening|null|undefined>(undefined);const entering=useRef('');const v2Ready=useRef<Promise<V2Module|null>>(Promise.resolve(null));
- useEffect(()=>{const kind=openingSeen?openingKind(window.location.href,storedNames()):OPENING;setOpening(kind?{kind,failed:false,since:openingSeen?performance.now():0}:null);openingSeen=true},[]);
+ const [opening,setOpening]=useState<Opening|null|undefined>(undefined);const entering=useRef(''),attempt=useRef(0);const v2Ready=useRef<Promise<V2Module|null>>(Promise.resolve(null));
+ useEffect(()=>{const kind=openingSeen?openingKind(window.location.href,storedNames()):OPENING;setOpening(kind?{kind,failed:false,since:document.getElementById('ouverture')?.hidden===false?0:performance.now()}:null);openingSeen=true},[]);
  useEffect(()=>{if(!opening||opening.failed)return;const id=window.setTimeout(()=>setOpening(o=>o&&{...o,failed:true}),openingDelay(opening.since,performance.now()));return()=>clearTimeout(id)},[opening]);
  useEffect(()=>{if(mode!=='welcome'){entering.current='';setOpening(null)}},[mode]);
  // No session came: nothing to open (the homepage), unless this browser still holds one — then the network failed, and it is said.
- function noSessionYet(){entering.current='';setOpening(o=>o&&(linkCarriesSession(window.location.href)||holdsSession(storedNames()))?{...o,failed:true}:null)}
- async function retryOpening(){entering.current='';setOpening(o=>o&&{...o,failed:false,since:performance.now()});
+ function noSessionYet(){attempt.current++;entering.current='';setOpening(o=>o&&(linkCarriesSession(window.location.href)||holdsSession(storedNames()))?{...o,failed:true}:null)}
+ async function retryOpening(){attempt.current++;entering.current='';setOpening(o=>o&&{...o,failed:false,since:performance.now()});
   const session=auth?(await auth.auth.getSession()).data.session:null;
   if(session)await enterWorkspace(session.access_token);else if(linkCarriesSession(window.location.href))window.location.reload();else noSessionYet()}
- // A way out of a session that never opens: signed out of this browser only, then the sign-in card.
- async function signInAgain(){try{await auth?.auth.signOut({scope:'local'})}catch{/* the card is shown anyway */}setAuthView('login');window.history.replaceState(window.history.state,'',`${window.location.pathname}${window.location.search}#connexion`);setOpening(null)}
+ // A way out of a session that never opens: the sign-in card at once (no call to wait for), and this session no longer opens by itself.
+ function signInAgain(){attempt.current++;entering.current=identity.current??entering.current;setAuthView('login');window.history.replaceState(window.history.state,'',`${window.location.pathname}${window.location.search}#connexion`);setOpening(null)}
  useEffect(()=>{if(!pendingEmail)return;setClock(Date.now());const id=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(id)},[pendingEmail]);
  const resendIn=pendingEmail&&lastSentAt?resendSecondsLeft(lastSentAt,clock||Date.now()):0;
  function rememberAccount(){try{localStorage.setItem(KNOWN_ACCOUNT_KEY,'1')}catch{/* best effort */}}
@@ -174,9 +174,11 @@ export default function Home(){
  // already has a row (active, expired, or an admin-granted one) is returned unchanged, never re-
  // extended. Only a real capacity-reached error is surfaced to the user; any other failure here stays
  // best-effort, exactly like the rest of this function.
- async function loadAccount(t=token){try{
+ async function loadAccount(t=token){const who=identity.current;try{
  const invite=readPendingInvite();if(invite)await acceptPendingInvite(invite,t);
- const acc=await api('account','GET',undefined,t);lastAccount.current=acc;
+ const acc=await api('account','GET',undefined,t);// Owner request (28 Dec. 2026): signed out, or someone else signed in, while it was read: nothing of it is shown.
+ if(who&&identity.current!==who)return false;
+ lastAccount.current=acc;
  let entitlement=acc.entitlement;
  if(!entitlement&&acc.role!=='member'){try{const activated=await api('account/activate-trial','POST',{},t);entitlement={plan:activated.plan,status:activated.status,expires_at:activated.expires_at,active:activated.status==='ACTIVE'&&new Date(activated.expires_at).getTime()>Date.now()}}catch(e){if(e instanceof Error&&(e as Error&{code?:string}).code==='BETA_CAPACITY_REACHED'){setNotice(e.message);setTrialAvailable(false);setModal('pricing')}}}
  setOrgName(acc.organization?.name??'');setOrgId(acc.organization_id??'');setRole(acc.role??'');setBetaActive(entitlement?entitlement.active:null);setBetaExpiresAt(entitlement?.expires_at??'');setEntitlementPlan(entitlement?.plan??null);setUsage(usageView(acc.usage));setBillingOffers(acc.billing_offers??null);setBillingStatus(acc.billing??null);setAiOutreachOn(acc.ai_outreach_enabled===true);setNbaOn(acc.next_best_action_enabled===true);setDedicatedAccess({enabled:acc.dedicated_tracking?.enabled===true,client:acc.dedicated_tracking?.client===true,proposals:Number(acc.dedicated_tracking?.proposals)||0,statements:Number(acc.dedicated_tracking?.statements)||0});setZfOn(acc.zero_friction_today_enabled===true);
@@ -243,7 +245,7 @@ export default function Home(){
  // capacity-locked server-side), so it runs here too — the first authenticated arrival claims the slot,
  // never a mere sign-up. Deferred out of the auth callback, as supabase-js requires for async work.
  useEffect(()=>{if(!auth)return;const {data}=auth.auth.onAuthStateChange((event,session)=>{if(session){if(identity.current&&identity.current!==session.user.id){clearWorkspace();setMode('welcome')}identity.current=session.user.id;setToken(session.access_token);setUserEmail(session.user.email??'');setPendingEmail('');rememberAccount();if(event==='SIGNED_IN'||event==='INITIAL_SESSION'){const t=session.access_token;setTimeout(()=>{modeRef.current==='welcome'&&!loginInFlight.current?void enterWorkspace(t):void loadAccount(t)},0)}}else {identity.current=null;setToken('');setUserEmail('');setOrgName('');clearWorkspace();setMode('welcome')}if(!session)noSessionYet()});return()=>data.subscription.unsubscribe()},[]);
- async function loadProjects(t=token){clearWorkspace();const r=revision.current;const rows=await api('projects','GET',undefined,t);const mapped=rows.map((p:any)=>({...p,criteria:projectCriteria(p.icps)}));if(r!==revision.current)return;setProjects(mapped);if(mapped[0]){setProjectId(mapped[0].id);await loadProspects(mapped[0].id,t)}}
+ async function loadProjects(t=token){clearWorkspace();const r=revision.current;const rows=await api('projects','GET',undefined,t);const mapped=rows.map((p:any)=>({...p,criteria:projectCriteria(p.icps)}));if(r!==revision.current)return;setProjects(mapped);if(mapped[0]){setProjectId(mapped[0].id);await loadProspects(mapped[0].id,t)}return mapped.length}
  async function loadProspects(id:string,t=token){const r=++revision.current;clearDraft();setSelected('');setProspects([]);const rows=await api(`prospects?project_id=${id}`,'GET',undefined,t);if(r!==revision.current)return;setProspects(rows);setSelected(rows[0]?.id??'')}
  // Acceptance is re-checked here, not only via the disabled button, so it can never be bypassed by
  // re-enabling a disabled control client-side. Recorded via Supabase Auth's own user_metadata (the
@@ -260,9 +262,9 @@ export default function Home(){
  // loadAccount, unchanged. The confirmation message is shown once and never blocks the app.
  // Owner request (28 Dec. 2026): the auth client announces the same session two or three times — one opening only; projects, account
  // and application read at the same time; a failure is said, with « Réessayer » (it used to be swallowed, the homepage staying there).
- async function enterWorkspace(t:string){const who=identity.current??t;if(entering.current===who)return;entering.current=who;setOpening(o=>o??{kind:'RESTORED',failed:false,since:performance.now()});
+ async function enterWorkspace(t:string){const who=identity.current??t;if(entering.current===who)return;entering.current=who;const turn=++attempt.current;setOpening(o=>o??{kind:'RESTORED',failed:false,since:performance.now()});
   void v2Ready.current.then(m=>m?.warmScreens());
-  try{const [,read]=await Promise.all([loadProjects(t),loadAccount(t),v2Ready.current]);if(!read)throw Error('ACCOUNT_UNREAD');setMode('live');if(AUTH_RETURN==='CONFIRMED'&&!confirmedShown.current){confirmedShown.current=true;setNotice(tr('auth.emailConfirmed'))}void resumePlanIntent(t)}catch{entering.current='';setOpening(o=>o&&{...o,failed:true})}}
+  try{const [known,read]=await Promise.all([loadProjects(t),loadAccount(t),HomeV2?v2Ready.current:null]);if(turn!==attempt.current)return;if(HomeV2&&!read&&!known)throw Error('ACCOUNT_UNREAD');setMode('live');if(AUTH_RETURN==='CONFIRMED'&&!confirmedShown.current){confirmedShown.current=true;setNotice(tr('auth.emailConfirmed'))}void resumePlanIntent(t)}catch{if(turn!==attempt.current)return;entering.current='';setOpening(o=>o&&{...o,failed:true})}}
  // Sends the confirmation e-mail again — never more than once per RESEND_COOLDOWN_SECONDS from this screen, and
  // Supabase Auth applies its own server-side limit on top. Same neutral answer whether or not the address exists.
  async function resendConfirmation(){if(!auth||!pendingEmail||resendIn>0)return;await work(async()=>{const r=await auth.auth.resend({type:'signup',email:pendingEmail,options:{emailRedirectTo:confirmationRedirect(window.location.origin)}});setLastSentAt(Date.now());if(r.error){if(isEmailRateLimitError(r.error)){setNotice(tr('login.emailRateLimited'));return}setNotice(tr(authErrorKey(r.error)));return}setNotice(tr('auth.resent'))})}
@@ -389,7 +391,7 @@ export default function Home(){
   // the prerendered HTML (no swap). Same sign-up card and commercial labels as below; built without it, this screen is main's.
   if(HomeV2)return <HomeV2 locale={locale} localeSwitch={localeSwitch} authCard={authCard} onLocale={setLocale}
    cta={{label:tr(trialFull?'landing.createAccountCta':'landing.trialCta'),sub:trialFull?null:tr('landing.trialSub')}} demoLabel={tr('landing.exploreDemo')} onDemo={demo}
-   opening={opening} onRetry={()=>void retryOpening()} onSignIn={()=>void signInAgain()}
+   opening={opening} onRetry={()=>void retryOpening()} onSignIn={signInAgain}
    loginLabel={tr('auth.tabLogin')} onLogin={()=>switchAuthView('login')} contactLabel={tr('landing.footerContact')}>{pricingModal}</HomeV2>;
   return <main className="welcome"><div className="welcome-copy"><div className="brand"><b className="logo">P</b> ProspectOS {localeSwitch}</div><p className="eyebrow">{tr('landing.eyebrow')}</p><h1>{tr('landing.title1')}<br/>{tr('landing.title2')}<br/><em>{tr('landing.title3')}</em></h1><p>{tr('landing.subtitle1')}<br/>{tr('landing.subtitle2')}</p><a className="button primary large" href="#inscription">{tr(trialFull?'landing.createAccountCta':'landing.trialCta')}</a>{!trialFull&&<small>{tr('landing.trialSub')}</small>}<button type="button" className="text-button welcome-demo-link" onClick={demo}>{tr('landing.exploreDemo')} <span aria-hidden="true">↗</span></button><div className="welcome-proof"><span>✓ {tr('landing.proof1')}</span><span>✓ {tr('landing.proof2')}</span><span>✓ {tr('landing.proof3')}</span></div>{seoLinks}</div>{authCard}{footer}{pricingModal}</main>;
  }

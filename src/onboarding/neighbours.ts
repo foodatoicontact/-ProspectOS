@@ -46,3 +46,8 @@ export function isNeighbour(trade:Trade,naf:string|null|undefined,text:string,ow
 }
 // The code alone is too broad to announce this trade, and the site shows nothing of it.
 export const tooBroad=(trade:Trade,text:string,own:boolean):boolean=>{const n=NEIGHBOURS[trade.key]?.needs;return !own&&!!n&&!says(text,n)};
+// Owner decision (28 Dec. 2026): register codes that hold several businesses, whatever our trade says of them. Read in the notices of
+// the 30 days before: 71.20B is also property surveys, laboratories and leak detection; 68.x ordinary estate agents and companies that
+// own one building; 41.10 property developers. A coordinator of building sites was offered « Vérifications réglementaires ».
+export const WIDE_CODES=['41.10','68.','71.20'];
+export const wideCode=(naf:string|null|undefined):boolean=>coded((naf??'').trim().toUpperCase(),WIDE_CODES);

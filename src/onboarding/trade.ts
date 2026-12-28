@@ -10,7 +10,7 @@ import {TABLE,type Trade} from './target-table.ts';
 import {isNeighbour,tooBroad} from './neighbours.ts';
 import {attribute,elements,openTags,withoutTags} from '../discovery/html-scan.ts';
 
-export const fold=(s:string)=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’'`]/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
+export const fold=(s:string)=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/œ/g,'oe').replace(/æ/g,'ae').replace(/[’'`]/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
 const has=(text:string,word:string)=>(' '+text+' ').includes(' '+fold(word)+' ');
 
 // The site's words that are read: <title>, meta description, h1–h3 of the home page. Nothing else, nothing stored.
@@ -44,6 +44,7 @@ export const MIN_SITE_HITS=2;
 // Owner decision (23 Dec. 2026): a trade the register or the site shows to be the business next to it is withdrawn first
 // (src/onboarding/neighbours.ts) — a guarding company is never announced as « Sécurité incendie ». Nothing left → UNKNOWN:
 // the screen asks the person.
+// Kept for its tests only: the application answers with recognise() (src/onboarding/recognise.ts), where the code never decides alone.
 export function decideTrade(naf:string|null|undefined,words:string):TradeVerdict{
  const text=fold(words),named=tradesByWords(words);const own=(t:Trade)=>named.some(x=>x.trade===t);
  const kept=(t:Trade)=>!isNeighbour(t,naf,text,own(t));

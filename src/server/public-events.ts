@@ -13,6 +13,7 @@ import {hitForAddress} from './rate-limit.ts';
 export const PUBLIC_EVENT_PREFIX='public.';
 export const PUBLIC_DAILY_CAP=2000;
 export const PUBLIC_RULE={bucket:'public_measure',limit:60,windowSeconds:3600} as const;
+export const TRIAL_ONCE={bucket:'trial_counted',limit:1,windowSeconds:3600} as const;
 // Robots are not visitors. An honest robot says so; the others are held by the limits above.
 const ROBOT=/bot\b|bot\/|crawl|spider|slurp|headless|lighthouse|pagespeed|pingdom|uptime|monitor|preview|facebookexternalhit|python|curl|wget|axios|node-fetch|gptbot|chatgpt|claude|perplexity/i;
 export const isRobot=(agent:string|null)=>!agent||ROBOT.test(agent);
@@ -52,6 +53,9 @@ export async function countTrialStarted(page:string|null,expires:unknown,deps:De
   const department=page&&URL.canParse(page)?sourceFrom(new URL(page).search):null;if(!department||!mapPlace(department))return 'other';
   if(typeof expires!=='string'||!(Math.abs(Date.parse(expires)-deps.now().getTime()-BETA_OFFER.trialDays*1440*MINUTE)<MINUTE))return 'other';
   const admin=deps.admin();if(!admin)return 'no_writer';
+  // The page asks twice at the same instant when the confirmation link opens it, and both answers carry the same end, to the microsecond:
+  // that end is the lock (a hash, erased with the shared limits), so that the account itself is never looked at.
+  if(!(await hitForAddress((fn,args)=>admin.rpc(fn,args),TRIAL_ONCE,expires,deps.log)).allowed)return 'limited';
   return await write(admin,'dep_trial_started',department,deps.now());
  }catch{return 'failed'}
 }

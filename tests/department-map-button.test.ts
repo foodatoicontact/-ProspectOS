@@ -38,6 +38,7 @@ test('the arrival — one department of the list, anything else leaves the map a
  for(const bad of ['','?departement=','?departement=974','?departement=66&departement=31','?departement=66%20','?departement=%3Cscript%3E','?zone=66'])assert.equal(mapPlaceFrom(bad),null,bad);
  const home=read('src/ui/v2/home/HomeV2.tsx');
  assert.ok(home.includes('id={MAP_ANCHOR} ref={mapRef}'));assert.equal(MAP_ANCHOR,'carte');
+ assert.match(home,/now\.hash='';window\.history\.replaceState/,'opened again, the page keeps the place the visitor had reached');
  assert.match(home,/const place=mapPlaceFrom\(window\.location\.search\);/);assert.match(home,/if\(place\)setPlace\(place\);/);
 });
 test('the page — the button right under the title, one main button, nothing changed for the search engines',()=>{
@@ -88,7 +89,7 @@ test('the click of a client already signed in is counted apart, without reading 
   for(const w of [store(),store('theme'),store('sb-projet-auth-token-code-verifier'),{get localStorage(){throw Error('refused')}}]){g.window=w;assert.equal(signedIn(),false)}
   assert.equal(read,0,'only the names of the entries are looked at');
  }finally{g.window=before}
- assert.match(readFileSync(new URL('../src/components/DepartmentMapButton.tsx',import.meta.url),'utf8'),/countPublic\(signedIn\(\)\?'dep_map_clicked_client':'dep_map_clicked',code\)/);
+ assert.match(readFileSync(new URL('../src/components/DepartmentMapButton.tsx',import.meta.url),'utf8'),/if\(now-last\.current<1000\)return;last\.current=now;countPublic\(signedIn\(\)\?'dep_map_clicked_client':'dep_map_clicked',code\)/,'a double click counts once');
 });
 test('the count — refused: other bodies, uncovered departments, robots, too many',async()=>{
  for(const bad of [null,{},{kind:'dep_page_viewed'},{kind:'autre',department:'66'},{kind:'dep_trial_started',department:'66'},{kind:'dep_page_viewed',department:'974'},{kind:'dep_page_viewed',department:'66',email:'a@b.fr'},{kind:'dep_page_viewed',department:66}])
@@ -112,6 +113,11 @@ test('the trial — counted once, when it opens; an existing client, a reload or
  for(const [p,e] of [[null,fresh],['https://prospectos.fr/',fresh],['https://prospectos.fr/?departement=66',fresh],['https://prospectos.fr/?source=dep-974',fresh],['pas une adresse',fresh],
   [page,'2027-01-02T10:00:00Z'],[page,'2026-12-01T00:00:00Z'],[page,'2027-12-28T09:00:00Z'],[page,undefined],[page,'x']] as const){const o=base();assert.equal(await countTrialStarted(p,e,o.deps),'other',`${p} ${e}`);assert.deepEqual(o.inserted,[])}
  assert.equal(await countTrialStarted(page,fresh,{admin:()=>{throw Error('down')},now:()=>new Date('2026-12-28T09:00:00Z'),log:()=>{}}),'failed','the trial opens all the same');
+ // Real case (second review, 28 Dec. 2026): the confirmation link makes the page ask twice at the same instant, with the same answer.
+ const two=base(),seen=new Set<unknown>();const admin=two.deps.admin() as unknown as {rpc:(fn:string,a:Record<string,unknown>)=>Promise<unknown>};
+ const once={...two.deps,admin:()=>({...admin,rpc:async(_:string,a:Record<string,unknown>)=>{const again=seen.has(a.p_key);seen.add(a.p_key);assert.equal(a.p_limit,1);assert.ok(!String(a.p_key).includes(fresh));return {data:{allowed:!again,retry_after:0},error:null}}}) as never};
+ assert.deepEqual((await Promise.all([countTrialStarted(page,fresh,once),countTrialStarted(page,fresh,once)])).sort(),['limited','recorded']);assert.equal(two.inserted.length,1);
+ assert.equal(await countTrialStarted(page,'2027-01-04T09:00:00.121Z',once),'recorded','another trial, a millisecond later');
  const route=read('app/api/v1/[...path]/route.ts'),at=route.indexOf("if(id==='activate-trial'"),count=route.indexOf('await countTrialStarted(',at);
  assert.ok(count>route.indexOf("throw Error('DATABASE_REQUEST_FAILED')",at)&&count<route.indexOf('return json(data,201)',at),'only after the database opened it');
  assert.match(read('next.config.ts'),/'Referrer-Policy',value:'strict-origin-when-cross-origin'/,'our own requests say the page they come from');

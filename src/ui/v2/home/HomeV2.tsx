@@ -56,9 +56,11 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
   if(place)setPlace(place);
   // The browser scrolls to the map (#carte) by itself. On a slow phone the typefaces come later and the title above changes height:
   // the map is brought back once, when that movement is over (two at a time would add up), unless the visitor has already moved.
+  // Then the anchor leaves the address (the department stays): the page opened again keeps the place the visitor had reached.
   if(place&&u.hash===`#${MAP_ANCHOR}`){let moved=false;
    for(const g of ['wheel','pointerdown','keydown'])window.addEventListener(g,()=>{moved=true},{once:true,passive:true});
-   void document.fonts?.ready.then(()=>setTimeout(()=>{if(!moved)mapRef.current?.scrollIntoView({block:'start'})},900))}
+   void document.fonts?.ready.then(()=>setTimeout(()=>{if(!moved)mapRef.current?.scrollIntoView({block:'start'});
+    const now=new URL(window.location.href);if(now.hash===`#${MAP_ANCHOR}`){now.hash='';window.history.replaceState(window.history.state,'',now.toString())}},900))}
   // A trade in the address: shown when it is in our list, removed from the address otherwise.
   const named=homeTradeFrom(window.location.search,HOME_TRADES.map(t=>t.key));
   if(named)setTrade(HOME_TRADES.findIndex(t=>t.key===named));

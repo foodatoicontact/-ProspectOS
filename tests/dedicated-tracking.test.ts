@@ -125,7 +125,7 @@ test('wiring: the route module, the account flag, one daily cron behind the flag
  assert.ok(route.indexOf('const dedicatedResponse=await handleDedicated(')<route.indexOf(" let body:Record<string,any>={};"));
  const block=route.slice(route.indexOf('const dedicatedResponse='),route.indexOf('if(dedicatedResponse)return dedicatedResponse;'));
  assert.doesNotMatch(block,/requireActiveEntitlement|requireEntitlement|billing|stripe/i,'the veille is independent of the subscription');
- assert.match(route,/dedicated_tracking:await dedicatedTrackingFor\(db\)/);
+ assert.match(route,/db\.rpc\('get_billing_status'\),dedicatedTrackingFor\(db\)\]\);/);assert.match(route,/dedicated_tracking:dedicated,/); // read with the others (owner request, 28 Dec. 2026)
  const vercel=JSON.parse(read('vercel.json'));
  assert.equal(vercel.crons.filter((c:{path:string})=>c.path==='/api/cron/dedicated-statements').length,1);
  const cron=read('app/api/cron/dedicated-statements/route.ts');

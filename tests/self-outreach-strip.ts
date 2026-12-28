@@ -40,9 +40,40 @@ const PARTNER_FRAGMENTS=[
  ",...(PARTNERS?partnerSignupData(partnerCode):{})",
  "{PARTNERS&&authView==='signup'&&<SignupCode value={partnerCode} onChange={setPartnerCode} locale={locale}/>}",
 ];
+// The opening of the workspace (owner request, 28 Dec. 2026: words while it opens, « Réessayer », one opening, readings at the same time):
+// each changed fragment of app/page.tsx with what it replaced, put back so every pin still compares its own baseline.
+const OPENING_FRAGMENTS:[string,string][]=[
+ ['import {holdsSession,linkCarriesSession,openingDelay,openingKind,type Opening} from \'../src/domain/opening\';\n',
+  ''],
+ ['// Owner request (28 Dec. 2026): what to show while a workspace opens, read before the auth client consumes the address. The session\'s\n// NAME in this browser is looked at, never its content (src/domain/opening.ts).\nconst storedNames=()=>{try{return Object.keys(window.localStorage)}catch{return []}};\nconst OPENING=typeof window===\'undefined\'?null:openingKind(window.location.href,storedNames());\nlet openingSeen=false;\n',
+  ''],
+ ['\n // The opening screen (homepage 2.0 only): from the first moment for someone who comes back with a session, until the workspace is there.\n const [opening,setOpening]=useState<Opening|null|undefined>(undefined);const entering=useRef(\'\');const v2Ready=useRef<Promise<V2Module|null>>(Promise.resolve(null));\n useEffect(()=>{const kind=openingSeen?openingKind(window.location.href,storedNames()):OPENING;setOpening(kind?{kind,failed:false,since:openingSeen?performance.now():0}:null);openingSeen=true},[]);\n useEffect(()=>{if(!opening||opening.failed)return;const id=window.setTimeout(()=>setOpening(o=>o&&{...o,failed:true}),openingDelay(opening.since,performance.now()));return()=>clearTimeout(id)},[opening]);\n useEffect(()=>{if(mode!==\'welcome\'){entering.current=\'\';setOpening(null)}},[mode]);\n // No session came: nothing to open (the homepage), unless this browser still holds one — then the network failed, and it is said.\n function noSessionYet(){entering.current=\'\';setOpening(o=>o&&(linkCarriesSession(window.location.href)||holdsSession(storedNames()))?{...o,failed:true}:null)}\n async function retryOpening(){entering.current=\'\';setOpening(o=>o&&{...o,failed:false,since:performance.now()});\n  const session=auth?(await auth.auth.getSession()).data.session:null;\n  if(session)await enterWorkspace(session.access_token);else if(linkCarriesSession(window.location.href))window.location.reload();else noSessionYet()}\n // A way out of a session that never opens: signed out of this browser only, then the sign-in card.\n async function signInAgain(){try{await auth?.auth.signOut({scope:\'local\'})}catch{/* the card is shown anyway */}setAuthView(\'login\');window.history.replaceState(window.history.state,\'\',`${window.location.pathname}${window.location.search}#connexion`);setOpening(null)}',
+  ''],
+ ['if(!session)noSessionYet()});return',
+  '});return'],
+ ['void refreshUsage(t);return true\n }catch{return false}}',
+  'await refreshUsage(t)\n }catch{}}'],
+ [' // Owner request (28 Dec. 2026): the auth client announces the same session two or three times — one opening only; projects, account\n // and application read at the same time; a failure is said, with « Réessayer » (it used to be swallowed, the homepage staying there).\n',
+  ''],
+ ['const who=identity.current??t;if(entering.current===who)return;entering.current=who;setOpening(o=>o??{kind:\'RESTORED\',failed:false,since:performance.now()});\n  void v2Ready.current.then(m=>m?.warmScreens());\n  try{const [,read]=await Promise.all([loadProjects(t),loadAccount(t),v2Ready.current]);if(!read)throw Error(\'ACCOUNT_UNREAD\');setMode(\'live\');',
+  'try{await loadProjects(t);await loadAccount(t);setMode(\'live\');'],
+ ['catch{entering.current=\'\';setOpening(o=>o&&{...o,failed:true})}}',
+  'catch{/* the welcome screen stays: sign-in remains available */}}'],
+ ['v2Ready.current=fetch(\'/api/public/ui-v2\'',
+  'fetch(\'/api/public/ui-v2\''],
+ ['if(!gone&&m)setV2(m);return m}).catch(()=>null)',
+  'if(!gone&&m)setV2(m)}).catch(()=>{})'],
+ ['   opening={opening} onRetry={()=>void retryOpening()} onSignIn={()=>void signInAgain()}\n',
+  ''],
+];
+export function withoutOpening(src:string):string{
+ let out=src;for(const [now,before] of OPENING_FRAGMENTS)out=out.split(now).join(before);
+ if(/openingKind|OPENING|setOpening|entering\.|v2Ready|noSessionYet/.test(out))throw Error('an opening fragment outside the known ones');
+ return out;
+}
 const I18N_KEYS=/^ '(?:nav\.selfOutreach|so\.[A-Za-z.]+)':.*\n/gm;
 export function withoutSelfOutreach(src:string):string{
- let out=src;
+ let out=withoutOpening(src);
  for(const f of PARTNER_FRAGMENTS)out=out.split(f).join('');
  if(/PARTNERS|partnerCode|SignupCode|partnerSignupData/.test(out))throw Error('a programme partenaires fragment outside the known ones');
  for(const f of DEDICATED_FRAGMENTS)out=out.split(f).join('');

@@ -19,7 +19,7 @@ import {eventShown} from '../onboarding/event-sources.ts';
 import {SIRENE_SEARCH,PublicRecordsError} from '../discovery/public-records.ts';
 import {parseCompany} from '../collect/enrich.ts';
 import {projectCriteria} from '../domain/relations.ts';
-import {tradeByKey} from '../onboarding/target-table.ts';
+import {tradeOrOther} from '../onboarding/target-table.ts';
 import {isOfficialNoticeOf,type NoticeSignal} from '../notices/rules.ts';
 import {AUTO_RULE,categoryOf,activityTarget,autoCriteria,inZone,type Establishment,type EventKey,type Place,type ProfileTarget,type ProfileZone} from './rules.ts';
 
@@ -157,7 +157,7 @@ export async function autoVerifySignal(db:SupabaseClient,signalId:string,deps:Au
  // 2. The real category at the head office and the client's target, by exact code.
  const category=event?categoryOf({event,head_office:ev,zone:profile.zone,main_activity:reg.naf,establishments:reg.establishments,complete:reg.complete,head_office_activity:reg.head_office_activity}):{kind:'ACTIVITY' as const};
  const target=activityTarget(reg.naf,profile.targets,category);
- const label=!target?null:category.kind==='DISTANCE_SELLING'?category.label:(tradeByKey(profile.trade_key)?.targets.find(t=>t.key===target)?.label??target);
+ const label=!target?null:category.kind==='DISTANCE_SELLING'?category.label:(tradeOrOther(profile.trade_key)?.targets.find(t=>t.key===target)?.label??target);
  const {data:proj}=await db.from('projects').select('id,icps(criteria)').eq('id',sig.project_id).single();
  const crit=autoCriteria(projectCriteria((proj as {icps:unknown}|null)?.icps as never),{signalType:sig.signal_type,activity:!!target});
 

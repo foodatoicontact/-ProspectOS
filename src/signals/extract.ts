@@ -1,4 +1,4 @@
-import {load} from 'cheerio';
+import {loadPage,PAGE_LIMITS} from '../discovery/bounded-page.ts';
 import type {SignalType} from './types.ts';
 // Signal Engine S4 — deterministic extraction (docs/SIGNAL_ENGINE_V1_PLAN.md §7): what kind of event a text describes,
 // when it happened, and whether it names the company we look at. Lexicons FR/EN, French and ISO dates, JSON-LD
@@ -84,15 +84,15 @@ const asDateTime=(v:unknown,now:Date):string|null=>{
  const full=new Date(v);return Number.isFinite(+full)&&/\d{2}:\d{2}/.test(v)?full.toISOString():`${d}T00:00:00.000Z`;
 };
 function jsonLdNodes(html:string):Array<Record<string,unknown>>{
- const $=load(html);const out:Array<Record<string,unknown>>=[];
+ const $=loadPage(html,{...PAGE_LIMITS,chars:html.length});const out:Array<Record<string,unknown>>=[];
  const walk=(v:unknown)=>{if(Array.isArray(v)){v.forEach(walk);return}if(v&&typeof v==='object'){const o=v as Record<string,unknown>;out.push(o);if(Array.isArray(o['@graph']))walk(o['@graph'])}};
  $('script[type="application/ld+json"]').each((_,el)=>{try{walk(JSON.parse($(el).text()))}catch{/* An unreadable block is ignored. */}});
  return out.slice(0,200);
 }
 const typeOf=(o:Record<string,unknown>)=>([] as unknown[]).concat(o['@type']??[]).map(String);
-const textOf=(v:unknown)=>typeof v==='string'?load(`<p>${v}</p>`)('p').text().replace(/\s+/g,' ').trim():'';
+const textOf=(v:unknown)=>typeof v==='string'?loadPage(`<p>${v}</p>`)('p').text().replace(/\s+/g,' ').trim():'';
 
-// The dated items a page carries: job ads (JSON-LD JobPosting; on a careers page, links and headings marked as job
+// The dated items a page carries (its first hundred dated blocks): job ads (JSON-LD JobPosting; on a careers page, links and headings marked as job
 // ads), news items (JSON-LD articles; headings next to a <time datetime>). At most 20 per page.
 export function extractPageItems(html:string,opts:{careersPage:boolean;now:Date}):PageItem[]{
  const items:PageItem[]=[];const seen=new Set<string>();
@@ -111,13 +111,16 @@ export function extractPageItems(html:string,opts:{careersPage:boolean;now:Date}
    push({kind:'news',title:clip(title,300),excerpt:clip(desc?`${title} — ${desc}`:title,500),published_at:asDateTime(node.datePublished??node.dateCreated,opts.now),event_date:null,source:'json_ld'});
   }
  }
- const $=load(html.slice(0,500000));$('script,style,noscript,template,svg,nav,footer').remove();
- $('time[datetime]').each((_,el)=>{
+ const $=loadPage(html);$('script,style,noscript,template,svg,nav,footer').remove();
+ const read=new Set<unknown>();let left=1_500_000;// one item a block, however many dates it shows; so many characters of blocks in all
+ $('time[datetime]').slice(0,1000).each((_,el)=>{
+  if(read.size>=100)return false;
   const when=asDateTime($(el).attr('datetime'),opts.now);if(!when)return;
-  const box=$(el).closest('article,li,.post,.news,.actualite,div');
+  const box=$(el).closest('article,li,.post,.news,.actualite,div');if(read.has(box[0]))return;read.add(box[0]);
+  const full=box.text();if((left-=full.length)<0)return false;
   const heading=box.find('h1,h2,h3,h4,a').first().text().replace(/\s+/g,' ').trim();
   if(!heading||heading.length<12)return;
-  const text=box.text().replace(/\s+/g,' ').trim();
+  const text=full.replace(/\s+/g,' ').trim();
   push({kind:'news',title:clip(heading,300),excerpt:clip(text.length<=600?text:heading,500),published_at:when,event_date:null,source:'time'});
  });
  if(opts.careersPage){

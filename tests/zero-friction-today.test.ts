@@ -153,7 +153,11 @@ test('9 — NBA v1.3 decisions unchanged: registry, content and core identical t
  // entries for official BODACC notices, with the weight, decay and affinity of the entries they fell into before
  // (tests/bodacc-labels.test.ts proves no classification changes but the name). Remove exactly those and the file is
  // a54539d's, byte for byte.
- const unlabelled=(t:string)=>t.replace("'NEW_EXECUTIVE','TRANSFERT_SIEGE','REPRISE_FONDS','NEW_LOCATION',","'NEW_EXECUTIVE','NEW_LOCATION',")
+ // Owner decision (27 Dec. 2026, « Création » for an official creation notice): one more entry of the same kind, with the weight,
+ // decay and affinity of NEW_LOCATION, and the rule it shares with the screens (src/domain/creation-notice.ts).
+ const uncreated=(t:string)=>t.replace("'REPRISE_FONDS','CREATION',","'REPRISE_FONDS',")
+  .replace(/ \/\/ Owner decision \(27 Dec\. 2026\): an official creation notice[\s\S]*?label:\{fr:'Création d’entreprise',en:'New company'\}\},\n/,'');
+ const unlabelled=(t:string)=>uncreated(t).replace("'NEW_EXECUTIVE','TRANSFERT_SIEGE','REPRISE_FONDS','NEW_LOCATION',","'NEW_EXECUTIVE','NEW_LOCATION',")
   .replace(/ \/\/ Owner decision \(6 Dec\. 2026\): an official BODACC notice[\s\S]*?label:\{fr:'Reprise de fonds',en:'Business takeover'\}\},\n/,'');
  assert.equal(unlabelled(at('src/nba/registry.ts')),at('src/nba/registry.ts','a54539d'),'src/nba/registry.ts');
  // NBA date fix (docs/NEXT_BEST_ACTION.md): the only change to content.ts is that a source's stored date is also given
@@ -179,6 +183,8 @@ test('9 — NBA v1.3 decisions unchanged: registry, content and core identical t
  // line, and the primary carries the flag. Undo exactly that and the tail is the one pinned before.
  const unflagged=(t:string)=>t.replace(/ \/\/ A \(owner decision, 12 Dec\. 2026\): a contact driven[\s\S]*?\n const explanation=explain\(\{\.\.\.ctx,primary:driver\},ruleId,target\);\n const flagLine=[^\n]*\n if\(flagLine[^\n]*\n/,' const explanation=explain({...ctx,primary:driver},rule.id,target);\n')
   .replace(',...(flag?{address_flag:flag}:{})}','}').replace(' const baseFingerprint=[config.version,action,',' const baseFingerprint=[config.version,rule.action,')
+  // 27 Dec. 2026: a creation notice keeps the role of the type it was counted as; for every other signal, its own type.
+  .replace('entryOf(countedAs(driver.signal)).targetRoles','entryOf(driver.signal.commercial_type).targetRoles')
   .replace('recommended_action:action,rule:ruleId,','recommended_action:rule.action,rule:rule.id,');
  const tail=(t:string)=>unflagged(t.slice(t.indexOf(' const driver:Driver|null='))).replace(/ \/\/ UI-4: a person's declaration[\s\S]*?:baseFingerprint;\n/,'').replace(' const baseFingerprint=[',' const fingerprint=[');
  assert.equal(tail(now),tail(before),'everything after the rule lookup');
@@ -268,6 +274,15 @@ test('11 — commercial copy is NOT changed by ZF1 (the trial stays as on main u
    .replace("title:'Lead scoring explicable : un outil pour ordonner vos appels | ProspectOS',","title:'Lead scoring explicable : un score de priorité sourcé | ProspectOS',")
    .replace("h1:'Lead scoring explicable : un outil pour ordonner les entreprises à appeler, pas une probabilité de vente',","h1:'Lead scoring explicable : un score de priorité, pas une probabilité de vente',")
    .replace("intro:'Dans ProspectOS, la raison d’appeler vient d’un événement officiel (création, transfert de siège, reprise) ; le score sert seulement à ordonner ces entreprises. Un score","intro:'Un score")
+   // Owner decision (26 Dec. 2026): the public demonstration shows fictional examples; /prospection-restaurants says so (its callout,
+   // its closing call to action and its date).
+   .replace("navLabel:'Prospecter des restaurants',\n    updated:'2026-12-26'","navLabel:'Prospecter des restaurants',\n    updated:'2026-10-06'")
+   .replace('Les établissements qui y figurent sont des exemples fictifs : ils n’existent pas, et personne n’est à contacter. Les exemples de cette page utilisent aussi une entreprise fictive.','Les établissements qui y figurent sont des entreprises réelles dont les données publiques sont à vérifier : ce ne sont ni des clients, ni des partenaires de ProspectOS. Les exemples de cette page utilisent une entreprise TEST fictive.')
+   // The same demonstration, on /lead-scoring, /qualifier-un-prospect-b2b and the software comparison: it shows no source link.
+   .replace("chaque point du score renvoie à sa preuve.'","chaque point du score renvoie à sa preuve et à sa source.'")
+   .replace("chaque critère avec son statut et sa preuve.'","chaque critère avec son statut, sa preuve et sa source.'")
+   .replace('de parcourir des exemples fictifs et un score expliqué, sans créer de compte.','de parcourir des prospects de test, leurs sources et un score expliqué, sans créer de compte.')
+   .replace("text:'Cinq exemples fictifs et leur analyse expliquée, accessibles sans compte.'","text:'Des établissements, leurs sources publiques et un score expliqué, accessibles sans compte.'")
    .replace(`intro:'${P} Commencez`,"intro:'ProspectOS vous aide à décider quelles entreprises contacter, pourquoi maintenant, et sur la base de quelles preuves. Commencez");
   // Owner decision (19 Dec. 2026): the two « Appels d’offres ouverts » lines are removed from the public pages (that block is
   // switched off in production); removed from main's text too before comparing.
@@ -281,7 +296,8 @@ test('11 — commercial copy is NOT changed by ZF1 (the trial stays as on main u
  for(const [lang,dict] of [['fr',fr],['en',en]] as const){
   const main=execSync(`git show cca808c:src/i18n/${lang}.ts`,{cwd:new URL('..',import.meta.url),encoding:'utf8'});
   for(const k of ['landing.trialCta','landing.trialSub','landing.trialFullSub','pricing.trialLimits','pricing.afterTrial','icp.demoAnalyzeNote','demoBanner.trial','demoBanner.full'] as const){
-   const line=main.split('\n').find(l=>l.startsWith(` '${k}':`));
+   // Owner rule (27 Dec. 2026): no long dash in our words; the trial button says the same thing without it.
+   const line=main.split('\n').find(l=>l.startsWith(` '${k}':`))?.replace('essai gratuit — 7 jours','essai gratuit de 7 jours').replace('my free trial — 7 days','my free 7-day trial');
    if(line)assert.ok(line.includes(JSON.stringify((dict as Record<string,string>)[k]).slice(1,-1).replace(/\\'/g,"'"))||line.includes((dict as Record<string,string>)[k]),`${lang} ${k} identical to main`);
   }
  }

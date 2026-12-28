@@ -65,19 +65,19 @@ test('the shared check — the latest reading sets a company apart; a mark is ne
 test('Prospects — the list: no row, no count; the company is apart, closed, with the sentence',async()=>{
  const {ProspectsV2}=await import('../src/ui/v2/prospects/ProspectsV2.tsx');
  const all=benchProspects(NOW),kept=setApart(all);
- assert.deepEqual(kept.apart.map(p=>p.name),['Le Verger des Halles']);
+ assert.deepEqual(kept.apart.map(p=>p.name),['Primeur Fictif']);
  const html=renderToStaticMarkup(createElement(ProspectsV2,{locale:'fr',busy:false,visible:all,total:kept.listed.length,apart:kept.apart,criteria:BENCH_CRITERIA,statuses:STATUSES,query:'',onQuery(){},filter:'Tous',onFilter(){},onOpen(){},
   focusId:null,hasProject:true,onAdd(){},onExport(){},activation:null,top:null,notice:'',onDismissNotice(){},paywall:null,listFooter:null,record:null}));
  const list=html.slice(html.indexOf('pos-plist__rows'),html.indexOf('data-testid="prospects-apart"')),apart=html.slice(html.indexOf('data-testid="prospects-apart"'));
- assert.ok(list.includes('Kantina')&&!list.includes('Le Verger des Halles'));
+ assert.ok(list.includes('Cantine Exemple')&&!list.includes('Primeur Fictif'));
  assert.ok(html.includes(`${kept.listed.length} prospects`)&&!html.includes(`${all.length} prospects`),'the count is the list’s');
- assert.ok(apart.includes('Le Verger des Halles')&&apart.includes(SENTENCE));
+ assert.ok(apart.includes('Primeur Fictif')&&apart.includes(SENTENCE));
  assert.match(html,/<details class="pos-pdetails pos-plist__apart" data-testid="prospects-apart">/,'closed by default');
 });
 
 test('Prospects — the record apart: the sentence, the history kept, nothing to contact it with',async()=>{
  const {ProspectsV2}=await import('../src/ui/v2/prospects/ProspectsV2.tsx');
- const all=benchProspects(NOW),pr=all.find(p=>p.id==='verger')!,scored=scoreProspect(BENCH_CRITERIA,pr.evidence,NOW),estimate=estimateFit(BENCH_CRITERIA,pr.evidence,NOW);
+ const all=benchProspects(NOW),pr=all.find(p=>p.id==='primeur')!,scored=scoreProspect(BENCH_CRITERIA,pr.evidence,NOW),estimate=estimateFit(BENCH_CRITERIA,pr.evidence,NOW);
  const node=(s:string)=>createElement('p',null,s);
  const render=(prospect:Prospect)=>renderToStaticMarkup(createElement(ProspectsV2,{locale:'fr',busy:false,visible:all,total:5,apart:[pr],criteria:BENCH_CRITERIA,statuses:STATUSES,query:'',onQuery(){},filter:'Tous',onFilter(){},onOpen(){},
   focusId:null,hasProject:true,onAdd(){},onExport(){},activation:null,top:null,notice:'',onDismissNotice(){},paywall:null,listFooter:null,
@@ -87,21 +87,22 @@ test('Prospects — the record apart: the sentence, the history kept, nothing to
    history:[{text:'Statut : Réponse',at:'12/12'}]}}));
  const html=render(pr);
  assert.ok(html.includes(SENTENCE)&&html.includes('data-testid="prospect-record-apart"'));
- for(const kept of ['Le Verger des Halles rouvre après travaux.','Statut : Réponse','Bonjour, mon ancien message.','Le Verger des Halles'])assert.ok(html.includes(kept),kept);
- for(const gone of ['FICHE CONTACT','TROUVER LE NUMERO','04 00 00 00 00','linkedin.com','verger.example','Marquer contacté','Préparer le message','Régénérer','Copier','Ajouter un canal','textarea',pr.website!])assert.ok(!html.includes(gone),gone);
+ for(const kept of ['Primeur Fictif rouvre après travaux.','Statut : Réponse','Bonjour, mon ancien message.','Primeur Fictif'])assert.ok(html.includes(kept),kept);
+ for(const gone of ['FICHE CONTACT','TROUVER LE NUMERO','04 00 00 00 00','linkedin.com','primeur.example','Je l’ai contactée','Préparer le message','Régénérer','Copier','Ajouter un canal','textarea',pr.website!])assert.ok(!html.includes(gone),gone);
  assert.doesNotMatch(html,/<option value="(À contacter|Contacté)"/,'no new contact as a status');
  assert.deepEqual(apartStatuses(STATUSES,'Contacté').includes('Contacté'),true,'the status it had is kept');
  const usual=render({...pr,registry_exclusion:null,registry_excluded_at:null,registry_opposition_at:null} as Prospect);
- assert.ok(usual.includes('Marquer contacté')&&usual.includes('FICHE CONTACT')&&usual.includes('TROUVER LE NUMERO'),'any other company keeps its tools');
+ // Owner request (27 Dec. 2026): two buttons, « Je l'ai contactée » and « Pas pour moi ».
+ assert.ok(usual.includes('Je l’ai contactée')&&usual.includes('FICHE CONTACT')&&usual.includes('TROUVER LE NUMERO'),'any other company keeps its tools');
  assert.equal(registryExclusionOf(pr,'fr')!.note,SENTENCE);
 });
 
 test('Prospects — the export of the screen and the export of the API leave it out',()=>{
  const all=benchProspects(NOW);const out=prospectsCsv(all,BENCH_CRITERIA,'fr',scoreProspect,csv);
- assert.ok(out.includes('Kantina')&&!out.includes('Le Verger des Halles'));
+ assert.ok(out.includes('Cantine Exemple')&&!out.includes('Primeur Fictif'));
  const route=read('app/api/v1/[...path]/route.ts');
- assert.match(route,/const listed=\(await markedNow\(rows as any\[\],readRegisterFacts\)\)\.filter\(\(p:any\)=>!isRefused\(p\)\);\n return new Response\(csv\(\[\[[^\]]+\],\.\.\.listed\.map\(/);
- assert.match(route,/await attachEvidenceSources\(db,await markedNow\(all\.rows,readRegisterFacts\)\)/,'the list of the screen is checked each time it is read');
+ assert.match(route,/const listed=\(await shownNow\(rows as any\[\],readRegisterFacts\)\)\.filter\(\(p:any\)=>!isRefused\(p\)\);\n return new Response\(csv\(\[\[[^\]]+\],\.\.\.listed\.map\(/);
+ assert.match(route,/await attachEvidenceSources\(db,await shownNow\(all\.rows,readRegisterFacts\)\)/,'the list of the screen is checked each time it is read');
  assert.match(read('app/page.tsx'),/onExport=\{\(\)=>v2\.saveProspectsCsv\(/);
 });
 
@@ -301,7 +302,7 @@ test('26 Dec., 3 — no SIREN: on no public link, neither shown nor counted; « 
  assert.equal((read('app/d/[token]/route.ts').match(/catch\{return html\(renderDemoUnavailable\('unavailable'\),503,null\)\}/g)??[]).length,3);
  // Prospects: the row, the record, the export.
  const {ProspectsV2}=await import('../src/ui/v2/prospects/ProspectsV2.tsx');
- const all=benchProspects(NOW),known=all.find(p=>p.name==='Kantina')!;const node=(s:string)=>createElement('p',null,s);
+ const all=benchProspects(NOW),known=all.find(p=>p.name==='Cantine Exemple')!;const node=(s:string)=>createElement('p',null,s);
  const render=(prospect:Prospect|null,visible:Prospect[])=>renderToStaticMarkup(createElement(ProspectsV2,{locale:'fr',busy:false,visible,total:visible.length,apart:[],criteria:BENCH_CRITERIA,statuses:STATUSES,query:'',onQuery(){},filter:'Tous',onFilter(){},onOpen(){},
   focusId:null,hasProject:true,onAdd(){},onExport(){},activation:null,top:null,notice:'',onDismissNotice(){},paywall:null,listFooter:null,
   record:prospect&&{prospect,criteria:BENCH_CRITERIA,scored:scoreProspect(BENCH_CRITERIA,prospect.evidence,NOW),estimate:estimateFit(BENCH_CRITERIA,prospect.evidence,NOW),fit:fitDisplay(estimateFit(BENCH_CRITERIA,prospect.evidence,NOW)),summary:{criteria:{},linkedEvidenceIds:[],contextEvidenceIds:[]} as never,intent:null,back:{label:'Retour',onBack(){}},badge:null,note:null,statuses:STATUSES,
@@ -311,18 +312,19 @@ test('26 Dec., 3 — no SIREN: on no public link, neither shown nor counted; « 
  const row=render(null,[lost]);assert.match(row,/data-testid="prospect-row-to-identify">Entreprise à identifier</);
  assert.ok(!render(null,[found]).includes('Entreprise à identifier'));
  const record=render(lost,[lost]);assert.match(record,/data-testid="record-unidentified"[^>]*>Entreprise à identifier</);
- for(const gone of ['FICHE CONTACT','Marquer contacté','Préparer le message','Ajouter un canal','04 00 00 00 00','linkedin.com'])assert.ok(!record.includes(gone),gone);
+ for(const gone of ['FICHE CONTACT','Je l’ai contactée','Préparer le message','Ajouter un canal','04 00 00 00 00','linkedin.com'])assert.ok(!record.includes(gone),gone);
  // Neither the menu nor the server lets it be marked as contacted; an identified company still can be.
  const menu=(h:string)=>[...h.slice(h.indexOf('data-testid="record-status"'),h.indexOf('</select>',h.indexOf('data-testid="record-status"'))).matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]);
  const {contactStatusRefusal}=await import('../src/server/opposition.ts');
  const refuse=(p:object,status:string)=>contactStatusRefusal(db({prospects:[{id:NONE,status:'À analyser',siren:null,registry_exclusion:null,registry_excluded_at:null,registry_opposition_at:null,...p}]}),NONE,status,readFacts);
  for(const s of ['À contacter','Contacté']){
-  if(lost.status!==s)assert.ok(!menu(record).includes(s),s);assert.ok(menu(render(found,[found])).includes(s),s);
+  // Owner request (27 Dec. 2026): « Contacté » is the button « Je l'ai contactée »; « Plus » keeps the other states.
+  const usual=render(found,[found]);if(lost.status!==s)assert.ok(!menu(record).includes(s),s);assert.ok(s==='Contacté'?usual.includes('Je l’ai contactée'):menu(usual).includes(s),s);
   assert.equal((await refuse({},s))?.code,'UNIDENTIFIED_COMPANY');assert.equal((await refuse({siren:OPP},s))?.error,SENTENCE);assert.equal(await refuse({siren:OK},s),null);
  }
  assert.equal(await refuse({},'Ignoré'),null);assert.equal(await refuse({status:'Contacté'},'Contacté'),null);
  assert.match(read('app/api/v1/[...path]/route.ts'),/const no=await contactStatusRefusal\(db,id,body\.status,readRegisterFacts\);if\(no\)return json\(no,409\);const updated=/);
- const usual=render(found,[found]);assert.ok(usual.includes('Marquer contacté')&&usual.includes('FICHE CONTACT'),'an identified company keeps its tools');
+ const usual=render(found,[found]);assert.ok(usual.includes('Je l’ai contactée')&&usual.includes('FICHE CONTACT'),'an identified company keeps its tools');
  const out=prospectsCsv([lost,{...found,id:'z',name:'Connue'} as Prospect],BENCH_CRITERIA,'fr',scoreProspect,csv).split('\n');
  assert.match(out[1]!,/Entreprise à identifier/);assert.doesNotMatch(out[2]!,/identifier/);
  assert.match(read('app/api/v1/[...path]/route.ts'),/p\.website,hasSiren\(p\)\?'':TO_IDENTIFY\.fr\]/);
@@ -333,6 +335,6 @@ test('26 Dec., 3 — no SIREN: on no public link, neither shown nor counted; « 
  const todo=(siren:string|null)=>({id:'a',prospect_id:NONE,recommended_action:'CONTACT',rule:'r',state:'PENDING',opportunity_score:50,fit_score:null,fit_basis:'x',intent_score:1,timing_score:1,freshness_score:1,evidence_quality_score:1,primary_kind:'signal',primary_signal_type:null,primary_evidence_status:null,signal_age_days:1,
   primary_detail:null,target:{role:null,role_alternatives:[],person:null},explanation:{why_this_account:[],why_now:[],why_this_action:[],inferred:[],unknown:[]},prepared_content:{kind:'contact_draft',text:'BROUILLON'},expires_at:'2027-01-01',prospects:{name:'SANS SIREN SARL',siren,city:null,website:null}});
  const activity=(siren:string|null)=>renderToStaticMarkup(createElement(ActionsNative,{m:{locale:'fr',busy:false,note:'',error:'',filter:{signal_type:'',min_score:'',min_freshness:''},setFilter(){},compute(){},decide(){},onOpenProspect(){},today:[todo(siren)],queue:[]} as never}));
- const closed=activity(null);assert.ok(closed.includes('Entreprise à identifier')&&closed.includes('Identifier l’entreprise'));const card=closed.slice(closed.indexOf('pos-aitem '),closed.indexOf('</li>'));assert.ok(card.includes('SANS SIREN SARL'));for(const gone of ['BROUILLON','Contacter','Valider','Fait'])assert.ok(!card.includes(gone),gone);
- assert.ok(activity(OK).includes('BROUILLON'));
+ const closed=activity(null);assert.ok(closed.includes('Entreprise à identifier')&&closed.includes('Identifier l’entreprise'));const card=closed.slice(closed.indexOf('<li class="pos-aitem"'),closed.indexOf('</li>'));assert.ok(card.includes('SANS SIREN SARL'));for(const gone of ['BROUILLON','Contacter','Je m’en occupe','C’est fait'])assert.ok(!card.includes(gone),gone);
+ const kept=activity(OK);assert.ok(kept.includes('BROUILLON')&&kept.includes('Je m’en occupe')&&kept.includes('C’est fait'));
 });

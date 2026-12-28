@@ -109,8 +109,9 @@ test('D — ordering is deterministic: same input, same order; equal priorities 
 // ---------------------------------------------------------------- E: evidence-first invariants
 test('E — review priority never touches evidence: verified score stays 0 without validation, and moves only with confirmed proofs', () => {
  const criteria: Criterion[] = [{key: 'public', label: 'Clients publics', weight: 60}, {key: 'vrd', label: 'VRD', weight: 40}];
- const inferred: Evidence[] = [{id: 'e1', criterion: 'public', value: true, status: 'INFERRED_UNCONFIRMED', source_url: 'https://www.garonne-tp.fr/', excerpt: 'collectivités', observed_at: '2026-09-28T00:00:00Z', verified_by: null},
-  {id: 'e2', criterion: 'vrd', value: true, status: 'NOT_VERIFIED', source_url: 'https://www.garonne-tp.fr/', excerpt: 'VRD', observed_at: '2026-09-28T00:00:00Z', verified_by: null}];
+ const seen = new Date(Date.now() - 86_400_000).toISOString();// yesterday: a proof counts for ninety days
+ const inferred: Evidence[] = [{id: 'e1', criterion: 'public', value: true, status: 'INFERRED_UNCONFIRMED', source_url: 'https://www.garonne-tp.fr/', excerpt: 'collectivités', observed_at: seen, verified_by: null},
+  {id: 'e2', criterion: 'vrd', value: true, status: 'NOT_VERIFIED', source_url: 'https://www.garonne-tp.fr/', excerpt: 'VRD', observed_at: seen, verified_by: null}];
  const before = JSON.stringify(inferred);
  const c = normalize(bench.results.find(r => r.id === 'tp_vrd_official')!);
  assert.equal(reviewPriority(c.raw_metadata, c.website).level, 'HIGH');

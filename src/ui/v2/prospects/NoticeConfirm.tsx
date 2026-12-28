@@ -20,7 +20,7 @@ type Card={siren:string;name:string;activity:string|null;head_office:string|null
 const TEXT:Record<Locale,Record<string,string>>={
  fr:{title:'Annonces officielles',confirm:'Confirmer l’entreprise',doConfirm:'Confirmer',close:'Fermer',revoke:'Annuler la confirmation',doRevoke:'Annuler la confirmation',
   reason:'Motif (facultatif)',excerpt:'Extrait exact de l’annonce',official:'Voir l’annonce officielle (bodacc.fr)',registry:'Fiche du registre',name:'Nom',siren:'SIREN',
-  activity:'Activité (code)',office:'Siège',state:'État',active:'Active',ceased:'Cessée',created:'Créée le',openRegistry:'Ouvrir la fiche du registre',loading:'Lecture du registre…',
+  activity:'Activité (code)',office:'Siège',state:'État',active:'Active',ceased:'Cessée',created:'Créée le',unknown:'non indiqué',openRegistry:'Ouvrir la fiche du registre',loading:'Lecture du registre…',
   TO_CONFIRM:'À confirmer',CONFIRMED:'Confirmée',REVOKED:'Confirmation annulée',journal:'Journal',jConfirmed:'Confirmée',jRevoked:'Confirmation annulée',
   done:'Entreprise confirmée : la fiche est recalculée.',undone:'Confirmation annulée : la fiche est recalculée. L’historique est conservé.',
   help:'Vérifiez que l’annonce concerne bien cette entreprise. Votre confirmation est enregistrée à votre nom.',
@@ -29,7 +29,7 @@ const TEXT:Record<Locale,Record<string,string>>={
   notRelevantHelp:'La vérification automatique est retirée : la fiche est recalculée. L’historique est conservé.'},
  en:{title:'Official notices',confirm:'Confirm the company',doConfirm:'Confirm',close:'Close',revoke:'Cancel the confirmation',doRevoke:'Cancel the confirmation',
   reason:'Reason (optional)',excerpt:'Exact excerpt of the notice',official:'See the official notice (bodacc.fr)',registry:'Register card',name:'Name',siren:'SIREN',
-  activity:'Activity (code)',office:'Head office',state:'State',active:'Active',ceased:'Ceased',created:'Created on',openRegistry:'Open the register card',loading:'Reading the register…',
+  activity:'Activity (code)',office:'Head office',state:'State',active:'Active',ceased:'Ceased',created:'Created on',unknown:'not stated',openRegistry:'Open the register card',loading:'Reading the register…',
   TO_CONFIRM:'To confirm',CONFIRMED:'Confirmed',REVOKED:'Confirmation cancelled',journal:'Journal',jConfirmed:'Confirmed',jRevoked:'Confirmation cancelled',
   done:'Company confirmed: the record is recomputed.',undone:'Confirmation cancelled: the record is recomputed. The history is kept.',
   help:'Check that the notice is about this company. Your confirmation is recorded under your name.',
@@ -38,18 +38,18 @@ const TEXT:Record<Locale,Record<string,string>>={
   notRelevantHelp:'The automatic verification is withdrawn: the record is recomputed. The history is kept.'},
 };
 const CSS=`
-.pos-notice{display:grid;gap:var(--pos-space-3,12px)}
-.pos-notice h3{margin:0;font-size:var(--pos-text-md,16px)}
-.pos-notice__item{border:1px solid var(--pos-border);border-radius:var(--pos-radius-lg,12px);padding:var(--pos-space-3,12px);background:var(--pos-surface-card);display:grid;gap:8px}
-.pos-notice__state{font-size:var(--pos-text-sm,14px);font-weight:600;color:var(--pos-text-2)}
-.pos-notice blockquote{margin:0;padding:8px 12px;border-left:3px solid var(--pos-border-strong,var(--pos-border));color:var(--pos-text-1);white-space:pre-wrap;overflow-wrap:anywhere}
-.pos-notice dl{display:grid;grid-template-columns:minmax(90px,auto) 1fr;gap:4px 12px;margin:0;font-size:var(--pos-text-sm,14px)}
-.pos-notice dt{color:var(--pos-text-3)}
+.pos-notice{display:grid;gap:var(--pos-space-3)}
+.pos-notice h3{margin:0;font-size:var(--pos-text-md)}
+.pos-notice__item{display:grid;gap:8px;padding-top:var(--pos-space-3);border-top:1px solid var(--pos-hairline)}
+.pos-notice__state{font-size:var(--pos-text-sm);font-weight:600;color:var(--pos-text-2)}
+.pos-notice blockquote{margin:0;padding:0 12px;border-left:2px solid var(--pos-border-strong);color:var(--pos-text-1);white-space:pre-wrap;overflow-wrap:anywhere}
+.pos-notice dl{display:grid;grid-template-columns:minmax(90px,auto) 1fr;gap:4px 12px;margin:0;font-size:var(--pos-text-sm)}
+.pos-notice dt{color:var(--pos-text-2)}
 .pos-notice dd{margin:0;color:var(--pos-text-1);overflow-wrap:anywhere}
-.pos-notice a{color:var(--pos-link,var(--pos-text-1))}
+.pos-notice a{color:var(--pos-text-1)}
 .pos-notice__row{display:flex;gap:8px;flex-wrap:wrap}
-.pos-notice textarea{width:100%;min-height:64px;font:inherit;font-size:16px;padding:8px;border:1px solid var(--pos-border);border-radius:8px;background:var(--pos-surface-card);color:var(--pos-text-1)}
-.pos-notice__journal{margin:0;padding-left:18px;font-size:var(--pos-text-sm,14px);color:var(--pos-text-2)}
+.pos-notice textarea{width:100%;min-height:64px;font:inherit;font-size:16px;padding:8px;border:1px solid var(--pos-border-strong);border-radius:var(--pos-radius-md);background:var(--pos-surface-card);color:var(--pos-text-1)}
+.pos-notice__journal{margin:0;padding-left:18px;font-size:var(--pos-text-sm);color:var(--pos-text-2)}
 .pos-notice p{margin:0}
 `;
 const day=(s:string|null,locale:Locale)=>s?new Date(s).toLocaleDateString(locale==='en'?'en-GB':'fr-FR',{day:'numeric',month:'long',year:'numeric'}):'';
@@ -90,12 +90,12 @@ export function NoticeConfirm({prospectId,projectId,api,locale}:{prospectId:stri
     {!card&&!error&&<p>{t.loading}</p>}
     {card&&<dl data-testid="notice-registry">
      <dt>{t.name}</dt><dd>{card.name}</dd><dt>{t.siren}</dt><dd>{card.siren}</dd>
-     <dt>{t.activity}</dt><dd>{card.activity??'—'}</dd><dt>{t.office}</dt><dd>{card.head_office??'—'}</dd>
-     <dt>{t.state}</dt><dd>{card.active?t.active:t.ceased}</dd><dt>{t.created}</dt><dd>{card.created_on?day(card.created_on,locale):'—'}</dd>
+     <dt>{t.activity}</dt><dd>{card.activity??t.unknown}</dd><dt>{t.office}</dt><dd>{card.head_office??t.unknown}</dd>
+     <dt>{t.state}</dt><dd>{card.active?t.active:t.ceased}</dd><dt>{t.created}</dt><dd>{card.created_on?day(card.created_on,locale):t.unknown}</dd>
     </dl>}
     {card&&safe(card.source_url)&&<a href={safe(card.source_url)!} target="_blank" rel="noreferrer">{t.openRegistry}</a>}
     <div className="pos-notice__row">
-     <Button variant="primary" size="md" disabled={busy||!card} onClick={()=>run(()=>api(`signals/${i.id}/confirm-notice`,'POST',{}),t.done)}>{t.doConfirm}</Button>
+     <Button variant="secondary" size="md" disabled={busy||!card} onClick={()=>run(()=>api(`signals/${i.id}/confirm-notice`,'POST',{}),t.done)}>{t.doConfirm}</Button>
      <Button variant="secondary" size="md" disabled={busy} onClick={()=>setScreen(null)}>{t.close}</Button>
     </div>
    </>}
@@ -103,15 +103,15 @@ export function NoticeConfirm({prospectId,projectId,api,locale}:{prospectId:stri
     <label htmlFor={`reason-${i.id}`}>{t.reason}</label>
     <textarea id={`reason-${i.id}`} maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/>
     <div className="pos-notice__row">
-     <Button variant="primary" size="md" disabled={busy} onClick={()=>run(()=>api(`signals/${i.id}/revoke-notice`,'POST',reason.trim()?{reason:reason.trim()}:i.auto?{reason:t.notRelevant}:{}),i.auto?t.notRelevantHelp:t.undone)}>{i.auto?t.doNotRelevant:t.doRevoke}</Button>
+     <Button variant="secondary" size="md" disabled={busy} onClick={()=>run(()=>api(`signals/${i.id}/revoke-notice`,'POST',reason.trim()?{reason:reason.trim()}:i.auto?{reason:t.notRelevant}:{}),i.auto?t.notRelevantHelp:t.undone)}>{i.auto?t.doNotRelevant:t.doRevoke}</Button>
      <Button variant="secondary" size="md" disabled={busy} onClick={()=>setScreen(null)}>{t.close}</Button>
     </div>
    </>}
-   {!showing&&i.confirmable&&<div className="pos-notice__row"><Button variant="primary" size="sm" onClick={()=>open(i.id,'confirm')}>{t.confirm}</Button></div>}
+   {!showing&&i.confirmable&&<div className="pos-notice__row"><Button variant="secondary" size="sm" onClick={()=>open(i.id,'confirm')}>{t.confirm}</Button></div>}
    {!showing&&i.state==='CONFIRMED'&&<div className="pos-notice__row"><Button variant="secondary" size="sm" onClick={()=>open(i.id,'revoke')}>{i.auto?t.notRelevant:t.revoke}</Button></div>}
    {(()=>{const rows=journal.filter(j=>j.signal_id===i.id);return rows.length?<>
     <p className="pos-notice__state">{t.journal}</p>
-    <ol className="pos-notice__journal">{rows.map(j=><li key={j.id}>{day(j.created_at,locale)} — {j.action==='CONFIRMED'?(j.actor_kind==='SYSTEM'?t.jAuto.replace('{rule}',j.rule??''):t.jConfirmed):t.jRevoked}{j.reason?` (${j.reason})`:''}</li>)}</ol></>:null})()}
+    <ol className="pos-notice__journal">{rows.map(j=><li key={j.id}>{day(j.created_at,locale)}, {j.action==='CONFIRMED'?(j.actor_kind==='SYSTEM'?t.jAuto.replace('{rule}',j.rule??''):t.jConfirmed):t.jRevoked}{j.reason?` (${j.reason})`:''}</li>)}</ol></>:null})()}
   </div>})}
   {error&&<p role="alert">{error}</p>}
   {note&&<p role="status">{note}</p>}

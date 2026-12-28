@@ -154,7 +154,7 @@ test('Today card — a move row shows the move sentence under « Transfert de si
  assert.notEqual(v2CardOf(cardOf(row),row,'fr').signal?.place,card.signal?.place);
 });
 
-test('guard (owner, 12 Dec. 2026) — the FIVE elements, on the card AND in the email, from the same formatter, in the same order',async()=>{
+test('guard (owner, 12 and 22 Dec. 2026) — the official facts on the card; the recap says three of them, from the same formatter',async()=>{
  const {CANARY_ROWS}=await import('../src/ui/v2/today/fixture.ts');
  const {cardOf}=await import('../src/nba/today.ts');
  const {v2CardOf}=await import('../src/ui/v2/today/model.ts');
@@ -185,8 +185,8 @@ test('guard (owner, 12 Dec. 2026) — the FIVE elements, on the card AND in the 
  const expected={name:'EXEMPLE SAS',event:'Transfert de siège',activity:'Restauration traditionnelle',
   move:'A transféré son siège de Drancy (93) à Serris (77) · il y a 8 jours',
   // Owner decision (12 Dec. 2026): table v3 — a transfer never asserts a move; the need said as frequent.
-  // Owner decision (22 Dec. 2026): table v8 wording.
-  whyNow:'Elle a transféré son siège : quand une entreprise change de locaux, elle fait souvent équiper et vérifier ses locaux (extincteurs, alarme, registre de sécurité).',
+  // Owner request (27 Dec. 2026): table v11 wording.
+  whyNow:'Quand une entreprise transfère son siège, elle revoit souvent sa sécurité incendie (extincteurs, alarme, registre de sécurité).',
   verified:'Vérifiée dans les registres officiels le 7 décembre 2026'};
  assert.deepEqual(card.lead,expected);
  // The email: same facts, read for the recap's signal, through the same formatter.
@@ -196,12 +196,11 @@ test('guard (owner, 12 Dec. 2026) — the FIVE elements, on the card AND in the 
  const [lead]=await withLeads(items=>readDigestLeadFacts(db,items),[s],new Date('2026-12-09T08:00:00Z'));
  assert.deepEqual(lead!.lead,expected);
  const mail=digestEmail([lead!],{siteUrl:'https://app.example',unsubscribe:'https://app.example/u',contact:'contact@example.fr'})!;
- const lines=leadText(expected);
- assert.equal(lines.length,5);
- let at=-1;for(const l of lines){const i=mail.text.indexOf(l);assert.ok(i>at,`email: « ${l} » present, in the card's order`);at=i}
- // The notice's raw excerpt comes UNDER « pourquoi maintenant », never in its place; the link to the official notice follows.
- assert.ok(mail.text.indexOf('« Transfert du siège social »')>mail.text.indexOf(expected.whyNow));
- assert.match(mail.text,/Voir l’annonce officielle \(publiée le 1 décembre 2026\) : https:\/\/www\.bodacc\.fr\//);
+ // Owner decision (22 Dec. 2026): the recap says three lines per company, like the record — the event and when, why to call, the
+ // official notice; the activity, the verification date and the notice's raw excerpt stay in the app, one tap away.
+ assert.equal(leadText(expected).length,5);
+ assert.deepEqual(mail.text.split('\n').slice(4,8),[`1. EXEMPLE SAS · ${expected.move}`,`   ${expected.whyNow}`,`   Voir l’annonce : ${url}`,'']);
+ assert.doesNotMatch(mail.text,/Restauration traditionnelle|Vérifiée dans les registres|« Transfert du siège social »/);
  assert.doesNotMatch(mail.text,/Correspond à votre cible/);
  // One formatter: the card's model and the email both go through leadLines.
  assert.deepEqual(leadLines({name:'EXEMPLE SAS',eventLabel:'Transfert de siège',naf:'56.10A',move,ageDays:8,tradeKey:'securite-incendie',eventKey:'TRANSFERT',verifiedAt:'2026-12-07T20:19:58Z'}),expected);
@@ -209,16 +208,17 @@ test('guard (owner, 12 Dec. 2026) — the FIVE elements, on the card AND in the 
   const src=readFileSync(new URL(f,import.meta.url),'utf8');
   assert.match(src,/leadLines\(/,`${f} uses the shared formatter`);
  }
- // The card itself: the five elements replace « Correspond à votre cible. »; the « pourquoi maintenant » sentence comes
- // before the raw excerpt in « Voir pourquoi », which keeps the link to the official notice.
+ // The card itself: the official facts replace « Correspond à votre cible. », with the link to the official notice.
+ // Owner request (27 Dec. 2026, one style for ProspectOS): the event and its date first, where, the activity, the reason; the date of
+ // the verification is one tap away, in « D'où vient l'information » of the record (tests/prospects-three-lines.test.ts).
  const ui=readFileSync(new URL('../src/ui/v2/today/TodayV2.tsx',import.meta.url),'utf8');
- assert.match(ui,/\{card\.lead\?<LeadBlock lead=\{card\.lead\}\/>:/);
- assert.match(ui,/\{!card\.lead&&<p className="pos-tcard__why">\{card\.explanation\}/);
- const block=ui.slice(ui.indexOf('function LeadBlock'),ui.indexOf('function Card('));
- const order=['data-lead="event"','data-lead="activity"','data-lead="move"','data-lead="why"','data-lead="verified"'].map(k=>block.indexOf(k));
- assert.ok(order.every((v,i)=>v>0&&(i===0||v>order[i-1]!)),'card: the five elements in the owner’s order');
- const l2=ui.slice(ui.indexOf('function Level2'));
- assert.ok(l2.indexOf('data-lead="why-panel"')>0&&l2.indexOf('data-lead="why-panel"')<l2.indexOf('{l.proof&&'));
+ assert.match(ui,/why=card\.lead\?reasonOf\(card\.lead\.whyNow\):card\.explanation;/);
+ assert.deepEqual(card.fresh,{event:'Transfert de siège annoncé il y a 8 jours',place:'de Drancy (93) à Serris (77)'});assert.equal(card.noticeUrl,url);
+ const block=ui.slice(ui.indexOf('function FirstCard('),ui.indexOf('function Row('));
+ assert.equal(card.detail,'Restaurant, de Drancy (93) à Serris (77)','the activity in everyday words, then where');
+ const order=['<Event c={card} first/>','data-lead="why"','href={card.noticeUrl}'].map(k=>block.indexOf(k));
+ assert.ok(order.every((v,i)=>v>0&&(i===0||v>order[i-1]!)),'card: in the owner’s order');
+ assert.match(readFileSync(new URL('../src/ui/v2/prospects/WhyCallBlock.tsx',import.meta.url),'utf8'),/w\.verified&&/);
  assert.notEqual(card.level2.source?.url,null);
  // Activity: the official INSEE label of the code, never an approximate one; the trade table's own sentence.
  assert.equal(Object.keys(NAF_LABELS).length,732);

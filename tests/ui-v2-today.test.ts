@@ -18,7 +18,7 @@ const SCORE_WORDS=/\bFIT\b|INTENT|TIMING|Opportunit|Couverture|Qualité de preuv
 
 test('model — 6XPOS canary: engine order, signal signature, status, short explanation, one action',()=>{
  const m=todayV2(CANARY_ROWS,'fr');
- assert.deepEqual(m.cards.map(c=>c.name),['Quick','Mojo','O’Crousti Poulet']);
+ assert.deepEqual(m.cards.map(c=>c.name),['Restauration Fictive','Burger Fictif','Rôtisserie Exemple']);
  // Owner decision (6 Dec. 2026): the companies to identify are counted apart (one folded block) — none here.
  assert.deepEqual(m.counts,{contact:0,verify:3,engage:0,watched:0,document:0,identify:0});
  const q=m.cards[0]!;
@@ -26,7 +26,7 @@ test('model — 6XPOS canary: engine order, signal signature, status, short expl
  assert.equal(q.status,'verify');
  assert.equal(q.explanation,'Correspond à votre cible sur les critères déjà vérifiés.');
  assert.equal(q.note,'3 informations à documenter.');
- assert.deepEqual({kind:q.action.kind,label:q.action.label,tone:q.action.tone},{kind:'VERIFY_INFORMATION',label:'Compléter les informations',tone:'primary'});
+ assert.deepEqual({kind:q.action.kind,label:q.action.label,tone:q.action.tone},{kind:'VERIFY_INFORMATION',label:'Voir ce qui manque',tone:'primary'});
  assert.equal(m.cards[1]!.signal?.type,'Nouvelle implantation');
  assert.equal(m.cards[1]!.signal?.place,'Toulouse');
 });
@@ -40,21 +40,26 @@ test('model — ZF1.1 actions: CONTACT, ENGAGE, signal to check, missing informa
  const by=Object.fromEntries(todayV2(ALL_STATES_ROWS,'fr').cards.map(c=>[c.id,c]));
  assert.equal(by.contact!.action.label,'Préparer le message');
  assert.equal(by.engage!.action.label,'Voir la conversation');
- assert.equal(by.inferred!.action.label,'Vérifier le signal');
+ assert.equal(by.inferred!.action.label,'C’est bien vrai ?');
  assert.equal(by.inferred!.action.signalId,'s-inferred');
- assert.equal(by.mojo!.action.label,'Compléter les informations');
+ assert.equal(by.burger!.action.label,'Voir ce qui manque');
  assert.equal(by.watch!.action.kind,'NONE');assert.equal(by.watch!.action.label,null);
  assert.equal(by.wait,undefined);
  assert.equal(by.engage!.signal?.type,'Conversation publique');
 });
-test('colours — green is CONTACT only; every other primary action is indigo',()=>{
+test('colours — one main button, ink; the states keep their own colours, never the pink',()=>{
  const cards=todayV2(ALL_STATES_ROWS,'fr').cards;
  for(const c of cards){
   if(c.action.kind==='PREPARE_MESSAGE')assert.equal(c.action.tone,'contact');
   else if(c.action.kind!=='NONE')assert.equal(c.action.tone,'primary',c.id);
  }
  const src=read('../src/ui/v2/today/TodayV2.tsx');
- assert.match(src,/variant=\{card\.action\.tone==='contact'\?'contact':'primary'\}/);
+ // Owner request (27 Dec. 2026, one style for ProspectOS): « Boutons principaux : encre », « Un seul bouton principal par écran »: the card of the
+ // first company has it, or the empty day; the others are the one button of an opened panel.
+ const screen=src.slice(0,src.indexOf('<ContextPanel open='));
+ assert.deepEqual([...screen.matchAll(/<Button[^>]*variant="primary".{0,140}/g)].map(m=>/submit|onTarget|onWiden/.exec(m[0])?.[0]),['submit','onTarget','onWiden']); // Owner request (27 Dec. 2026): « Agrandir ma zone » when nobody is left to call.
+ assert.match(screen,/<Button variant=\{panelOpen\?'secondary':'primary'\} size="lg" fullWidth disabled=\{busy\} onClick=\{\(\)=>onAct\(card\)\}/);assert.match(screen,/<FirstCard card=\{first\} panelOpen=\{!!current\}/);
+ assert.doesNotMatch(src,/variant="contact"|'contact':'primary'/);
  const css=read('../src/ui/v2/foundations.css');
  assert.match(css,/\.pos-ui \.pos-btn--contact\{background:var\(--pos-action-contact\);color:var\(--pos-on-action-contact\)\}/);
  assert.match(css,/\.pos-ui \.pos-btn--primary\{background:var\(--pos-accent\)/);
@@ -62,15 +67,20 @@ test('colours — green is CONTACT only; every other primary action is indigo',(
   assert.ok(contrastRatio(t.colors['on-action-contact'],t.colors['action-contact'])>=4.5,`${t.name} contact action label`);
   assert.notEqual(t.colors['action-contact'],t.colors.accent);
  }
- // Status colours: contact green, verify amber, watch blue-grey, signal cyan.
  const today=read('../src/ui/v2/today/today.css');
- assert.match(today,/\.pos-signal__type\{[^}]*color:var\(--pos-signal\)/);
- assert.match(today,/\.pos-checks__todo\{color:var\(--pos-status-verify-dot\)/);
+ assert.match(today,/\.pos-checks \[data-basis="verified"\] small\{color:var\(--pos-status-verified-fg\)\}/);assert.doesNotMatch(today,/--pos-hot/,'the pink is the « mark » of the shell, nothing else');
 });
-test('card hierarchy — company, signal, status, explanation, action, "Voir pourquoi"',()=>{
+test('card hierarchy — company, event and date, activity, reason, one button, the official notice; the others are lines',()=>{
  const src=read('../src/ui/v2/today/TodayV2.tsx');
- const card=src.slice(src.indexOf('function Card('),src.indexOf('// Level 2'));
- const order=['pos-tcard__name','<SignalLine','<StatusBadge','pos-tcard__why','<ActionButton','{t.why}'].map(k=>card.indexOf(k));
+ const card=src.slice(src.indexOf('function FirstCard('),src.indexOf('function Row('));
+ // Owner request (27 Dec. 2026, one style for ProspectOS): no badge, no initial, no « Voir pourquoi »: the reason is said on the card, the rest
+ // is in the record. Every other company is a line: its name, what has just changed, its activity. Owner request of the same day: the
+ // activity and the place on their own line, « Restaurant, Lyon 3e », under the event (one component, Event, for the card and the lines).
+ const event=src.slice(src.indexOf('function Event('),src.indexOf('function FirstCard('));assert.ok(event.indexOf('data-lead="event"')>0&&event.indexOf('data-lead="event"')<event.indexOf('data-lead="activity"'));
+ const order=['pos-tcard__name','<Event c={card} first/>','pos-tcard__why','<Button variant={panelOpen','{card.lead?t.notice:t.page}'].map(k=>card.indexOf(k));
+ assert.doesNotMatch(src,/<StatusBadge|<SignalLine|initial\b|<Level2|<Level3/);
+ const row=src.slice(src.indexOf('function Row('),src.indexOf('const Rows='));assert.doesNotMatch(row,/<Button|<mark|first\b/);
+ assert.equal(src.match(/<article/g)!.length,1,'one card');assert.match(src,/\{first&&<FirstCard card=\{first\}/);assert.equal(src.match(/<FirstCard/g)!.length,1);
  assert.ok(order.every(i=>i>0),String(order));
  assert.deepEqual([...order].sort((a,b)=>a-b),order,'rendered in this order');
  assert.match(read('../src/ui/v2/today/model.ts'),/Level 2 {2}signal, source, freshness \(age\), place, favourable elements, missing information — never a score/);
@@ -82,13 +92,12 @@ test('level 2 — signal, source, freshness, place, favourable, missing — and 
   for(const s of c.level3.scores)if(/^\d+/.test(s.value))assert.ok(!l2.includes(`"${s.value}"`),`${c.id}: score value ${s.value} in level 2`);
  }
  const q=todayV2(CANARY_ROWS,'fr').cards[0]!;
- assert.deepEqual(q.level2.source,{label:'infoccitanie.fr',url:'https://www.infoccitanie.fr/'});
+ assert.deepEqual(q.level2.source,{label:'example.org',url:'https://example.org/article-1'});
  assert.equal(q.level2.freshness,'Signal il y a 25 jours');
  assert.equal(q.level2.place,'Hérault — dans votre zone');
  assert.equal(q.level2.favourable.length,1);assert.equal(q.level2.missing.length,3);
- const src=read('../src/ui/v2/today/TodayV2.tsx');
- const l2=src.slice(src.indexOf('function Level2('),src.indexOf('// Level 3'));
- assert.doesNotMatch(l2,/level3|scores|rule/);
+ // Owner request (27 Dec. 2026, one style for ProspectOS): the screen shows no score at all any more, folded or not.
+ assert.doesNotMatch(read('../src/ui/v2/today/TodayV2.tsx').replace(/^\s*\/\/.*$/gm,''),/level3|scores|\brule\b/);
 });
 test('level 3 — FIT, TIMING, INTENT, opportunity, coverage, rule, evidence states, provenance, raw place',()=>{
  const q=todayV2(CANARY_ROWS,'fr').cards[0]!;
@@ -103,18 +112,19 @@ test('level 3 — FIT, TIMING, INTENT, opportunity, coverage, rule, evidence sta
 test('completion — the evidence workflow, plus (UI-4) a declaration without a source in the same panel; no other new call',()=>{
  const src=read('../src/ui/v2/today/TodayV2.tsx');
  // UI-4: the button is live and opens the declaration form in the same ContextPanel (no new page).
- assert.match(src,/<Button variant="secondary" size="md" fullWidth iconStart="declared" disabled=\{busy\|\|!criteria\.length\} onClick=\{\(\)=>openPanel\(current,'declare'\)\}>\{t\.declare\}<\/Button>/);
+ assert.match(src,/<Button variant="secondary" size="md" fullWidth disabled=\{busy\|\|!criteria\.length\} onClick=\{\(\)=>openPanel\(current,'declare'\)\}>\{t\.declare\}<\/Button>/);
  assert.doesNotMatch(src,/declareSoon|disponible prochainement/);
  assert.match(src,/onOpenProspect\(current\.prospectId\)\}\}>\{t\.openRecord\}/);
  // The only write Today adds: POST evidence USER_DECLARED, with no source and no author (tests/user-declared.test.ts).
  assert.match(src,/api\('evidence','POST',\{prospect_id:c\.prospectId,criterion:v\.criterion,value:v\.value,status:'USER_DECLARED',\.\.\.\(v\.note\?\{note:v\.note\}:\{\}\)\}\)/);
- const write=src.slice(src.indexOf('const declare=async'),src.indexOf('const toggle='));
+ const write=src.slice(src.indexOf('const declare=async'),src.indexOf('const of='));
  assert.doesNotMatch(write,/VERIFIED'|source_url|excerpt|verified_by|declared_by|organization_id/,'never a verified status, a source or an author from Today');
  assert.doesNotMatch(src.replace(/^\s*\/\/.*$/gm,''),/'VERIFIED'|verified_by|declared_by/);
  const calls=[...src.matchAll(/api\(`([^`]+)`/g)].map(m=>m[1]);
  // Owner decision (6 Dec. 2026, after the Today fix): two READ calls for the empty day — the confirmed target (watch-profile,
  // migration 072) and the internal count (home-preview) — neither writes anything nor exists in TodayPanel.
- const reads=['projects/${projectId}/watch-profile','projects/${projectId}/home-preview'];
+ // Owner request (27 Dec. 2026): a third READ call, the date of the last reading and whether a company arrived today (src/nba/last-reading.ts).
+ const reads=['projects/${projectId}/last-reading','projects/${projectId}/watch-profile','projects/${projectId}/home-preview'];
  // Owner decision (12 Dec. 2026): « Recalculer » on Today — the SAME computation as the « À faire » button (POST compute,
  // entitlement checked by the server), followed by the same read (home). No other new call.
  assert.deepEqual(calls,[...reads,'projects/${projectId}/next-best-actions/ensure-fresh','projects/${projectId}/next-best-actions/home','projects/${projectId}/next-best-actions/compute','projects/${projectId}/next-best-actions/home','signals/${c.action.signalId}/review']);
@@ -126,12 +136,13 @@ test('completion — the evidence workflow, plus (UI-4) a declaration without a 
  assert.ok(src.includes(`api(\`${COMPUTE}\`,'POST',{})`));
  for(const c of calls.filter(x=>!reads.includes(x!)&&x!==COMPUTE))assert.ok(legacy.includes(c.replace('c.action.signalId','c.primary.signalId')),`same call as TodayPanel: ${c}`);
 });
-test('observability — ZF_WHY_OPENED for level 2, ZF_ADVANCED_DETAILS_OPENED for level 3 only; project_id in the payload',()=>{
+test('observability — the event names stay accepted; project_id in the payload',()=>{
  assert.ok((ZF_KINDS as readonly string[]).includes('ZF_WHY_OPENED'));
+ // Owner request (27 Dec. 2026, one style for ProspectOS): « Voir pourquoi » and its details left the screen, so neither event is sent from it;
+ // the first meaningful action still is, when a company is opened.
  const src=read('../src/ui/v2/today/TodayV2.tsx');
- assert.match(src,/if\(mode==='why'\)track\('ZF_WHY_OPENED'\)/);
- assert.equal((src.match(/ZF_ADVANCED_DETAILS_OPENED/g)??[]).length,1);
- assert.match(src,/aria-expanded=\{advanced\}[\s\S]{0,200}if\(next\)track\('ZF_ADVANCED_DETAILS_OPENED'\)/);
+ assert.doesNotMatch(src,/ZF_WHY_OPENED|ZF_ADVANCED_DETAILS_OPENED/);
+ assert.match(src,/track\('ZF_FIRST_MEANINGFUL_ACTION'\);onOpenProspect\(c\.prospectId\);/);
  const base={kind:'ZF_WHY_OPENED',sessionId:'00000000-0000-4000-8000-0000000000aa',elapsedMs:10,interactions:1,userId:'00000000-0000-4000-8000-000000000001'};
  assert.equal(zfPayload({...base,projectId:'00000000-0000-4000-8000-0000000000b1'})!.project_id,'00000000-0000-4000-8000-0000000000b1');
  assert.equal(zfPayload({...base,projectId:'not-a-uuid'}),null);
@@ -147,7 +158,8 @@ test('flag — Today 2.0 only with UI_V2_ENABLED (shell loaded) AND ZERO_FRICTIO
  assert.doesNotMatch(read('../src/components/TodayPanel.tsx'),/ui\/v2|TodayV2|ZF_WHY_OPENED/);
  const shell=read('../src/ui/v2/shell/AppShell.tsx');
  assert.match(shell,/\{screen\?\?<div className="pos-legacy">\{children\}<\/div>\}/);
- assert.match(shell,/export \{TodayV2\} from '\.\.\/today\/TodayV2\.tsx';/,'loaded with the shell, never statically by the page');
+ // Owner request (27 Dec. 2026: the homepage at 95 at least on a phone): the screens are in screens.tsx, loaded with the shell's first drawing.
+ assert.match(read('../src/ui/v2/shell/screens.tsx'),/export \{TodayV2\} from '\.\.\/today\/TodayV2\.tsx';/,'loaded with the shell, never statically by the page');
  // The bench lives under /ui-v2 (404 unless UI_V2_ENABLED).
  assert.match(read('../app/ui-v2/today/page.tsx'),/TodayBench/);
 });
@@ -163,10 +175,10 @@ test('styles — Today 2.0 CSS: tokens only, scoped, reading width, compact mobi
 });
 test('helpers — ages and source labels (FR / EN)',()=>{
  assert.equal(ageText(0,'fr'),'aujourd’hui');assert.equal(ageText(1,'fr'),'il y a 1 jour');assert.equal(ageText(6,'en'),'6 days ago');assert.equal(ageText(null,'fr'),null);
- assert.equal(sourceLabel('https://www.ladepeche.fr/x'),'ladepeche.fr');assert.equal(sourceLabel('javascript:alert(1)'),null);
+ assert.equal(sourceLabel('https://example.org/article-2x'),'example.org');assert.equal(sourceLabel('javascript:alert(1)'),null);
  assert.equal(todayV2(CANARY_ROWS,'en').cards[0]!.signal?.age,'25 days ago');
 });
-test('filter "en veille" — shows every company its chip counts, WAIT included; WAIT never in the default view',()=>{
+test('the companies watched — counted, WAIT included, never in the lists; not said on the screen, those to confirm are one line',()=>{
  const m=todayV2(ALL_STATES_ROWS,'fr');
  assert.equal(m.counts.watched,m.watched.length,'chip count = cards shown by the filter');
  assert.deepEqual(m.watched.map(c=>c.id),['watch','wait']);
@@ -174,5 +186,7 @@ test('filter "en veille" — shows every company its chip counts, WAIT included;
  assert.equal(wait.section,'watch');assert.equal(wait.status,'watch');assert.equal(wait.action.kind,'NONE');
  assert.ok(!m.cards.some(c=>c.id==='wait'),'default view: WAIT never takes a card (ZF1)');
  assert.ok(!m.watched.some(c=>c.id==='dismiss'));
- assert.match(read('../src/ui/v2/today/TodayV2.tsx'),/filter==='watch'\?model\.watched:/);
+ // Owner request (27 Dec. 2026): « Si le client doit agir, mets une ligne simple en bas de la liste. Sinon, rien. »
+ const src=read('../src/ui/v2/today/TodayV2.tsx');
+ assert.doesNotMatch(src,/model!?\.watched|watching:|en veille/);assert.match(src,/<NoticesBlock [^\n]* cards=\{noTarget\?\[\]:toConfirm\} rows=\{cards=><Rows cards=\{cards\} \{\.\.\.list\}\/>\}\/>/);assert.match(read('../src/ui/v2/today/NoticesBlock.tsx'),/const \[open,setOpen\]=useState\(false\)/);
 });

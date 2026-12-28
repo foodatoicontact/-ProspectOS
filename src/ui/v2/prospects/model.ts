@@ -9,21 +9,49 @@
 //  - INFERRED / NOT_VERIFIED = to check.
 // A /100 never leads: the list says how the FIT is known (Vérifié / Estimé / À documenter), the numbers live in
 // "Détails avancés" of the record.
-import {estimateFit,type EstimateLine,type FitEstimate} from '../../../domain/fit-estimate.ts';
-import {fitDisplay,type FitDisplay} from '../../../domain/score-display.ts';
+import {type EstimateLine,type FitEstimate} from '../../../domain/fit-estimate.ts';
+import {type FitDisplay} from '../../../domain/score-display.ts';
 import {safeLink,type Criterion,type Evidence,type Prospect,type scoreProspect} from '../../../domain/core.ts';
 import {hasVerifiedCopy,reviewSummaryReady,unreviewedContrary} from '../../../components/evidence-verification.ts';
 import type {ReviewSummary} from '../../../components/evidence-presentation.ts';
 import {statusLabel,evidenceStatusLabel,declaredValueLabel} from '../../../i18n/labels.ts';
 import type {Locale} from '../../../i18n/locale.ts';
 import {maskContacts} from '../../../domain/contact-mask.ts';
-import {TO_IDENTIFY} from '../../../domain/to-identify.ts';
+import {FICTIONAL,TO_IDENTIFY,isExampleUrl,isFictional} from '../../../domain/to-identify.ts';
+import {FIND_PHONE_TEXT} from '../../../contact/maps.ts';
+import {ANSWERED_STATUSES} from '../../../domain/feedback.ts';
 import {isSystemVerifier} from '../../../autoverify/rules.ts';
+import {capital,eventSince,movePlaces,reasonOf} from '../fresh.ts';
 
 export type FitKind='verified'|'estimated'|'document';
 export type FitBadge={kind:FitKind;label:string;hint:string|null};
 // A company the register says refused prospecting (migration 063, prospects.registry_opposition_at) has no row: see setApart.
-export type ProspectRow={id:string;name:string;initial:string;place:string|null;status:string;statusLabel:string;fit:FitBadge;toIdentify:boolean};
+// Owner decisions (22-23 Dec. 2026): a card says who, why and what to do — the confirmed event and its date, the reason to
+// call, or the one action really possible in the record. « À analyser » is only the value every record starts with: not shown.
+// Owner request (27 Dec. 2026, one style): the event and its age as on Today, in the same words; the state only when it changes
+// what there is to do next, in the words of the record (« Vous avez noté : contactée. »). No initial, no label in a box.
+export type ProspectRow={id:string;name:string;place:string|null;status:string;noted:string|null;toIdentify:boolean;fictional:boolean;event:string|null;why:string|null;todo:string|null};
+export type RowEvent={event:string;date:string|null;days?:number|null;move:string|null;why_now:string|null};
+export type RowEvents=Record<string,RowEvent>;
+// « Ce qui produit des réponses » (owner decision, 23 Dec. 2026): hidden as long as no company of the list has answered.
+export const hasAnswers=(listed:readonly {status:string}[])=>listed.some(p=>(ANSWERED_STATUSES as readonly string[]).includes(p.status));
+// The search of the list: the name on the screen, and the one the team typed when the register's name is shown instead
+// (src/server/opposition.ts, shownNow) — « Pizzeria Exemple » still finds the company.
+export const matchesName=(p:Prospect&{stored_name?:string},query:string):boolean=>{const q=query.trim().toLowerCase();return [p.name,p.stored_name??''].some(n=>n.toLowerCase().includes(q))};
+// The label of a company without a name, in the language of the screen (the server says it in French).
+export const nameOf=(p:Pick<Prospect,'name'>,locale:Locale):string=>p.name===TO_IDENTIFY.fr?TO_IDENTIFY[locale]:p.name;
+export const DEFAULT_STATUS='À analyser';
+export const chosenStatus=(status:string,locale:Locale):string|null=>status===DEFAULT_STATUS?null:statusLabel(status,locale);
+export const CALLED='Contacté';
+// What the person noted, in the words of the buttons of the record, ready for « Vous avez noté : … ».
+// « entreprise » is feminine: « intéressée », « gagnée », « perdue ».
+const NOTED_FR:Record<string,string>={[CALLED]:'contactée','Intéressé':'intéressée','Gagné':'gagnée','Perdu':'perdue'};
+export function notedWord(status:string,locale:Locale):string{
+ const word=locale==='fr'&&NOTED_FR[status]?NOTED_FR[status]!:status===IGNORED_STATUS?(locale==='fr'?'Pas pour moi':'Not for me'):status===DEFAULT_STATUS?(locale==='fr'?'Pas encore contactée':'Not contacted yet'):statusLabel(status,locale);
+ return /^[A-ZÀ-Ý]{2}/.test(word)?word:word[0]!.toLowerCase()+word.slice(1);
+}
+// On the list: « À analyser », « Qualifié » and « À contacter » all mean « to call », like every line without a note.
+const TO_CALL:readonly string[]=[DEFAULT_STATUS,'Qualifié','À contacter'];
 // PR D1 (owner decision, 5 Dec. 2026): a record without a SIREN is a company nobody identified in the registers — its
 // opposition to prospecting cannot be checked, so no message, letter or phone until it is identified (PR D2).
 export const isUnidentified=(p:Prospect)=>!/^\d{9}$/.test(String((p as Prospect&{siren?:string|null}).siren??''));
@@ -48,7 +76,7 @@ export const apartStatuses=(statuses:readonly string[],current:string):string[]=
 // The CSV of the screen: the same columns as before, without the companies set apart.
 export function prospectsCsv(all:readonly Prospect[],criteria:Criterion[],locale:Locale,score:typeof scoreProspect,toCsv:(rows:unknown[][])=>string):string{
  const head=locale==='fr'?['Nom','Ville','Statut','Score','Couverture','URL','Sources','À savoir']:['Name','City','Status','Score','Coverage','URL','Sources','Note'];
- return toCsv([head,...setApart(all).listed.map(p=>{const s=score(criteria,p.evidence);return [p.name,p.city,statusLabel(p.status,locale),s.score,s.coverage,p.website,p.evidence.map(e=>e.source_url).join(' | '),isUnidentified(p)?TO_IDENTIFY[locale]:'']})]);
+ return toCsv([head,...setApart(all).listed.map(p=>{const s=score(criteria,p.evidence);return [nameOf(p,locale),p.city,statusLabel(p.status,locale),s.score,s.coverage,p.website,p.evidence.map(e=>e.source_url).join(' | '),isFictional(p)?FICTIONAL[locale]:isUnidentified(p)?TO_IDENTIFY[locale]:'']})]);
 }
 export function registryExclusionOf(p:Prospect,locale:Locale):{label:string;note:string}|null{
  if(!isRegistryOpposed(p))return null;
@@ -76,12 +104,27 @@ export function fitBadge(f:FitDisplay,e:FitEstimate,locale:Locale):FitBadge{
  const hint=kind==='document'?(locale==='fr'?'Aucune information documentée':'Nothing documented yet'):parts.length?parts.join(' · '):null;
  return {kind,label:FIT_LABEL[locale][kind],hint};
 }
-const initialOf=(name:string)=>(name.trim()[0]??'?').toUpperCase();
+const IDENTIFY:Record<Locale,string>={fr:'Identifier l’entreprise',en:'Identify the company'};
+// A company nobody identified, found on a directory: its page is not the company's site, so it has no name to show yet
+// (src/domain/shown-name.ts). Where it was found tells two of them apart.
+const foundOn=(p:Prospect,locale:Locale):string|null=>{
+ if(p.name!==TO_IDENTIFY.fr)return null;
+ try{const host=new URL(p.website).hostname.replace(/^www\./,'');return locale==='fr'?`trouvée sur ${host}`:`found on ${host}`}catch{return null}
+};
+export const placeOf=(p:Prospect,locale:Locale):string|null=>[p.city?.trim(),foundOn(p,locale)].filter(Boolean).join(', ')||null;
 
 // One row per prospect the legacy list shows (same `visible` array: same search, same status filter, same order).
-export function prospectRows(visible:readonly Prospect[],criteria:Criterion[],locale:Locale,now:Date):ProspectRow[]{
- return visible.map(p=>({id:p.id,name:p.name,initial:initialOf(p.name),place:p.city?.trim()||null,status:p.status,statusLabel:statusLabel(p.status,locale),
-  fit:(e=>fitBadge(fitDisplay(e),e,locale))(estimateFit(criteria,p.evidence,now)),toIdentify:isUnidentified(p)}));
+// events: the confirmed events of the project (GET projects/:id/why-calls); null while they are read, when they cannot be,
+// in the demo without an account and in English — the card then says nothing about them.
+export function prospectRows(visible:readonly Prospect[],locale:Locale,events:RowEvents|null):ProspectRow[]{
+ return visible.map(p=>{
+  const e=events?.[p.id]??null,fictional=isFictional(p),toIdentify=isUnidentified(p)&&!fictional;
+  const name=nameOf(p,locale);
+  const places=e?movePlaces(e.move):null;
+  return {id:p.id,name,place:places?capital(places):placeOf(p,locale),status:p.status,noted:TO_CALL.includes(p.status)?null:notedWord(p.status,locale),toIdentify,fictional,
+   event:e?eventSince(e.event,e.days??null):null,why:reasonOf(e?.why_now??null),// An action only where there is one: not for an example, nor for a company the person already answered about.
+   todo:events&&!e&&!fictional&&TO_CALL.includes(p.status)?(toIdentify?IDENTIFY[locale]:FIND_PHONE_TEXT[locale].label):null};
+ });
 }
 
 // ── The record ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -121,7 +164,7 @@ function itemOf(e:Evidence,locale:Locale,all:Evidence[]):EvidenceItem{
  const note=(e as Evidence&{note?:string|null}).note??null;
  const basis:EvidenceBasis=e.status==='VERIFIED'?'verified':e.status==='USER_DECLARED'?'declared':'to_verify';
  return {id:e.id,basis,text:basis==='declared'?declaredValueLabel(e.value,locale):maskContacts(e.excerpt),note:basis==='declared'&&note?note:null,
-  href:basis==='declared'?null:safeLink(e.source_url),date:e.observed_at.slice(0,10),statusLabel:isSystemVerifier(e.verified_by)&&e.status==='VERIFIED'?(locale==='fr'?'Vérifiée automatiquement':'Verified automatically'):evidenceStatusLabel(e.status,e.verified_by,locale),
+  href:basis==='declared'||isExampleUrl(e.source_url)?null:safeLink(e.source_url),date:e.observed_at.slice(0,10),statusLabel:isSystemVerifier(e.verified_by)&&e.status==='VERIFIED'?(locale==='fr'?'Vérifiée automatiquement':'Verified automatically'):evidenceStatusLabel(e.status,e.verified_by,locale),
   // Same rule as the legacy button: a source not verified yet, and not already verified elsewhere. A declaration has no source.
   verifiable:basis==='to_verify'&&!hasVerifiedCopy(e,all),evidence:e};
 }
@@ -158,12 +201,12 @@ export function situationOf(view:CriterionView[],locale:Locale):string{
 // Level 3 (on demand): the numbers the legacy record shows in its hero, for audit only.
 // `intent`: the INTENT score SignalsPanel computes (legacy pill), moved here — no score sits in the context section.
 export function advancedOf(scored:{score:number;coverage:number},fit:FitDisplay,locale:Locale,intent:{score:number;estimated:{score:number}}|null=null):{label:string;value:string}[]{
- const fr=locale==='fr';
+ const fr=locale==='fr',none=fr?'non établi':'not established';
  return [
   ...(intent?[{label:fr?'INTENT (signaux vérifiés)':'INTENT (verified signals)',value:`${intent.score}/100`},
-   {label:fr?'INTENT estimé':'Estimated INTENT',value:intent.estimated.score>intent.score?`${intent.estimated.score}/100`:'—'}]:[]),
-  {label:fr?'FIT vérifié':'Verified FIT',value:fit.verified===null?(fr?'non établi':'not established'):`${fit.verified}/100`},
-  {label:fr?'FIT estimé':'Estimated FIT',value:fit.kind==='estimated'?`${fit.main}/100`:'—'},
+   {label:fr?'INTENT estimé':'Estimated INTENT',value:intent.estimated.score>intent.score?`${intent.estimated.score}/100`:none}]:[]),
+  {label:fr?'FIT vérifié':'Verified FIT',value:fit.verified===null?none:`${fit.verified}/100`},
+  {label:fr?'FIT estimé':'Estimated FIT',value:fit.kind==='estimated'?`${fit.main}/100`:none},
   {label:fr?'Sources à vérifier':'Sources to check',value:fit.toVerify?`${fit.toVerify} (${fit.toVerifyPoints} pt)`:'0'},
   {label:fr?'Couverture des preuves':'Evidence coverage',value:`${scored.coverage}%`},
   {label:fr?'Score vérifié (scoreProspect)':'Verified score (scoreProspect)',value:`${scored.score}/100`},

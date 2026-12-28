@@ -18,6 +18,21 @@ export interface SafeFetchOptions {
   registrableDomain?: string;
   // Refuse a redirect from https: to http:.
   forbidHttpsDowngrade?: boolean;
+  // Owner decision (23 Dec. 2026), the client's own site only: a redirect to another PUBLIC domain is still refused here,
+  // but the error names where it went (OutsideRedirect), so the caller may start again there, once, with every check.
+  reportOutsideRedirect?: boolean;
+  // Same decision: a page heavier than maxBytes is read up to maxBytes instead of being refused (its title and headings come
+  // first). Never more than maxBytes is kept.
+  truncate?: boolean;
+}
+
+const MAX_ROBOTS_BYTES = 512_000;
+
+// The page moved to another registrable domain. `target` passed validateUrl (no private address, no credentials, no
+// social network); nothing was requested there.
+export class OutsideRedirect extends Error {
+  target: string;
+  constructor(target: string) { super('Redirected to another domain'); this.target = target; }
 }
 
 export interface TransportResponse {
@@ -93,12 +108,17 @@ function header(response: TransportResponse, name: string): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-async function readBody(response: TransportResponse, maxBytes: number): Promise<string> {
+async function readBody(response: TransportResponse, maxBytes: number, truncate = false): Promise<string> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of response.body) {
     size += chunk.byteLength;
-    if (size > maxBytes) throw new Error('Response is too large');
+    if (size > maxBytes) {
+      if (!truncate) throw new Error('Response is too large');
+      chunks.push(Buffer.from(chunk).subarray(0, chunk.byteLength - (size - maxBytes)));
+      destroyBody(response);
+      break;
+    }
     chunks.push(Buffer.from(chunk));
   }
   return Buffer.concat(chunks).toString('utf8');
@@ -191,14 +211,15 @@ export function createSafeFetch(dependencies: SafeFetchDependencies) {
     };
 
     // Policy of the authorization on top of validateUrl (which is always applied first, unchanged).
-    const enforcePolicy = (url: URL, from?: URL): URL => {
-      if (options.registrableDomain !== undefined && registrableDomainOf(url.hostname) !== options.registrableDomain) throw new Error('Host is outside the authorized domain');
+    const enforcePolicy = (url: URL, from?: URL, scope = options.registrableDomain): URL => {
+      if (scope !== undefined && registrableDomainOf(url.hostname) !== scope) throw new Error('Host is outside the authorized domain');
       if (options.forbidHttpsDowngrade && from?.protocol === 'https:' && url.protocol !== 'https:') throw new Error('HTTPS downgrade is forbidden');
       return url;
     };
 
     const fetchFollowingRedirects = async (initial: URL, expected: 'html' | 'robots', beforeRequest?: (url: URL) => Promise<void>) => {
       let current = enforcePolicy(initial);
+      let scope = options.registrableDomain;
       for (let redirects = 0; ; redirects++) {
         await beforeRequest?.(current);
         const response = await requestOnce(current);
@@ -207,7 +228,19 @@ export function createSafeFetch(dependencies: SafeFetchDependencies) {
           if (redirects >= maxRedirects) throw new Error('Maximum redirects exceeded');
           const location = header(response, 'location');
           if (!location) throw new Error('Redirect response has no location');
-          current = enforcePolicy(validateUrl(new URL(location, current).toString(), options.allowedHosts), current);
+          if (options.reportOutsideRedirect && scope !== undefined && scope === options.registrableDomain) {
+            const next = validateUrl(new URL(location, current).toString());
+            const domain = registrableDomainOf(next.hostname);
+            if (domain && domain !== scope && !(current.protocol === 'https:' && next.protocol !== 'https:')) {
+              if (expected === 'html') throw new OutsideRedirect(next.toString());
+              // RFC 9309 §2.3.1.2: the rules reached through a redirect, on another domain too, are those of the site asked. Followed
+              // once; only the rules are read there, never a page: whether the site moved is said by its page, not by this file.
+              scope = domain;
+              current = next;
+              continue;
+            }
+          }
+          current = enforcePolicy(validateUrl(new URL(location, current).toString(), scope === options.registrableDomain ? options.allowedHosts : undefined), current, scope);
           continue;
         }
         // RFC 9309 §2.3.1.3: a robots.txt that does not exist (404) or no longer exists (410) means no rules.
@@ -229,7 +262,9 @@ export function createSafeFetch(dependencies: SafeFetchDependencies) {
           throw new Error(`Unsupported robots content type: ${contentType || 'missing'}`);
         }
         try {
-          return {url: current, response, body: await beforeDeadline(readBody(response, maxBytes))};
+          // The rules of a site are read up to 500 kB (RFC 9309 §2.5); heavier, they are refused, and the site with them.
+          const limit = expected === 'robots' ? Math.min(maxBytes, MAX_ROBOTS_BYTES) : maxBytes;
+          return {url: current, response, body: await beforeDeadline(readBody(response, limit, options.truncate === true && expected === 'html'))};
         } catch (error) {
           destroyBody(response, error instanceof Error ? error : undefined);
           throw error;

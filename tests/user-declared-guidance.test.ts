@@ -25,11 +25,11 @@ const row=(profile:Record<string,unknown>|null,o:Partial<TodayRow>={}):TodayRow=
  scores:profile?{fit:{profile}}:null,target:null,explanation:{why_this_account:[],why_now:[],why_this_action:[],inferred:[],unknown:[]},prospects:{name:'Quick'},...o} as TodayRow);
 const card=(r:TodayRow)=>{const v=todayV2([r],'fr');return [...v.cards,...v.watched].find(c=>c.id===r.id)!};
 
-test('G — QUICK (staging state): 1 verified + 2 declared + 1 unknown → "Compléter les informations", only the unknown criterion to document',()=>{
+test('G — QUICK (staging state): 1 verified + 2 declared + 1 unknown → "Voir ce qui manque", only the unknown criterion to document',()=>{
  const r=row(QUICK_STORED_PROFILE);
  assert.deepEqual(primaryActionOf(r),{kind:'VERIFY_INFORMATION'});
  const c=card(r);
- assert.equal(c.action.kind,'VERIFY_INFORMATION');assert.equal(c.action.label,'Compléter les informations');assert.equal(c.section,'verify');
+ assert.equal(c.action.kind,'VERIFY_INFORMATION');assert.equal(c.action.label,'Voir ce qui manque');assert.equal(c.section,'verify');
  assert.equal(c.note,'1 information à documenter.');
  assert.deepEqual(c.level2.missingItems,[{label:C,basis:'undocumented'}],'the panel lists the one criterion still unknown');
  assert.deepEqual(c.level2.favourableItems,[{label:T,basis:'verified'},{label:L,basis:'declared'},{label:N,basis:'declared'}],'two "Déclaré par vous", never green');

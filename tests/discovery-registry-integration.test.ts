@@ -8,7 +8,7 @@ import {readFileSync} from 'node:fs';
 import {createDiscoveryProvider,discoveryProviderConfig,isMeteredSearchProvider,providerSpecificFilters} from '../src/discovery/providers/index.ts';
 import {RegistryProvider} from '../src/discovery/providers/registry.ts';
 import {BraveProvider} from '../src/discovery/providers/brave.ts';
-import {FixtureProvider} from '../src/discovery/providers/fixture.ts';
+import {FixtureProvider} from '../src/discovery/providers/fixture-source.ts';
 import {admitRegistryCompany} from '../src/discovery/registry/admission.ts';
 import {resolveRegistryZone} from '../src/discovery/registry/zone.ts';
 import {summarizeRuns,replayFields} from '../src/discovery/run-history.ts';
@@ -45,7 +45,7 @@ test('API — discovery-config lists the register as available, live, keyless, w
  const sales=providers.find(p=>p.id==='bodacc_sales')!;
  assert.equal(sales.available,true);assert.equal(sales.mode,'live');assert.equal(sales.label,'Reprises de commerces — annonces BODACC');
  const registry=providers.find(p=>p.id==='registry')!;
- assert.equal(registry.available,true);assert.equal(registry.mode,'live');assert.equal(registry.label,'Registre des entreprises — données publiques');
+ assert.equal(registry.available,true);assert.equal(registry.mode,'live');assert.equal(registry.label,'Registre des entreprises (données publiques)');
  assert.equal(providers.find(p=>p.id==='brave')!.available,false,'Brave still depends on its own key');
  assert.equal(discoveryProviderConfig({BRAVE_SEARCH_API_KEY:'k'}).providers.find(p=>p.id==='brave')!.available,true);
 });
@@ -145,7 +145,7 @@ test('N — the history keeps and shows the register as the run’s source; a re
  assert.equal(run!.provider,'registry');assert.deepEqual(run!.employee_range,{min:200,max:2000});
  const f=replayFields(run!,false,true);assert.equal(f.provider,'registry');assert.deepEqual(f.employeeRange,{min:200,max:2000});
  assert.equal(replayFields(run!,false,false).provider,'fixture','demo: never a real source');
- assert.equal(fr['discovery.providerRegistry'],'Registre des entreprises — données publiques');assert.ok(en['discovery.providerRegistry']);
+ assert.equal(fr['discovery.providerRegistry'],'Registre des entreprises (données publiques)');assert.ok(en['discovery.providerRegistry']);
  // Brave and fixture rows read exactly as before
  const [brave,fixture]=summarizeRuns([{id:'b',query:'q',location:'l',categories:[],provider:'brave',status:'completed',started_at:'2026-10-04T18:00:00Z',completed_at:null,result_count:1},{id:'f',query:'q',location:'l',categories:[],provider:'fixture',status:'completed',started_at:'2026-10-04T17:00:00Z',completed_at:null,result_count:1}]);
  assert.equal(brave!.provider,'brave');assert.equal(fixture!.provider,'fixture');

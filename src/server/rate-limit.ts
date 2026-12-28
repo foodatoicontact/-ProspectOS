@@ -13,6 +13,8 @@ type Rpc=(fn:string,args:Record<string,unknown>)=>PromiseLike<{data:unknown;erro
 // call and consume no plan quota: 10 a minute.
 export const API_RULE:RateRule={bucket:'api',limit:120,windowSeconds:60};
 export const TENDERS_RULE:RateRule={bucket:'tenders',limit:10,windowSeconds:60};
+// The client's own site, read at sign-up (src/onboarding/site-reader.ts): ten an hour (owner decision, 23 Dec. 2026).
+export const SITE_RULE:RateRule={bucket:'site_read',limit:10,windowSeconds:3600};
 export const ruleForPath=(path:string[]):RateRule=>path[0]==='tenders'?TENDERS_RULE:API_RULE;
 
 function read(data:unknown):RateResult|null{

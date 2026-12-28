@@ -41,7 +41,7 @@ test('the button opens « Votre cible » on the website field; the count shows o
  assert.match(read('src/ui/v2/today/TodayV2.tsx'),/if\(live&&typeof r\?\.contactable==='number'&&\(r\?\.department\|\|r\?\.scope==='zone'\)\)\{setPreviewScope\(r\.scope==='zone'\?'zone':'department'\);setPreview\(r\.contactable\)\}/);
  assert.match(read('app/page.tsx'),/onTarget=\{\(\)=>\{v2\.requestSiteFocus\(\);v2Navigate\('settings'\)\}\}/);
  const w=read('src/ui/v2/onboarding/WatchSetup.tsx');
- assert.match(w,/useEffect\(\(\)=>\{if\(!focusSiteNext\)return;focusSiteNext=false;/,'one-shot: only the next mount focuses');
+ assert.match(w,/useEffect\(\(\)=>\{if\(!takeSiteFocus\(\)\)return;/,'one-shot: only the next mount focuses');
  assert.match(w,/<input ref=\{siteField\} type="url"/);
 });
 
@@ -64,7 +64,7 @@ function fakeDb(o:{orgOf?:string|null;siren?:string|null;zone?:Record<string,unk
 }
 const json=(b:unknown,s=200)=>new Response(JSON.stringify(b),{status:s});
 const P='11111111-1111-4111-8111-111111111111';
-const deps=(dep:string|null)=>({readPages:async()=>[],readWords:async()=>'',communes:async()=>[],
+const deps=(dep:string|null)=>({readPages:async()=>[],communes:async()=>[],
  fetch:(async()=>new Response(JSON.stringify({results:dep?[{siren:'123456789',nom_complet:'X',siege:{departement:dep,libelle_commune:'Meaux',code_postal:'77100'},activite_principale:'43.21A',matching_etablissements:[]}]:[]}),{status:200})) as any});
 
 test('home preview: the organization’s department from its confirmed SIREN, three events summed; unknown → nothing',async()=>{

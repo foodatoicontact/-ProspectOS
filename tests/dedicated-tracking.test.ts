@@ -146,8 +146,10 @@ test('screens: v2 only, behind the account flag; the client entry needs a contra
  const {withoutSelfOutreach}=await import('./self-outreach-strip.ts');
  assert.doesNotMatch(withoutSelfOutreach(page),/dedicated/i,'every fragment is known to the strip used by the byte-identical pins');
  const menu=read('src/ui/v2/shell/UserMenu.tsx');
- assert.match(menu,/\{live&&p\.dedicated&&<Item icon="signal" label=\{p\.dedicatedPending\?`\$\{t\.dedicated\} \(\$\{p\.dedicatedPending\}\)`:t\.dedicated\}/);assert.match(menu,/\{live&&p\.dedicatedAdmin&&<Item icon="activity" label=\{t\.dedicatedAdmin\}/);
- assert.match(read('src/ui/v2/shell/AppShell.tsx'),/export \{DedicatedClient,DedicatedAdmin\} from '\.\.\/dedicated\/Dedicated\.tsx';/);
+ // Owner request (27 Dec. 2026, one style for ProspectOS): the menus are in words, without decorative icons.
+ assert.match(menu,/\{live&&p\.dedicated&&<Item label=\{p\.dedicatedPending\?`\$\{t\.dedicated\} \(\$\{p\.dedicatedPending\}\)`:t\.dedicated\}/);assert.match(menu,/\{live&&p\.dedicatedAdmin&&<Item label=\{t\.dedicatedAdmin\}/);
+ // Owner request (27 Dec. 2026: the homepage at 95 at least on a phone): the screens are in screens.tsx, loaded with the shell's first drawing.
+ assert.match(read('src/ui/v2/shell/screens.tsx'),/export \{DedicatedClient,DedicatedAdmin\} from '\.\.\/dedicated\/Dedicated\.tsx';/);
  const views=read('src/ui/v2/dedicated/DedicatedViews.tsx');
  assert.match(read('src/ui/v2/dedicated/DeliveryView.tsx'),/disabled=\{s==='DEJA_CLIENT'&&!knownOpen&&it\.status!=='DEJA_CLIENT'\}/,'« déjà client » greyed out after the window');
  assert.match(views,/disabled=\{!checked\|\|busy\}/,'validation needs the attestation box');

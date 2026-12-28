@@ -104,7 +104,9 @@ test('flag ON — same screens, banners and dialogs; no sidebar, topbar, marketi
  // form behind « Réglages avancés »; the legacy form of the shared workspace is not rendered on that view (withoutLegacyForm: removed from the tree, never a CSS mask); the
  // display name moved to the account dialog (AccountDisplayName, a portal into that dialog, mounted at the end of the shell so
  // the overlays line stays the same). Nothing else is added.
- assert.match(v2,/<div className=\{contentClass\}>\{banners\}\{view==='icp'&&project&&<v2\.TargetScreen [\s\S]*?\/>\}\/>\}\{view==='icp'\?<>\{v2\.withoutLegacyForm\(workspace\)\}<\/>:workspace\}<\/div>\{mode==='live'&&auth&&<v2\.AccountDisplayName [\s\S]*?\/>\}<\/Shell>\{overlays\}\{productTracker\}\{trialEnded\}<\/>\}/);
+ // Owner decision (23 Dec. 2026): a new account coming with the trade it chose on the home page first sees that trade; without
+ // one, HomeTradeStart renders the same workspace, untouched.
+ assert.match(v2,/<div className=\{contentClass\}>\{banners\}\{view==='icp'&&project&&<v2\.TargetScreen [\s\S]*?\/>\}\/>\}\{view==='icp'\?<>\{v2\.withoutLegacyForm\(workspace,notice===tr\('project\.createdNotice'\)\)\}<\/>:showQuickStart\?<v2\.HomeTradeStart api=\{api\} busy=\{busy\} onStart=\{[^]*?\}\}>\{workspace\}<\/v2\.HomeTradeStart>:workspace\}<\/div>\{mode==='live'&&auth&&<v2\.AccountDisplayName [\s\S]*?\/>\}<\/Shell>\{overlays\}\{productTracker\}\{trialEnded\}<\/>\}/);
  assert.match(v2,/internal:entitlementPlan==='INTERNAL'/);
  assert.match(v2,/onSignOut:\(\)=>work\(logout\)/);
  assert.match(v2,/onSelect:selectProject/);
@@ -123,7 +125,7 @@ test('flag ON — Recherche keeps the Discovery history behaviour; nothing in th
 const shell=read('../src/ui/v2/shell/AppShell.tsx');
 test('shell — current entry is aria-current="page"; navigations are labelled landmarks; skip link',()=>{
  assert.match(shell,/aria-current=\{on\?'page':undefined\}/);
- assert.match(shell,/<nav className="pos-bottomnav pos-glass" aria-label=\{SHELL_TEXT\[locale\]\.primary\}>/);
+ assert.match(shell,/<nav className="pos-bottomnav" aria-label=\{SHELL_TEXT\[locale\]\.primary\}>/);
  assert.match(shell,/<nav className="pos-sidenav__nav" aria-label=\{t\.primary\}>/);
  assert.match(shell,/<nav className="pos-sidenav__nav" aria-label=\{t\.secondary\}>/);
  assert.match(shell,/<a className="pos-skip" href="#pos-main">/);
@@ -145,7 +147,7 @@ test('shell — menus: Sheet on mobile, Popover on desktop; triggers announce th
 test('user menu — every required entry; Bêta Analytics only for INTERNAL; theme switcher reused',()=>{
  const m=read('../src/ui/v2/shell/UserMenu.tsx');
  for(const k of ['account','team','offer','sources','privacy','language','theme','signOut'])assert.match(m,new RegExp(`t\\.${k}`),k);
- assert.match(m,/\{live&&p\.internal&&<Item icon="activity" label=\{t\.beta\}/);
+ assert.match(m,/\{live&&p\.internal&&<Item label=\{t\.beta\}/);
  assert.match(m,/<ThemeSwitcher locale=\{p\.locale\}\/>/);
  assert.match(m,/const act=\(fn:\(\)=>void\)=>\(\)=>\{p\.onDone\(\);fn\(\)\}/,'the menu closes before acting');
 });

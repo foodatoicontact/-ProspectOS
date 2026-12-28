@@ -81,7 +81,7 @@ test('invitation wiring — signed-in app only, bottom banner, iPhone steps with
  assert.match(read('src/components/SignalsPanel.tsx'),/if\(enabling\)installMoment\('monitoring'\)/);
  assert.match(read('src/ui/v2/dedicated/DedicatedViews.tsx'),/if\(next\)installMoment\('delivery_opened'\)/);
  assert.match(layer,/if\(pushSupported\(\)&&settings\.vapid_public_key&&Notification\.permission==='default'\)setOffer\(true\);/,'one offer at the first launch');
- assert.match(read('src/ui/v2/shell/UserMenu.tsx'),/\{live&&<Item icon="signal" label=\{t\.notifications\} onClick=\{act\(\(\)=>window\.dispatchEvent\(new Event\('prospectos:open-notification-settings'\)\)\)\}\/>\}/,'turned off in the settings');
+ assert.match(read('src/ui/v2/shell/UserMenu.tsx'),/\{live&&<Item label=\{t\.notifications\} onClick=\{act\(\(\)=>window\.dispatchEvent\(new Event\('prospectos:open-notification-settings'\)\)\)\}\/>\}/,'turned off in the settings');
  for(const c of [INSTALL_COPY,PUSH_COPY])assert.deepEqual(Object.keys(c.fr).sort(),Object.keys(c.en).sort(),'FR and EN');
 });
 

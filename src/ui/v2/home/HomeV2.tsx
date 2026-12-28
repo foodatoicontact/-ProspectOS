@@ -17,10 +17,13 @@ import {HOME_COPY} from './copy.ts';
 import {HOME_FONT_CSS} from './fonts.ts';
 import {homePaletteCss} from './palette.ts';
 import {DEFAULT_TRADE,HOME_TRADES,tradeOrder,whyNow} from './trades.ts';
+import {HOME_TRADE_PARAM,homeTradeFrom,withHomeTrade} from '../../../onboarding/home-trade.ts';
 import {useNotices,zoneCounts} from './use-notices.ts';
 import {count,euros,homePlans,period,plural} from './words.ts';
-import {HOME_ZONES,inZone} from './zones.ts';
+import {inZone,zoneChoice,zoneGroups,zoneValue} from './zones.ts';
+import {HOME_REGION} from '../../../home/map-regions.ts';
 import {dayBefore} from '../../../home/notices-map.ts';
+import {forgetRealDemo} from '../../../domain/demo.ts';
 
 const NoticesMap=dynamic(()=>import('./NoticesMap.tsx'),{ssr:false});
 
@@ -31,7 +34,11 @@ const demoHref=(zone:string)=>zone?`/demande-veille?departement=${zone}`:'/deman
 export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDemo,loginLabel,onLogin,contactLabel,children}:HomeV2Props){
  const copy=HOME_COPY[locale];
  const [tradeAt,setTrade]=useState(DEFAULT_TRADE);const trade=HOME_TRADES[tradeAt]!;
- const [zone,setZone]=useState('');const notices=useNotices();
+ // Owner decision (26 Dec. 2026): the region is chosen on the map; those not open yet are listed under « Bientôt ».
+ const [{region,zone},setPlace]=useState({region:HOME_REGION,zone:''});const notices=useNotices(region),soon=notices.state==='soon';
+ // Owner decision (23 Dec. 2026): a trade the visitor CHOOSES here follows into the trial, in the address (?metier=…). The one
+ // shown by default is not a choice: it is never carried.
+ const chooseTrade=(i:number)=>{setTrade(i);window.history.replaceState(window.history.state,'',withHomeTrade(window.location.href,HOME_TRADES[i]!.key))};
  const authRef=useRef<HTMLDivElement>(null),mapRef=useRef<HTMLDivElement>(null);
  // "Me connecter": the existing sign-in view of the existing card, then the card itself (focus on its first field).
  function login(){
@@ -44,15 +51,25 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
   const u=new URL(window.location.href);const lang=u.searchParams.get('lang');
   if(lang==='fr'||lang==='en'){onLocale(lang);u.searchParams.delete('lang');window.history.replaceState(window.history.state,'',u.toString())}
   if(u.hash==='#connexion')login();
+  // A trade in the address: shown when it is in our list, removed from the address otherwise.
+  const named=homeTradeFrom(window.location.search,HOME_TRADES.map(t=>t.key));
+  if(named)setTrade(HOME_TRADES.findIndex(t=>t.key===named));
+  else if(u.searchParams.has(HOME_TRADE_PARAM))window.history.replaceState(window.history.state,'',withHomeTrade(window.location.href,null));
  },[]);// eslint-disable-line react-hooks/exhaustive-deps
- // The map is fetched when the visitor is about to see it, never before the text is there.
+ // Owner decision (26 Dec. 2026): the demo shows fictional examples only, also on a device that had opened the former one.
+ useEffect(()=>{forgetRealDemo()},[]);
+ // The map is fetched when it comes into the visitor's screen, never before the text is there.
  const [near,setNear]=useState(false);
- useEffect(()=>{const el=mapRef.current;if(!el||near)return;const io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting))setNear(true)},{rootMargin:'80px'});io.observe(el);return ()=>io.disconnect()},[near]);
+ useEffect(()=>{const el=mapRef.current;if(!el||near)return;const io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting))setNear(true)},{rootMargin:'0px 0px -15% 0px'});io.observe(el);return ()=>io.disconnect()},[near]);
 
  const week=notices.data?{n:zoneCounts(notices.data,zone,notices.data.days-7,notices.data.days-1),when:period(dayBefore(notices.data.to,6),notices.data.to,locale)}:null;
  const kindNow=([0,1,2] as const).find(k=>whyNow(trade,k,locale))??0;
  const reason=whyNow(trade,kindNow,locale)??'';const plans=homePlans(locale);
- const trades=(id:string)=><select id={id} value={tradeAt} onChange={e=>setTrade(Number(e.target.value))}>{tradeOrder(locale).map(i=><option key={HOME_TRADES[i]!.key} value={i}>{HOME_TRADES[i]!.label[locale]}</option>)}</select>;
+ const trades=(id:string)=><select id={id} value={tradeAt} onChange={e=>chooseTrade(Number(e.target.value))}>{tradeOrder(locale).map(i=><option key={HOME_TRADES[i]!.key} value={i}>{HOME_TRADES[i]!.label[locale]}</option>)}</select>;
+ // One choice, shown twice on a phone: in the first screen, and above the map it changes.
+ const zones=(id:string)=><select id={id} value={zoneValue(region,zone)} onChange={e=>{const p=zoneChoice(e.target.value,region);if(p)setPlace(p)}}>{zoneGroups(region,locale,copy.hero).map(g=><optgroup key={g.key} label={g.label}>{g.options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</optgroup>)}</select>;
+ // Never inside the map, which starts afresh with each region: the list would lose the keyboard at every change.
+ const onMap=<label className="pos-home__where" htmlFor="pos-home-zone-2">{copy.map.region}{zones('pos-home-zone-2')}</label>;
  const demo=<a className="pos-home__textlink" href={demoHref(zone)} data-testid="home-demo-cta">{copy.hero.demo}</a>;
  const header=<PublicHeader labels={{...copy.nav,login:loginLabel,creations:locale==='en'?'New businesses (FR)':'Créations d’entreprises'}} locale={localeSwitch}
   login={<button type="button" className="pos-pbtn pos-pbtn--secondary pos-pbtn--sm" onClick={login}>{loginLabel}</button>}/>;
@@ -66,17 +83,20 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
      <p className="pos-home__subtitle">{copy.hero.subtitle}</p>
      <div className="pos-home__pick">
       <label htmlFor="pos-home-trade">{copy.hero.trade}{trades('pos-home-trade')}</label>
-      <label htmlFor="pos-home-zone">{copy.hero.zone}<select id="pos-home-zone" value={zone} onChange={e=>setZone(e.target.value)}><option value="">{copy.hero.wholeRegion}</option>{HOME_ZONES.map(z=><option key={z.code} value={z.code}>{z.name} ({z.code})</option>)}</select></label>
+      <label htmlFor="pos-home-zone">{copy.hero.zone}{zones('pos-home-zone')}</label>
      </div>
-     <p className="pos-home__week" aria-live="polite">{week&&<>{locale==='en'?'Published':'Publié'} {inZone(zone,locale)} {week.when}{locale==='en'?': ':'\u00a0: '}
-      <b>{copy.map.counts.map((w,k)=>`${count(week.n[k]!,locale)} ${plural(week.n[k]!,w,locale)}`).join(', ')}</b>.</>}</p>
+     <p className="pos-home__week" aria-live="polite">{week&&<>{locale==='en'?'Published':'Publié'} {inZone(region,zone,locale)} {week.when}{locale==='en'?': ':'\u00a0: '}
+      <b>{copy.map.counts.map((w,k)=>`${count(week.n[k]!,locale)} ${plural(week.n[k]!,w,locale)}`).join(', ')}</b>.</>}{soon&&<>{copy.soon.title(inZone(region,'',locale))}.</>}</p>
      {/* Owner decision (22 Dec. 2026): the trial is the main button again; the demo of one's zone becomes a secondary link. */}
      <div className="pos-home__ctas"><a className="pos-btn pos-btn--primary pos-btn--lg" href="#inscription" data-testid="home-cta">{copy.hero.trial(BETA_OFFER.trialDays)}</a>
-      {demo}</div>
+      {!soon&&demo}</div>
      {cta.sub&&<p className="pos-home__cta-sub">{cta.sub}</p>}
      <a className="pos-home__textlink pos-home__barometer" href="/creations-entreprises">{copy.hero.barometer}</a>
     </div>
-    <div className="pos-home__map" ref={mapRef}>{near&&<NoticesMap locale={locale} trade={trade} zone={zone} notices={notices} demoHref={demoHref}/>}</div>
+    <div className={soon?'pos-home__map pos-home__map--soon':'pos-home__map'} ref={mapRef}>{onMap}{soon?<div className="pos-home__stage" data-testid="home-soon">
+      <article className="pos-home__card pos-home__light"><h3>{copy.soon.title(inZone(region,'',locale))}</h3><p className="pos-home__card-why">{copy.soon.body}</p>
+       <a className="pos-btn pos-btn--primary pos-btn--full" href={demoHref('')}>{copy.soon.ask}</a></article></div>
+     :near&&<NoticesMap key={region.slug} locale={locale} trade={trade} region={region} zone={zone} notices={notices} demoHref={demoHref} onZone={z=>setPlace({region,zone:z})}/>}</div>
    </section>
 
    <section className="pos-home__band pos-home__wrap" aria-labelledby="pos-home-call">

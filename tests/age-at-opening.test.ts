@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {ageInParisDays,parisDay} from '../src/domain/paris-day.ts';
-import {rowsToday,rowToday,sentenceToday,ageLimit} from '../src/nba/current-age.ts';
+import {expiryToSave,rowsToday,rowToday,sentenceToday,ageLimit} from '../src/nba/current-age.ts';
 import {buildOpportunity,type NbaSignal} from '../src/nba/engine.ts';
 import {handleNextBestActions} from '../src/nba/api.ts';
 import {demoTodayView} from '../src/demo-share/today.ts';
@@ -19,7 +19,7 @@ const URL_1='https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:B
 const PROJECT='11111111-1111-4111-8111-111111111111',PROSPECT='22222222-2222-4222-8222-222222222222',SIGNAL='33333333-3333-4333-8333-333333333333';
 // The titles and the source the BODACC provider writes (src/signals/providers/bodacc.ts).
 const TITLE={transfer:'Transfert de siège publié au BODACC',takeover:'Reprise de fonds de commerce publiée au BODACC',creation:'Création d’entreprise publiée au BODACC'};
-const KIND={transfer:'TRANSFERT_SIEGE',takeover:'REPRISE_FONDS',creation:'NEW_LOCATION'};
+const KIND={transfer:'TRANSFERT_SIEGE',takeover:'REPRISE_FONDS',creation:'CREATION'};// Owner decision (27 Dec. 2026): a creation notice has its own type.
 const signal=(kind:keyof typeof TITLE,day:string):NbaSignal=>({id:SIGNAL,signal_type:kind==='takeover'?'acquisition':'new_site',source_type:'legal_announcement',status:'VERIFIED',title:TITLE[kind],
  excerpt:`${TITLE[kind]} publié il y a 2 jours`,source_url:URL_1,source_domain:'bodacc.fr',confidence:1,event_date:day,published_at:`${day}T00:00:00+00:00`,observed_at:`${day}T08:00:00Z`,
  matched_terms:[],provider:'bodacc',raw_metadata:{}} as unknown as NbaSignal);
@@ -31,7 +31,7 @@ function stored(kind:keyof typeof TITLE,day:string,computed:string,trade=true){
  return {id:'44444444-4444-4444-8444-444444444444',project_id:PROJECT,prospect_id:PROSPECT,state:'PENDING',recommended_action:o.recommended_action,rule:o.rule,opportunity_score:o.scores.opportunity.score,
   fit_score:null,fit_basis:'unknown',intent_score:0,timing_score:o.scores.timing.score,freshness_score:o.scores.freshness.score,evidence_quality_score:0,scores:o.scores,primary_kind:o.primary?.kind??null,
   primary_signal_type:o.primary?.kind==='signal'?o.primary.commercial_type:null,primary_evidence_status:'VERIFIED',signal_age_days:o.primary?.age_days??null,primary_detail:o.primary,target:o.target,
-  explanation:o.explanation,computed_at:o.computed_at,expires_at:o.expires_at,config_version:o.config_version,prospects:{name:'EXEMPLE SAS',siren:'known',city:null}};
+  explanation:o.explanation,computed_at:o.computed_at,expires_at:expiryToSave(o.expires_at),config_version:o.config_version,prospects:{name:'EXEMPLE SAS',siren:'known',city:null}};
 }
 const show=(r:ReturnType<typeof stored>,now:string,trade=true)=>rowsToday([r as never],at(now),()=>trade)[0] as unknown as ReturnType<typeof stored>|undefined;
 
@@ -66,6 +66,28 @@ test('a row computed on the 12th and opened on the 23rd says exactly what a comp
  // Computed after midnight in Paris (still the day before in UTC, the engine's count), opened later that day.
  const night=stored('transfer','2026-12-03','2026-12-12T23:30:00Z');
  assert.equal(show(night,'2026-12-13T09:00:00Z')!.signal_age_days,10);
+});
+
+// Real case (26 Dec. 2026): a new trial found 16 companies and showed an empty list. One notice was exactly 30 days old: its
+// expiry was the computation time itself, the table refuses that (expires_at > computed_at), and the whole save with it.
+test('the expiry saved is the end of the last day: after the computation at every age and hour, shown that day, gone the next',()=>{
+ for(const kind of ['transfer','takeover'] as const)for(const hour of ['00:00:00.000','12:00:00.000','22:25:29.921','23:59:59.999'])for(let day=1;day<=31;day++){
+  const r=stored(kind,`2026-12-${String(day).padStart(2,'0')}`,`2026-12-31T${hour}Z`);
+  assert.ok(Date.parse(r.expires_at)>Date.parse(r.computed_at),`${kind}, ${31-day} days, ${hour}`);
+  assert.equal(r.expires_at,new Date(Date.UTC(2026,11,day+31)).toISOString(),`${kind}, the same end whatever the hour`);
+ }
+ const last=stored('takeover','2026-11-26','2026-12-26T12:00:00Z');
+ assert.equal(last.signal_age_days,30);assert.equal(last.expires_at,'2026-12-27T00:00:00.000Z','until the end of its last day');
+ for(const trade of [true,false]){
+  assert.equal(ageLimit(last as never,trade),30,'no day added');
+  assert.equal(show(last,'2026-12-26T20:00:00Z',trade)!.signal_age_days,30);
+  assert.equal(show(last,'2026-12-27T09:00:00Z',trade),undefined,'gone the day after');
+ }
+ // Computed on day 20 in the morning: still there on the evening of day 30 (it used to leave at the hour of the computation).
+ const day20=stored('transfer','2026-11-26','2026-12-16T09:00:00Z');
+ assert.equal(day20.expires_at,'2026-12-27T00:00:00.000Z');assert.equal(ageLimit(day20 as never,false),30);
+ // The route saves exactly this value, for every recommendation.
+ assert.match(readFileSync(new URL('../src/nba/api.ts',import.meta.url),'utf8'),/computed_at:o\.computed_at,expires_at:expiryToSave\(o\.expires_at\)\}\)/);
 });
 
 test('30 days at most on the day of the opening: shown on day 30, gone on day 31 from midnight in Paris — creations included',()=>{
@@ -107,7 +129,7 @@ test('Today, the queue and the fiche of the recommendation: the API answers the 
  assert.ok(calls.every(c=>['refresh_nba_states','transfer_origins'].includes(c)),calls.join());
  // Every list the API answers goes through the same step.
  const api=readFileSync(new URL('../src/nba/api.ts',import.meta.url),'utf8');
- assert.equal(api.split('.select(QUEUE_COLUMNS').length,api.split(/openedToday<\w+>\(rows,deps\.now\(\)\)/).length);
+ assert.equal(api.split('.select(QUEUE_COLUMNS').length,api.split(/openedToday<\w+>\(await withCreations\(db,rows\),deps\.now\(\)\)/).length);
 });
 
 test('the demo link « Aujourd’hui »: the age of the day it is opened, never past 30 days',()=>{

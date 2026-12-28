@@ -70,6 +70,7 @@ test('invitation wiring — signed-in app only, bottom banner, iPhone steps with
  // 28 Dec. 2026: the settings were read again at every drawing of the application (its `api` is a new function each time).
  assert.match(layer,/const api=useCallback<Api>\(\(\.\.\.call\)=>latest\.current\(\.\.\.call\),\[\]\);/,'one stable reader');
  assert.equal(layer.split("api('app/settings')").length,2,'read in one place');
+ assert.match(layer,/useEffect\(readSettings,\[readSettings\]\);/);assert.match(layer,/setOpen\(true\);readSettings\(\)/,'and again when their panel opens');
  assert.match(read('app/page.tsx'),/pwa=\{mode==='live'&&token\?<v2\.PwaLayer api=\{api\} locale=\{locale\}\/>:null\}/,'signed-in app only');
  for(const f of ['src/components/PublicSeoPage.tsx','src/components/LegalPage.tsx','src/ui/v2/public/PublicSite.tsx','src/ui/v2/home/HomeV2.tsx'])assert.doesNotMatch(read(f),/PwaLayer|installMoment/,`never on a public page: ${f}`);
  assert.match(layer,/<aside className="pos-pwa-banner" role="region"/,'a region, not a modal: the page stays usable');

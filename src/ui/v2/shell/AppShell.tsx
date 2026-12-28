@@ -6,7 +6,7 @@
 // square, no icon beside a word. An icon stays only where it is the control itself (account, notifications, open / close).
 // The existing screens are rendered unchanged inside `.pos-legacy` (their own styles, in every theme) until UI-3/UI-5
 // migrates them. Theme, tokens and primitives come from UI-1; nothing is duplicated here.
-import {useRef,useState,useSyncExternalStore,type ReactNode,type RefObject} from 'react';
+import {useEffect,useRef,useState,useSyncExternalStore,type ReactNode,type RefObject} from 'react';
 import dynamic from 'next/dynamic';
 import '../foundations.css';
 import './shell.css';
@@ -16,6 +16,8 @@ import {Sheet,useIsDesktop} from '../panels.tsx';
 import {tokensCss} from '../tokens.ts';
 import {HOME_FONT_CSS} from '../home/fonts.ts';
 import {appPaletteCss} from './palette.ts';
+import {countPublic} from '../../../analytics/public-events.ts';
+import {SOURCE_PARAM,sourceFrom,withoutSource} from '../../../onboarding/home-source.ts';
 import {Popover} from './Popover.tsx';
 import {ProjectList,PROJECT_TEXT,type ProjectSwitcherProps} from './ProjectSwitcher.tsx';
 import {UserMenuContent,MENU_TEXT,type UserMenuProps} from './UserMenu.tsx';
@@ -120,6 +122,12 @@ export function AppShell({locale,current,onNavigate,project,account,title,action
  const topProject=useRef<HTMLButtonElement>(null),topMenu=useRef<HTMLButtonElement>(null);
  const sideProject=useRef<HTMLButtonElement>(null),sideMenu=useRef<HTMLButtonElement>(null);
  const navigate=(k:NavKey)=>{setProjectOpen(false);setMenuOpen(false);onNavigate(k)};
+ // Owner request (28 Dec. 2026): a trial that began on a department page, counted when its confirmation link opens the application, then
+ // taken out of the address so that a reload counts nothing. The count says the department, never the account.
+ const live=account.mode==='live';
+ useEffect(()=>{if(!live||!new URLSearchParams(window.location.search).has(SOURCE_PARAM))return;
+  const department=sourceFrom(window.location.search);window.history.replaceState(window.history.state,'',withoutSource(window.location.href));
+  if(department)countPublic('dep_trial_started',department)},[live]);
  const t=SHELL_TEXT[locale];
  return <ThemeProvider className="pos-app">
   <style href="pos-ui-tokens" precedence="default">{tokensCss()}</style>

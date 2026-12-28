@@ -57,10 +57,14 @@ test('flag OFF parity — the legacy envelopes are byte-for-byte main’s once t
   return s.split('\n').filter(l=>!/^import .*(ui\/v2\/public\/|Children,cloneElement)|if\(WEB_V2\)return </.test(l)).join('\n');
  };
  // Owner request (18 nov. 2026, SEO): the shared block renderer learns the « table » block (one case added), legacy and v2 alike.
- assert.equal(sha(legacy('src/components/PublicSeoPage.tsx')),'d4d4e3018903f1fda1fe09bacd525e1a8f75e9587fa487d96ae760aab28bde5f');
+ // Owner request (28 Dec. 2026): the v2 page may receive what the visitor came for (`first`), shown under its title. The legacy page
+ // receives it and shows nothing: set aside here, exactly, everything else is still main's.
+ const withoutFirst=legacy('src/components/PublicSeoPage.tsx').replace('// `first`: what the visitor came for, right under the title (the department pages).\n','')
+  .replace('export function PublicSeoPage({page,first,children}:{page:SeoPage;first?:ReactNode;children?:ReactNode}){','export function PublicSeoPage({page,children}:{page:SeoPage;children?:ReactNode}){');
+ assert.equal(sha(withoutFirst),'d4d4e3018903f1fda1fe09bacd525e1a8f75e9587fa487d96ae760aab28bde5f');
  assert.equal(sha(legacy('src/components/LegalPage.tsx')),'da4b65ef59aa51e03aa5994ada8ff714c510bb4d42211a7ab05dd38a87e470db');
  // The v2 branch is the first statement after the JSON-LD (SEO) or the very first one (legal): nothing else moved.
- assert.match(read('src/components/PublicSeoPage.tsx'),/\.replace\(\/<\/g,'\\\\u003c'\);\n  if\(WEB_V2\)return <SeoPageV2 page=\{page\} jsonLd=\{jsonLd\}>\{children\}<\/SeoPageV2>;\n  return <main className="seo-public seo-article-page">/);
+ assert.match(read('src/components/PublicSeoPage.tsx'),/\.replace\(\/<\/g,'\\\\u003c'\);\n  if\(WEB_V2\)return <SeoPageV2 page=\{page\} jsonLd=\{jsonLd\} first=\{first\}>\{children\}<\/SeoPageV2>;\n  return <main className="seo-public seo-article-page">/);
  assert.match(read('src/components/LegalPage.tsx'),/children:React\.ReactNode\}\)\{\n if\(WEB_V2\)return <LegalPageV2 title=\{title\} updated=\{updated\} currentPath=\{currentPath\}>\{children\}<\/LegalPageV2>;\n return <main className="seo-public legal-page">/);
 });
 
@@ -163,7 +167,8 @@ test('SEO v2 render — same H1, sections, blocks, FAQ, call to action, related 
  const v2=read('src/components/PublicSeoPage.tsx').split('\n// WEB-2 (docs/UI_V2.md)')[1]!;
  for(const piece of [
   '<script type="application/ld+json" dangerouslySetInnerHTML={{__html:jsonLd}}/>',
-  'title={page.h1} intro={page.intro}','<time dateTime={page.updated}>{updatedLabel(page.updated)}</time>',
+  // Owner request (28 Dec. 2026): `first`, the button of the department pages, right under the title.
+  'title={page.h1} first={first} intro={page.intro}','<time dateTime={page.updated}>{updatedLabel(page.updated)}</time>',
   '{page.sections.map(section=><section key={section.h2}>','<h2>{section.h2}</h2>','{section.blocks.map((block,i)=><Block key={i} block={block}/>)}',
   '<h2>Questions fréquentes</h2>','<h3>{item.q}</h3><p>{renderRich(item.a)}</p>',
   "href={page.cta.href??'/'} label={page.cta.label??'Explorer la démonstration'}",

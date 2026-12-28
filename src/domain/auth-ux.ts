@@ -4,6 +4,7 @@
 // an account (Supabase's own anti-enumeration behaviour is kept: a sign-up for an existing confirmed address
 // answers like a new one, and the screen says "already have an account? sign in" to everybody).
 import {homeTradeQuery} from '../onboarding/home-trade.ts';
+import {sourceQuery} from '../onboarding/home-source.ts';
 export type AuthView='signup'|'login';
 // Seconds before the confirmation e-mail can be sent again from this screen. Supabase Auth applies its own
 // server-side limit on top of it (over_email_send_rate_limit), which stays the real authority.
@@ -28,11 +29,13 @@ export function authOutcome(error:unknown):AuthOutcome{
 // when it is in the project's allowed redirect URLs, and falls back to the configured Site URL otherwise — so a
 // production sign-up comes back to production, never to localhost or another Preview.
 // `search` (owner decision, 23 Dec. 2026): the trade chosen on the home page (?metier=…, in the address of the sign-up page)
-// comes back with the link, even when it is opened on another device. Nothing else of the address is ever carried
-// (src/onboarding/home-trade.ts).
+// comes back with the link, even when it is opened on another device (src/onboarding/home-trade.ts). So does the department page
+// the visitor comes from (owner request, 28 Dec. 2026: ?source=dep-66, src/onboarding/home-source.ts). Nothing else of the address
+// is ever carried.
 const addressSearch=()=>typeof window==='undefined'?'':window.location.search;
+const carried=(search:string)=>{const q=[homeTradeQuery(search),sourceQuery(search)].filter(Boolean).map(x=>x.slice(1)).join('&');return q?`?${q}`:''};
 export function confirmationRedirect(origin:string,search=addressSearch()):string|undefined{
- try{const u=new URL(origin);return u.protocol==='https:'||u.hostname==='localhost'?`${u.origin}/${homeTradeQuery(search)}`:undefined}catch{return undefined}
+ try{const u=new URL(origin);return u.protocol==='https:'||u.hostname==='localhost'?`${u.origin}/${carried(search)}`:undefined}catch{return undefined}
 }
 export const resendSecondsLeft=(lastSentAt:number,now:number)=>Math.max(0,Math.ceil((lastSentAt+RESEND_COOLDOWN_SECONDS*1000-now)/1000));
 

@@ -11,6 +11,8 @@ import {neighborsOf} from '../domain/department-neighbors';
 import {enrichDepartments} from '../collect/config';
 import {ACTIVITY_RULES,BODACC_LICENSE,prospectingTitle,BODACC_PUBLIC_PAGE,CREATIONS_DEPARTMENTS,CREATIONS_HUB,CREATIONS_REGIONS,MIN_COMMUNE_NOTICES,creationsPath,creationsTitle,last12Months,monthLabel,percentChange,regionOf,shortMonthLabel,
  type CreationsDepartment,type CreationsRegion,watchCtaHref,watchCtaText,watchPriceText,regionOpeningText,regionSoonText,regionsOpeningText,regionsSoonText,departmentSaleState,regionSaleState,WATCH_EXAMPLE_HREF,type RegionSaleState,type DepartmentCreations,type MonthCount,type Purchases,type Recent,type ZoneCreations} from '../domain/company-creations';
+import {mapHref} from '../home/map-link';
+import {DepartmentMapButton} from './DepartmentMapButton';
 
 const nf=new Intl.NumberFormat('fr-FR');
 const n=(v:number)=>nf.format(v);
@@ -410,11 +412,18 @@ export function RegionSaleList({read}:{read:readonly string[]}){
   <p className="pos-creations__more"><a href={WATCH_EXAMPLE_HREF}>Voir un exemple</a></p>
  </>;
 }
+// Owner request (28 Dec. 2026): at the very top, « Voir les dernières annonces en Haute-Garonne » opens the homepage map set on the
+// department. No button where the map has no region for it: it appears by itself the day the region opens. It is the main button of the
+// screen, so the one of the watch, just below, becomes secondary.
+export function DepartmentMapFirst({department}:{department:CreationsDepartment}){
+ const href=mapHref(department.code);
+ return href?<DepartmentMapButton code={department.code} href={href} label={`Voir les dernières annonces ${department.in}`}/>:null;
+}
 function WatchCta({department,state}:{department:CreationsDepartment;state:RegionSaleState}){
  return <section className="pos-creations__card pos-creations__watch" aria-labelledby="creations-watch">
   <h2 id="creations-watch">Veille chaque lundi</h2>
   {state!=='SOON'&&<p>{watchCtaText(department)}</p>}
-  <RegionSaleOffer region={department.region} state={state} href={watchCtaHref(department)}/>
+  <RegionSaleOffer region={department.region} state={state} href={watchCtaHref(department)} main={!mapHref(department.code)}/>
  </section>;
 }
 export function DepartmentCreationsBlock({d,page}:{d:DepartmentCreations;page:SeoPage}){

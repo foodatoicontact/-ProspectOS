@@ -7,6 +7,7 @@
 //   GET cockpit/pipeline?kinds=WATCH                     the requests of the two public forms, by stage (migration 060)
 //   POST cockpit/pipeline/<id> {stage,version}           one move; a stale version → 409, the screen reloads
 //   GET cockpit/activation?days=30                       the 48-hour indicator (migration 071): counts only
+//   GET cockpit/department-pages?days=30                 the three anonymous counts of the department pages (28 Dec. 2026)
 //   GET cockpit/test-accounts                            the organizations marked « compte de test » (ids and dates)
 //   POST cockpit/clients/<id>/test-account {test}        mark or unmark a test account (left out of every measure)
 //   GET cockpit/demo-links                               every demo link with its openings (date and time only), and the
@@ -20,6 +21,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {FEED_KINDS,PIPELINE_STAGES,TRIAL_REACTIVATION_DAYS} from './model.ts';
 import {stripeDashboard,type InvoiceReader} from './clients.ts';
 import type {TestAlert} from '../server/ops-alert.ts';
+import {readPublicCounts} from '../server/public-events.ts';
 type Json=(value:unknown,status?:number)=>Response;
 const day=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>!Number.isNaN(Date.parse(`${v}T00:00:00Z`)));
 const Feed=z.object({kinds:z.array(z.enum(FEED_KINDS)).max(FEED_KINDS.length),from:day.nullable(),to:day.nullable(),
@@ -59,6 +61,14 @@ export async function handleCockpit(request:Request,path:string[],db:SupabaseCli
   if(!(ACTIVATION_DAYS as readonly number[]).includes(days))return json({error:'Période invalide (7, 30 ou 90 jours).',code:'INVALID'},422);
   const {data,error}=await db.rpc('admin_activation',{p_days:days});
   return error?refusal(error,json):json(data);
+ }
+ // The administrator only: an existing function says so (it refuses anyone else); the counts themselves are read under RLS.
+ if(path[1]==='department-pages'&&request.method==='GET'&&path.length===2){
+  const days=Number(new URL(request.url).searchParams.get('days')??'30');
+  if(!(ACTIVATION_DAYS as readonly number[]).includes(days))return json({error:'Période invalide (7, 30 ou 90 jours).',code:'INVALID'},422);
+  const {error}=await db.rpc('admin_test_accounts');if(error)return refusal(error,json);
+  const counts=await readPublicCounts(db,days,new Date());if(!counts)throw Error('DATABASE_REQUEST_FAILED');
+  return json({days,...counts});
  }
  if(path[1]==='demo-links'){
   if(request.method==='GET'&&path.length===2){

@@ -316,7 +316,8 @@ test('routes — on-demand ISR, no register call at build for zones, a build-onl
  assert.match(zone,/export const revalidate=86400;/);
  assert.match(zone,/export async function generateStaticParams\(\)\{return \[\]\}/);
  assert.match(zone,/if\(!zone\)notFound\(\);/);
- assert.match(zone,/<PublicSeoPage page=\{z\.page\}>/);
+ // Owner request (28 Dec. 2026): the button to the map comes first on a department page, never on a region's.
+ assert.match(zone,/<PublicSeoPage page=\{z\.page\} first=\{z\.kind==='department'&&<DepartmentMapFirst department=\{z\.data\.department\}\/>\}>/);
  assert.doesNotMatch(zone,/catch/,'a zone page never renders a fallback of zeros');
  const hub=read('app/creations-entreprises/page.tsx');
  assert.match(hub,/export const revalidate=86400;/);
@@ -545,7 +546,8 @@ test('department offer: price only for the regions on sale, « Ouverture en cour
  assert.ok(!src.includes('<a className="primary"'),'no bare primary link left');
  for(const part of [opening,soon])assert.ok(!/179|watchPriceText|€/.test(part),'no price outside the sale list');
  const cta=src.slice(src.indexOf('function WatchCta('),src.indexOf('export function DepartmentCreationsBlock('));
- assert.ok(cta.includes('<RegionSaleOffer region={department.region} state={state} href={watchCtaHref(department)}/>'),'department pages use the shared component');
+ // Owner request (28 Dec. 2026): under the button to the map, the main one of the screen, the one of the watch is secondary.
+ assert.ok(cta.includes('<RegionSaleOffer region={department.region} state={state} href={watchCtaHref(department)} main={!mapHref(department.code)}/>'),'department pages use the shared component');
  assert.ok(!/179|watchPriceText|€/.test(cta),'the department card holds no price of its own');
  assert.ok(src.includes('state={departmentSaleState(d.department,enrichDepartments(process.env))}'),'reading state from the nightly departments');
  const list=src.slice(src.indexOf('export function RegionSaleList('),src.indexOf('function WatchCta('));

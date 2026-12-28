@@ -20,6 +20,7 @@ import {useNotices,zoneCounts} from './use-notices.ts';
 import {count,euros,homePlans,period,plural} from './words.ts';
 import {inZone,zoneChoice,zoneGroups,zoneValue} from './zones.ts';
 import {HOME_REGION} from '../../../home/map-regions.ts';
+import {MAP_ANCHOR,mapPlaceFrom} from '../../../home/map-link.ts';
 import {dayBefore} from '../../../home/notices-map.ts';
 import {forgetRealDemo} from '../../../domain/demo.ts';
 
@@ -49,6 +50,10 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
   const u=new URL(window.location.href);const lang=u.searchParams.get('lang');
   if(lang==='fr'||lang==='en'){onLocale(lang);u.searchParams.delete('lang');window.history.replaceState(window.history.state,'',u.toString())}
   if(u.hash==='#connexion')login();
+  // Owner request (28 Dec. 2026): the button of a department page opens the map, already set on its department. The address keeps it:
+  // the page opened again shows the same department, and a trial started from here is counted (src/onboarding/home-source.ts).
+  const place=mapPlaceFrom(window.location.search);
+  if(place){setPlace(place);if(u.hash===`#${MAP_ANCHOR}`)mapRef.current?.scrollIntoView({block:'start',behavior:'instant'})}
   // A trade in the address: shown when it is in our list, removed from the address otherwise.
   const named=homeTradeFrom(window.location.search,HOME_TRADES.map(t=>t.key));
   if(named)setTrade(HOME_TRADES.findIndex(t=>t.key===named));
@@ -90,7 +95,7 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
      {cta.sub&&<p className="pos-home__cta-sub">{cta.sub}</p>}
      <a className="pos-home__textlink pos-home__barometer" href="/creations-entreprises">{copy.hero.barometer}</a>
     </div>
-    <div className={soon?'pos-home__map pos-home__map--soon':'pos-home__map'} ref={mapRef}>{onMap}{soon?<div className="pos-home__stage" data-testid="home-soon">
+    <div className={soon?'pos-home__map pos-home__map--soon':'pos-home__map'} id={MAP_ANCHOR} ref={mapRef}>{onMap}{soon?<div className="pos-home__stage" data-testid="home-soon">
       <article className="pos-home__card pos-home__light"><h3>{copy.soon.title(inZone(region,'',locale))}</h3><p className="pos-home__card-why">{copy.soon.body}</p>
        <a className="pos-btn pos-btn--primary pos-btn--full" href={demoHref('')}>{copy.soon.ask}</a></article></div>
      :near&&<NoticesMap key={region.slug} locale={locale} trade={trade} region={region} zone={zone} notices={notices} demoHref={demoHref}/>}</div>

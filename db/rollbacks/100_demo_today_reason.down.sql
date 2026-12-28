@@ -1,4 +1,4 @@
--- Rollback of 098: public.read_demo_today exactly as in 087. NEVER applied by a runner (db/rollbacks is not read by them): kept
+-- Rollback of 100: public.read_demo_today exactly as in 087. NEVER applied by a runner (db/rollbacks is not read by them): kept
 -- ready, and proven in tests/demo-today-reason-db.mjs.
 begin;
 

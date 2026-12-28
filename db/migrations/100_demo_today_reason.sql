@@ -1,4 +1,4 @@
--- 098 — Lien de démo « Aujourd'hui » : la raison d'appeler sur chaque fiche (owner decision of 22 Dec. 2026, option 1).
+-- 100 — Lien de démo « Aujourd'hui » : la raison d'appeler sur chaque fiche (owner decision of 22 Dec. 2026, option 1).
 -- The card of a demo said « Correspond à votre cible. » for a company created or that bought a business: read_demo_today (087)
 -- did not return the event the verification had confirmed, so the page could not say it — nor why to call.
 --
@@ -15,7 +15,7 @@
 -- Both ways round: the code before this migration ignores the key; the code after it shows today's sentence as long as the
 -- key is absent. Nothing is written, no table, column, policy, quota or billing object changes.
 --
--- Rollback: re-create public.read_demo_today exactly as in 087 (db/rollbacks/098_demo_today_reason.down.sql). The code needs no change.
+-- Rollback: re-create public.read_demo_today exactly as in 087 (db/rollbacks/100_demo_today_reason.down.sql). The code needs no change.
 begin;
 
 create or replace function public.read_demo_today(p_token_hash text,p_with_tenders boolean default false) returns jsonb
@@ -28,7 +28,7 @@ begin
  if not found then return null; end if;
  select p.name into pname from public.projects p where p.id=s.project_id and p.organization_id=s.organization_id;
  select w.trade_key into trade from public.watch_profiles w where w.project_id=s.project_id and w.organization_id=s.organization_id;
- -- 098: the companies whose confirmations were all revoked, and the proofs of the revoked ones.
+ -- 100: the companies whose confirmations were all revoked, and the proofs of the revoked ones.
  select coalesce(array_agg(w.prospect_id),'{}') into withdrawn from (select l.prospect_id from (
    select distinct on (r.prospect_id,prospectos_private.notice_id_of(g.source_url)) r.prospect_id,r.action
    from public.notice_reviews r join public.signals g on g.id=r.signal_id where r.project_id=s.project_id and r.organization_id=s.organization_id
@@ -64,7 +64,7 @@ begin
    from public.public_events e join public.transfer_origins o on o.public_event_id=e.id
    where e.source='bodacc' and e.kind='TRANSFERT_SIEGE' and e.source_id=any(notices)),'{}'::jsonb),
   'tenders',case when p_with_tenders then prospectos_private.boamp_feed(s.project_id) else null end,
-  -- 098: the latest review of each notice — confirmed: its event and its address; revoked: nothing.
+  -- 100: the latest review of each notice — confirmed: its event and its address; revoked: nothing.
   'confirmations',coalesce((select jsonb_agg(jsonb_build_object('prospect_id',c.prospect_id,'event',c.event,'source_url',c.source_url) order by c.prospect_id,c.source_url)
     from (select distinct on (r.prospect_id,prospectos_private.notice_id_of(g.source_url)) r.prospect_id,r.action,r.registry->>'event' as event,g.source_url
       from public.notice_reviews r join public.signals g on g.id=r.signal_id

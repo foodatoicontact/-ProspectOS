@@ -1,4 +1,4 @@
-// Migration 098 — the reason to call on the demo link « Aujourd'hui » (owner decision of 22 Dec. 2026, option 1), on real
+// Migration 100 — the reason to call on the demo link « Aujourd'hui » (owner decision of 22 Dec. 2026, option 1), on real
 // PostgreSQL (PGlite) with the full chain of migrations:
 //   · read_demo_today answers, in addition to 087, only the CONFIRMED event and its notice's address, for the shown companies;
 //   · an expired, revoked or unknown link: NULL; a revoked confirmation: the event disappears; confirmed again: it is back;
@@ -7,8 +7,8 @@
 //   · a revoked confirmation takes the event off the page at once: the company is left out, its revoked proof is never quoted,
 //     two signals of the same notice follow its latest review (second review, 26 Dec. 2026);
 //   · still server-only; nothing is written; the rest of the function is 087's;
-//   · the rollback (db/rollbacks/098_…) gives back 087's function, exactly.
-// WITHOUT_098=1 runs the checks without the migration: they must fail.
+//   · the rollback (db/rollbacks/100_…) gives back 087's function, exactly.
+// WITHOUT_100=1 runs the checks without the migration: they must fail.
 import { strict as assert } from 'node:assert';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
@@ -41,11 +41,11 @@ try {
     grant usage on schema auth,public to anon,authenticated,service_role;grant execute on function auth.uid() to anon,authenticated,service_role;`);
   await db.exec(await read1('db/schema.sql'));
   const files = (await readdir(new URL('../db/migrations/', import.meta.url))).filter(f => f.endsWith('.sql')).sort()
-    .filter(f => !(process.env.WITHOUT_098 && f.startsWith('098_')));
-  assert.ok(process.env.WITHOUT_098 || files.includes('098_demo_today_reason.sql'), 'migration 098 present');
-  let before098 = null;
+    .filter(f => !(process.env.WITHOUT_100 && f.startsWith('100_')));
+  assert.ok(process.env.WITHOUT_100 || files.includes('100_demo_today_reason.sql'), 'migration 100 present');
+  let before100 = null;
   for (const f of files) {
-    if (f.startsWith('098_')) before098 = (await sql(DEF)).rows[0].d;
+    if (f.startsWith('100_')) before100 = (await sql(DEF)).rows[0].d;
     await db.exec(await read1(`db/migrations/${f}`));
   }
 
@@ -99,13 +99,13 @@ try {
     assert.doesNotMatch(JSON.stringify(r), /DUPONT|NOM-DU-REGISTRE|raison interne|dirigeant|actor|SECRET DE B|AUTRE PROJET|OPPOSEE/);
     assert.deepEqual((await sql(COUNT)).rows[0], before, 'read-only');
   });
-  await check('every other key is the one 087 returned; the function is 087’s but for the four additions of 098', async () => {
+  await check('every other key is the one 087 returned; the function is 087’s but for the four additions of 100', async () => {
     assert.deepEqual(Object.keys(await read('tok-1')).sort(), ['confirmations', 'evidence', 'expires_at', 'project', 'rows', 'tenders', 'trade_key', 'transfers']);
     let now = (await sql(DEF)).rows[0].d;
     const cut = (from, to, put = '') => { const a = now.indexOf(from), b = now.indexOf(to, a); assert.ok(a > 0 && b > a, from); now = now.slice(0, a) + put + now.slice(b); };
-    cut(',\n  -- 098: the latest', 'end $function$', ');\n'); cut(' -- 098: the companies', " -- The recommendations"); cut('\n withdrawn uuid[]', '\nbegin');
+    cut(',\n  -- 100: the latest', 'end $function$', ');\n'); cut(' -- 100: the companies', " -- The recommendations"); cut('\n withdrawn uuid[]', '\nbegin');
     now = now.replace(' and not (q.id=any(withdrawn))', '').replace(' and not (e.id=any(revoked_evidence))', '');
-    assert.equal(now, before098);
+    assert.equal(now, before100);
   });
   await check('a revoked confirmation: the event disappears; confirmed again: it is back', async () => {
     await sql(`set session_replication_role=replica`);
@@ -159,10 +159,10 @@ try {
     const acl = (await sql(`select proacl::text a,prosecdef d,proconfig::text c from pg_proc where oid='public.read_demo_today(text,boolean)'::regprocedure`)).rows[0];
     assert.ok(acl.d && /search_path=/.test(acl.c)); assert.doesNotMatch(acl.a, /anon|authenticated|[{,]=X/);
   });
-  await check('the rollback gives back 087’s function exactly, twice in a row, and 098 applies again after it', async () => {
-    const down = await read1('db/rollbacks/098_demo_today_reason.down.sql'), up = await read1('db/migrations/098_demo_today_reason.sql');
+  await check('the rollback gives back 087’s function exactly, twice in a row, and 100 applies again after it', async () => {
+    const down = await read1('db/rollbacks/100_demo_today_reason.down.sql'), up = await read1('db/migrations/100_demo_today_reason.sql');
     await db.exec(down); await db.exec(down);
-    assert.equal((await sql(DEF)).rows[0].d, before098);
+    assert.equal((await sql(DEF)).rows[0].d, before100);
     assert.ok(!('confirmations' in await read('tok-1')));
     await refused(() => as(undefined, `select public.read_demo_today($1,false)`, [hash('tok-1')]), /permission denied/, 'anon after the rollback');
     await db.exec(up); await db.exec(up);

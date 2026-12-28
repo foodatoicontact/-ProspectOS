@@ -12,7 +12,7 @@ import {presentFeed,type PresentedTender} from '../tenders/watch-api.ts';
 // presentation of the public tenders (presentFeed). Nothing is recomputed and nothing is written: the rows are those the
 // project's Today shows; their age is the one of the day the link is opened (owner decision, 23 Dec. 2026).
 const Row=z.object({id:z.string(),project_id:z.string(),prospect_id:z.string()}).passthrough();
-// Migration 098 (owner decision, 22 Dec. 2026): the event the verification CONFIRMED for a shown company and its notice's
+// Migration 100 (owner decision, 22 Dec. 2026): the event the verification CONFIRMED for a shown company and its notice's
 // address — what lets a creation or a repreneur's purchase say its event and why to call, as a move already does. Absent (before
 // the migration) or unreadable: the card keeps its sentence, the page is never refused for it.
 const Confirmation=z.object({prospect_id:z.string(),event:z.string(),source_url:z.string()});

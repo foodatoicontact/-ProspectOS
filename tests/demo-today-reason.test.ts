@@ -1,4 +1,4 @@
-// The reason to call on the demo link « Aujourd'hui » (owner decision of 22 Dec. 2026, migration 098): a company created or
+// The reason to call on the demo link « Aujourd'hui » (owner decision of 22 Dec. 2026, migration 100): a company created or
 // that bought a business says its event, when, and why to call it, as a move already does — in place of « Correspond à votre
 // cible. » The code works before the migration (same page as today) and after it.
 import test from 'node:test';

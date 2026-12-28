@@ -226,23 +226,23 @@ test('night order by tiers: regions open to sale (14 days, then 30), then the ne
  const {enrichTiers,enrichConfigFrom}=await import('../src/collect/config.ts');
  const {SALE_OPEN_REGIONS}=await import('../src/domain/company-creations.ts');
  // Owner decision (24 Dec. 2026): Auvergne-Rhône-Alpes and Occitanie are open, so they are read with the first ones.
- assert.deepEqual([...SALE_OPEN_REGIONS],['Île-de-France','Normandie','Nouvelle-Aquitaine','Bourgogne-Franche-Comté','Auvergne-Rhône-Alpes','Occitanie']);
- assert.deepEqual(enrichTiers(['31','75','69','35'],'2026-12-23'),[{departments:['31','75','69'],since:'2026-12-09'},{departments:['31','75','69'],since:'2026-11-23'},{departments:['35'],since:'2026-11-23'}]);
+ assert.deepEqual([...SALE_OPEN_REGIONS],['Île-de-France','Normandie','Nouvelle-Aquitaine','Bourgogne-Franche-Comté','Auvergne-Rhône-Alpes','Occitanie','Grand Est','Provence-Alpes-Côte d’Azur','Centre-Val de Loire','Bretagne','Pays de la Loire']);
+ assert.deepEqual(enrichTiers(['31','75','69','59'],'2026-12-23'),[{departments:['31','75','69'],since:'2026-12-09'},{departments:['31','75','69'],since:'2026-11-23'},{departments:['59'],since:'2026-11-23'}]);
  // The middle tier stays, for the next regions the owner names; a region already open never appears twice.
- const next=['Pays de la Loire','Occitanie'];
- const t=enrichTiers(['31','50','75','44','35','29'],'2026-12-23',next);
+ const next=['Corse','Occitanie'];
+ const t=enrichTiers(['31','50','75','2A','59','62'],'2026-12-23',next);
  assert.deepEqual(t,[{departments:['31','50','75'],since:'2026-12-09'},{departments:['31','50','75'],since:'2026-11-23'},
-  {departments:['44'],since:'2026-11-23'},{departments:['35','29'],since:'2026-11-23'}]);
- assert.deepEqual(enrichTiers(['35'],'2026-12-23'),[{departments:['35'],since:'2026-11-23'}],'an empty tier is skipped');
- const c=enrichConfigFrom({PUBLIC_EVENTS_COLLECT_ENABLED:'true',PUBLIC_EVENTS_ENRICH_DEPARTMENTS:'75,31,35'},new Date('2026-12-23T04:07:00Z'),{deadline:0,now:()=>0,sleep:async()=>{}})!;
- assert.deepEqual(c.enrich.tiers!.map(x=>x.departments),[['75','31'],['75','31'],['35']]);
+  {departments:['2A'],since:'2026-11-23'},{departments:['59','62'],since:'2026-11-23'}]);
+ assert.deepEqual(enrichTiers(['59'],'2026-12-23'),[{departments:['59'],since:'2026-11-23'}],'an empty tier is skipped');
+ const c=enrichConfigFrom({PUBLIC_EVENTS_COLLECT_ENABLED:'true',PUBLIC_EVENTS_ENRICH_DEPARTMENTS:'75,31,59'},new Date('2026-12-23T04:07:00Z'),{deadline:0,now:()=>0,sleep:async()=>{}})!;
+ assert.deepEqual(c.enrich.tiers!.map(x=>x.departments),[['75','31'],['75','31'],['59']]);
  // The run follows the tiers; a SIREN of the 14-day tier met again in the 30-day tier is read once, the room still filled.
  const asked:[string[],string,number][]=[];const fetched:string[]=[];
- const data:Record<string,string[]>={'75,31|2026-12-09':['1','2'],'75,31|2026-11-23':['1','2','3','4'],'35|2026-11-23':['5','6']};
+ const data:Record<string,string[]>={'75,31|2026-12-09':['1','2'],'75,31|2026-11-23':['1','2','3','4'],'59|2026-11-23':['5','6']};
  const rpc=async(name:string,args:any)=>{if(name==='sirens_to_enrich'){asked.push([args.p_departments,args.p_since,args.p_limit]);
   return args.p_kinds[0]==='CREATION'?(data[`${args.p_departments.join()}|${args.p_since}`]??[]).slice(0,args.p_limit):[]}return 0};
  const fetchJson=async(url:string)=>{const q=new URL(url).searchParams.get('q')!;fetched.push(q);return {results:[]}};
  await enrichCompanies(rpc as never,fetchJson as never,{enrich:{...c.enrich,kinds:['CREATION'],limit:5},deadline:1e12,now:()=>0,sleep:async()=>{}},{enriched:0,enrichFailed:0});
- assert.deepEqual(asked.map(a=>a[0].join()),['75,31','75,31','35']);
+ assert.deepEqual(asked.map(a=>a[0].join()),['75,31','75,31','59']);
  assert.deepEqual(fetched.sort(),['1','2','3','4','5'],'tiers in order, no SIREN twice, the limit applies to the whole night');
 });

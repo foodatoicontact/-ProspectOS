@@ -50,7 +50,7 @@ try {
   `);
   await db.exec(await readFile(new URL('../db/schema.sql', import.meta.url), 'utf8'));
   const migrations = (await readdir(new URL('../db/migrations/', import.meta.url))).filter(f => f.endsWith('.sql')).sort()
-    .filter(f => !(process.env.WITHOUT_093 && f.startsWith('093_')) && !(process.env.WITHOUT_100 && f.startsWith('100_')));
+    .filter(f => !(process.env.WITHOUT_093 && f.startsWith('093_')) && !(process.env.WITHOUT_101 && f.startsWith('101_')));
   assert.ok(process.env.WITHOUT_093 || migrations.includes('093_trial_fill.sql'), 'migration 093 present');
   for (const f of migrations) await db.exec(await readFile(new URL(`../db/migrations/${f}`, import.meta.url), 'utf8'));
 
@@ -140,7 +140,23 @@ try {
     assert.equal((await asService(`select count(*) n from public.trial_topup_projects()`)).rows[0].n, 0);
     await sql(`delete from prospectos_private.test_accounts where organization_id=$1`, [ctx.T.org]);
   });
-  // Migration 100 (owner decision, 26 Dec. 2026). WITHOUT_100=1 runs the same check without it: it must fail.
+  await check('G2_EVERY_COMPANY: « toutes les sociétés » saved with its list of activities brings companies; never a holding nor an SCI', async () => {
+    // Owner request (26 Dec. 2026): the profile kept by the application (src/onboarding/preview-naf.ts), read by the same function.
+    const { storedTargets } = await import('../src/onboarding/preview-naf.ts');
+    const { tradeByKey } = await import('../src/onboarding/target-table.ts');
+    await company(sir(60), { naf: '64.20Z' }); await notice('TRANSFERT_SIEGE', sir(60));
+    await company(sir(61), { naf: '68.20B' }); await notice('TRANSFERT_SIEGE', sir(61));
+    await company(sir(62), { naf: '70.10Z' }); await notice('TRANSFERT_SIEGE', sir(62));
+    await company(sir(63), { naf: '86.21Z' }); await notice('TRANSFERT_SIEGE', sir(63));
+    const save = async (targets, name) => { const id = await project(T, ctx.T.org, name); await sql(`insert into public.watch_profiles(project_id,organization_id,source,table_version,trade_key,targets,zone,events)
+      values($1,$2,'SITE','v10','protection-sociale',$3::jsonb,'{"departments":["77"],"communes":[],"postal_codes":[]}',array['TRANSFERT','REPRISE','CREATION'])`, [id, ctx.T.org, JSON.stringify(targets)]); return { user: T, project: id }; };
+    const before = await fill(await save([{ key: 'toutes', naf: [] }], 'Avant')); assert.equal(before.state, 'no_profile', 'the empty trial this repairs');
+    const c = await save(storedTargets(tradeByKey('protection-sociale').targets), 'Après'); const r = await fill(c);
+    assert.equal(r.state, 'done', JSON.stringify(r)); assert.equal(r.added, 20, JSON.stringify(r));
+    const got = (await sirens(c)).map(x => x.siren); for (const i of [43, 63]) assert.ok(got.includes(sir(i)), `${sir(i)}: any activity`);
+    for (const i of [60, 61, 62, 40, 41, 42, 44, 45, 46, 50, 51, 52, 53, 54, 55]) assert.ok(!got.includes(sir(i)), `${sir(i)} must be excluded`);
+  });
+  // Migration 101 (owner decision, 26 Dec. 2026). WITHOUT_101=1 runs the same check without it: it must fail.
   await check('G3_EVERY_NOTICE: a notice without an activity, or with a long one, is taken; its excerpt says only what the notice states', async () => {
     const long = 'Travaux de plomberie, chauffage, climatisation. '.repeat(10).trim().slice(0, 480);
     const bare = (k, i, o = {}) => sql(`insert into public.public_events(source,source_id,kind,siren,published_on,department,commune,postal_code,activity,source_url,address_key)

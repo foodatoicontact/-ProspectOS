@@ -9,6 +9,8 @@ import {createHash} from 'node:crypto';
 import {PGlite} from '@electric-sql/pglite';
 import {buildOpportunity} from '../src/nba/engine.ts';
 import {prepareContent} from '../src/nba/content.ts';
+import {expiryToSave} from '../src/nba/current-age.ts';
+import {saveEach} from '../src/nba/api.ts';
 
 const db=new PGlite();const sql=(t,p=[])=>db.query(t,p);
 async function as(user,text,params=[]){await sql('reset role');await sql("select set_config('request.jwt.claim.sub',$1,false)",[user??'']);await sql(`set role ${user===undefined?'anon':'authenticated'}`);try{return await sql(text,params)}finally{await sql('reset role')}}
@@ -70,7 +72,7 @@ try{
    const o=buildOpportunity({prospect:p,criteria:CRITERIA,evidence,signals:s,publicContent:c,profile:null,now});
    const prepared=prepareContent({opportunity:o,name:p.name,offer,criteria:CRITERIA,evidence,signals:s,publicContent:c,profile:null,now});
    return {o,item:{prospect_id:o.prospect_id,recommended_action:o.recommended_action,rule:o.rule,scores:o.scores,primary:o.primary,signal_ids:o.signal_ids,public_content_ids:o.public_content_ids,
-    evidence_ids:o.evidence_ids,target:o.target,explanation:o.explanation,prepared_content:prepared,fingerprint:o.fingerprint,config_version:o.config_version,computed_at:o.computed_at,expires_at:o.expires_at}};
+    evidence_ids:o.evidence_ids,target:o.target,explanation:o.explanation,prepared_content:prepared,fingerprint:o.fingerprint,config_version:o.config_version,computed_at:o.computed_at,expires_at:expiryToSave(o.expires_at)}};
   });
  };
  const save=(u,project,items)=>as(u,'select public.save_nba_actions($1,$2::jsonb) r',[project,JSON.stringify(items)]).then(r=>r.rows[0].r);
@@ -180,6 +182,42 @@ try{
  await check('FEEDBACK: recommended action, human action, decision and outcome are kept side by side for later analysis',async()=>{
   const r=(await as(A,`select recommended_action,human_action,state,outcome,primary_signal_type,timing_score,fit_score from public.nba_actions where outcome is not null`)).rows;
   assert.deepEqual(r.map(x=>[x.recommended_action,x.human_action,x.state,x.outcome,x.primary_signal_type]),[['CONTACT','CONTACT','DONE','MEETING','HIRING_SDR']]);
+ });
+ // Real case (26 Dec. 2026): one notice on its last day (30 of 30) had an expiry equal to the computation time. The table
+ // refuses that, and the whole list with it: a new trial with 16 companies found showed an empty screen.
+ await check('LAST DAY: one row at its limit no longer refuses the whole list; it expires at the end of the day',async()=>{
+  const prE1=await prospect(A,oa,pa,'Echo');
+  await saveSignals(A,prE1,[sig({title:'Echo recrute un SDR',excerpt:'Echo recrute un SDR.',source_url:'https://jobs.example/echo/sdr',published_at:iso(daysAgo(60)),observed_at:iso(daysAgo(59)),content_hash:h('echo'),event_key:'hiring_role:echo'})]);
+  await reviewSignal(A,(await as(A,'select id from public.signals where prospect_id=$1',[prE1])).rows[0].id,'verify');
+  const list=await compute(A,pa),last=list.find(x=>x.o.prospect_id===prE1);
+  assert.equal(last.o.primary.age_days,60,'60 days old, for a limit of 60 days');
+  const count=async()=>(await as(A,'select count(*)::int n from public.nba_actions where project_id=$1',[pa])).rows[0].n;const before=await count();
+  await refused(()=>save(A,pa,list.map(x=>x===last?{...x.item,expires_at:x.o.expires_at}:x.item)),/nba_actions_check3/,'the row as it was computed before');
+  assert.equal(await count(),before,'nothing of the list was saved');
+  await save(A,pa,list.map(x=>x.item));
+  const row=await open(A,prE1);assert.equal(row.state,'PENDING');
+  const end=new Date(row.expires_at);assert.ok(end>new Date(row.computed_at));assert.equal(end.toISOString().slice(11),'00:00:00.000Z');
+  // A person's decision holds until the end of that day too: it does not come back as new.
+  await decide(A,row.id,'SNOOZED',{until:new Date(end.getTime()-1000).toISOString()});
+  await as(A,'select public.refresh_nba_states($1) r',[pa]);await save(A,pa,(await compute(A,pa)).map(x=>x.item));
+  assert.deepEqual((await as(A,'select state from public.nba_actions where prospect_id=$1',[prE1])).rows,[{state:'SNOOZED'}]);
+ });
+ // Owner request (27 Dec. 2026): one refused row never blocks the others (src/nba/api.ts saveEach, the real function 031).
+ await check('ONE REFUSED ROW: the others are saved, the refused one is counted; a missing right refuses everything, as before',async()=>{
+  const names=['Un','Deux','Trois','Quatre','Cinq'],ids=[];for(const n of names)ids.push(await prospect(A,oa,pa,n));
+  const calls=[];
+  // What supabase-js answers: {data} or {error:{code}} — each call is its own transaction.
+  const rpcAs=u=>({rpc:async(fn,a)=>{calls.push(a.p_items.length);try{return {data:await save(u,a.p_project_id,a.p_items),error:null}}catch(e){return {data:null,error:{code:e.code,message:e.message}}}}});
+  const list=(await compute(A,pa)).map(x=>x.item).filter(i=>ids.includes(i.prospect_id));assert.equal(list.length,5);
+  const bad=list.map(i=>i.prospect_id===ids[2]?{...i,expires_at:i.computed_at}:i);
+  await refused(()=>save(A,pa,bad),/nba_actions_check3/,'in one call the whole list is refused');
+  assert.deepEqual(await saveEach(rpcAs(A),pa,bad),{created:4,unchanged:0,superseded:0,kept_approved:0,refused:1,untried:0,codes:['23514'],unsaved:[bad.find(i=>i.prospect_id===ids[2])]});
+  assert.ok(calls.length<=7,`${calls.length} calls for one refused row`);
+  for(const [i,id] of ids.entries())assert.equal(!!(await open(A,id)),i!==2,names[i]);
+  // Refused again the next time, the others unchanged; once the row is right it is saved.
+  assert.deepEqual(await saveEach(rpcAs(A),pa,bad),{created:0,unchanged:4,superseded:0,kept_approved:0,refused:1,untried:0,codes:['23514'],unsaved:[bad.find(i=>i.prospect_id===ids[2])]});
+  assert.deepEqual(await saveEach(rpcAs(A),pa,list),{created:1,unchanged:4,superseded:0,kept_approved:0,refused:0,untried:0,codes:[],unsaved:[]});
+  calls.length=0;await assert.rejects(()=>saveEach(rpcAs(B),pa,list),/DATABASE_REQUEST_FAILED|NOT_FOUND/,'another tenant');assert.equal(calls.length,1,'no other try');
  });
 }catch(e){results.push(['SETUP','FAIL',String(e?.message??e).split('\n')[0]])}
 for(const [n,s,m] of results)console.log(`${s.padEnd(4)}  ${n}${m?`  — ${m}`:''}`);

@@ -14,7 +14,7 @@ import {onboardingDeps} from '../src/onboarding/server.ts';
 import {elements,openTags,withoutBlocks,withoutTags} from '../src/discovery/html-scan.ts';
 import {pageText} from '../src/discovery/legal-notice.ts';
 import {createSafeFetch,type SafeFetchOptions,type TransportResponse} from '../src/discovery/safe-fetch.ts';
-import {handleOnboarding,type OnboardingDeps} from '../src/onboarding/api.ts';
+import {ANSWER_MS,handleOnboarding,type OnboardingDeps} from '../src/onboarding/api.ts';
 import {TABLE} from '../src/onboarding/target-table.ts';
 import {SITE_RULE} from '../src/server/rate-limit.ts';
 
@@ -80,6 +80,22 @@ test('« recognised » needs the site AND the register; otherwise it is proposed
  assert.equal(recognise('81.21Z',said).passage,'Nettoyage de bureaux à Nantes','the exact words of the site');
  for(const s of SITES)assert.ok(recognise(s.naf,s.said).trades.length<=MAX_PROPOSALS);
 });
+// ProspectOS prospecting for itself (26 Dec. 2026): an office furniture seller whose notice says « restauration » (repair) was
+// announced as a restaurant supplier, with assurance. Only that sense of the word is set aside.
+test('« restauration » meaning repair names no trade (Buro-Espace); meaning meals, nothing changes',()=>{
+ const buro=typed('négoce, restauration, fabrication du matériel et mobilier de bureau neuf et occasion');
+ for(const naf of ['46.66Z','46.69B']){const r=recognise(naf,buro);assert.equal(r.kind,'CLOSE',naf);assert.equal(r.trades[0]?.key,'mobilier-bureau',naf)}
+ for(const t of ['vente et restauration de matériel industriel','Vente, réparation, restauration de mobilier ancien','Négoce et restauration de mobilier','réparation, restauration et rénovation de matériel'])
+  assert.notEqual(recognise('46.66Z',typed(t)).kind,'RECOGNISED',t);
+ // A real supplier of restaurants is announced as before, whatever follows the word.
+ for(const t of ['matériel pour la restauration','équipement de restauration collective','matériel de restauration et de cuisine','équipement pour la restauration d’entreprise','équipement pour la restauration de rue',
+  'fabrication et vente de matériel pour la restauration','matériel pour hôtellerie et restauration, fabrication française','vente de matériel pour la restauration des hôtels',
+  'mobilier professionnel et équipement pour restaurants','caisses enregistreuses et terminaux de paiement pour les restaurants','Matériel de restauration, réparation et dépannage','Équipement de restauration et fabrication sur mesure',
+  'matériel pour la restauration, rénovation de cuisines','caisses pour la restauration, négoce','matériel pour la restauration du personnel','matériel pour la restauration des établissements scolaires','matériel de restauration d’occasion']){
+  const r=recognise('46.69B',typed(t));assert.deepEqual([r.kind,r.trades[0]?.key],['RECOGNISED','fournisseurs-restauration'],t)}
+ // Setting the word aside never makes another trade appear.
+ for(const t of ['entreprise de restauration du patrimoine','restauration de film','restauration de peinture'])assert.equal(recognise(null,typed(t)).kind,'UNKNOWN',t);
+});
 test('the business next door: a weak word of the trade never cancels the rule (src/onboarding/neighbours.ts)',()=>{
  const P=(...t:string[]):Passage[]=>t.map((text,i)=>({text,weight:i?.7:1.5}));
  const cases:[string,Passage[],string][]=[['69.10Z',P('Avocat divorce Paris','Droit de la famille'),'avocat-affaires'],['71.20B',P('Diagnostic immobilier','Certification et conformité'),'controle-reglementaire'],
@@ -88,6 +104,62 @@ test('the business next door: a weak word of the trade never cancels the rule (s
  for(const [naf,said,k] of cases)assert.ok(!recognise(naf,said).trades.some(t=>t.key===k),`${naf} ${said[0]!.text}`);
  // A code too broad to name the trade alone (69.10Z is every lawyer) and a site that says something else: nothing is offered.
  assert.equal(recognise('70.22Z',P('Conseil en organisation')).kind,'UNKNOWN');
+});
+// Owner decision (28 Dec. 2026): « Le code d'activité ne décide plus jamais seul, pour tous les métiers. » A coordinator of building
+// sites (71.20B) was offered « Vérifications réglementaires des bâtiments », a word its site never says.
+test('the register code never decides alone: a site that says nothing of the trade leads to the question, for every trade',()=>{
+ const P=(...t:string[]):Passage[]=>t.map((text,i)=>({text,weight:i?.7:1.5}));
+ for(const t of TABLE)for(const naf of t.recognise.naf)
+  assert.deepEqual(recognise(naf,P('Bienvenue','Une équipe à votre écoute depuis 1998')),{kind:'UNKNOWN',trades:[],passage:null,customers:null},`${t.key} ${naf}`);
+ for(const [naf,...said] of [['71.20B','Coordonnateur SPS à Narbonne','Coordination de chantier, prévention des risques'],['71.20B','Conception de moyens de test et mesure'],['68.31Z','Agence spécialisée dans l’immobilier neuf'],
+  ['68.20B','Gestion et location de biens immobiliers'],['41.10A','Promotion immobilière et lotissement','Nos programmes neufs'],['69.10Z','Mandataires judiciaires à Toulouse']] as [string,...string[]][])
+  assert.equal(recognise(naf,P(...said)).kind,'UNKNOWN',`${naf} ${said[0]}`);
+ // The site names another trade: that one is proposed, the code adds nothing to it.
+ assert.deepEqual(recognise('69.20Z',P('Nettoyage de bureaux à Nantes')).trades.map(t=>t.key),['nettoyage']);
+ // A partner named in a paragraph is not the trade: those shared codes need the title or the headings.
+ for(const [naf,title,aside] of [['71.20B','Coordonnateur SPS','Nous travaillons avec le bureau de contrôle'],['68.31Z','Agence immobilière, vente et location','Maisons, terrains et locaux commerciaux'],['41.10A','Promoteur immobilier','Menuiserie aluminium et carrelage']] as const)
+  assert.equal(recognise(naf,[{text:title,weight:1.5},{text:aside,weight:.4,aside:true}]).kind,'UNKNOWN',title);
+ // The same codes, when the site does say it.
+ for(const [naf,said,key] of [['71.20B','Bureau de contrôle, vérifications réglementaires','controle-reglementaire'],['68.31Z','Immobilier d’entreprise, bureaux à louer','immobilier-entreprise'],['41.20A','Maçonnerie et charpente','btp-second-oeuvre']] as const)
+  assert.deepEqual(recognise(naf,P(said)).trades.map(t=>t.key),[key],naf);
+});
+test('no site could be read: the code is proposed, to be confirmed, except the codes shared by several businesses, where the person is asked',()=>{
+ for(const naf of ['71.20B','68.31Z','68.20B','41.10A','41.10D',' 71.20b '])assert.equal(recognise(naf,[]).kind,'UNKNOWN',naf);
+ for(const [naf,key] of [['81.21Z','nettoyage'],['69.20Z','expert-comptable'],['43.22A','btp-second-oeuvre'],['66.22Z','courtage-assurance']] as const){
+  const r=recognise(naf,[]);assert.deepEqual([r.kind,r.trades.map(t=>t.key)],['CLOSE',[key]],naf)}
+});
+// The other side of the same decision: « vérifier qu'on ne pose pas la question pour rien ». Twenty official sites read on 28 Dec. 2026
+// (their own pages carry the company's number), whose trade was already found: the answer is the same, word for word. And six more
+// (`byCode`) that a weak word of the site and the register's code name together: the ones this decision could have lost.
+test('twenty-six real sites whose trade was well recognised keep it: the question is not asked for nothing',()=>{
+ type Known={site:string;expected:string;naf:string;byCode?:boolean;said:Passage[]};
+ const sites:Known[]=JSON.parse(readFileSync(new URL('./fixtures/trade-sites-code.json',import.meta.url),'utf8'));
+ assert.equal(sites.length,26);assert.equal(new Set(sites.map(s=>s.expected)).size,14);
+ const answers=sites.map(s=>recognise(s.naf,s.said));
+ for(const [i,s] of sites.entries()){const keys=answers[i]!.trades.map(t=>t.key);assert.equal(keys[0],s.expected,s.site);if(s.site!=='reconnu-26')assert.equal(keys.length,1,s.site)}
+ for(const s of sites.filter(x=>x.byCode))assert.ok(!recognise(null,s.said).trades.some(t=>t.key===s.expected),`${s.site}: the code is needed`);
+ assert.equal(sites.filter(x=>x.byCode).length,6);
+ assert.equal(answers.filter(a=>a.kind==='RECOGNISED').length,15);
+ for(const s of sites){assert.match(s.site,/^reconnu-\d\d$/);
+  for(const p of s.said){assert.doesNotMatch(p.text,/[A-Z@\d]/,`${s.site}: ${p.text}`);
+   for(const run of p.text.split(/(?<![\p{L}\p{N}])x(?![\p{L}\p{N}])/u))assert.ok((run.match(/[\p{L}\p{N}][\p{L}\p{N}’'-]*/gu)??[]).length<=6,`${s.site}: ${run}`)}}
+});
+// The words the code used to hide the lack of (second review, 28 Dec. 2026): the trade is on the site, so it is proposed; the same words
+// typed after « Que vendez-vous ? » find it too.
+test('the other ways to say a trade are read on a site and when typed',()=>{
+ for(const [naf,said,key] of [['41.20A','Constructeur de maisons individuelles','btp-second-oeuvre'],['41.20B','Gros œuvre, béton armé','btp-second-oeuvre'],['43.32B','Serrurerie et métallerie','btp-second-oeuvre'],
+  ['43.34Z','Ravalement de façades','btp-second-oeuvre'],['43.32A','Fenêtres, portes et volets sur mesure','btp-second-oeuvre'],['43.33Z','Pose de parquet','btp-second-oeuvre'],['43.22A','Installation de pompes à chaleur','btp-second-oeuvre'],
+  ['43.21A','Installateur photovoltaïque','btp-second-oeuvre'],['73.11Z','Agence de communication digitale','agence-web-seo'],['62.01Z','Applications web et mobiles','agence-web-seo'],['66.30Z','Gestion patrimoniale indépendante','gestion-patrimoine'],
+  ['81.22Z','Lavage de vitres','nettoyage'],['66.22Z','Votre assureur local','courtage-assurance'],['78.10Z','Executive search','recrutement-interim'],['71.20B','Contrôles périodiques obligatoires','controle-reglementaire'],['68.20B','Location de locaux professionnels','immobilier-entreprise']] as const)
+  assert.deepEqual(recognise(naf,[{text:said,weight:1.5}]).trades.map(t=>t.key),[key],said);
+ for(const [said,key] of [['construction de maisons individuelles','btp-second-oeuvre'],['constructeur de maisons','btp-second-oeuvre'],['serrurerie et métallerie','btp-second-oeuvre'],['gros œuvre','btp-second-oeuvre'],['second œuvre','btp-second-oeuvre'],['agence de communication digitale','agence-web-seo'],['lavage de vitres','nettoyage']] as const)
+  assert.deepEqual(recognise(null,typed(said)).trades.map(t=>t.key),[key],said);
+});
+test('« bienvenue sur notre site web » speaks of the page, never of a web agency; « votre site web » still does',()=>{
+ for(const t of ['Bienvenue sur notre site web','Notre nouveau site internet est en ligne','Bienvenue sur le site internet de la maison','Bienvenue sur mon site internet','Site internet officiel de la société','Site web en construction'])for(const naf of ['68.31Z','62.01Z',null])
+  assert.equal(recognise(naf,[{text:t,weight:1.2}]).kind,'UNKNOWN',`${naf} ${t}`);
+ for(const t of ['Nous créons votre site web','Création de site internet','Nos sites internet pour artisans','Notre site vitrine à 990 €','Notre site internet clé en main dès 49 €'])assert.deepEqual(recognise('62.01Z',[{text:t,weight:1.5}]).trades.map(x=>x.key),['agence-web-seo'],t);
+ assert.deepEqual(recognise(null,typed('je vends notre site web clé en main')).trades.map(x=>x.key),['agence-web-seo'],'what a person types is always their trade');
 });
 test('every trade of the table has its words, written in the compared form',()=>{
  assert.deepEqual(Object.keys(TRADE_WORDS).sort(),TABLE.map(t=>t.key).sort());
@@ -168,14 +240,60 @@ test('robots.txt kept on another domain gives the rules of the site asked — ne
 test('a page of the site never leaves https for http',async()=>{
  const n=net({'https://a.fr/':()=>page('',{location:'http://a.fr/accueil'},302),'http://a.fr/accueil':()=>page('x')});await assert.rejects(n.read('a.fr'));assert.ok(!n.asked.includes('http://a.fr/accueil'));
 });
-test('4 MB a page and 25 seconds a site, never more',async()=>{
- assert.deepEqual({...SITE_LIMITS},{maxBytes:4_000_000,pageMs:12_000,totalMs:25_000,redirects:3});
+// Owner decision (27 Dec. 2026): ten seconds at most, then the free field.
+test('a site: 4 MB for its home page, 1.5 MB for each other page, seven seconds in all',async()=>{
+ assert.deepEqual({...SITE_LIMITS},{homeBytes:4_000_000,pageBytes:1_500_000,homeMs:6_000,totalMs:7_000,redirects:3});
  const heavy=net({'https://a.fr/':()=>({statusCode:200,headers:{'content-type':'text/html'},body:(async function*(){yield Buffer.from('<title>Plomberie</title>');for(let i=0;i<50;i++)yield Buffer.alloc(100_000,'a')})()})});
  const [home]=await heavy.read('a.fr');assert.equal(home!.html.length,4_000_000);assert.match(home!.html,/^<title>Plomberie/);
- const calls:{url:string;timeoutMs?:number}[]=[];let t=0;
- const slow=siteReader((async(url:string,o:SafeFetchOptions={})=>{calls.push({url,timeoutMs:o.timeoutMs});t+=12_000;return {url,html:'<a href="/services">Services</a><a href="/mentions-legales">Mentions légales</a>',contentType:'text/html'}}) as ReturnType<typeof createSafeFetch>,()=>t);
- await slow('a.fr');assert.deepEqual(calls.map(c=>c.timeoutMs),[12_000,12_000,1_000],'the last page has only the time that is left');
- assert.equal(calls.length,3);
+ const links='<a href="/services">Services</a><a href="/mentions-legales">Mentions légales</a><a href="/legal">Legal</a>';
+ for(const [spent,left] of [[2_500,4_500],[6_000,1_000],[6_100,0]] as const){
+  const calls:{path:string;timeoutMs?:number;maxBytes?:number}[]=[];let t=0,open=0,together=0;
+  const read=siteReader((async(url:string,o:SafeFetchOptions={})=>{calls.push({path:new URL(url).pathname,timeoutMs:o.timeoutMs,maxBytes:o.maxBytes});if(calls.length===1)t+=spent;
+   together=Math.max(together,++open);await new Promise(r=>setTimeout(r,url.endsWith('services')?20:1));open--;return {url,html:links,contentType:'text/html'}}) as ReturnType<typeof createSafeFetch>,()=>t);
+  const pages=await read('a.fr');assert.deepEqual(calls[0],{path:'/',timeoutMs:6_000,maxBytes:4_000_000});
+  if(!left){assert.equal(calls.length,1,'less than a second left: no other page is asked');continue}
+  assert.deepEqual(calls.slice(1),['/services','/mentions-legales','/legal'].map(path=>({path,timeoutMs:left,maxBytes:1_500_000})));
+  assert.equal(together,3,'the other pages are asked together');assert.deepEqual(pages.map(p=>p.role),['home','services','legal','legal'],'and kept in the same order');
+ }
+});
+const SAID='<title>Extincteurs Martin</title><p>SIREN 552 100 554</p>',never=()=>new Promise<never>(()=>{});
+const row=(siren:string)=>({siren,nom_raison_sociale:'X',activite_principale:'43.21A',etat_administratif:'A',siege:{departement:'31',code_postal:'31000',libelle_commune:'TOULOUSE',latitude:'43.6',longitude:'1.4'}});
+const quickly=async(path:string,body:unknown,d:OnboardingDeps)=>{const t=performance.now();const r=await call(path,body,{...d,answerMs:250});assert.ok(performance.now()-t<1000);return r};
+test('the company was found but its site says nothing of the trade: the answer names the company and asks what it sells',async()=>{
+ const found=(naf:string,html:string)=>call('onboarding/candidate',{siren:'552100554',website:'https://a.fr'},deps(html,[{...row('552100554'),activite_principale:naf}]));
+ const none=await found('71.20B','<title>Coordonnateur SPS à Narbonne</title><p>SIREN 552 100 554</p>');
+ assert.deepEqual([none.status,none.body.outcome,none.body.client.siren,none.body.trade.decision,none.body.proposals],[200,'IDENTIFIED','552100554','UNKNOWN',[]]);
+ const told=await found('71.20B','<title>Vérifications réglementaires des bâtiments</title><p>SIREN 552 100 554</p>');
+ assert.deepEqual(told.body.proposals.map((p:any)=>p.trade_key),['controle-reglementaire']);
+});
+test('ten seconds at most for the answer: whatever does not answer, the person goes on, and what was read stays',async()=>{
+ assert.equal(ANSWER_MS,10_000);const site={website:'https://a.fr'},known=deps(SAID,[row('552100554')]);
+ for(const d of [{...known,readPages:never},{...known,mayRead:never}]){const r=await quickly('onboarding/site',site,d);assert.equal(r.status,200);assert.deepEqual(r.body,{outcome:'NOT_FOUND',reason:'SITE_UNREADABLE'})}
+ for(const silent of [never,async()=>new Response('',{status:503}),async()=>{throw Error('down')}]){
+  const d={...known,fetch:silent as unknown as typeof fetch};
+  const r=await quickly('onboarding/site',site,d);assert.equal(r.status,200);assert.equal(r.body.reason,'NO_MATCH','the site was read');assert.deepEqual(r.body.proposals.map((p:any)=>p.trade_key),['securite-incendie']);
+  const c=await quickly('onboarding/candidate',{siren:'552100554'},d);assert.equal(c.status,503);assert.match(c.body.error,/registre des entreprises ne répond pas/);
+ }
+ for(const d of [{...known,communes:never},{...known,arrondissements:never}]){
+  for(const [path,body] of [['onboarding/site',site],['onboarding/candidate',{siren:'552100554',...site}]] as const){const r=await quickly(path,body,d);assert.equal(r.body.outcome,'IDENTIFIED');assert.deepEqual(r.body.zone.departments,['31']);assert.equal(r.body.zone.radius_km,0)}
+ }
+ const c=await quickly('onboarding/candidate',{siren:'552100554',...site},{...known,readPages:never});assert.equal(c.body.outcome,'IDENTIFIED','the company chosen is confirmed without its site');
+ assert.equal((await quickly('onboarding/phrase',{text:'extincteurs aux restaurants dans le 31'},{...known,communes:never})).body.outcome,'UNDERSTOOD');
+});
+test('a slow register or a slow counter loses nothing of what was already read',async()=>{
+ const slow=<T>(ms:number,v:()=>T):Promise<T>=>new Promise<void>(r=>setTimeout(r,ms)).then(v),known=deps(SAID,[row('552100554')]),site={website:'https://a.fr'};
+ // The register takes longer than the counter's share: the trade read on the site is still there.
+ const c=await call('onboarding/candidate',{siren:'552100554',...site},{...known,answerMs:1500,mayRead:async()=>true,fetch:(()=>slow(500,()=>json({results:[row('552100554')]}))) as unknown as typeof fetch});
+ assert.deepEqual(c.body.proposals.map((p:any)=>p.trade_key),['securite-incendie']);
+ // The other pages never come: the site stops before its share ends, and the home page is kept.
+ const home=siteReader((async(url:string,o:SafeFetchOptions={})=>{if(new URL(url).pathname==='/')return {url,html:SAID+'<a href="/services">Services</a>',contentType:'text/html'};return slow(o.timeoutMs!,()=>{throw Error('timed out')})}) as ReturnType<typeof createSafeFetch>);
+ const r=await call('onboarding/site',site,{...known,readPages:home,answerMs:2500,mayRead:()=>slow(300,()=>true)});
+ assert.equal(r.body.outcome,'IDENTIFIED');assert.deepEqual(r.body.proposals.map((p:any)=>p.trade_key),['securite-incendie']);
+});
+test('two numbers on the site and the register silent on one: the person chooses, nothing is decided for them',async()=>{
+ const two=deps('<title>Extincteurs Martin</title><p>SIREN 552 100 554</p><p>RCS Paris 542 107 651</p>');
+ const r=await quickly('onboarding/site',{website:'https://a.fr'},{...two,fetch:(async(u:string)=>{if(String(u).includes('542107651'))return never();return json({results:[row('552100554')]})}) as unknown as typeof fetch});
+ assert.equal(r.body.outcome,'CANDIDATES');assert.equal(r.body.reason,'SEVERAL_NUMBERS');assert.deepEqual(r.body.candidates.map((x:any)=>x.siren),['552100554']);
 });
 test('the other readers of the application keep the former rule: a redirect to another domain is refused',async()=>{
  const n=net({'https://old.fr/':()=>page('',{location:'https://new.fr/'},301),'https://new.fr/':()=>page('x')});

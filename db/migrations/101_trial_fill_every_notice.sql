@@ -1,4 +1,4 @@
--- 100 — Remplissage de l'essai : toutes les annonces de la zone (owner decision, 26 Dec. 2026).
+-- 101 — Remplissage de l'essai : toutes les annonces de la zone (owner decision, 26 Dec. 2026).
 --
 -- Why: prospectos_private.trial_fill (093) only took the notices that state an activity in 3 to 300 characters. Most
 -- head-office moves state none, and a creation often lists more: in 30 days, the Rhône showed 24 companies out of 149.

@@ -11,6 +11,7 @@ import {placeName} from '../../../ux/place-phrase.ts';
 import {moveSentence} from '../../../transfer-origin/format.ts';
 import {leadLines,type LeadLines} from '../../../transfer-origin/lead.ts';
 import {nafLabel} from '../../../domain/naf-labels.ts';
+import {activityWord} from '../../../domain/activity-words.ts';
 import {PROFILE_CRITERIA} from '../../../autoverify/rules.ts';
 import type {TKey} from '../../../i18n/index.ts';
 import {translateServer as translate} from '../../../i18n/translate.ts';
@@ -18,6 +19,8 @@ import type {Statement} from '../../../nba/engine.ts';
 import {statusForSection,type UiStatus} from '../status.ts';
 import type {Locale} from '../../../i18n/locale.ts';
 import {addressFlagSentence,isAddressFlag,type AddressFlag} from '../../../nba/address-flags.ts';
+import {capital,movePlaces,saidEvent,type Fresh} from '../fresh.ts';
+import {parisDay} from '../../../domain/paris-day.ts';
 
 export type V2Signal={kind:'signal'|'conversation';type:string;place:string|null;age:string|null};
 export type V2ActionTone='contact'|'primary';
@@ -28,6 +31,14 @@ export type V2Card={
  // B (owner decision, 12 Dec. 2026): a head-office move's five elements, from the formatter shared with the morning email.
  // When present, they replace the signal line and the one-sentence explanation on the card.
  lead:LeadLines|null;
+ // What has just changed and since when, then where (owner request, 27 Dec. 2026); null without a verifiable source.
+ fresh:Fresh|null;
+ // « Restaurant, Lyon 3e » (owner request, 27 Dec. 2026): the activity in everyday words, then the place, on their own line.
+ detail:string|null;
+ // The day (Paris) the automatic verification confirmed the event, that is the day the company arrived; null when unknown.
+ arrived:string|null;
+ // The official notice (or the page) the event was read on.
+ noticeUrl:string|null;
  // « Trouver le numéro » (21 Dec. 2026): a Google Maps search link (company + commune) the person opens; null for a company
  // not identified yet. Nothing is fetched or stored.
  maps:string|null;
@@ -73,6 +84,13 @@ export function ageText(days:number|null,locale:Locale):string|null{
  if(locale==='fr')return days<=0?'aujourd’hui':days===1?'il y a 1 jour':`il y a ${days} jours`;
  return days<=0?'today':days===1?'1 day ago':`${days} days ago`;
 }
+// « 27 décembre à 4 h 38 », Paris time.
+export function readOn(iso:string,locale:Locale):string|null{
+ const d=new Date(iso);if(Number.isNaN(d.getTime()))return null;
+ const p=Object.fromEntries(new Intl.DateTimeFormat(locale==='fr'?'fr-FR':'en-GB',{timeZone:'Europe/Paris',day:'numeric',month:'long',hour:'numeric',minute:'2-digit',hourCycle:'h23'}).formatToParts(d).map(x=>[x.type,x.value]));
+ const day=locale==='fr'&&p.day==='1'?'1er':p.day;
+ return locale==='fr'?`${day} ${p.month} à ${Number(p.hour)}\u00a0h\u00a0${p.minute}`:`${day} ${p.month} at ${p.hour}:${p.minute}`;
+}
 const safeUrl=(u:string|null|undefined)=>{if(!u)return null;try{const x=new URL(u);return x.protocol==='https:'||x.protocol==='http:'?x.href:null}catch{return null}};
 export function sourceLabel(u:string|null):string|null{
  const h=safeUrl(u);if(!h)return null;
@@ -96,6 +114,9 @@ function signalOf(r:TodayRow,locale:Locale):V2Signal|null{
 // Owner decision (20 Dec. 2026, trial PR): a repreneur's purchase and a creation get the same card once the automatic
 // verification CONFIRMED that very event (r.lead.event) — a seller, an absorbed company or an unverified notice keep the
 // generic card; the event is never guessed from the signal's label.
+// Owner decision (27 Dec. 2026): an official creation notice (type CREATION, src/domain/creation-notice.ts) gets this card as soon
+// as it arrives, like a move: « Création annoncée il y a N jours » and the trade's reason. « Vérifiée… » still needs the
+// verification of that very event (r.lead.event), as before.
 const LEAD_EVENT:Record<string,{event:string;label:string}>={REPRISE_FONDS:{event:'REPRISE',label:'Reprise d’un fonds (repreneur)'},NEW_LOCATION:{event:'CREATION',label:'Création d’entreprise'}};
 export function leadOf(r:TodayRow,locale:Locale):LeadLines|null{
  if(locale!=='fr'||r.primary_kind!=='signal'||!eventSourceUrl(r))return null;
@@ -104,11 +125,26 @@ export function leadOf(r:TodayRow,locale:Locale):LeadLines|null{
   return leadLines({name:r.prospects?.name??'—',eventLabel:label,naf:r.lead?.naf??null,move:r.transfer??null,ageDays:r.signal_age_days,
    tradeKey:r.lead?.trade_key??null,eventKey:'TRANSFERT',verifiedAt:r.lead?.verified_at??null,addressFlag:r.primary_detail?.address_flag??null});
  }
+ if(r.primary_signal_type==='CREATION')return leadLines({name:r.prospects?.name??'—',eventLabel:'Création d’entreprise',naf:r.lead?.naf??null,move:null,ageDays:r.signal_age_days,
+  tradeKey:r.lead?.trade_key??null,eventKey:'CREATION',verifiedAt:r.lead?.event==='CREATION'?r.lead.verified_at??null:null,addressFlag:r.primary_detail?.address_flag??null});
  const other=LEAD_EVENT[r.primary_signal_type??''];
  if(!other||r.lead?.event!==other.event||!r.lead.verified_at)return null;
  return leadLines({name:r.prospects?.name??'—',eventLabel:other.label,naf:r.lead.naf??null,move:null,ageDays:r.signal_age_days,
   tradeKey:r.lead.trade_key??null,eventKey:other.event,verifiedAt:r.lead.verified_at,addressFlag:r.primary_detail?.address_flag??null});
 }
+
+// « Reprise annoncée il y a 4 jours », Lyon 3e. The short words only for an event the verification confirmed (leadOf);
+// a move says where from and where to. The company's own town stands for the place of a creation only: elsewhere it could be
+// another town than the event's, so an unknown place is not said.
+function freshOf(r:TodayRow,locale:Locale,s:V2Signal|null,lead:LeadLines|null):Fresh|null{
+ if(!s)return null;
+ const key=!lead?null:r.primary_signal_type==='TRANSFERT_SIEGE'?'TRANSFERT':r.primary_signal_type==='REPRISE_FONDS'?'REPRISE':'CREATION',said=key&&saidEvent(key);
+ const where=(r.primary_detail?.place?placeName(r.primary_detail.place):null)||(key==='CREATION'&&r.prospects?.city?.trim())||null;
+ return {event:said?[said,s.age].filter(Boolean).join(' '):[s.type,s.age].filter(Boolean).join(', '),
+  place:s.kind==='conversation'?null:movePlaces(lead?.move??null)??where};
+}
+
+const arrivedOn=(iso:string|null|undefined)=>{const d=new Date(iso??'');return Number.isNaN(d.getTime())?null:parisDay(d)};
 
 // Owner decision (12 Dec. 2026, audit of the « Pourquoi cette recommandation ? » panel) — on a lead (an official event of
 // a project with a watch profile), the three criteria are said in the client's words, the observed FACT apart from the
@@ -116,10 +152,11 @@ export function leadOf(r:TodayRow,locale:Locale):LeadLines|null{
 // register; that this kind of event interests the trade is a frequent pattern, never « Vérifié »; and what stays to verify
 // is always said. Each item keeps its criterion label (forms compare it): only the words shown change.
 export const PANEL_TEXT={
- zone:(place:string|null)=>`Adresse du siège (annonce officielle) : ${place??'adresse de l’annonce'} — dans votre zone`,
+ zone:(place:string|null)=>`Adresse du siège (annonce officielle) : ${place??'adresse de l’annonce'}, dans votre zone`,
  event:(label:string)=>`Événement officiel : ${label}`,
  eventNote:'Ce type d’événement intéresse souvent votre métier',
- activity:(label:string|null)=>label?`Activité (registre officiel) : ${label} — dans vos cibles`:'Activité (registre officiel) — dans vos cibles',
+ // A trade outside our list (OTHER_TRADE): nothing is known of what interests it, so nothing is said.
+ activity:(label:string|null)=>label?`Activité (registre officiel) : ${label}, dans vos cibles`:'Activité (registre officiel) : dans vos cibles',
  toVerify:'Reste à vérifier : le besoin réel et le bon interlocuteur',
 } as const;
 type FavItem=V2Card['level2']['favourableItems'][number];type MissItem=V2Card['level2']['missingItems'][number];
@@ -132,7 +169,8 @@ function panelItems(r:TodayRow,lead:boolean,fav:FavItem[],miss:MissItem[]):{favo
   if(f.label===ZONE)out.push({...f,text:PANEL_TEXT.zone(r.lead?.place??null)});
   // A: a move to a group's or a domiciliation's address says so, in place of « intéresse souvent votre métier ».
   else if(f.label===EVENT){const flagged=isAddressFlag(r.primary_detail?.address_flag)?addressFlagSentence(r.primary_detail!.address_flag as AddressFlag,true):null;
-   out.push({...f,text:PANEL_TEXT.event(event)});out.push({label:EVENT,basis:'note',text:flagged??PANEL_TEXT.eventNote})}
+   const note=flagged??(r.lead?.trade_key==='autre'?null:PANEL_TEXT.eventNote);
+   out.push({...f,text:PANEL_TEXT.event(event)});if(note)out.push({label:EVENT,basis:'note',text:note})}
   else if(f.label===ACTIVITY)out.push({...f,text:PANEL_TEXT.activity(nafLabel(r.lead?.naf??null))});
   else out.push(f);
  }
@@ -162,13 +200,13 @@ export function v2CardOf(c:TodayCard,r:TodayRow,locale:Locale):V2Card{
  const identify=toIdentify(r);
  const action:V2Action=identify?{kind:'IDENTIFY',label:IDENTIFY_TEXT[locale].action,tone:'primary',signalId:null}
   :{kind,label:kind==='NONE'?null:translate(locale,ACTION_KEY[kind]),tone:kind==='NONE'?null:kind==='PREPARE_MESSAGE'?'contact':'primary',signalId:c.primary.signalId??null};
- const src=c.proof?.url??null;
+ const src=c.proof?.url??null;const signal=signalOf(r,locale),lead=identify?null:leadOf(r,locale),fresh=freshOf(r,locale,signal,lead);
  return {
   id:c.id,prospectId:c.prospectId,name:c.name,initial:(c.name.trim()[0]??'?').toUpperCase(),section:c.section,status:statusForSection(c.section),
-  signal:signalOf(r,locale),lead:identify?null:leadOf(r,locale),maps:identify?null:mapsSearchUrl(c.name,r.prospects?.city??null),explanation:identify?IDENTIFY_TEXT[locale].body:c.whyCompany,note:identify?null:[flagNoteOf(r,locale),noteOf(c,locale)].filter(Boolean).join(' ')||null,action,
+  signal,lead,fresh,detail:capital([lead&&activityWord(r.lead?.naf),fresh?.place].filter(Boolean).join(', '))||null,arrived:lead?arrivedOn(r.lead?.verified_at):null,noticeUrl:eventSourceUrl(r),maps:identify?null:mapsSearchUrl(c.name,r.prospects?.city??null),explanation:identify?IDENTIFY_TEXT[locale].body:c.whyCompany,note:identify?null:[flagNoteOf(r,locale),noteOf(c,locale)].filter(Boolean).join(' ')||null,action,
   level2:{source:src||c.proof?{label:sourceLabel(src)??(locale==='fr'?'source non liée':'no linked source'),url:safeUrl(src)}:null,proof:c.proof?.text??null,
    freshness:c.details.timing,place:c.details.place,favourable:c.details.favourable,missing:c.details.missing,
-   ...panelItems(r,!identify&&!!leadOf(r,locale),
+   ...panelItems(r,!!lead,
     c.details.favourable.map(label=>({label,basis:c.details.declared.includes(label)?'declared':c.details.verified===null?'legacy':c.details.verified.includes(label)?'verified':'estimated'})),
     c.details.missing.map(label=>({label,basis:c.details.declaredFalse.includes(label)?'declared_false':'undocumented'})))},
   level3:{scores:c.advanced.scores,rule:c.advanced.rule,
@@ -181,8 +219,12 @@ export function v2CardOf(c:TodayCard,r:TodayRow,locale:Locale):V2Card{
 }
 
 // Engine order kept: sections in ZF1 order, each in the engine's own ranking (buildTodayModel).
-export function todayV2(rows:TodayRow[],locale:Locale):V2Today{
- const m=buildTodayModel(rows);
+// Owner request (27 Dec. 2026): « encore à appeler ». A company the client noted as called (« Je l'ai contactée »), or further on, has
+// nothing left to do here: it leaves the list and the count, and stays in « Prospects » with its state.
+const CALLED:readonly string[]=['Contacté','Réponse','Intéressé'];
+const toCallStill=(r:TodayRow):boolean=>!(r.recommended_action==='CONTACT'&&CALLED.includes((r.prospects as {status?:string}|null|undefined)?.status??''));
+export function todayV2(all_:TodayRow[],locale:Locale):V2Today{
+ const rows=all_.filter(toCallStill),m=buildTodayModel(rows);
  const byId=new Map(rows.map(r=>[r.id,r]));
  const all=SECTION_ORDER.flatMap(s=>m.sections[s].map(c=>v2CardOf(c,byId.get(c.id)!,locale)));
  // The companies to identify leave the list (one folded block); the cards « à contacter » always come first (SECTION_ORDER).

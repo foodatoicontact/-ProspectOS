@@ -145,8 +145,8 @@ chips `n à contacter · n à vérifier · n en veille` (ZF1.1 counts), not KPI 
 amber = to verify; blue-grey = watch; cyan = signal.
 
 **Actions (ZF1.1).** CONTACT → Préparer le message (record); ENGAGE → Voir la conversation (record); WATCH + signal not
-reviewed → Vérifier le signal (panel: source, confirm / reject → existing `signals/{id}/review`); WATCH + FIT incomplete
-→ Compléter les informations (panel); WATCH with nothing to do → "aucune action nécessaire".
+reviewed → « C'est bien vrai ? » (panel: source, confirm / reject → existing `signals/{id}/review`); WATCH + FIT incomplete
+→ « Voir ce qui manque » (panel); WATCH with nothing to do → "aucune action nécessaire".
 
 **Level 2** ("Voir pourquoi", Sheet on mobile / ContextDrawer on desktop): signal, source (link), freshness (age), place,
 what the source says, favourable criteria (verified), missing information — never a score. **Level 3** ("Détails
@@ -158,7 +158,8 @@ it, and opens the company record to add evidence with the existing workflow. "D�
 shown disabled: "Cette option sera disponible prochainement." No migration, no Evidence change, no DECLARED status
 (USER_DECLARED is UI-4).
 
-**Observability.** New `ZF_WHY_OPENED` (level 2). `ZF_ADVANCED_DETAILS_OPENED` is emitted from level 3 only. ZF event
+**Observability.** New `ZF_WHY_OPENED` (level 2). `ZF_ADVANCED_DETAILS_OPENED` is emitted from level 3 only. Since 27 Dec. 2026 (one style),
+Today has neither panel and sends neither event: the reason is on the card, the detail in the record. ZF event
 payloads now carry `project_id` (the organization stays the row column). The legacy TodayPanel is unchanged.
 
 **Bench.** `/ui-v2/today?set=canary|all|empty` (404 unless `UI_V2_ENABLED`): Today 2.0 in the real shell with frozen
@@ -292,7 +293,7 @@ All three use `PublicSiteShell`, `PublicHeader`, `PublicFooter`, `PublicHero`, `
 
 **Known and out of scope.**
 - **Demo.** "Voir une démonstration sans compte" opens the application in demo mode (the legacy app, or the UI-2 shell when
-  `UI_V2_ENABLED`). Its data names real restaurants; changing them is a product decision, not a restyle.
+  `UI_V2_ENABLED`). Since 26 Dec. 2026 its five restaurants are fictional examples (src/domain/demo.ts).
 - **Language.** The SEO and legal pages exist in French only.
 
 ## Notes for UI-2 / UI-3

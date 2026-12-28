@@ -12,6 +12,7 @@ import {CockpitPartners} from './CockpitPartners.tsx';
 import {Chip,ChipGroup} from '../primitives.tsx';
 import {FEED_GROUPS,type Feed,type FeedEvent} from '../../../cockpit/model.ts';
 import {DilaReminder} from './DilaReminder.tsx';
+import {CockpitTestAlert} from './CockpitTestAlert.tsx';
 const sbUrl=process.env.NEXT_PUBLIC_SUPABASE_URL,sbKey=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const auth=sbUrl&&sbKey?createClient(sbUrl,sbKey):null;
 const message=(e:unknown)=>e instanceof Error&&e.message?e.message:'Action impossible pour le moment.';
@@ -64,5 +65,6 @@ export function CockpitApp(){
   {error&&<div className="pos-ded" style={{paddingBottom:0}}><p className="pos-ded__note pos-ded__note--error" role="alert">{error}</p></div>}
   <CockpitFeed events={events} hasMore={hasMore} filters={filters} busy={busy} onFilters={setFilters}
    onMore={()=>{const last=events[events.length-1];if(last)load(filters,last.id)}}/>
+  <CockpitTestAlert api={api}/>
  </>;
 }

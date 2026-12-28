@@ -8,12 +8,6 @@ import type {Locale} from '../../../i18n/locale.ts';
 import {RECAP_OFFER_TEXT,offerable} from './recap-offer.ts';
 
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
-const CSS=`
-.pos-recap-offer{display:grid;gap:8px;margin:0 0 var(--pos-space-4,16px);padding:var(--pos-space-4,16px);background:var(--pos-surface-card);border:1px solid var(--pos-border);border-radius:var(--pos-radius-lg,12px)}
-.pos-recap-offer p{margin:0}.pos-recap-offer b{color:var(--pos-text-1)}
-.pos-recap-offer__row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:4px}
-.pos-recap-offer__later{background:none;border:0;padding:0 4px;min-height:44px;color:var(--pos-text-2);text-decoration:underline;cursor:pointer;font:inherit}
-`;
 export function RecapOffer({api,locale,onClose}:{api:Api;locale:Locale;onClose:()=>void}){
  const t=RECAP_OFFER_TEXT[locale];
  const [phase,setPhase]=useState<'loading'|'offer'|'done'|'none'>('loading');const [busy,setBusy]=useState(false);const [error,setError]=useState('');
@@ -28,13 +22,12 @@ export function RecapOffer({api,locale,onClose}:{api:Api;locale:Locale;onClose:(
  }
  if(phase==='loading'||phase==='none')return null;
  return <section className="pos-recap-offer" data-testid="recap-offer" aria-label={t.activate}>
-  <style href="pos-recap-offer" precedence="default">{CSS}</style>
   {phase==='done'?<p role="status">{t.done}</p>:<>
    <p><b>{t.title}</b> {t.body}</p>
    {error&&<p role="alert">{error}</p>}
    <div className="pos-recap-offer__row">
-    <Button variant="primary" size="sm" disabled={busy} onClick={()=>void activate()}>{t.activate}</Button>
-    <button type="button" className="pos-recap-offer__later" onClick={onClose}>{t.later}</button>
+    <Button variant="secondary" size="sm" disabled={busy} onClick={()=>void activate()}>{t.activate}</Button>
+    <button type="button" className="pos-textlink" onClick={onClose}>{t.later}</button>
    </div></>}
  </section>;
 }

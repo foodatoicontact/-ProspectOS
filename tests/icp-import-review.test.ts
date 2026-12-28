@@ -201,9 +201,14 @@ test('screen — WORKS and CONTRACT_RENEWAL shown "not monitored yet", never as 
 test('screen — mobile first and one-handed: decisive buttons in a bottom bar, 44 px targets, 16 px inputs; errors and slow loads stay readable',()=>{
  const ui=src('../src/components/IcpImport.tsx');
  assert.match(ui,/\.icp-bar\{position:sticky;bottom:0/);
- assert.match(ui,/\.icp-bar button\{min-height:48px/);
- for(const rule of [/\.icp-tabs button\{flex:1;min-height:44px/,/\.icp-import \.text-button\{font-size:13px;min-height:44px/,/\.icp-actions button\{min-height:44px/,/\.icp-add button\{min-height:44px/])assert.match(ui,rule);
- assert.match(ui,/\.icp-import input,\.icp-import textarea\{font-size:16px\}/,'no zoom on focus on a phone');
+ // Owner request (27 Dec. 2026, one style with the homepage): the sizes of the fields and buttons are those of « Votre cible »
+ // (src/ui/v2/onboarding/setup.css) — 48 px for every button, 44 px for the links and the two tabs, 16 px in the fields.
+ const css=src('../src/ui/v2/onboarding/setup.css'),scope=/:is\(\.pos-cible,\.pos-hts,\.quickstart\) /.source;
+ assert.match(css,new RegExp(scope+/button\{min-height:48px/.source));
+ assert.match(css,new RegExp(scope+/button:is\(\.link,\.text-button,\.pos-cible__more\)\{[^}]*min-height:var\(--pos-size-target\)/.source));
+ assert.match(ui,/\.icp-tabs button\{min-height:44px/);
+ assert.match(css,new RegExp(scope+/:is\(input:not\(\[type=checkbox\]\),select,textarea\)\{[^}]*min-height:48px;[^}]*font-size:var\(--pos-text-base\)/.source),'no zoom on focus on a phone');
+ assert.match(src('../src/ui/v2/shell/palette.ts'),/'text-base':'16px'/,'--pos-text-base is 16 px in the application');
  assert.match(ui,/env\(safe-area-inset-bottom\)/);
  assert.match(ui,/role="status" aria-live="polite"/,'a long load is announced and explained, never a blank screen');
  assert.match(ui,/pendingElapsed/);assert.match(ui,/class Guard extends Component/,'a render error falls back to "to re-import"');
@@ -215,7 +220,8 @@ test('screen — mobile first and one-handed: decisive buttons in a bottom bar, 
  // signed-in user on a real project.
  assert.match(page.slice(page.indexOf(' if(v2){')),/view==='icp'&&project&&<v2\.TargetScreen [^]*?advanced=\{<>\{mode==='live'&&<v2\.IcpImport key=\{project\.id\}/,'only for a signed-in user on a real project');
  assert.doesNotMatch(page.slice(0,page.indexOf(' if(v2){')),/IcpImport/);
- assert.match(src('../src/ui/v2/shell/AppShell.tsx'),/export \{IcpImport\} from '\.\.\/\.\.\/\.\.\/components\/IcpImport\.tsx';/);
+ // Owner request (27 Dec. 2026: the homepage at 95 at least on a phone): the screens are in screens.tsx, loaded with the shell's first drawing.
+ assert.match(src('../src/ui/v2/shell/screens.tsx'),/export \{IcpImport\} from '\.\.\/\.\.\/\.\.\/components\/IcpImport\.tsx';/);
  assert.match(ui,/\.pos-ui \.icp-bar\{bottom:calc\(var\(--pos-bottomnav-h/,'above the bottom navigation on a phone');
 });
 

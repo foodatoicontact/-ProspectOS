@@ -12,7 +12,7 @@ import {DECAY} from '../domain/intent.ts';
 import type {SignalType} from '../signals/types.ts';
 
 export const COMMERCIAL_SIGNAL_TYPES=['HIRING_FIRST_SALES','HIRING_HEAD_OF_SALES','HIRING_SDR','HIRING_BDR','HIRING_AE','PIPELINE_BUILDING',
- 'COMMERCIAL_ACCELERATION','PUBLIC_COMMERCIAL_NEED','PROCUREMENT','FUNDRAISING','NEW_MARKET','NEW_EXECUTIVE','TRANSFERT_SIEGE','REPRISE_FONDS','NEW_LOCATION','EXPANSION',
+ 'COMMERCIAL_ACCELERATION','PUBLIC_COMMERCIAL_NEED','PROCUREMENT','FUNDRAISING','NEW_MARKET','NEW_EXECUTIVE','TRANSFERT_SIEGE','REPRISE_FONDS','CREATION','NEW_LOCATION','EXPANSION',
  'PRODUCT_LAUNCH','PARTNERSHIP_EXPANSION','MANUAL_SIGNAL','OTHER'] as const;
 export type CommercialSignalType=typeof COMMERCIAL_SIGNAL_TYPES[number];
 // contact: the signal can justify a direct approach; watch: worth following, never enough alone to contact.
@@ -76,6 +76,10 @@ export const REGISTRY:readonly RegistryEntry[]=[
   terms:/\bappel d'offres?\b|\bavis de marche\b|\bconsultation\b|\bmarche public\b|\btender\b/,
   targetRoles:['Procurement'],label:{fr:'Appel d’offres',en:'Procurement'}},
  {type:'FUNDRAISING',base:['funding'],need:'contextual',timingWeight:0.8,affinity:'contact',targetRoles:['Founder','CEO'],label:{fr:'Levée de fonds',en:'Fundraising'}},
+ // Owner decision (27 Dec. 2026): an official creation notice is named « Création », no longer « Nouvelle implantation ». A NAME
+ // only: no word leads here (base: []). classifySignal (src/nba/engine.ts) classifies the notice as before, keeps the weight, the
+ // limit and the roles found, then gives it this name when src/domain/creation-notice.ts proves it.
+ {type:'CREATION',base:[],need:'contextual',timingWeight:0.6,affinity:'contact',targetRoles:['CEO','Founder'],label:{fr:'Création d’entreprise',en:'New company'}},
  {type:'NEW_MARKET',base:['expansion','new_site'],need:'contextual',timingWeight:0.7,affinity:'contact',
   terms:/\binternational\b|\bnouveaux? marches?\b|\bs'implante (en|aux|au)\b|\bexport\b|\bnew market\b|\bexpands? (to|into)\b/,
   targetRoles:['CEO','Head of Growth','Business Development'],label:{fr:'Nouveau marché',en:'New market'}},
@@ -84,7 +88,7 @@ export const REGISTRY:readonly RegistryEntry[]=[
  // fonds », instead of the generic « Nouvelle implantation » / « Autre signal ». Labels ONLY: timing weight, decay and
  // affinity are those of the entry each notice fell into before (NEW_LOCATION, OTHER), so no decision changes here —
  // eligibility per trade and the 30-day window are a separate, planned engine change. Words: the ones
- // src/signals/providers/bodacc.ts reads to classify a move (a creation stays « Nouvelle implantation »).
+ // src/signals/providers/bodacc.ts reads to classify a move.
  {type:'TRANSFERT_SIEGE',base:['new_site'],sourceTypes:['legal_announcement'],need:'contextual',timingWeight:0.6,affinity:'contact',
   terms:/\btransfert (du|de) siege\b|\bnouvelle adresse du siege\b|\bsiege social transfere\b|\bnouveau siege\b/,
   targetRoles:['CEO','Founder'],label:{fr:'Transfert de siège',en:'Head office move'}},

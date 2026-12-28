@@ -1,4 +1,4 @@
-import {SEARCH_MODES,STOP_REASONS,type SearchMode,type StopReason} from './search-until-new.ts';
+import {SEARCH_MODES,STOP_REASONS,type SearchMode,type StopReason} from './search-modes.ts';
 // Discovery run history: what the project's past searches were and what became of their results.
 // Pure functions over rows already read under RLS — never a provider call, never a write. Shared by the
 // API (GET projects/:id/discovery) and the panel (demo mode keeps the same shape in localStorage).

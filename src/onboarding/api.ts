@@ -10,13 +10,13 @@
 import {trialAutofillEnabled} from '../trial/model.ts';
 import {z} from 'zod';
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {TABLE,TABLE_VERSION,EVENT_KEYS,EVENT_LABEL,tradeByKey,type Trade} from './target-table.ts';
+import {TABLE,TABLE_VERSION,EVENT_KEYS,EVENT_LABEL,tradeOrOther,OTHER_TRADE,type Trade} from './target-table.ts';
 import {eventShown} from './event-sources.ts';
-import {previewNaf} from './preview-naf.ts';
+import {previewNaf,storedTargets} from './preview-naf.ts';
 import {fold} from './trade.ts';
-import {recognise,typed,type Passage,type Reading} from './recognise.ts';
+import {recognise,splitCustomers,typed,type Passage,type Reading} from './recognise.ts';
 import {proposalSentence,defaultProposal,zoneLabel,type Zone} from './proposal.ts';
-import {identifyClient,identityBySiren,siteFacts,type ClientIdentity,type IdentifyDeps} from './identify.ts';
+import {identifyClient,identityBySiren,registerSilent,siteFacts,type ClientIdentity,type IdentifyDeps} from './identify.ts';
 import {communesWithin,ZONE_RADIUS_KM,type Commune} from './zone.ts';
 import {placeNamed} from '../geo/gazetteer.ts';
 import {phraseDepartment} from './phrase-place.ts';
@@ -31,7 +31,7 @@ type Preview={days:number;total?:number;events:Record<string,{contactable:number
 // (22 Dec. 2026): a merger is never counted nor shown.
 export const HOME_EVENTS=['TRANSFERT','REPRISE'];
 class Refusal extends Error{response:Response;constructor(r:Response){super('refused');this.response=r}}
-export type OnboardingDeps=IdentifyDeps&{mayRead?:(website:string)=>Promise<boolean>;communes:(departments:string[])=>Promise<Commune[]>;arrondissements?:()=>Promise<Commune[]>;
+export type OnboardingDeps=IdentifyDeps&{mayRead?:(website:string)=>Promise<boolean>;answerMs?:number;communes:(departments:string[])=>Promise<Commune[]>;arrondissements?:()=>Promise<Commune[]>;
  // Anonymous product measurement (src/server/product-events.ts): « cible_confirmee » once the profile is saved. Best effort.
  event?:(kind:'cible_confirmee',projectId:string)=>Promise<unknown>;
  // Migration 094 (owner, 20 Dec. 2026): once the trial is filled, its companies are verified in the background (after the
@@ -71,7 +71,7 @@ export async function zoneFor(client:ClientIdentity|null,departments:string[],de
 export function proposalFor(trade:Trade,client:ClientIdentity|null,zone:Zone){
  const p=defaultProposal(trade);
  return {trade_key:trade.key,label:trade.label,status:trade.status,table_version:TABLE_VERSION,
-  sentence:proposalSentence({trade,city:zone.centre_label??client?.city??null,targets:p.targets,zone,events:p.events}),
+  sentence:proposalSentence({trade,city:zone.centre_label??(client?.city?cityName(client.city):null),targets:p.targets,zone,events:p.events}),
   targets:trade.targets.map(t=>({key:t.key,label:t.label,priority:t.priority,by_default:t.byDefault})),
   events:trade.events.map(e=>({key:e.key,label:EVENT_LABEL[e.key],why:e.why})),
   zone:{...zone,label:zoneLabel(zone)}};
@@ -96,7 +96,7 @@ async function answer(client:ClientIdentity|null,words:string,said:Passage[],dep
  const reading=recognise(client?.naf??null,said);
  const zone=client?await zoneFor(client,[],deps):FREE_ZONE;
  return {...extra,client:client&&{siren:client.siren,name:client.name,city:client.city,department:client.department,source_url:client.source_url,excerpt:client.excerpt},
-  trade:{decision:decisionOf(reading)},reading:readingOf(reading),
+  trade:{decision:decisionOf(reading)},reading:readingOf(reading),zone:{...zone,label:zoneLabel(zone)},
   proposals:reading.trades.map(t=>withBoamp(proposalFor(t,client,zone),client?.naf,words))};
 }
 // Secours n°1: « Je vends [quoi] à [qui] dans [où] » — the same dictionary; the targets named, the department named.
@@ -112,6 +112,25 @@ export function readPhrase(text:string){
  return {trades,reading,department:dep&&/^(\d{2,3}|2[AB])$/.test(dep)?dep:null,named};
 }
 
+// Owner decision (27 Dec. 2026): ten seconds at most for the whole answer. What it asks of others (the counter of sites, the
+// site, the register, the communes) has only its share of them; what comes too late is missing, what was read stays, and the
+// person goes on with the free field.
+export const ANSWER_MS=10_000;
+const SHARE=Object.freeze({site:.8,register:.93,communes:.98}),COUNTER=.2;// the counter: two seconds from the moment it is asked
+function timed(deps:OnboardingDeps):OnboardingDeps{
+ const total=deps.answerMs??ANSWER_MS,start=performance.now();
+ const by=async<T>(share:number,ask:(ms:number)=>Promise<T>,most=1):Promise<T>=>{
+  const ms=Math.floor(Math.min(start+total*share-performance.now(),total*most));if(ms<=0)throw Error('TOO_LATE');
+  let timer:ReturnType<typeof setTimeout>;const work=ask(ms);work.catch(()=>{});
+  return Promise.race([work,new Promise<never>((_,no)=>{timer=setTimeout(()=>no(Error('TOO_LATE')),ms)})]).finally(()=>clearTimeout(timer));
+ };
+ return {...deps,readPages:w=>by(SHARE.site,ms=>deps.readPages(w,ms)),
+  fetch:((input,init)=>by(SHARE.register,ms=>deps.fetch(input,{...init,signal:AbortSignal.timeout(ms)}))) as typeof fetch,
+  communes:d=>by(SHARE.communes,()=>deps.communes(d)),
+  ...(deps.mayRead?{mayRead:(w:string)=>by(SHARE.communes,()=>deps.mayRead!(w),COUNTER)}:{}),
+  ...(deps.arrondissements?{arrondissements:()=>by(SHARE.communes,()=>deps.arrondissements!())}:{})};
+}
+
 export async function handleOnboarding(request:Request,path:string[],db:SupabaseClient,json:Json,deps:OnboardingDeps):Promise<Response|null>{
  const [a,b,c]=path;
  const isOnboarding=a==='onboarding',isProject=a==='projects'&&(c==='watch-preview'||c==='watch-profile'||c==='home-preview');
@@ -119,12 +138,17 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
  let body:unknown={};
  if(request.method==='POST'||request.method==='PUT'){const raw=await request.text();if(raw.length>200_000)return json({error:'Corps trop volumineux'},413);try{body=JSON.parse(raw||'{}')}catch{return json({error:'JSON invalide'},400)}}
  if(isOnboarding){
-  if(b==='trades'&&request.method==='GET')return json({table_version:TABLE_VERSION,trades:TABLE.map(t=>({trade_key:t.key,label:t.label,status:t.status,
-   targets:t.targets.map(x=>({key:x.key,label:x.label,priority:x.priority,by_default:x.byDefault})),events:t.events.map(e=>({key:e.key,label:EVENT_LABEL[e.key],why:e.why}))}))});
+  if(b==='trades'&&request.method==='GET'){
+   const shown=(t:Trade)=>({trade_key:t.key,label:t.label,status:t.status,
+    targets:t.targets.map(x=>({key:x.key,label:x.label,priority:x.priority,by_default:x.byDefault})),events:t.events.map(e=>({key:e.key,label:EVENT_LABEL[e.key],why:e.why}))});
+   return json({table_version:TABLE_VERSION,trades:TABLE.map(shown),other:shown(OTHER_TRADE)});
+  }
   if(request.method!=='POST')return null;
+  deps=timed(deps);
   if(b==='site'){
    const p=Site.safeParse(body);if(!p.success)return json({error:'Indiquez l’adresse de votre site.',code:'INVALID'},422);
-   if(deps.mayRead&&!await deps.mayRead(p.data.website))return json({error:'Vous avez déjà essayé plusieurs sites. Dites-nous plutôt ce que vous vendez, en quelques mots.',code:'SITE_LIMIT'},429);
+   let may=true;try{may=!deps.mayRead||await deps.mayRead(p.data.website)}catch{return json({outcome:'NOT_FOUND',reason:'SITE_UNREADABLE'})}
+   if(!may)return json({error:'Vous avez déjà essayé plusieurs sites. Dites-nous plutôt ce que vous vendez, en quelques mots.',code:'SITE_LIMIT'},429);
    const r=await identifyClient(p.data.website,deps);
    if(r.outcome==='IDENTIFIED')return json(await answer(r.client,r.words,r.said,deps,{outcome:'IDENTIFIED'}));
    // The company was not found, or is none of the candidates (`none`): the trade read on the site stays proposed (owner
@@ -136,7 +160,8 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   }
   if(b==='candidate'){
    const p=Candidate.safeParse(body);if(!p.success)return json({error:'Choix invalide.',code:'INVALID'},422);
-   const client=await identityBySiren(p.data.siren,deps.fetch);if(!client)return json({error:'Entreprise introuvable au registre.',code:'NOT_FOUND'},404);
+   let client:ClientIdentity|null;try{client=await identityBySiren(p.data.siren,deps.fetch)}catch(e){registerSilent(e);return json({error:'Le registre des entreprises ne répond pas pour le moment. Réessayez dans un instant.',code:'REGISTRY_UNAVAILABLE'},503)}
+   if(!client)return json({error:'Entreprise introuvable au registre.',code:'NOT_FOUND'},404);
    let words='',said:Passage[]=[];
    if(p.data.website)try{if(!deps.mayRead||await deps.mayRead(p.data.website)){const site=await siteFacts(p.data.website,deps);if(site){words=site.words;said=site.said}}}catch{/* site unreadable: the register only */}
    return json(await answer(client,words,said,deps,{outcome:'IDENTIFIED'}));
@@ -151,7 +176,9 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
    const placed=phraseDepartment(p.data.text,communes);
    const department=placed.department??(placed.ambiguous?null:r.department);
    const zone:Zone={departments:department?[department]:[],radius_km:0,centre_label:null,communes:[],postal_codes:[]};
-   return json({outcome:r.trades.length?'UNDERSTOOD':'NOT_UNDERSTOOD',trade:{decision:r.trades.length===1?'CONFIRM':r.trades.length?'CHOOSE':'UNKNOWN'},reading:readingOf(r.reading),
+   // Not in the list: its customers, its events and its zone, without a reason to call (OTHER_TRADE).
+   const other=()=>withNamed(proposalFor(OTHER_TRADE,null,zone),targetsNamed(OTHER_TRADE,p.data.clients??splitCustomers(p.data.text).customers));
+   return json({outcome:r.trades.length?'UNDERSTOOD':'NOT_UNDERSTOOD',...(r.trades.length?{}:{other:other()}),trade:{decision:r.trades.length===1?'CONFIRM':r.trades.length?'CHOOSE':'UNKNOWN'},reading:readingOf(r.reading),
     proposals:r.trades.map(t=>withNamed(withBoamp(proposalFor(t,null,zone),null,p.data.text),p.data.clients?targetsNamed(t,p.data.clients):r.named(t)))});
   }
   return null;
@@ -159,7 +186,7 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
  if(!uuid.safeParse(b).success)return json({error:'Identifiant invalide'},400);
  if(c==='watch-preview'&&request.method==='POST'){
   const p=Choice.safeParse(body);if(!p.success)return json({error:'Données invalides.',code:'INVALID'},422);
-  const trade=tradeByKey(p.data.trade_key);if(!trade)return json({error:'Métier inconnu.',code:'INVALID'},422);
+  const trade=tradeOrOther(p.data.trade_key);if(!trade)return json({error:'Métier inconnu.',code:'INVALID'},422);
   if(!p.data.departments.length&&!p.data.communes.length&&!p.data.postal_codes.length)return json({error:'Choisissez au moins une zone.',code:'INVALID'},422);
   // C1-bis: priority targets before the secondary ones — the total, then the priority targets alone; secondary = the rest.
   // Owner decision (7 Dec. 2026): an event whose source is not connected yet (src/onboarding/event-sources.ts) is neither
@@ -207,7 +234,7 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
   if(zd.length||zc.length||zp.length){
    // Owner decision (20 Dec. 2026): with a target, the SAME count as « Votre cible » — the profile's activities and events
    // (watch-preview above), never every activity of the zone (670 shown for 417 on the test account).
-   const prof=wp as {trade_key?:string;targets?:unknown;events?:unknown}|null;const trade=prof?.trade_key?tradeByKey(prof.trade_key):null;
+   const prof=wp as {trade_key?:string;targets?:unknown;events?:unknown}|null;const trade=prof?.trade_key?tradeOrOther(prof.trade_key):null;
    const keys=Array.isArray(prof?.targets)?(prof!.targets as {key?:unknown}[]).map(t=>t?.key).filter((k):k is string=>typeof k==='string'):[];
    const evs=Array.isArray(prof?.events)?(prof!.events as unknown[]).filter((e):e is (typeof EVENT_KEYS)[number]=>typeof e==='string'&&(EVENT_KEYS as readonly string[]).includes(e)).filter(eventShown):[];
    const naf=trade?previewNaf(trade,keys,'all'):[];
@@ -237,14 +264,14 @@ export async function handleOnboarding(request:Request,path:string[],db:Supabase
  }
  if(c==='watch-profile'&&request.method==='PUT'){
   const p=Profile.safeParse(body);if(!p.success)return json({error:'Données invalides.',code:'INVALID'},422);
-  const trade=tradeByKey(p.data.trade_key);if(!trade)return json({error:'Métier inconnu.',code:'INVALID'},422);
+  const trade=tradeOrOther(p.data.trade_key);if(!trade)return json({error:'Métier inconnu.',code:'INVALID'},422);
   const events=p.data.events.filter(e=>trade.events.some(x=>x.key===e));
   const targets=targetsOf(trade,p.data.targets);
   if(!events.length||!targets.length)return json({error:'Choisissez au moins une cible et un événement.',code:'INVALID'},422);
   const {data:project,error:pe}=await db.from('projects').select('id,organization_id').eq('id',b).maybeSingle();
   if(pe)throw Error('DATABASE_REQUEST_FAILED');if(!project)return json({error:'Projet introuvable.',code:'NOT_FOUND'},404);
   const row={project_id:b,organization_id:(project as {organization_id:string}).organization_id,source:p.data.source,client_siren:p.data.client_siren,
-   table_version:TABLE_VERSION,trade_key:trade.key,targets:targets.map(t=>({key:t.key,naf:t.naf})),
+   table_version:TABLE_VERSION,trade_key:trade.key,targets:storedTargets(targets),
    zone:{departments:p.data.departments,communes:p.data.communes,postal_codes:p.data.postal_codes,radius_km:p.data.radius_km,centre_label:p.data.centre_label},events,
    boamp_corps:trade.key==='btp-second-oeuvre'&&p.data.boamp_corps?[...new Set(p.data.boamp_corps)]:null,updated_at:new Date().toISOString()};
   const {error}=await db.from('watch_profiles').upsert(row,{onConflict:'project_id'});

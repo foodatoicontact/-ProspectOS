@@ -16,6 +16,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {z} from 'zod';
 import {EVENT_LABEL,EVENT_KEYS,type EventKey} from '../onboarding/target-table.ts';
+import {ageInParisDays} from '../domain/paris-day.ts';
 import {readLeadFacts} from '../transfer-origin/facts.ts';
 import {leadLines,dateFr} from '../transfer-origin/lead.ts';
 import {noticeIdOf,type Move} from '../transfer-origin/format.ts';
@@ -26,7 +27,8 @@ type Json=(data:unknown,status?:number)=>Response;
 const uuid=z.string().uuid();
 
 // Exactly what the screen shows — no other field.
-export type WhyCall={event:string;date:string|null;source_url:string;why_now:string|null;activity:string|null;move:string|null;verified:string|null};
+// days: the age of the notice on the day the record is opened (Paris), beside its exact date.
+export type WhyCall={event:string;date:string|null;days:number|null;source_url:string;why_now:string|null;activity:string|null;move:string|null;verified:string|null};
 type Sig={id:string;provider?:string|null;source_url:string|null;event_date:string|null;published_at:string|null};
 type Rev={signal_id:string;action:string;seq:number;registry:{event?:string|null}|null};
 
@@ -45,7 +47,7 @@ export function confirmedNotice(signals:readonly Sig[],reviews:readonly Rev[]):{
  return null;
 }
 
-export async function handleWhyCall(request:Request,path:string[],db:SupabaseClient,json:Json):Promise<Response|null>{
+export async function handleWhyCall(request:Request,path:string[],db:SupabaseClient,json:Json,now:Date=new Date()):Promise<Response|null>{
  if(request.method!=='GET'||path.length!==3||path[0]!=='prospects'||path[2]!=='why-call')return null;
  if(!uuid.safeParse(path[1]).success)return json({error:'Fiche introuvable.'},404);
  const id=path[1]!;
@@ -71,7 +73,8 @@ export async function handleWhyCall(request:Request,path:string[],db:SupabaseCli
  const flag=found.event==='TRANSFERT'?(await readAddressFlags(db,[found.signal]))?.[found.signal.id]??null:null;
  const l=leadLines({name:'',eventLabel:EVENT_LABEL[found.event],naf:facts?.naf??null,move,ageDays:null,tradeKey:facts?.trade_key??null,
   eventKey:found.event,verifiedAt:facts?.verified_at??null,addressFlag:flag});
- const why:WhyCall={event:l.event,date:dateFr(found.signal.event_date??found.signal.published_at),source_url:httpsUrl(found.signal.source_url)!,
+ const on=found.signal.event_date??found.signal.published_at;
+ const why:WhyCall={event:l.event,date:dateFr(on),days:ageInParisDays(on,now),source_url:httpsUrl(found.signal.source_url)!,
   why_now:l.whyNow,activity:l.activity,move:l.move,verified:l.verified};
  return json({why});
 }
@@ -79,9 +82,10 @@ export async function handleWhyCall(request:Request,path:string[],db:SupabaseCli
 // The Prospects list (owner decision, 22-23 Dec. 2026: « en 5 secondes, l'utilisateur sait qui appeler, pourquoi »): the
 // confirmed event of each company and the reason to call, in one reading of the project. Same guards as the record: only
 // an event the verification confirmed, nothing for an excluded company, no field that could carry a person.
-export type ListEvent={event:string;date:string|null;move:string|null;why_now:string|null};
+// days: the age of the notice on the day the list is opened (Paris), as on the record.
+export type ListEvent={event:string;date:string|null;days:number|null;move:string|null;why_now:string|null};
 const some=<T,>(a:T[],n:number)=>Array.from({length:Math.ceil(a.length/n)},(_,i)=>a.slice(i*n,(i+1)*n));
-export async function handleWhyCalls(request:Request,path:string[],db:SupabaseClient,json:Json):Promise<Response|null>{
+export async function handleWhyCalls(request:Request,path:string[],db:SupabaseClient,json:Json,now:Date=new Date()):Promise<Response|null>{
  if(request.method!=='GET'||path.length!==3||path[0]!=='projects'||path[2]!=='why-calls')return null;
  if(!uuid.safeParse(path[1]).success)return json({error:'Projet introuvable.'},404);
  const id=path[1]!;
@@ -107,7 +111,8 @@ export async function handleWhyCalls(request:Request,path:string[],db:SupabaseCl
  const events:Record<string,ListEvent>={};
  for(const f of found){
   const l=leadLines({name:'',eventLabel:EVENT_LABEL[f.event],naf:null,move:f.event==='TRANSFERT'?moves[f.notice]??null:null,ageDays:null,tradeKey,eventKey:f.event,verifiedAt:null,addressFlag:flags[f.signal.id]??null});
-  events[f.prospect_id]={event:l.event,date:dateFr(f.signal.event_date??f.signal.published_at),move:l.move,why_now:l.whyNow};
+  const on=f.signal.event_date??f.signal.published_at;
+  events[f.prospect_id]={event:l.event,date:dateFr(on),days:ageInParisDays(on,now),move:l.move,why_now:l.whyNow};
  }
  return json({events});
 }

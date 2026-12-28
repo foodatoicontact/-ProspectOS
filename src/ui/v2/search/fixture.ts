@@ -35,14 +35,14 @@ function row(id:string,o:{name:string;city:string|null;host:string;title:string;
   alreadyProspect:status==='pending'&&n?.status==='ADDED'&&!!n.prospect_id,score:o.score??null}};
 }
 const ROWS:Row[]=[
- row('r1',{name:'Kantina Toulouse',city:'Toulouse',host:'kantina.example',title:'Kantina — restaurant, commande en ligne',cls:'COMPANY_CANDIDATE',sourceType:'official_site',domain:true,
+ row('r1',{name:'Cantine Exemple Toulouse',city:'Toulouse',host:'cantine.example',title:'Cantine Exemple, commande en ligne',cls:'COMPANY_CANDIDATE',sourceType:'official_site',domain:true,
   novelty:nov('NEW'),priority:{level:'HIGH',reasons:['official_site','website_identified','query_terms_observed','location_mentioned']}}),
- row('r2',{name:'Le Comptoir des Halles',city:'Montpellier',host:'presse-occitanie.example',title:'Ouverture du Comptoir des Halles',cls:'COMPANY_CANDIDATE',sourceType:'directory',
+ row('r2',{name:'Le Comptoir Exemple',city:'Montpellier',host:'presse-occitanie.example',title:'Ouverture du Comptoir Exemple',cls:'COMPANY_CANDIDATE',sourceType:'directory',
   novelty:nov('NEW'),priority:{level:'MEDIUM',reasons:['named_by_third_party','location_mentioned']}}),
- row('r3',{name:'Bistro Nîmois',city:'Nîmes',host:'bistronimois.example',title:'Bistro Nîmois',cls:'COMPANY_CANDIDATE',sourceType:'official_site',domain:true,
+ row('r3',{name:'Bistrot Fictif',city:'Nîmes',host:'bistrot.example',title:'Bistrot Fictif',cls:'COMPANY_CANDIDATE',sourceType:'official_site',domain:true,
   novelty:nov('SEEN','run-old'),priority:{level:'LOW',reasons:['single_query_term']}}),
- row('r4',{name:'La Pausa',city:'Nîmes',host:'lapausa.example',title:'La Pausa — pizzeria',status:'accepted',prospect:'p-pausa',cls:'COMPANY_CANDIDATE',sourceType:'official_site',domain:true,
-  novelty:nov('ADDED',null,'p-pausa'),priority:{level:'HIGH',reasons:['official_site']},score:{kind:'verified',main:75,verified:75,toVerify:0,toVerifyPoints:0}}),
+ row('r4',{name:'Pizzeria Exemple',city:'Nîmes',host:'pizzeria.example',title:'Pizzeria Exemple',status:'accepted',prospect:'p-pizzeria',cls:'COMPANY_CANDIDATE',sourceType:'official_site',domain:true,
+  novelty:nov('ADDED',null,'p-pizzeria'),priority:{level:'HIGH',reasons:['official_site']},score:{kind:'verified',main:75,verified:75,toVerify:0,toVerifyPoints:0}}),
  row('r5',{name:'Offre d’emploi : cuisinier (H/F)',city:null,host:'emplois.example',title:'Cuisinier H/F — Toulouse',cls:'SIGNAL_SOURCE',sourceType:'job_board',named:false}),
 ];
 const SUMMARY:RunSummary={id:'run-bench',query:'restaurant indépendant',location:'Occitanie',categories:['restauration'],provider:'fixture',status:'completed',started_at:NOW,completed_at:NOW,

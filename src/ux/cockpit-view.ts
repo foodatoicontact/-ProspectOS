@@ -6,10 +6,11 @@
 import type {IntentScore,IntentLine} from '../domain/intent.ts';
 import type {SignalType} from '../signals/types.ts';
 import {ageInParisDays} from '../domain/paris-day.ts';
+import {isCreationNotice} from '../domain/creation-notice.ts';
 
 // Hero — why this prospect deserves attention now: the strongest VERIFIED signal that still counts, as it is.
 export type HeroView={state:'loading'}|{state:'none'}|{state:'to_confirm';count:number;title:string|null}
- |{state:'verified';signal_type:SignalType;title:string;source_domain:string|null;age_days:number;count:number};
+ |{state:'verified';signal_type:SignalType;title:string;source_domain:string|null;age_days:number;count:number;creation?:true};
 const counting=(i:IntentScore)=>i.lines.filter(l=>l.verified&&l.points>0);
 const toReview=(i:IntentScore)=>i.estimated.lines.filter(l=>!l.verified&&l.points>0).sort((a,b)=>b.points-a.points);
 export function heroView(intent:IntentScore|null):HeroView{
@@ -17,7 +18,7 @@ export function heroView(intent:IntentScore|null):HeroView{
  const c=counting(intent);
  if(c.length){
   const top=[...c].sort((a,b)=>b.points-a.points||a.signal_id.localeCompare(b.signal_id))[0];
-  return {state:'verified',signal_type:top.signal_type,title:top.title,source_domain:top.source_domain,age_days:top.age_days,count:c.length};
+  return {state:'verified',signal_type:top.signal_type,title:top.title,source_domain:top.source_domain,age_days:top.age_days,count:c.length,...(isCreationNotice(top)?{creation:true as const}:{})};
  }
  const r=toReview(intent);
  if(intent.pending.count>0||r.length)return {state:'to_confirm',count:Math.max(intent.pending.count,r.length),title:r[0]?.title??null};

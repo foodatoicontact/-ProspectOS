@@ -6,6 +6,7 @@
 // No network call, no business call.
 import {useState} from 'react';
 import {AppShell} from '../shell/AppShell.tsx';
+import '../shell/screens.tsx';// every style of the application, as in the real page
 import {SearchV2} from './SearchV2.tsx';
 import {SearchNative} from './SearchNative.tsx';
 import {benchView,BENCH_STATES,type BenchState} from './fixture.ts';

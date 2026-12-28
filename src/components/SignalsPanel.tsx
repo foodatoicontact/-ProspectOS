@@ -2,11 +2,12 @@
 import {useEffect,useRef,useState} from 'react';
 import type {Prospect} from '../domain/core';
 import {scoreIntent,DEFAULT_INTENT_WEIGHTS,type IntentScore,type IntentSignal,type IntentLine} from '../domain/intent';
-import {SIGNAL_TYPES,signalConfidence,type SignalType,type SignalStatus} from '../signals/types';
+import {SIGNAL_TYPES,signalConfidence,type SignalType,type SignalStatus} from '../signals/kinds';
 import {FixtureSignalProvider} from '../signals/providers/fixture';
 import {translate,type Locale,type TKey} from '../i18n';
 import {installMoment} from '../pwa/client';
 import {ageInParisDays} from '../domain/paris-day';
+import {isCreationNotice} from '../domain/creation-notice';
 // Signal Engine S6 — "INTENT — pourquoi maintenant ?" on the prospect card. Dated, sourced public facts that may make
 // the company relevant to contact NOW. A signal is never evidence: it never changes the FIT score. It counts for the
 // verified INTENT only once a person verified it; until then it only feeds the estimate. Nothing here decides a
@@ -14,6 +15,8 @@ import {ageInParisDays} from '../domain/paris-day';
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
 type Row=IntentSignal&{source_type?:string;provider?:string;rejection_reason?:string|null};
 type Profile={types:Partial<Record<SignalType,number>>;terms:string[]};
+// Owner decision (27 Dec. 2026): an official creation notice is a « Création », not a « Nouveau site ou agence ».
+export const CREATION:Record<Locale,string>={fr:'Création d’entreprise',en:'New company'};
 const demoKey=(id:string)=>`prospectos-signals:${id}`;
 const domainOf=(url:string)=>{try{return new URL(url).hostname.replace(/^www\./,'')}catch{return null}};
 
@@ -77,7 +80,7 @@ export function SignalsPanel({prospect,mode,api,locale,disabled,onBusyChange,onI
  const pending=rows.filter(r=>r.status==='PENDING_REVIEW'),verified=rows.filter(r=>r.status==='VERIFIED'),rejected=rows.filter(r=>r.status==='REJECTED');
  const isTest=(r:Row)=>r.source_type==='test_fixture';
  const card=(r:Row)=>{const l=lineOf(r.id);return <article key={r.id} className={`evidence-card signal-card tone-${r.status==='VERIFIED'?'verified':r.status==='REJECTED'?'contradicted':'pending'}`}>
-  <header><div><h4>{r.title}</h4><small>{typeLabel(r.signal_type)} · {dateText(r)}</small></div>
+  <header><div><h4>{r.title}</h4><small>{isCreationNotice(r)?CREATION[locale]:typeLabel(r.signal_type)} · {dateText(r)}</small></div>
    <span className={`pill status-pill tone-${r.status==='VERIFIED'?'verified':r.status==='REJECTED'?'contradicted':'pending'}`}>{isTest(r)?'TEST · ':''}{tr(`signals.status.${r.status}` as TKey)}</span></header>
   <blockquote>{r.excerpt}</blockquote>
   <p className="evidence-source">{tr('evidence.sourceLabel')} {r.source_domain??r.source_url} · {!isTest(r)&&<><a href={r.source_url} target="_blank" rel="noopener noreferrer nofollow">{tr('evidence.openSource')} ↗</a> · </>}{tr('signals.confidence')} {Math.round(Number(r.confidence)*100)} %</p>
@@ -116,7 +119,7 @@ export function SignalsPanel({prospect,mode,api,locale,disabled,onBusyChange,onI
   </form>}
   {error&&<p role="alert" className="note">{error}</p>}
   {note&&<p role="status" className="muted">{note}</p>}
-  {intent&&intent.lines.length>0&&<div className="intent-lines"><h4 className="evidence-group-title">{tr('signals.whyNow')}</h4><ul>{intent.lines.filter(l=>l.points>0).map(l=><li key={l.signal_id}><b>+{l.points}</b> {typeLabel(l.signal_type)} — {l.title} <small>· {l.source_domain??''} · {tr(`signals.strength.${l.strength}` as TKey)}</small></li>)}</ul></div>}
+  {intent&&intent.lines.length>0&&<div className="intent-lines"><h4 className="evidence-group-title">{tr('signals.whyNow')}</h4><ul>{intent.lines.filter(l=>l.points>0).map(l=><li key={l.signal_id}><b>+{l.points}</b> {isCreationNotice(l)?CREATION[locale]:typeLabel(l.signal_type)} — {l.title} <small>· {l.source_domain??''} · {tr(`signals.strength.${l.strength}` as TKey)}</small></li>)}</ul></div>}
   {pending.length>0&&<div><h4 className="evidence-group-title">{tr('signals.toReview')} ({pending.length}){intent&&intent.pending.potential>0?` · ${tr('signals.upTo').replace('{n}',String(Math.round(intent.pending.potential)))}`:''}</h4>{pending.map(card)}</div>}
   {verified.length>0&&<details className="evidence-others" open={pending.length===0}><summary>{tr('signals.verifiedList')} ({verified.length})</summary>{verified.map(card)}</details>}
   {rejected.length>0&&<details className="evidence-others"><summary>{tr('signals.rejectedList')} ({rejected.length})</summary>{rejected.map(card)}</details>}

@@ -1,22 +1,25 @@
 'use client';
 // ProspectOS 2.0 app shell (UI-2, docs/UI_V2.md) — rendered by app/page.tsx only when UI_V2_ENABLED is on.
-// ≤ 640 px and 641–1023 px: fixed TopBar (ProspectOS · [Projet ▼] · [Avatar]) + fixed BottomNav (4 entries, safe area).
+// ≤ 640 px and 641–1023 px: fixed TopBar (ProspectOS, the project, the account) + fixed BottomNav (4 words, safe area).
 // ≥ 1024 px: compact SideNav (project on top, 4 primary + 2 secondary entries, account at the bottom) + workspace.
+// Owner request (27 Dec. 2026, one style for ProspectOS): the navigation is night, in words — no logo tile, no initials in a
+// square, no icon beside a word. An icon stays only where it is the control itself (account, notifications, open / close).
 // The existing screens are rendered unchanged inside `.pos-legacy` (their own styles, in every theme) until UI-3/UI-5
 // migrates them. Theme, tokens and primitives come from UI-1; nothing is duplicated here.
-import {useRef,useState,type ReactNode,type RefObject} from 'react';
+import {useRef,useState,useSyncExternalStore,type ReactNode,type RefObject} from 'react';
+import dynamic from 'next/dynamic';
 import '../foundations.css';
 import './shell.css';
 import {ThemeProvider} from '../ThemeProvider.tsx';
 import {Button,Icon} from '../primitives.tsx';
 import {Sheet,useIsDesktop} from '../panels.tsx';
 import {tokensCss} from '../tokens.ts';
+import {HOME_FONT_CSS} from '../home/fonts.ts';
+import {appPaletteCss} from './palette.ts';
 import {Popover} from './Popover.tsx';
 import {ProjectList,PROJECT_TEXT,type ProjectSwitcherProps} from './ProjectSwitcher.tsx';
 import {UserMenuContent,MENU_TEXT,type UserMenuProps} from './UserMenu.tsx';
-import {NAV_ICON,NAV_LABEL,PRIMARY_NAV,SECONDARY_NAV,type NavKey} from './nav.ts';
-import {avatarInitials} from './display-name.ts';
-import type {IconName} from '../icons.ts';
+import {NAV_LABEL,PRIMARY_NAV,SECONDARY_NAV,type NavKey} from './nav.ts';
 import type {Locale} from '../../../i18n/locale.ts';
 
 export type AppShellProps={
@@ -33,23 +36,22 @@ export type AppShellProps={
  pwa?:ReactNode;
 };
 // Actions that belong to the current screen (e.g. Prospects: export, add) — no longer global buttons of the envelope.
-export type ShellAction={key:string;label:string;onClick:()=>void;primary?:boolean;disabled?:boolean;icon?:IconName};
+export type ShellAction={key:string;label:string;onClick:()=>void;primary?:boolean;disabled?:boolean};
 
-const SHELL_TEXT:Record<Locale,{skip:string;primary:string;secondary:string;home:string}>={
- fr:{skip:'Aller au contenu',primary:'Navigation principale',secondary:'Configuration',home:'ProspectOS'},
- en:{skip:'Skip to content',primary:'Main navigation',secondary:'Configuration',home:'ProspectOS'},
+const SHELL_TEXT:Record<Locale,{skip:string;primary:string;secondary:string;home:string;lost:string;reload:string}>={
+ fr:{skip:'Aller au contenu',primary:'Navigation principale',secondary:'Configuration',home:'ProspectOS',
+  lost:'Cette page n’a pas pu se charger. Vérifiez votre connexion, puis rechargez-la.',reload:'Recharger la page'},
+ en:{skip:'Skip to content',primary:'Main navigation',secondary:'Configuration',home:'ProspectOS',
+  lost:'This page could not load. Check your connection, then reload it.',reload:'Reload the page'},
 };
 
-function Mark(){
- return <span className="pos-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M8 19V5h5a4 4 0 0 1 0 8H8"/><circle cx="17.5" cy="17.5" r="1.6"/></svg></span>;
-}
-// Owner decision (6 Dec. 2026): the display name first, the sign-in email when it is empty (src/ui/v2/shell/display-name.ts).
-const initials=(a:{email:string;displayName?:string|null})=>avatarInitials(a.displayName,a.email);
+// Owner decision (6 Dec. 2026): the display name first, the sign-in email when it is empty.
+const whose=(a:{email:string;displayName?:string|null})=>a.displayName?.trim()||a.email;
 
 function NavButton({k,current,locale,onNavigate,variant}:{k:NavKey;current:NavKey|null;locale:Locale;onNavigate:(k:NavKey)=>void;variant:'side'|'bottom'}){
  const on=current===k;
  return <button type="button" className={`pos-nav__item pos-nav__item--${variant}`} aria-current={on?'page':undefined} onClick={()=>onNavigate(k)}>
-  <Icon name={NAV_ICON[k]} size={variant==='bottom'?22:19}/><span className="pos-nav__label">{NAV_LABEL[locale][k]}</span>
+  <span className="pos-nav__label">{NAV_LABEL[locale][k]}</span>
  </button>;
 }
 
@@ -58,25 +60,23 @@ function ProjectTrigger({p,locale,open,onOpen,triggerRef,variant}:{p:ProjectSwit
  const name=p.projects.find(x=>x.id===p.currentId)?.name??PROJECT_TEXT[locale].none;
  return <button ref={triggerRef} type="button" className={`pos-project pos-project--${variant}`} aria-haspopup="dialog" aria-expanded={open}
   aria-label={PROJECT_TEXT[locale].trigger(name)} onClick={onOpen}>
-  {variant==='side'&&<Icon name="project" size={18}/>}<span className="pos-project__name">{name}</span><Icon name="chevron-up-down" size={16}/>
+  <span className="pos-project__name">{name}</span><Icon name="chevron-down" size={16}/>
  </button>;
 }
 
-export function TopBar({locale,project,account,projectOpen,menuOpen,onProject,onMenu,projectRef,menuRef,bell}:{locale:Locale;project:ProjectSwitcherProps;bell?:ReactNode;
- account:Omit<UserMenuProps,'locale'>;projectOpen:boolean;menuOpen:boolean;onProject:()=>void;onMenu:()=>void;
+export function TopBar({locale,project,projectOpen,menuOpen,onProject,onMenu,projectRef,menuRef,bell}:{locale:Locale;project:ProjectSwitcherProps;bell?:ReactNode;
+ projectOpen:boolean;menuOpen:boolean;onProject:()=>void;onMenu:()=>void;
  projectRef:RefObject<HTMLButtonElement|null>;menuRef:RefObject<HTMLButtonElement|null>}){
- return <header className="pos-topbar pos-glass">
-  <span className="pos-brand"><Mark/><span className="pos-brand__name">ProspectOS</span></span>
+ return <header className="pos-topbar">
+  <span className="pos-brand">ProspectOS</span>
   <ProjectTrigger p={project} locale={locale} open={projectOpen} onOpen={onProject} triggerRef={projectRef} variant="top"/>
   {bell}
-  <button ref={menuRef} type="button" className="pos-avatar" aria-haspopup="dialog" aria-expanded={menuOpen} aria-label={MENU_TEXT[locale].trigger} onClick={onMenu}>
-   {account.mode==='live'?initials(account):<Icon name="declared" size={18}/>}
-  </button>
+  <button ref={menuRef} type="button" className="pos-iconbtn" aria-haspopup="dialog" aria-expanded={menuOpen} aria-label={MENU_TEXT[locale].trigger} onClick={onMenu}><Icon name="declared" size={22}/></button>
  </header>;
 }
 
 export function BottomNav({locale,current,onNavigate}:{locale:Locale;current:NavKey|null;onNavigate:(k:NavKey)=>void}){
- return <nav className="pos-bottomnav pos-glass" aria-label={SHELL_TEXT[locale].primary}>
+ return <nav className="pos-bottomnav" aria-label={SHELL_TEXT[locale].primary}>
   {PRIMARY_NAV.map(k=><NavButton key={k} k={k} current={current} locale={locale} onNavigate={onNavigate} variant="bottom"/>)}
  </nav>;
 }
@@ -86,8 +86,8 @@ export function SideNav({locale,current,onNavigate,project,account,projectOpen,m
  projectOpen:boolean;menuOpen:boolean;onProject:()=>void;onMenu:()=>void;onCloseProject:()=>void;onCloseMenu:()=>void;
  projectRef:RefObject<HTMLButtonElement|null>;menuRef:RefObject<HTMLButtonElement|null>}){
  const t=SHELL_TEXT[locale];
- return <aside className="pos-sidenav pos-glass">
-  <span className="pos-brand" style={bell?{display:'flex',alignItems:'center',justifyContent:'space-between'}:undefined}><span style={{display:'inline-flex',alignItems:'center',gap:'inherit'}}><Mark/><span className="pos-brand__name">ProspectOS</span></span>{bell}</span>
+ return <aside className="pos-sidenav">
+  <div className="pos-sidenav__top"><span className="pos-brand">ProspectOS</span>{bell}</div>
   <div className="pos-sidenav__anchor">
    <ProjectTrigger p={project} locale={locale} open={projectOpen} onOpen={onProject} triggerRef={projectRef} variant="side"/>
    <Popover open={projectOpen} onClose={onCloseProject} label={PROJECT_TEXT[locale].title} anchor={projectRef} className="pos-popover--below">
@@ -106,9 +106,8 @@ export function SideNav({locale,current,onNavigate,project,account,projectOpen,m
     <UserMenuContent {...account} locale={locale} onDone={onCloseMenu}/>
    </Popover>
    <button ref={menuRef} type="button" className="pos-account" aria-haspopup="dialog" aria-expanded={menuOpen} aria-label={MENU_TEXT[locale].trigger} onClick={onMenu}>
-    <span className="pos-avatar pos-avatar--static" aria-hidden="true">{account.mode==='live'?initials(account):<Icon name="declared" size={18}/>}</span>
-    <span className="pos-account__name">{account.mode==='live'?account.email:MENU_TEXT[locale].demo}</span>
-    <Icon name="chevron-up-down" size={16}/>
+    <span className="pos-account__name">{account.mode==='live'?whose(account):MENU_TEXT[locale].demo}</span>
+    <Icon name="chevron-down" size={16}/>
    </button>
   </div>
  </aside>;
@@ -124,17 +123,18 @@ export function AppShell({locale,current,onNavigate,project,account,title,action
  const t=SHELL_TEXT[locale];
  return <ThemeProvider className="pos-app">
   <style href="pos-ui-tokens" precedence="default">{tokensCss()}</style>
+  <style href="pos-app-palette" precedence="default">{HOME_FONT_CSS+appPaletteCss()}</style>
   <a className="pos-skip" href="#pos-main">{t.skip}</a>
-  <TopBar locale={locale} project={project} account={account} projectOpen={projectOpen&&!desktop} menuOpen={menuOpen&&!desktop}
+  <TopBar locale={locale} project={project} projectOpen={projectOpen&&!desktop} menuOpen={menuOpen&&!desktop}
    onProject={()=>{setMenuOpen(false);setProjectOpen(true)}} onMenu={()=>{setProjectOpen(false);setMenuOpen(true)}} projectRef={topProject} menuRef={topMenu} bell={bell?.('top')}/>
   <SideNav locale={locale} current={current} onNavigate={navigate} project={project} account={account}
    projectOpen={projectOpen&&desktop} menuOpen={menuOpen&&desktop} onProject={()=>{setMenuOpen(false);setProjectOpen(o=>!o)}} onMenu={()=>{setProjectOpen(false);setMenuOpen(o=>!o)}}
    onCloseProject={()=>setProjectOpen(false)} onCloseMenu={()=>setMenuOpen(false)} projectRef={sideProject} menuRef={sideMenu} bell={bell?.('side')}/>
   <main id="pos-main" className="pos-app__main" tabIndex={-1}>
    <h1 className="pos-visually-hidden">{title}</h1>
-   {debug}{notice}
+   <LostScreens locale={locale}/>{debug}{notice}
    {actions&&actions.length>0&&<div className="pos-app__toolbar">{actions.map(a=><Button key={a.key} variant={a.primary?'primary':'secondary'} size="sm"
-    iconStart={a.icon} disabled={a.disabled} onClick={a.onClick}>{a.label.replace(/^＋\s*/,'')}</Button>)}</div>}
+    disabled={a.disabled} onClick={a.onClick}>{a.label.replace(/^＋\s*/,'')}</Button>)}</div>}
    {screen??<div className="pos-legacy">{children}</div>}
   </main>
   <BottomNav locale={locale} current={current} onNavigate={navigate}/>
@@ -147,44 +147,61 @@ export function AppShell({locale,current,onNavigate,project,account,title,action
   </Sheet>
  </ThemeProvider>;
 }
-// Loaded with the shell (one dynamic import in app/page.tsx).
-export {TodayV2} from '../today/TodayV2.tsx';
-export {ProspectsV2} from '../prospects/ProspectsV2.tsx';
-export {ContactSheet} from '../prospects/ContactSheet.tsx';
+// What the page calls at once, small.
 export {outreachDescriptionKey,setApart,isUnidentified,hasAnswers,matchesName} from '../prospects/model.ts';
 export {saveProspectsCsv} from '../prospects/export.ts';
-export {SearchV2} from '../search/SearchV2.tsx';
-export {SearchNative} from '../search/SearchNative.tsx';
-// « Importer mon entreprise » (docs/ICP_IMPORT.md), shown at the top of « Offre et cible ».
-export {IcpImport} from '../../../components/IcpImport.tsx';
-// « Appels d'offres ouverts » (docs/TENDERS.md), shown at the top of « Recherche » when TENDERS_ENABLED is on.
-export {TendersPanel} from '../../../components/TendersPanel.tsx';
-// « Partager une démo » (migration 042), under the prospect list; DemoClaim copies a shared project after sign-up.
-export {DemoSharePanel,DemoClaim} from '../../../components/DemoSharePanel.tsx';
-export {ActivityV2,ActionsNative,ActivityOverview} from '../activity/ActivityV2.tsx';
-// Veille dédiée — suivi (migration 043): the client's space and the administrator's dashboard, behind DEDICATED_TRACKING_ENABLED.
-export {DedicatedClient,DedicatedAdmin} from '../dedicated/Dedicated.tsx';
-export {DedicatedNotice} from '../dedicated/DedicatedNotice.tsx';
-// ProspectOS installable (migration 057): install invitation, notification offer and settings — signed-in app only.
-export {PwaLayer} from '../pwa/PwaLayer.tsx';
-// The notification centre (migration 044).
-export {NotificationBell} from './NotificationBell.tsx';
-// Product measurement (src/analytics/product-events.ts): anonymous usage events, production included; renders nothing.
-export {ProductTracker} from './ProductTracker.tsx';
-// Fin d'essai (migration 062): the full screen, then the read-only bar.
-export {TrialEnded} from './TrialEnded.tsx';
-// « Votre cible » (PR C, C1): the client's site → its trade → the companies proposed, confirmed in plain words.
-export {WatchSetup,requestSiteFocus} from '../onboarding/WatchSetup.tsx';
-export {DisplayNameField} from './DisplayNameField.tsx';
-export {AccountDisplayName} from './AccountDisplayName.tsx';
-export {AccountMorningDigest} from './AccountMorningDigest.tsx';
-export {TargetScreen} from '../onboarding/TargetScreen.tsx';
-// The trade chosen on the home page, first screen of a new account (owner decision, 23 Dec. 2026).
-export {HomeTradeStart} from '../onboarding/HomeTradeStart.tsx';
 export {withoutLegacyForm} from '../onboarding/legacy-form.ts';
-export {AdvancedTarget} from '../onboarding/AdvancedTarget.tsx';
 export {displayNameFromToken} from './display-name.ts';
-export {MorningDigestToggle} from '../today/MorningDigestToggle.tsx';
-// « Confirmer l'entreprise » (migration 075): the official notices of the record, one-click confirmation, append-only journal.
-export {NoticeConfirm} from '../prospects/NoticeConfirm.tsx';
-export {WhyCallBlock} from '../prospects/WhyCallBlock.tsx';
+export {requestSiteFocus,requestWiden} from '../onboarding/focus.ts';
+// The screens (screens.tsx) are not downloaded with the homepage (owner request, 27 Dec. 2026). They are asked for at once for someone
+// who has a session; after a visitor's first gesture, once the browser is free, so that they are there when the visitor signs in or
+// opens the demo; and at the latest when the shell is drawn.
+const load=()=>import('./screens.tsx');
+let asked:ReturnType<typeof load>|null=null;
+const screens=()=>asked??=load().catch(()=>new Promise(r=>setTimeout(r,1000)).then(load)).catch(e=>{asked=null;throw e});
+const warm=()=>{screens().catch(()=>{})};
+const signedIn=()=>{try{return Object.keys(window.localStorage).some(k=>/^sb-.+-auth-token/.test(k))}catch{return false}};
+if(typeof window!=='undefined'){
+ if(signedIn())warm();
+ else{const gestures=['scroll','pointerdown','keydown'];
+  const first=()=>{for(const g of gestures)window.removeEventListener(g,first);if(window.requestIdleCallback)window.requestIdleCallback(warm);else setTimeout(warm,300)};
+  for(const g of gestures)window.addEventListener(g,first,{passive:true})}
+}
+// Lost connection, twice: the frame stays and says so (LostScreens), the page never goes blank.
+let lost=false;const watchers=new Set<()=>void>();
+const none=():never=>{lost=true;for(const w of watchers)w();return (()=>null) as never};
+const watchLost=(w:()=>void)=>{watchers.add(w);return()=>{watchers.delete(w)}};
+function LostScreens({locale}:{locale:Locale}){
+ const shown=useSyncExternalStore(watchLost,()=>lost,()=>false),t=SHELL_TEXT[locale];
+ return shown?<div className="pos-app__lost" role="alert"><p>{t.lost}</p><Button variant="primary" onClick={()=>window.location.reload()}>{t.reload}</Button></div>:null;
+}
+export const TodayV2=dynamic(()=>screens().then(m=>m.TodayV2,none));
+export const ProspectsV2=dynamic(()=>screens().then(m=>m.ProspectsV2,none));
+export const ContactSheet=dynamic(()=>screens().then(m=>m.ContactSheet,none));
+export const SearchV2=dynamic(()=>screens().then(m=>m.SearchV2,none));
+export const SearchNative=dynamic(()=>screens().then(m=>m.SearchNative,none));
+export const IcpImport=dynamic(()=>screens().then(m=>m.IcpImport,none));
+export const TendersPanel=dynamic(()=>screens().then(m=>m.TendersPanel,none));
+export const DemoSharePanel=dynamic(()=>screens().then(m=>m.DemoSharePanel,none));
+export const DemoClaim=dynamic(()=>screens().then(m=>m.DemoClaim,none));
+export const ActivityV2=dynamic(()=>screens().then(m=>m.ActivityV2,none));
+export const ActionsNative=dynamic(()=>screens().then(m=>m.ActionsNative,none));
+export const ActivityOverview=dynamic(()=>screens().then(m=>m.ActivityOverview,none));
+export const DedicatedClient=dynamic(()=>screens().then(m=>m.DedicatedClient,none));
+export const DedicatedAdmin=dynamic(()=>screens().then(m=>m.DedicatedAdmin,none));
+export const DedicatedNotice=dynamic(()=>screens().then(m=>m.DedicatedNotice,none));
+export const PwaLayer=dynamic(()=>screens().then(m=>m.PwaLayer,none));
+export const NotificationBell=dynamic(()=>screens().then(m=>m.NotificationBell,none));
+export const ProductTracker=dynamic(()=>screens().then(m=>m.ProductTracker,none));
+export const WelcomeOnce=dynamic(()=>screens().then(m=>m.WelcomeOnce,none));
+export const TrialEnded=dynamic(()=>screens().then(m=>m.TrialEnded,none));
+export const WatchSetup=dynamic(()=>screens().then(m=>m.WatchSetup,none));
+export const DisplayNameField=dynamic(()=>screens().then(m=>m.DisplayNameField,none));
+export const AccountDisplayName=dynamic(()=>screens().then(m=>m.AccountDisplayName,none));
+export const AccountMorningDigest=dynamic(()=>screens().then(m=>m.AccountMorningDigest,none));
+export const TargetScreen=dynamic(()=>screens().then(m=>m.TargetScreen,none));
+export const HomeTradeStart=dynamic(()=>screens().then(m=>m.HomeTradeStart,none));
+export const AdvancedTarget=dynamic(()=>screens().then(m=>m.AdvancedTarget,none));
+export const MorningDigestToggle=dynamic(()=>screens().then(m=>m.MorningDigestToggle,none));
+export const NoticeConfirm=dynamic(()=>screens().then(m=>m.NoticeConfirm,none));
+export const WhyCallBlock=dynamic(()=>screens().then(m=>m.WhyCallBlock,none));

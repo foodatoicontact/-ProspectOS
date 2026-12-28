@@ -70,8 +70,8 @@ test('the cards — only an event the verification confirmed, for a company that
   reviews:[rv(1,0,'CONFIRMED','REPRISE'),rv(3,2,'CONFIRMED','CREATION'),rv(4,3,'CONFIRMED','CREATION'),rv(4,3,'REVOKED','CREATION',2),rv(5,4,'CONFIRMED','INCONNU')]});
  const {events}=await (await list(db))!.json();
  assert.deepEqual(Object.keys(events),[id(1)],'not reviewed, excluded, revoked and unknown events say nothing');
- assert.deepEqual(Object.keys(events[id(1)]).sort(),['date','event','move','why_now']);
- assert.equal(events[id(1)].event,'Reprise d’un fonds (repreneur)');assert.equal(events[id(1)].date,'10 décembre 2026');assert.match(events[id(1)].why_now,/^Elle vient de reprendre un fonds de commerce/);
+ assert.deepEqual(Object.keys(events[id(1)]).sort(),['date','days','event','move','why_now']);
+ assert.equal(events[id(1)].event,'Reprise d’un fonds (repreneur)');assert.equal(events[id(1)].date,'10 décembre 2026');assert.equal(typeof events[id(1)].days,'number');assert.match(events[id(1)].why_now,/^Elle vient de reprendre un fonds de commerce/);
  assert.equal((await list(db,'x'))!.status,404);assert.equal(await list(db,PJ,'POST'),null);
 });
 test('the cards — a hundred companies cost a handful of readings, and say the same thing as the record',async()=>{
@@ -89,7 +89,7 @@ test('the cards — this project and the official notices only; a move said with
  const signals=[sig(1,0),sig(2,1),sig(3,2),other,press],reviews=[rv(1,0,'CONFIRMED','TRANSFERT'),rv(2,1,'CONFIRMED','TRANSFERT'),rv(3,2,'CONFIRMED','CREATION'),rv(6,0,'CONFIRMED','REPRISE'),rv(7,0,'CONFIRMED','REPRISE')];
  const {db}=projectDb({signals,reviews,flags:{[NOTICE[1]!]:'DOMICILIATION',[NOTICE[2]!]:'GROUPE'}});
  const {events}=await (await list(db))!.json();assert.deepEqual(Object.keys(events).sort(),[id(1),id(2),id(3)]);
- assert.equal(events[id(1)].move,'A transféré son siège de Blagnac (31) à Toulouse (31)');assert.match(events[id(1)].why_now,/^Elle a transféré son siège/,'the trade of THIS project');
+ assert.equal(events[id(1)].move,'A transféré son siège de Blagnac (31) à Toulouse (31)');assert.match(events[id(1)].why_now,/^Quand une entreprise transfère son siège, /,'the trade of THIS project');
  assert.equal(events[id(2)].why_now,addressFlagSentence('DOMICILIATION',true));assert.equal(events[id(3)].move,null);assert.match(events[id(3)].why_now,/^Elle vient d’être créée|^Elle vient d'être créée/,'the flag of a move is not asked for a creation');
  // The record says the same.
  const rec=projectDb({signals:[{...sig(2,1)}],reviews:[rv(2,1,'CONFIRMED','TRANSFERT')],flags:{[NOTICE[1]!]:'DOMICILIATION'}}).db;
@@ -109,7 +109,7 @@ test('the cards — a failed reading is an error, never an empty « nothing happ
 // ── The screens ────────────────────────────────────────────────────────────────────────────────────────────────────
 const all=benchProspects(NOW);const node=(s:string)=>createElement('p',null,s);
 async function screen(record:Prospect|null,o:{whyCall?:any;locale?:'fr'|'en';draft?:string;visible?:Prospect[];history?:any[]}={}){
- const {ProspectsV2}=await import('../src/ui/v2/prospects/ProspectsV2.tsx');const visible=o.visible??all.filter(p=>p.id!=='verger');
+ const {ProspectsV2}=await import('../src/ui/v2/prospects/ProspectsV2.tsx');const visible=o.visible??all.filter(p=>p.id!=='primeur');
  return renderToStaticMarkup(createElement(ProspectsV2,{locale:o.locale??'fr',busy:false,visible,total:visible.length,apart:[],criteria:BENCH_CRITERIA,statuses:STATUSES,query:'',onQuery(){},filter:'Tous',onFilter(){},onOpen(){},
   focusId:null,hasProject:true,onAdd(){},onExport(){},activation:null,top:null,notice:'',onDismissNotice(){},paywall:null,listFooter:null,events:null,
   record:record&&{prospect:record,criteria:BENCH_CRITERIA,scored:scoreProspect(BENCH_CRITERIA,record.evidence,NOW),estimate:estimateFit(BENCH_CRITERIA,record.evidence,NOW),fit:fitDisplay(estimateFit(BENCH_CRITERIA,record.evidence,NOW)),
@@ -121,20 +121,26 @@ async function screen(record:Prospect|null,o:{whyCall?:any;locale?:'fr'|'en';dra
 const seen=(html:string)=>{let h=html;for(let n=0;n<9;n++)h=h.replace(/<details(?![^>]* open)[^>]*><summary>((?:(?!<\/summary>)[^])*)<\/summary>(?:(?!<details|<\/details>)[^])*<\/details>/g,'<p>$1</p>');return h.replace(/<select[^]*?<\/select>/g,'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ')};
 
 test('the record — three lines and the follow-up; everything else folded, and still there',async()=>{
- const kantina=all.find(p=>p.id==='kantina')!;const html=await screen(kantina);const top=seen(html);
- assert.match(top,/Kantina.*TROIS LIGNES.*Suivi.*Marquer contacté.*Préparer un message.*Voir les preuves et le détail/);
+ const cantine=all.find(p=>p.id==='cantine')!;const html=await screen(cantine);const top=seen(html);
+ // Owner request (27 Dec. 2026): two buttons and « Plus »; one link for the rest, « D'où vient l'information ».
+ assert.match(top,/Cantine Exemple.*Toulouse Voir son site.*TROIS LIGNES.*Suivi Je l’ai contactée Pas pour moi Plus.*Préparer un message.*D’où vient l’information/);assert.doesNotMatch(top,/Toulouse ,|En savoir plus|Voir les preuves/);
  for(const hidden of ['Situation','critère','OBSERVATIONS','SIGNAUX','CONTENU','FICHE CONTACT','Estimé','À documenter','Non documenté','Canaux','Historique','/100'])assert.ok(!top.includes(hidden),hidden);
  for(const kept of ['OBSERVATIONS','SIGNAUX','CONTENU','FICHE CONTACT','Ajouter une preuve','Ajouter un canal','record-history','record-advanced','message_prepare_clicked'])assert.ok(html.includes(kept),kept);
  // A draft is waiting: the message is open. Without the three lines (demo without an account, English) nothing is hidden.
- assert.match(await screen(kantina,{draft:'Bonjour'}),/data-testid="record-message-fold" open=""/);
- for(const h of [await screen(kantina,{whyCall:null}),await screen(kantina,{locale:'en'})])for(const f of ['record-message-fold','record-proof-fold'])assert.ok(h.includes(`data-testid="${f}" open=""`),f);
+ assert.match(await screen(cantine,{draft:'Bonjour'}),/data-testid="record-message-fold" open=""/);
+ for(const h of [await screen(cantine,{whyCall:null}),await screen(cantine,{locale:'en'})])for(const f of ['record-message-fold','record-proof-fold'])assert.ok(h.includes(`data-testid="${f}" open=""`),f);
 });
-test('the three lines — the event with its proof, the reason, one action; the rest behind « En savoir plus »',async()=>{
- const {WhyCallView}=await import('../src/ui/v2/prospects/WhyCallBlock.tsx');
- const w={event:'Transfert de siège',date:'18 décembre 2026',source_url:'https://www.bodacc.fr/x',why_now:'Une entreprise qui change de locaux revoit souvent ses prestataires.',activity:'Restauration',move:'A transféré son siège de Blagnac à Toulouse',verified:'Vérifiée dans les registres officiels le 22 décembre 2026'};
+test('the three lines — the event with its proof, the reason, one action; the rest in the record’s one fold',async()=>{
+ const {WhyCallView,factsOf}=await import('../src/ui/v2/prospects/WhyCallBlock.tsx');
+ const w={event:'Transfert de siège',date:'18 décembre 2026',days:9,source_url:'https://www.bodacc.fr/x',why_now:'Quand une entreprise transfère son siège, elle revoit souvent ses prestataires.',activity:'Restauration traditionnelle',move:'A transféré son siège de Blagnac à Toulouse',verified:'Vérifiée dans les registres officiels le 22 décembre 2026'};
  const html=renderToStaticMarkup(createElement(WhyCallView,{w,maps:'https://www.google.com/maps/search/?api=1&query=x'}));
- assert.equal(seen(html).trim().replace(/\s+/g,' '),'Pourquoi l’appeler A transféré son siège de Blagnac à Toulouse 18 décembre 2026 · Voir l’annonce Une entreprise qui change de locaux revoit souvent ses prestataires. Trouver le numéro En savoir plus');
- assert.equal(html.match(/pos-btn--primary/g)!.length,1);assert.ok(html.includes('Restauration')&&html.includes('Vérifiée dans les registres'));
+ assert.equal(seen(html).trim().replace(/\s+/g,' '),'Pourquoi l’appeler Transfert de siège annoncé il y a 9 jours De Blagnac à Toulouse Quand une entreprise transfère son siège, elle revoit souvent ses prestataires. Trouver le numéro Annonce officielle du 18 décembre 2026');
+ // The official name of the activity and the date of the verification: said in « D'où vient l'information », nowhere else.
+ assert.deepEqual(factsOf(w),['Activité au registre : Restauration traditionnelle.','Vérifiée dans les registres officiels le 22 décembre 2026.']);assert.deepEqual(factsOf(null),[]);
+ assert.match(read('src/ui/v2/prospects/ProspectsV2.tsx'),/id="record-proof-fold"[^\n]*\n\s*\{facts\.length>0&&/);
+ // Owner request (27 Dec. 2026, one style for ProspectOS): the event and its date before anything else, the only pink; the title for screen readers.
+ assert.ok(html.includes('class="pos-visually-hidden">Pourquoi l’appeler'));assert.equal(html.match(/<mark>/g)!.length,1);assert.ok(html.indexOf('<mark>')<html.indexOf('data-testid="record-why-now"'));
+ assert.equal(html.match(/pos-btn--primary/g)!.length,1);assert.ok(!html.includes('Restauration')&&!html.includes('Vérifiée dans les registres')&&!html.includes('<details'));
  // No event: one action, and no sentence about what is missing.
  const none=renderToStaticMarkup(createElement(WhyCallView,{w:null,maps:'https://www.google.com/maps/search/?api=1&query=x'}));
  assert.equal(seen(none).trim(),'Trouver le numéro');
@@ -146,32 +152,38 @@ test('the three lines — the event with its proof, the reason, one action; the 
  assert.match(read('app/page.tsx'),/identify=\{v2\.isUnidentified\(current\)\?\{disabled:busy,/);
 });
 test('an unidentified company — its site’s address, one action, no message nor contact',async()=>{
- const mojo={...all.find(p=>p.id==='mojo')!,name:'mojo.example'} as Prospect;const top=seen(await screen(mojo));
- assert.match(top,/mojo\.example.*Entreprise à identifier/);for(const no of ['Préparer un message','Marquer contacté','FICHE CONTACT','Ajouter un canal'])assert.ok(!(await screen(mojo)).includes(no),no);
+ const burger={...all.find(p=>p.id==='burger')!,name:'burger.example'} as Prospect;const top=seen(await screen(burger));
+ assert.match(top,/burger\.example.*Entreprise à identifier/);for(const no of ['Préparer un message','Je l’ai contactée','FICHE CONTACT','Ajouter un canal'])assert.ok(!(await screen(burger)).includes(no),no);
  // Found on a directory: no name to show yet; where it was found tells two of them apart, and the label is not said twice.
- const dir={...mojo,name:'Entreprise à identifier',website:'https://www.pagesjaunes.fr/pros/1',city:'Lyon'} as Prospect;const list=await screen(null,{visible:[dir]});
- assert.ok(list.includes('Lyon · trouvée sur pagesjaunes.fr')&&!list.includes('prospect-row-to-identify'));
+ const dir={...burger,name:'Entreprise à identifier',website:'https://www.pagesjaunes.fr/pros/1',city:'Lyon'} as Prospect;const list=await screen(null,{visible:[dir]});
+ assert.ok(list.includes('Lyon, trouvée sur pagesjaunes.fr')&&!list.includes('prospect-row-to-identify'));
 });
 test('the default status is never shown as a label; the menu and the filter keep every status',async()=>{
  const brasserie=all.find(p=>p.id==='brasserie')!;const list=await screen(null),record=await screen(brasserie);
- assert.doesNotMatch(seen(list),/À analyser|À documenter|Aucune information/);assert.ok(seen(list).includes('À contacter')&&seen(list).includes('Intéressé'));
+ assert.doesNotMatch(seen(list),/À analyser|À documenter|Aucune information/);assert.ok(seen(list).includes('Vous avez noté : intéressée.'));
+ // Owner request (27 Dec. 2026, one style for ProspectOS): « Un état ne s'affiche que s'il change ce que le client doit faire. »
+ assert.doesNotMatch(list,/pos-pstatus/);
  assert.match(list,/<option value="À analyser">À analyser<\/option>/,'the filter is unchanged');
- assert.match(record,/<option value="À analyser" selected="">Choisir un statut<\/option>/);assert.doesNotMatch(seen(record),/À analyser/);
+ // Owner request (27 Dec. 2026): « Les autres états restent dans un menu « Plus » » — every state is reachable, two by their button.
+ const menu=[...record.slice(record.indexOf('data-testid="record-status"')).split('</select>')[0]!.matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]);
+ assert.deepEqual([...menu,'Contacté','Ignoré'].sort(),[...STATUSES].sort());assert.match(record,/<option value="À analyser">Pas encore contactée<\/option>/);
+ assert.doesNotMatch(seen(record),/À analyser|Vous avez noté/);assert.match(seen(await screen({...brasserie,status:'Contacté'} as Prospect)),/Vous avez noté : contactée\./);
+ assert.match(await screen({...brasserie,status:'Contacté'} as Prospect),/aria-pressed="true"[^>]*class="[^"]*"[^>]*><span class="pos-btn__label">Je l’ai contactée/);assert.match(seen(await screen({...brasserie,status:'RDV'} as Prospect)),/Vous avez noté : RDV\./);
 });
 test('« Ce qui produit des réponses » — hidden until a listed company has answered',()=>{
  assert.equal(hasAnswers([{status:'À analyser'},{status:'Contacté'},{status:'Ignoré'}]),false);for(const s of ['Réponse','Intéressé','RDV','Gagné'])assert.equal(hasAnswers([{status:s}]),true,s);
  assert.match(read('app/page.tsx'),/\{v2\.hasAnswers\(kept\.listed\)&&<FeedbackPanel /);
 });
 test('the export says the names of the screen',()=>{
- const p={...all.find(x=>x.id==='mojo')!,name:'mojo.example'} as Prospect;assert.match(prospectsCsv([p],BENCH_CRITERIA,'fr',scoreProspect,csv),/mojo\.example.*Entreprise à identifier/);
+ const p={...all.find(x=>x.id==='burger')!,name:'burger.example'} as Prospect;assert.match(prospectsCsv([p],BENCH_CRITERIA,'fr',scoreProspect,csv),/burger\.example.*Entreprise à identifier/);
  assert.equal(prospectRows([p],'fr',BENCH_EVENTS)[0]!.todo,'Identifier l’entreprise');
 });
 test('another record never opens with the message of the previous one; a search finds the name the team typed; English says it in English',()=>{
  assert.match(read('app/page.tsx'),/onOpen=\{id=>\{revision\.current\+\+;if\(v2DraftFor\.current&&v2DraftFor\.current!==id\)clearDraft\(\);setSelected\(id\)/);
  // Opened from « Aujourd'hui » or the actions: that element is the legacy one, frozen; the effect below clears the draft.
  assert.match(read('app/page.tsx'),/useEffect\(\(\)=>\{if\(!v2\|\|!v2Record\)return;if\(v2DraftFor\.current&&v2DraftFor\.current!==v2Record\)clearDraft\(\);v2DraftFor\.current=v2Record\},\[v2,v2Record\]\);/);
- const p={...all.find(x=>x.id==='mojo')!,name:'lapausa.fr',stored_name:'La Pausa'} as any;
- for(const q of ['pausa ','LA PAUSA','lapausa.fr',''])assert.ok(matchesName(p,q),q);assert.ok(!matchesName(p,'autre'));assert.ok(!matchesName({...p,stored_name:undefined},'la pausa'));
+ const p={...all.find(x=>x.id==='burger')!,name:'pizzeria.fr',stored_name:'Pizzeria Exemple'} as any;
+ for(const q of ['pizzeria ','PIZZERIA EXEMPLE','pizzeria.fr',''])assert.ok(matchesName(p,q),q);assert.ok(!matchesName(p,'autre'));assert.ok(!matchesName({...p,stored_name:undefined},'pizzeria exemple'));
  const none={...p,name:'Entreprise à identifier'} as Prospect;assert.equal(prospectRows([none],'en',null)[0]!.name,'Company to identify');assert.match(prospectsCsv([none],BENCH_CRITERIA,'en',scoreProspect,csv),/\n"?Company to identify/);
  const b=read('src/ui/v2/prospects/WhyCallBlock.tsx');assert.match(b,/aria-label=\{identify\?t\.identify:FIND_PHONE_TEXT\.fr\.label\}/);assert.match(b,/<IdentifiedNote asking=\{!!identify\} text=\{WHY_CALL_TEXT\.identified\}\/>/);assert.match(read('src/ui/v2/prospects/IdentifiedNote.tsx'),/if\(done\)said\.current\?\.focus\(\)/);
 });

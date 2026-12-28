@@ -110,7 +110,8 @@ test('wiring — the route always answers 202, outside the A/B, without an entit
  // Owner decision (6 Dec. 2026, étape 1): the tracker also receives the size of the list shown (a number, never the records).
  assert.match(page.slice(at),/const productTracker=mode==='live'&&token&&projectId&&<v2\.ProductTracker api=\{api\} projectId=\{projectId\} view=\{view\} recordId=\{current&&v2Record===current\.id\?current\.id:null\} listSize=\{prospects\.length\}\/>;/);
  assert.match(page.slice(at),/<\/Shell>\{overlays\}\{productTracker\}(\{trialEnded\})?<\/>\}/);
- assert.match(read('../src/ui/v2/shell/AppShell.tsx'),/export \{ProductTracker\} from '\.\/ProductTracker\.tsx';/);
+ // Owner request (27 Dec. 2026: the homepage at 95 at least on a phone): the screens are in screens.tsx, loaded with the shell's first drawing.
+ assert.match(read('../src/ui/v2/shell/screens.tsx'),/export \{ProductTracker\} from '\.\/ProductTracker\.tsx';/);
  assert.equal(PRODUCT_EVENT_ATTRIBUTE,'data-product-event');
  assert.match(read('../src/ui/v2/prospects/ProspectsV2.tsx'),/onClick=\{o\.onGenerate\} data-product-event=\{drafted\?undefined:'message_prepare_clicked'\}>\{drafted\?t\.regenerate:t\.prepare\}/,'« Préparer le message » only, not « Régénérer »');
  const tracker=read('../src/ui/v2/shell/ProductTracker.tsx');

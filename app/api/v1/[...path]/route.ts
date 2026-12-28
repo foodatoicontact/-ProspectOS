@@ -21,6 +21,7 @@ import {handleNotifications} from '../../../../src/notifications/api';
 import {handleLeads} from '../../../../src/leads/api';
 import {handleNotices} from '../../../../src/notices/api';
 import {handleWhyCall,handleWhyCalls} from '../../../../src/whycall/api';
+import {handleLastReading} from '../../../../src/nba/last-reading';
 import {handleTrial} from '../../../../src/trial/api';
 import {handleOnboarding} from '../../../../src/onboarding/api';
 import {onboardingDeps} from '../../../../src/onboarding/server';
@@ -84,6 +85,7 @@ import {handlePhone} from '../../../../src/contact/phone-api';
 import {googlePlacesConfig} from '../../../../src/contact/google-places';
 import {hasContactData} from '../../../../src/domain/contact-mask';
 import {recordProductEvent} from '../../../../src/server/product-events';
+import {alertListRefused,sendTestAlert} from '../../../../src/server/ops-alert';
 import {generateOutreachWithAi,type AiGenerateResult} from '../../../../src/outreach/ai-generate';
 import {aiOutreachEnabled,withAiOutreachUsage} from '../../../../src/outreach/ai-switch';
 import {styleOf} from '../../../../src/outreach/style';
@@ -180,7 +182,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  const partnersResponse=await handlePartners(request,path,db,json,{enabled:partnersEnabledIn(process.env),origin:appOrigin(request)});
  if(partnersResponse)return partnersResponse;
  // Cockpit administrateur (migration 056, src/cockpit/api.ts): administrator only, checked by the database (INTERNAL + RLS).
- const cockpitResponse=await handleCockpit(request,path,db,json,{invoices:stripeInvoiceReader()});
+ const cockpitResponse=await handleCockpit(request,path,db,json,{invoices:stripeInvoiceReader(),
+  testAlert:()=>sendTestAlert({admin:uxAdmin,env:process.env,log:line=>console.error(JSON.stringify(line))})});
  if(cockpitResponse)return cockpitResponse;
  // ProspectOS installable (migration 057, src/pwa/api.ts): the account's own notification settings and install invitation.
  const appResponse=await handleApp(request,path,db,json,{vapidPublicKey:vapidConfig(process.env)?.publicKey??null});
@@ -208,6 +211,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // « Confirmer l'entreprise » (migration 075, src/notices/api.ts): the register read live, written to the cache by the server,
  // then the database confirms (or refuses with the reason) and audits; « Annuler » adds a journal row, nothing is deleted.
  // « Pourquoi l'appeler » (owner decision, 20 Dec. 2026, src/whycall/api.ts): read-only, as the member.
+ const lastReadingResponse=await handleLastReading(request,path,db,json,{admin:createAdminClient,now:()=>new Date()});if(lastReadingResponse)return lastReadingResponse;
  const whyCallResponse=await handleWhyCall(request,path,db,json)??await handleWhyCalls(request,path,db,json);if(whyCallResponse)return whyCallResponse;
  const noticesResponse=await handleNotices(request,path,body,db,json,{registerFacts:readRegisterFacts,writeCompanyCache:async rows=>{const {error}=await createAdminClient().rpc('upsert_company_cache',{p_rows:rows});if(error)throw Error('COMPANY_CACHE_UNAVAILABLE')},
   log:event=>console.info(JSON.stringify(event))});if(noticesResponse)return noticesResponse;
@@ -253,7 +257,9 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // O1/O2 (src/outreach/api.ts): the caller's own style profile, and public content (pasted by a person, reviewed by a person).
  const outreachResponse=await handleOutreachIntelligence(request,path,body,db,json,{requireEntitlement:()=>requireActiveEntitlement(db,user.id)});if(outreachResponse)return outreachResponse;
  // Next Best Action (src/nba/api.ts, migration 031): decisions and drafts only — nothing is sent. Flag off = 404.
- const nbaResponse=await handleNextBestActions(request,path,body,db,json,{enabled:nextBestActionEnabled(process.env)||zeroFrictionTodayGate(process.env),now:()=>new Date(),requireEntitlement:()=>requireActiveEntitlement(db,user.id),registerFacts:readRegisterFacts});if(nbaResponse)return nbaResponse;
+ const nbaResponse=await handleNextBestActions(request,path,body,db,json,{enabled:nextBestActionEnabled(process.env)||zeroFrictionTodayGate(process.env),now:()=>new Date(),
+  alert:e=>after(async()=>{await alertListRefused(e,{admin:uxAdmin,env:process.env,log:line=>console.error(JSON.stringify(line))})}),
+  requireEntitlement:()=>requireActiveEntitlement(db,user.id),registerFacts:readRegisterFacts});if(nbaResponse)return nbaResponse;
  // Morning recap (src/digest/api.ts, migration 040): the member's own choice — nothing is enabled without it.
  const morningDigestResponse=await handleMorningDigest(request,path,body,db,json,{env:process.env,userId:user.id});if(morningDigestResponse)return morningDigestResponse;
  // Demo links (src/demo-share/api.ts, migration 042): owner-only create / list / revoke, and the copy after sign-up.

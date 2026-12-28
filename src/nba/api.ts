@@ -30,7 +30,9 @@ import {noticeIdOf,type Move} from '../transfer-origin/format.ts';
 import {readLeadFacts,type LeadFact} from '../transfer-origin/facts.ts';
 import type {ProfileZone} from '../autoverify/rules.ts';
 import {isAddressFlag,type AddressFlag} from './address-flags.ts';
-import {rowToday,rowsToday,type AgedRow} from './current-age.ts';
+import {expiryToSave,rowToday,rowsToday,type AgedRow} from './current-age.ts';
+import {asCreation,unnamed,type NamedRow} from './creation-rows.ts';
+import type {NoticeWords} from '../domain/creation-notice.ts';
 
 export function nextBestActionEnabled(env:Record<string,string|undefined>):boolean{
  const v=(env.NEXT_BEST_ACTION_ENABLED??'').trim().toLowerCase();
@@ -44,7 +46,10 @@ export const NOT_AVAILABLE={error:'Route ou action non disponible'};
 type Json=(value:unknown,status?:number)=>Response;
 // enabled: true / false, or (ZF org canary, src/ux/zero-friction.ts) a test of the organization this route resolves itself:
 // the project's, or the recommendation's, read under the caller's RLS. Out of scope = the same 404 as a disabled feature.
-export type NbaDeps={enabled:boolean|((organizationId:string)=>boolean);now:()=>Date;requireEntitlement:()=>Promise<void>;registerFacts?:ReadFacts};
+export type NbaDeps={enabled:boolean|((organizationId:string)=>boolean);now:()=>Date;requireEntitlement:()=>Promise<void>;registerFacts?:ReadFacts;
+ // Owner request (27 Dec. 2026): told each time a list could not be entirely saved — counts and database codes, nothing else.
+ alert?:(e:ListAlert)=>void};
+export type ListAlert={project_id:string;refused:number;saved:number;codes:string[]};
 async function nbaScopeAllows(db:SupabaseClient,path:string[],allowed:(organizationId:string)=>boolean):Promise<boolean>{
  const [resource,id]=path;
  if(!uuid.safeParse(id).success)return false;
@@ -114,7 +119,7 @@ export const attachTransfers=<T extends HomeRow>(rows:T[],map:Record<string,Move
 type LeadRow=HomeRow&{id:string;prospect_id:string;project_id:string;lead?:LeadFact};
 // Owner decision (20 Dec. 2026, trial PR): a repreneur's purchase and a creation are leads too — their card says the
 // trade's « pourquoi maintenant » once the automatic verification confirmed the event (LeadFact.event).
-const LEAD_TYPES=new Set(['TRANSFERT_SIEGE','REPRISE_FONDS','NEW_LOCATION']);
+const LEAD_TYPES=new Set(['TRANSFERT_SIEGE','REPRISE_FONDS','CREATION','NEW_LOCATION']);
 export function leadNoticeOf(r:HomeRow):string|null{
  if(!LEAD_TYPES.has(r.primary_signal_type??''))return null;
  for(const st of r.explanation?.why_now??[])for(const ref of st.refs??[])if(ref.kind==='signal'){const id=noticeIdOf(ref.source_url);if(id)return id}
@@ -143,6 +148,17 @@ export async function readAddressFlags(db:SupabaseClient,signals:readonly {id:st
 // Owner decision (23 Dec. 2026): every list says the age on the day it is opened (src/nba/current-age.ts). A row written by
 // another version than the general one belongs to a project with a watch profile (buildOpportunity).
 const openedToday=<T>(rows:unknown,now:Date)=>rowsToday((rows??[]) as (AgedRow&{config_version?:string|null})[],now,r=>!!r.config_version&&r.config_version!==NBA_DEFAULT_CONFIG.version) as unknown as T[];
+// Owner decision (27 Dec. 2026): a row stored before the type « Création » says it when its notice proves it. Most rows carry the
+// notice's title; for the others it is read here, as the member. A failed read leaves the row's own words.
+async function withCreations(db:SupabaseClient,rows:unknown):Promise<unknown[]>{
+ const list=(rows??[]) as NamedRow[],ids=unnamed(list).slice(0,1000);
+ if(!ids.length)return list;
+ const notices:Record<string,NoticeWords>={};
+ await Promise.all(Array.from({length:Math.ceil(ids.length/200)},async(_,i)=>{
+  try{const {data,error}=await db.from('signals').select('id,title,excerpt,source_url,source_type').in('id',ids.slice(i*200,i*200+200));
+   if(!error&&Array.isArray(data))for(const s of data as (NoticeWords&{id:string})[])notices[s.id]=s}catch{/* these rows keep their words */}}));
+ return list.map(r=>asCreation(r,notices));
+}
 // Everything the engine needs for the project's prospects, read as the member (RLS).
 async function loadProject(db:SupabaseClient,projectId:string){
  const project=await checked(db.from('projects').select('id,offer,icps(*)').eq('id',projectId).single());
@@ -171,19 +187,20 @@ async function loadProject(db:SupabaseClient,projectId:string){
   tradeEvents:Array.isArray(watch?.events)?(watch!.events as string[]).filter(eventShown):null,profileZone:watch&&watch.zone&&typeof watch.zone==='object'?watch.zone:null,addressFlags};
 }
 
-export function computeProject(data:Awaited<ReturnType<typeof loadProject>>,now:Date):{opportunities:Opportunity[];items:Record<string,unknown>[]}{
+export function computeProject(data:Awaited<ReturnType<typeof loadProject>>,now:Date):{opportunities:Opportunity[];items:Record<string,unknown>[];unread:number}{
  const criteria=projectCriteria(data.project.icps);
- const opportunities:Opportunity[]=[];const items:Record<string,unknown>[]=[];
- for(const p of data.prospects as any[]){
+ // unread: one company whose data cannot be computed never blocks the others either.
+ const opportunities:Opportunity[]=[];const items:Record<string,unknown>[]=[];let unread=0;
+ for(const p of data.prospects as any[])try{
   const signals=data.signals.filter(s=>s.prospect_id===p.id);const publicContent=data.content.filter(c=>c.prospect_id===p.id);
   const o=buildOpportunity({prospect:{id:p.id,project_id:p.project_id,name:p.name,status:p.status},criteria,evidence:p.evidence??[],signals,publicContent,profile:data.profile,now,tradeEvents:data.tradeEvents??null,profileZone:data.profileZone??null,addressFlags:data.addressFlags??null});
   const prepared=prepareContent({opportunity:o,name:p.name,offer:data.project.offer??'',criteria,evidence:p.evidence??[],signals,publicContent,profile:data.profile,now});
   opportunities.push(o);
   items.push({prospect_id:o.prospect_id,recommended_action:o.recommended_action,rule:o.rule,scores:o.scores,primary:o.primary,signal_ids:o.signal_ids,
    public_content_ids:o.public_content_ids,evidence_ids:o.evidence_ids,target:o.target,explanation:o.explanation,prepared_content:prepared,
-   fingerprint:o.fingerprint,config_version:o.config_version,computed_at:o.computed_at,expires_at:o.expires_at});
- }
- return {opportunities,items};
+   fingerprint:o.fingerprint,config_version:o.config_version,computed_at:o.computed_at,expires_at:expiryToSave(o.expires_at)});
+ }catch{unread++}
+ return {opportunities,items,unread};
 }
 
 // A recommendation identical (same fingerprint) to the prospect's LATEST one, which a person closed (REJECTED / DONE),
@@ -193,22 +210,67 @@ export function dropClosedUnchanged<T extends Record<string,unknown>>(items:T[],
  for(const r of history){const cur=latest.get(r.prospect_id);if(!cur||r.created_at>cur.created_at)latest.set(r.prospect_id,r)}
  return items.filter(i=>{const l=latest.get(String(i.prospect_id));return !(l&&(l.state==='REJECTED'||l.state==='DONE')&&l.fingerprint===i.fingerprint)});
 }
+// Owner request (27 Dec. 2026): one recommendation the database refuses never blocks the others. The function of migration
+// 031 saves a slice in one transaction, so a refused slice is cut in five until the refused rows are alone; the others are
+// saved. Every slice of one size is tried before a smaller one, a few at a time, for SAVE_MS at most: what is left then is
+// tried again at the next opening (incomplete, below). Only a refusal of the DATA is cut (SQLSTATE 22…, 23…, or a prospect
+// deleted meanwhile): a missing right, a cut connection or a stopped database refuses everything and is said as before.
+export const SAVE_MS=25_000;const LANES=4,PARTS=5;
+type Row=Record<string,unknown>;type DbError={code?:string;message?:string};
+const refusesData=(e:DbError|null)=>/^(22|23)[0-9A-Z]{3}$/.test(e?.code??'')||e?.code==='P0002';
+const cut=(rows:Row[],size:number)=>Array.from({length:Math.ceil(rows.length/size)},(_,i)=>rows.slice(i*size,(i+1)*size));
+// refused: tried alone and refused; untried: no time left for them.
+export type SaveTotals={created:number;unchanged:number;superseded:number;kept_approved:number;refused:number;untried:number;codes:string[];unsaved:Row[]};
+export async function saveEach(db:Pick<SupabaseClient,'rpc'>,project_id:string,items:Row[],clock:()=>number=Date.now):Promise<SaveTotals>{
+ const t:SaveTotals={created:0,unchanged:0,superseded:0,kept_approved:0,refused:0,untried:0,codes:[],unsaved:[]};const end=clock()+SAVE_MS;let stopped=false;
+ for(let wave=cut(items,CHUNK);wave.length;){
+  const smaller:Row[][]=[];let next=0;
+  const lane=async()=>{while(next<wave.length&&!stopped){
+   const slice=wave[next++]!;if(clock()>=end){t.untried+=slice.length;t.unsaved.push(...slice);continue}
+   const {data,error}=await db.rpc('save_nba_actions',{p_project_id:project_id,p_items:slice}) as {data:Row|null;error:DbError|null};
+   if(!error){for(const k of ['created','unchanged','superseded','kept_approved'] as const)t[k]+=Number(data?.[k]??0);continue}
+   if(!refusesData(error)){stopped=true;await rpc(Promise.resolve({data,error}))}
+   if(!t.codes.includes(error.code!))t.codes.push(error.code!);
+   if(slice.length===1){t.refused++;t.unsaved.push(...slice)}else smaller.push(...cut(slice,Math.ceil(slice.length/PARTS)));
+  }};
+  await Promise.all(Array.from({length:Math.min(LANES,wave.length)},lane));wave=smaller;
+ }
+ return t;
+}
+// The database did not answer (no code: the connection; 57014: too long; 53…: too many connections…), as opposed to a
+// person who may not read this project.
+const outage=(e:DbError|null)=>!!e&&(!e.code||/^(08|40|53|54|55|57|58|XX)/.test(e.code));
+// A company of the project without any recommendation, old or new: the last computation could not save it, or it came since.
+// The list is then computed again at the next opening, whatever the age of the last one. A failed reading changes nothing.
+async function incomplete(db:SupabaseClient,project_id:string):Promise<boolean>{
+ try{
+  const {data}=await db.from('prospects').select('id,nba_actions(id)').eq('project_id',project_id).is('registry_excluded_at',null)
+   .order('created_at',{ascending:false}).limit(MAX_PROSPECTS).limit(1,{referencedTable:'nba_actions'});
+  return ((data??[]) as {nba_actions?:unknown[]}[]).some(p=>Array.isArray(p.nba_actions)&&!p.nba_actions.length);
+ }catch{return false}
+}
 // The computation behind "Recalculer" and the ZF1 automatic recomputation. skipClosed: drop a recommendation whose
 // fingerprint equals the prospect's latest one that a person closed (REJECTED / DONE) — never re-proposed unchanged.
-async function computeAndSave(db:SupabaseClient,project_id:string,now:Date,skipClosed:boolean){
- await rpc(db.rpc('refresh_nba_states',{p_project_id:project_id}));
- const data=await loadProject(db,project_id);
- const {opportunities,items:all}=computeProject(data,now);
- let items=all;
- if(skipClosed&&all.length){
-  const ids=all.map(i=>String(i.prospect_id));const history:{prospect_id:string;fingerprint:string;state:string;created_at:string}[]=[];
-  for(let i=0;i<ids.length;i+=CHUNK)history.push(...(await checked(db.from('nba_actions').select('prospect_id,fingerprint,state,created_at').in('prospect_id',ids.slice(i,i+CHUNK)).order('created_at',{ascending:false}).limit(2000))??[]));
-  items=dropClosedUnchanged(all,history);
- }
- const totals={created:0,unchanged:0,superseded:0,kept_approved:0,skipped_closed:all.length-items.length};
- for(let i=0;i<items.length;i+=CHUNK){const r=await rpc(db.rpc('save_nba_actions',{p_project_id:project_id,p_items:items.slice(i,i+CHUNK)}));for(const k of ['created','unchanged','superseded','kept_approved'] as const)totals[k]+=Number(r?.[k]??0)}
- const byAction=Object.fromEntries(NBA_ACTIONS.map(a=>[a,opportunities.filter(o=>o.recommended_action===a).length]));
- return {prospects:opportunities.length,by_action:byAction,...totals,config_version:NBA_DEFAULT_CONFIG.version};
+// `preparing`: nothing could be saved, or a company to contact is missing — the screen says so when it has nothing to show.
+async function computeAndSave(db:SupabaseClient,project_id:string,now:Date,skipClosed:boolean,alert?:NbaDeps['alert']){
+ const failed=()=>alert?.({project_id,refused:0,saved:0,codes:['COMPUTATION_FAILED']});
+ const states=await db.rpc('refresh_nba_states',{p_project_id:project_id});
+ if(states.error){if(outage(states.error))failed();await rpc(Promise.resolve(states))}// not a member: refused here, no alert
+ try{
+  const data=await loadProject(db,project_id);
+  const {opportunities,items:all,unread}=computeProject(data,now);
+  let items=all;
+  if(skipClosed&&all.length){
+   const ids=all.map(i=>String(i.prospect_id));const history:{prospect_id:string;fingerprint:string;state:string;created_at:string}[]=[];
+   for(let i=0;i<ids.length;i+=CHUNK)history.push(...(await checked(db.from('nba_actions').select('prospect_id,fingerprint,state,created_at').in('prospect_id',ids.slice(i,i+CHUNK)).order('created_at',{ascending:false}).limit(2000))??[]));
+   items=dropClosedUnchanged(all,history);
+  }
+  const {codes,unsaved,...saved}=await saveEach(db,project_id,items);const missing=unsaved.length+unread;
+  if(missing)alert?.({project_id,refused:missing,saved:items.length-unsaved.length,codes:unread?[...codes,'COMPANY_NOT_COMPUTED']:codes});
+  const preparing=missing>0&&(unsaved.length===items.length||unsaved.some(i=>i.recommended_action==='CONTACT'));
+  const byAction=Object.fromEntries(NBA_ACTIONS.map(a=>[a,opportunities.filter(o=>o.recommended_action===a).length]));
+  return {prospects:opportunities.length,by_action:byAction,...saved,preparing,skipped_closed:all.length-items.length,config_version:NBA_DEFAULT_CONFIG.version};
+ }catch(e){failed();throw e}
 }
 
 export async function handleNextBestActions(request:Request,path:string[],body:unknown,db:SupabaseClient,json:Json,deps:NbaDeps):Promise<Response|null>{
@@ -224,7 +286,7 @@ export async function handleNextBestActions(request:Request,path:string[],body:u
    if(method==='POST'&&sub==='compute'){
     z.object({}).strict().parse(body??{});
     await deps.requireEntitlement();
-    return json(await computeAndSave(db,project_id,deps.now(),false),201);
+    return json(await computeAndSave(db,project_id,deps.now(),false,deps.alert),201);
    }
    // ZF1 — the automatic recomputation of "Aujourd'hui": the same computation as the manual button, run only when
    // nothing was computed yet, the newest computation is older than the TTL, or the user just changed what NBA reads.
@@ -232,29 +294,34 @@ export async function handleNextBestActions(request:Request,path:string[],body:u
    if(method==='POST'&&sub==='ensure-fresh'){
     const {reason}=z.object({reason:z.enum(['open','data_changed'])}).strict().parse(body??{});
     const now=deps.now();
-    const newest=await checked(db.from('nba_actions').select('computed_at,config_version').eq('project_id',project_id).order('computed_at',{ascending:false}).limit(1));
+    const newest=await checked(db.from('nba_actions').select('computed_at,config_version').eq('project_id',project_id).order('computed_at',{ascending:false}).limit(1))
+     .catch((e:unknown)=>{deps.alert?.({project_id,refused:0,saved:0,codes:['COMPUTATION_FAILED']});throw e});
     const last=(newest??[])[0]?.computed_at??null;
     const version=(newest??[])[0]?.config_version??null;
-    if(!shouldRecompute(reason as RecomputeReason,last,now,version!==null&&!CURRENT_NBA_VERSIONS.includes(version)))return json({recomputed:false,reason:'FRESH',computed_at:last});
+    if(!shouldRecompute(reason as RecomputeReason,last,now,version!==null&&!CURRENT_NBA_VERSIONS.includes(version))&&!await incomplete(db,project_id))return json({recomputed:false,reason:'FRESH',computed_at:last});
     try{await deps.requireEntitlement()}catch{return json({recomputed:false,reason:'ENTITLEMENT_REQUIRED',computed_at:last})}
-    return json({recomputed:true,...await computeAndSave(db,project_id,now,true)});
+    return json({recomputed:true,...await computeAndSave(db,project_id,now,true,deps.alert)});
    }
    if(method==='GET'&&sub==='home'){
     await rpc(db.rpc('refresh_nba_states',{p_project_id:project_id}));
     const rows=await checked(db.from('nba_actions').select(QUEUE_COLUMNS+HOME_COLUMNS_EXTRA).eq('project_id',project_id).eq('state','PENDING')
      .order('opportunity_score',{ascending:false}).limit(500));
-    return json({items:await withLeadFacts(db,await withTransferOrigins(db,await listed(openedToday<LeadRow>(rows,deps.now()))))});
+    return json({items:await withLeadFacts(db,await withTransferOrigins(db,await listed(openedToday<LeadRow>(await withCreations(db,rows),deps.now()))))});
    }
    if(method==='GET'&&!sub){
     const url=new URL(request.url);const q=QueueQuery.parse(Object.fromEntries(url.searchParams));
     await rpc(db.rpc('refresh_nba_states',{p_project_id:project_id}));
     let query=db.from('nba_actions').select(QUEUE_COLUMNS).eq('project_id',project_id).eq('state',q.state);
     if(q.action)query=query.eq('recommended_action',q.action);
-    if(q.signal_type)query=query.eq('primary_signal_type',q.signal_type);
+    // A creation stored before the type existed is under one of the two others: read with them, then named, then filtered, and
+    // only then limited (500 is the ceiling of the project's lists).
+    const renamed=['CREATION','NEW_LOCATION','NEW_MARKET'].includes(q.signal_type??'');
+    if(q.signal_type)query=q.signal_type==='CREATION'?query.in('primary_signal_type',['CREATION','NEW_LOCATION','NEW_MARKET']):query.eq('primary_signal_type',q.signal_type);
     if(q.min_score!==undefined)query=query.gte('opportunity_score',q.min_score);
     if(q.min_freshness!==undefined)query=query.gte('freshness_score',q.min_freshness);
-    const rows=await checked(query.order('opportunity_score',{ascending:false}).limit(q.limit));
-    return json((await listed(openedToday<QueueItem>(rows,deps.now()))).sort(byPriority));
+    const rows=await checked(query.order('opportunity_score',{ascending:false}).limit(renamed?500:q.limit));
+    const named=openedToday<QueueItem>(await withCreations(db,rows),deps.now()).filter(r=>!q.signal_type||(r as NamedRow).primary_signal_type===q.signal_type).slice(0,q.limit);
+    return json((await listed(named)).sort(byPriority));
    }
    if(method==='GET'&&sub==='today'){
     const url=new URL(request.url);
@@ -262,7 +329,7 @@ export async function handleNextBestActions(request:Request,path:string[],body:u
     await rpc(db.rpc('refresh_nba_states',{p_project_id:project_id}));
     const rows=await checked(db.from('nba_actions').select(QUEUE_COLUMNS).eq('project_id',project_id).eq('state','PENDING').in('recommended_action',['CONTACT','ENGAGE','WATCH'])
      .order('opportunity_score',{ascending:false}).limit(200));
-    return json({limit,items:todayOf(await listed(openedToday<QueueItem>(rows,deps.now())),limit)});
+    return json({limit,items:todayOf(await listed(openedToday<QueueItem>(await withCreations(db,rows),deps.now())),limit)});
    }
    if(method==='GET'&&sub==='feedback'){
     const rows=await checked(db.from('nba_actions').select('recommended_action,human_action,state,outcome,primary_signal_type').eq('project_id',project_id).limit(5000));
@@ -287,7 +354,8 @@ export async function handleNextBestActions(request:Request,path:string[],body:u
     ids(a.evidence_ids).length?checked(db.from('evidence').select('id,criterion,value,status,source_url,excerpt,observed_at').in('id',ids(a.evidence_ids))):[],
     checked(db.from('nba_action_events').select('from_state,to_state,kind,human_action,outcome,reason,created_at').eq('action_id',action_id).order('created_at')),
    ]);
-   return json({...rowToday(a as AgedRow,deps.now()),proof:{signals,public_content:content,evidence},history:events});
+   const notices=Object.fromEntries(((signals??[]) as (NoticeWords&{id:string})[]).map(s=>[s.id,s]));
+   return json({...rowToday(asCreation(a as AgedRow&NamedRow,notices),deps.now()),proof:{signals,public_content:content,evidence},history:events});
   }
   if(method==='POST'&&action==='decision'){
    const b=DecisionSchema.parse(body??{});

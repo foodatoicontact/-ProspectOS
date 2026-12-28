@@ -105,3 +105,7 @@ test('page — the number once, the name confirmed or typed, the register read t
  for(const t of ['Votre entreprise','Numéro SIREN','C’est bien mon entreprise','Nom de votre entreprise','Le registre ne répond pas pour le moment.','Le registre ne donne pas encore le nom de cette entreprise.'])assert.ok(field.includes(t),t);
  assert.match(read('../app/api/v1/[...path]/route.ts'),/readCompany\(siren,\{fetch,gate:registerGate\(createAdminClient\(\)\),allowed:/);
 });
+test('CGV — the weekly volume of the watch, as validated by the owner (28 Dec. 2026), from the catalogue',()=>{
+ const s=read('../app/cgv/page.tsx');
+ assert.ok(s.includes('La veille livre au plus {WATCH_WEEKLY_LIMIT} entreprises par semaine et par région ({WATCH_FRANCE_WEEKLY_LIMIT} pour la France entière). Le nombre dépend des annonces publiées : aucun volume minimum n’est promis.'));
+});

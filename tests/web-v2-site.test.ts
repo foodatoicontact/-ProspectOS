@@ -72,8 +72,9 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
  const FROZEN:Record<string,string>={
   'app/cgu/page.tsx':'7287810445b66f0b67763eb06e8713b3fe42127521502eefe3cf15d6a485121c',
   // Owner decision (13-14 Dec. 2026): the validated annual-billing sentence in section 5 (« et, pour la veille, les
-  // livraisons »), and « mensuels ou annuels … et veille » in the page description; nothing else.
-  'app/cgv/page.tsx':'eb1ddfc5b0a7397b4b5d0450ef41b8eb7afa43e4981c06b920b0ed703b487124',
+  // livraisons »), and « mensuels ou annuels … et veille » in the page description. Owner decision (28 Dec. 2026): one sentence in section 3, the
+  // weekly volume of the watch (« aucun volume minimum n’est promis »); nothing else.
+  'app/cgv/page.tsx':'e91a68f2d815ada18fb1f9682781987d783f66a932b57ba40878f663dabb4a7f',
   // 1 nov. 2026 (migration 040): the privacy policy also describes the opt-in morning recap (sections 3.7, 5, 6, 8).
   // Owner decision (18 nov. 2026, RGPD): section 8 states the retention applied by migration 048 — contact details 3 years without activity, signals, BODACC announcements.
   // Owner decision (25 nov. 2026, RGPD): section 13 « Programme partenaires » (candidates and partners, clients signed up with a

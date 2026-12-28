@@ -72,7 +72,7 @@ export function TrialEndedView({read,locale,consulting=false,onConsult,onOffers,
  // Rendered outside the shell (like the dialogs): its own theme root, so the colour tokens apply (shell z 5 < this 8 < dialogs 10).
  return <ThemeProvider className="pos-app pos-trialroot">
   <style href="pos-trial-ended" precedence="default">{CSS}</style>
-  {read.failed?page(t.failTitle,t.failLead,main(t.retry,''))
+  {read.failed?page(t.failTitle,t.failLead,<button type="button" className="pos-btn pos-btn--primary pos-btn--lg" onClick={()=>window.location.reload()} autoFocus>{t.retry}</button>)
   :read.open?page(t.onTitle,t.onLead,<>{main(t.openMine,WATCH_HREF)}{offers}<div className="pos-trialend__links">{exported}</div></>)
   :consulting?<div className="pos-readonly" role="status" data-testid="trial-read-only"><span>{t.bar}</span>{watch==='mine'?<a className="pos-textlink" href={WATCH_HREF}>{t.openMine}</a>:<button type="button" className="pos-textlink" onClick={onOffers}>{t.barAction}</button>}</div>
   :page(t.title,t.lead,<><p>{read.unpaid?t.mine:t.watch}</p>{main(watch==='mine'?t.openMine:watch==='online'?t.activate:t.demo,watch==='none'?DEMO_HREF:WATCH_HREF)}{offers}

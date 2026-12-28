@@ -1,4 +1,4 @@
-// Owner request (28 Dec. 2026) — the department pages (75 of the 85 clicks from Google): « Tout en haut, un bouton « Voir les dernières
+// Owner request (28 Dec. 2026) — the department pages: « Tout en haut, un bouton « Voir les dernières
 // annonces » suivi du département. Il ouvre la carte de l'accueil, déjà réglée sur ce département. » No empty button where the map has
 // no region; an anonymous count of the visits, the clicks and the trials; nothing Google reads of the page changes.
 import test from 'node:test';
@@ -8,10 +8,10 @@ import {mapHref,mapPlace,mapPlaceFrom,MAP_ANCHOR} from '../src/home/map-link.ts'
 import {MAP_REGIONS,regionOpen} from '../src/home/map-regions.ts';
 import {CREATIONS_DEPARTMENTS} from '../src/domain/company-creations.ts';
 import {SALE_OPEN_REGIONS} from '../src/domain/sale-regions.ts';
-import {sourceFrom,sourceQuery,withoutSource} from '../src/onboarding/home-source.ts';
+import {sourceFrom,sourceQuery} from '../src/onboarding/home-source.ts';
 import {confirmationRedirect} from '../src/domain/auth-ux.ts';
-import {PUBLIC_KINDS} from '../src/analytics/public-events.ts';
-import {isRobot,recordPublicEvent,readPublicCounts,PublicEventBody,PUBLIC_DAILY_CAP} from '../src/server/public-events.ts';
+import {BROWSER_KINDS} from '../src/analytics/public-events.ts';
+import {countTrialStarted,isRobot,recordPublicEvent,readPublicCounts,PublicEventBody,PUBLIC_DAILY_CAP} from '../src/server/public-events.ts';
 import {departmentPageLines} from '../src/cockpit/department-pages.ts';
 import {handleCockpit} from '../src/cockpit/api.ts';
 const read=(p:string)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
@@ -47,12 +47,8 @@ test('the trial — the department follows in the confirmation link only, and no
  assert.equal(sourceQuery('?source=dep-66'),'?source=dep-66','a second confirmation link keeps it');
  for(const bad of ['','?departement=','?departement=666','?departement=66&departement=31','?source=66','?source=dep-','?source=dep-66&source=dep-31','?source=https://evil.example'])assert.equal(sourceQuery(bad),'',bad);
  assert.equal(sourceFrom('?source=dep-66'),'66');assert.equal(sourceFrom('?departement=66'),null,'the button itself never counts a trial');
- assert.equal(withoutSource('https://prospectos.fr/?metier=nettoyage&source=dep-66'),'https://prospectos.fr/?metier=nettoyage');
  assert.equal(confirmationRedirect('https://prospectos.fr','?departement=66&next=/x'),'https://prospectos.fr/?source=dep-66');
  assert.equal(confirmationRedirect('https://prospectos.fr','?metier=nettoyage&departement=66'),'https://prospectos.fr/?metier=nettoyage&source=dep-66');
- const shell=read('src/ui/v2/shell/AppShell.tsx');
- assert.match(shell,/if\(!live\|\|!new URLSearchParams\(window\.location\.search\)\.has\(SOURCE_PARAM\)\)return;/);
- assert.match(shell,/replaceState\(window\.history\.state,'',withoutSource\(window\.location\.href\)\);\n  if\(department\)countPublic\('dep_trial_started',department\)/,'cleaned first: a reload counts nothing');
 });
 
 type Row=Record<string,unknown>;
@@ -67,9 +63,9 @@ function base(o:{allowed?:boolean;owner?:boolean;count?:number;insertError?:bool
 const PHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1';
 const visitor={agent:PHONE,address:'203.0.113.7'};
 test('the count — the kind and the department, nothing about the visitor',async()=>{
- for(const kind of PUBLIC_KINDS){
+ for(const kind of BROWSER_KINDS){
   const b=base();assert.equal(await recordPublicEvent({kind,department:'66'},visitor,b.deps),'recorded');
-  assert.deepEqual(b.inserted,[{organization_id:'org',prospect_id:null,actor_id:null,kind:`public.${kind}`,payload:{schema:1,department:'66'}}]);
+  assert.deepEqual(b.inserted,[{organization_id:'org',prospect_id:null,actor_id:null,kind:`public.${kind}`,payload:{schema:1,department:'66'},created_at:'2026-12-28T00:00:00.000Z'}],'the day, never the hour');
   assert.ok(!JSON.stringify([b.inserted,b.rpc]).includes('203.0.113.7'),'the address is never written, not even for the limit');
   assert.ok(!JSON.stringify(b.inserted).includes('iPhone'));
  }
@@ -77,7 +73,7 @@ test('the count — the kind and the department, nothing about the visitor',asyn
  assert.match(client,/credentials:'omit'/);assert.doesNotMatch(client.replace(/\/\/.*$/gm,''),/localStorage|sessionStorage|cookie|referrer|randomUUID/);
 });
 test('the count — refused: other bodies, uncovered departments, robots, too many',async()=>{
- for(const bad of [null,{},{kind:'dep_page_viewed'},{kind:'autre',department:'66'},{kind:'dep_page_viewed',department:'974'},{kind:'dep_page_viewed',department:'66',email:'a@b.fr'},{kind:'dep_page_viewed',department:66}])
+ for(const bad of [null,{},{kind:'dep_page_viewed'},{kind:'autre',department:'66'},{kind:'dep_trial_started',department:'66'},{kind:'dep_page_viewed',department:'974'},{kind:'dep_page_viewed',department:'66',email:'a@b.fr'},{kind:'dep_page_viewed',department:66}])
   assert.equal(PublicEventBody.safeParse(bad).success,false,JSON.stringify(bad));
  assert.equal(isRobot(PHONE),false);
  assert.equal(isRobot('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0'),false);
@@ -91,14 +87,27 @@ test('the count — refused: other bodies, uncovered departments, robots, too ma
  const route=read('app/api/public/mesure/route.ts');
  assert.match(route,/new URL\(origin\)\.host!==host\)return done\(\)/,'our own pages only');assert.match(route,/raw\.length>100/);
 });
+test('the trial — counted once, when it opens; an existing client, a reload or an invented address count nothing',async()=>{
+ const page='https://prospectos.fr/?source=dep-66',fresh='2027-01-04T09:00:00.120Z';
+ const b=base();assert.equal(await countTrialStarted(page,fresh,b.deps),'recorded');
+ assert.deepEqual(b.inserted,[{organization_id:'org',prospect_id:null,actor_id:null,kind:'public.dep_trial_started',payload:{schema:1,department:'66'},created_at:'2026-12-28T00:00:00.000Z'}],'nothing of the account');
+ for(const [p,e] of [[null,fresh],['https://prospectos.fr/',fresh],['https://prospectos.fr/?departement=66',fresh],['https://prospectos.fr/?source=dep-974',fresh],['pas une adresse',fresh],
+  [page,'2027-01-02T10:00:00Z'],[page,'2026-12-01T00:00:00Z'],[page,'2027-12-28T09:00:00Z'],[page,undefined],[page,'x']] as const){const o=base();assert.equal(await countTrialStarted(p,e,o.deps),'other',`${p} ${e}`);assert.deepEqual(o.inserted,[])}
+ assert.equal(await countTrialStarted(page,fresh,{admin:()=>{throw Error('down')},now:()=>new Date('2026-12-28T09:00:00Z'),log:()=>{}}),'failed','the trial opens all the same');
+ const route=read('app/api/v1/[...path]/route.ts'),at=route.indexOf("if(id==='activate-trial'"),count=route.indexOf('await countTrialStarted(',at);
+ assert.ok(count>route.indexOf("throw Error('DATABASE_REQUEST_FAILED')",at)&&count<route.indexOf('return json(data,201)',at),'only after the database opened it');
+ assert.match(read('next.config.ts'),/'Referrer-Policy',value:'strict-origin-when-cross-origin'/,'our own requests say the page they come from');
+});
 test('the cockpit — three numbers, the administrator only',async()=>{
  const counted=(n:Record<string,number>)=>({from:()=>({select:()=>{let kind='';const c={eq:(_:string,v:string)=>{kind=v;return c},gte:()=>c,then:(r:(v:unknown)=>void)=>r({count:n[kind]??0,error:null})};return c}})});
  const n={'public.dep_page_viewed':80,'public.dep_map_clicked':20,'public.dep_trial_started':1};
  assert.deepEqual(await readPublicCounts(counted(n) as never,30,new Date()),{dep_page_viewed:80,dep_map_clicked:20,dep_trial_started:1});
- const json=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status}),ask=(db:unknown,days='30')=>handleCockpit(new Request(`https://x/api/v1/cockpit/department-pages?days=${days}`),['cockpit','department-pages'],db as never,json);
- const ok=await ask({...counted(n),rpc:async()=>({data:[],error:null})});
+ let asked=0;const json=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status}),ask=(db:unknown,days='30')=>handleCockpit(new Request(`https://x/api/v1/cockpit/department-pages?days=${days}`),['cockpit','department-pages'],db as never,json,
+  {publicCounts:async d=>{asked++;return readPublicCounts(counted(n) as never,d,new Date())}});
+ const ok=await ask({rpc:async()=>({data:[],error:null})});
  assert.deepEqual(await ok!.json(),{days:30,dep_page_viewed:80,dep_map_clicked:20,dep_trial_started:1});
- assert.equal((await ask({from:()=>{throw Error('never read')},rpc:async()=>({data:null,error:{message:'Admin access required',code:'42501'}})}))!.status,403);
+ assert.equal((await ask({rpc:async()=>({data:null,error:{message:'Admin access required',code:'42501'}})}))!.status,403);
+ assert.equal(asked,1,'nothing is counted for anyone else');
  assert.equal((await ask({},'12'))!.status,422);
  assert.deepEqual(departmentPageLines({days:30,dep_page_viewed:80,dep_map_clicked:20,dep_trial_started:1}).map(l=>[l.value,l.detail]),[['80','sur 30 jours'],['20','25 % des visites'],['1','5 % des clics']]);
  assert.deepEqual(departmentPageLines({days:7,dep_page_viewed:0,dep_map_clicked:0,dep_trial_started:0}).map(l=>l.detail),['sur 7 jours','aucune visite sur la période','aucun clic sur la période']);

@@ -1,7 +1,7 @@
 'use client';
 // « Voir les dernières annonces en Haute-Garonne » at the very top of a department page (owner request, 28 Dec. 2026): it opens the
-// homepage map, already set on this department (src/home/map-link.ts). A plain link, so it works before anything is loaded. Left out of
-// the extracts of the search engines (data-nosnippet) and not followed by them: what they read of the page does not change.
+// homepage map, already set on this department (src/home/map-link.ts). A plain link, so it works before anything is loaded. Kept out of
+// the extracts shown by the search engines (data-nosnippet), and the addresses of the map are not offered to them (nofollow).
 import {useEffect} from 'react';
 import {countPublic} from '../analytics/public-events.ts';
 

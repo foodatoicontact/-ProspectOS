@@ -1,7 +1,7 @@
 // Owner decisions (19 and 28 Dec. 2026): how many visitors of a department page then start a trial. The department travels in the
 // address only, nothing is kept in the browser: /?departement=66 (the button of the page) becomes ?source=dep-66 in the link of the
-// confirmation e-mail, and that link alone counts a trial — a client who follows the button is never counted as a new one.
-// Pure: no network, no list, so the sign-up page stays light. The server checks the department again (src/server/public-events.ts).
+// confirmation e-mail. The trial is counted by the server, when it really opens (app/api/v1, account/activate-trial): an existing client,
+// a link opened twice or a reload counts nothing. Pure: no network, no list, so the sign-up page stays light.
 export const MAP_DEPARTMENT_PARAM='departement';
 export const SOURCE_PARAM='source';
 const CODE=/^(?:\d{2}|2[AB])$/;
@@ -15,4 +15,3 @@ export function sourceFrom(search:string):string|null{
 export function sourceQuery(search:string):string{
  const v=once(search,MAP_DEPARTMENT_PARAM),code=v&&CODE.test(v)?v:sourceFrom(search);return code?`?${SOURCE_PARAM}=dep-${code}`:'';
 }
-export function withoutSource(href:string):string{const u=new URL(href);u.searchParams.delete(SOURCE_PARAM);return u.toString()}

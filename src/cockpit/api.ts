@@ -21,7 +21,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {FEED_KINDS,PIPELINE_STAGES,TRIAL_REACTIVATION_DAYS} from './model.ts';
 import {stripeDashboard,type InvoiceReader} from './clients.ts';
 import type {TestAlert} from '../server/ops-alert.ts';
-import {readPublicCounts} from '../server/public-events.ts';
+import type {PublicCounts} from '../server/public-events.ts';
 type Json=(value:unknown,status?:number)=>Response;
 const day=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>!Number.isNaN(Date.parse(`${v}T00:00:00Z`)));
 const Feed=z.object({kinds:z.array(z.enum(FEED_KINDS)).max(FEED_KINDS.length),from:day.nullable(),to:day.nullable(),
@@ -54,7 +54,7 @@ const TEST_ALERT:Record<Exclude<TestAlert,'SENT'>,[string,number]>={
  NOT_CONFIGURED:['L’envoi d’e-mails n’est pas réglé sur ce site.',503],
  UNSURE:['Envoi incertain. Regardez votre boîte mail avant de réessayer.',502],
  NOT_SENT:['L’alerte de test n’est pas partie. Réessayez dans quelques minutes.',502]};
-export async function handleCockpit(request:Request,path:string[],db:SupabaseClient,json:Json,deps:{invoices?:InvoiceReader;testAlert?:()=>Promise<TestAlert>}={}):Promise<Response|null>{
+export async function handleCockpit(request:Request,path:string[],db:SupabaseClient,json:Json,deps:{invoices?:InvoiceReader;testAlert?:()=>Promise<TestAlert>;publicCounts?:(days:number)=>Promise<PublicCounts|null>}={}):Promise<Response|null>{
  if(path[0]!=='cockpit')return null;
  if(path[1]==='activation'&&request.method==='GET'&&path.length===2){
   const days=Number(new URL(request.url).searchParams.get('days')??'30');
@@ -62,12 +62,12 @@ export async function handleCockpit(request:Request,path:string[],db:SupabaseCli
   const {data,error}=await db.rpc('admin_activation',{p_days:days});
   return error?refusal(error,json):json(data);
  }
- // The administrator only: an existing function says so (it refuses anyone else); the counts themselves are read under RLS.
+ // The administrator only: an existing function of the database refuses anyone else, before anything is counted.
  if(path[1]==='department-pages'&&request.method==='GET'&&path.length===2){
   const days=Number(new URL(request.url).searchParams.get('days')??'30');
   if(!(ACTIVATION_DAYS as readonly number[]).includes(days))return json({error:'Période invalide (7, 30 ou 90 jours).',code:'INVALID'},422);
   const {error}=await db.rpc('admin_test_accounts');if(error)return refusal(error,json);
-  const counts=await readPublicCounts(db,days,new Date());if(!counts)throw Error('DATABASE_REQUEST_FAILED');
+  const counts=await deps.publicCounts?.(days);if(!counts)throw Error('DATABASE_REQUEST_FAILED');
   return json({days,...counts});
  }
  if(path[1]==='demo-links'){

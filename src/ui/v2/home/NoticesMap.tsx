@@ -104,7 +104,7 @@ export default function NoticesMap({locale,trade,region,zone,notices,demoHref,on
     <h3>{chosen.name}</h3><p className="pos-home__small">{zoneName(region,chosen.code.slice(0,2))} ({chosen.code.slice(0,2)}), {period(iso(from),iso(to),locale)}</p>
     <dl>{order.map(k=><div key={k} className={still![k]?undefined:'pos-home__zero'}><dt>{plural(got[k]!,c.counts[k],locale)}</dt><dd>{count(got[k]!,locale)}</dd></div>)}</dl>
     <div className="pos-home__card-say"><p className="pos-home__card-why">{reason??(any?c.other:c.none)}</p>
-     {around&&(playing||around.some(Boolean))&&<button type="button" className="pos-home__textlink" onClick={showDepartment} data-testid="home-card-department">{where}{locale==='en'?':':'\u00a0:'} {([0,2,1] as const).map(k=>`${count(around[k],locale)} ${plural(around[k],c.counts[k],locale)}`).join(', ')}</button>}</div>
+     {around&&(playing||around.some(Boolean))&&<button type="button" className="pos-home__textlink" onClick={showDepartment} data-testid="home-card-department">{where}{locale==='en'?':':'\u00a0:'} {([0,2,1] as const).map(k=>`${count(around[k],locale)}\u00a0${plural(around[k],c.counts[k],locale)}`).join(', ')}</button>}</div>
     {reason||from===0?<a className="pos-btn pos-btn--primary pos-btn--full" href={demoHref(chosen.code.slice(0,2))}>{HOME_COPY[locale].hero.demo}</a>
      :<button type="button" className="pos-btn pos-btn--primary pos-btn--full" onClick={()=>days(30)}>{c.more}</button>}
    </>}

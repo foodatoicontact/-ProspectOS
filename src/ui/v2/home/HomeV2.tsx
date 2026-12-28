@@ -105,7 +105,7 @@ export function HomeV2({locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDe
     <div className={soon?'pos-home__map pos-home__map--soon':'pos-home__map'} id={MAP_ANCHOR} ref={mapRef}>{onMap}{soon?<div className="pos-home__stage" data-testid="home-soon">
       <article className="pos-home__card pos-home__light"><h3>{copy.soon.title(inZone(region,'',locale))}</h3><p className="pos-home__card-why">{copy.soon.body}</p>
        <a className="pos-btn pos-btn--primary pos-btn--full" href={demoHref('')}>{copy.soon.ask}</a></article></div>
-     :near&&<NoticesMap key={region.slug} locale={locale} trade={trade} region={region} zone={zone} notices={notices} demoHref={demoHref}/>}</div>
+     :near&&<NoticesMap key={region.slug} locale={locale} trade={trade} region={region} zone={zone} notices={notices} demoHref={demoHref} onZone={z=>setPlace({region,zone:z})}/>}</div>
    </section>
 
    <section className="pos-home__band pos-home__wrap" aria-labelledby="pos-home-call">

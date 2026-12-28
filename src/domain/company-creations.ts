@@ -434,6 +434,8 @@ export const watchCtaHref=(dep:{code:string})=>`/demande-veille?departement=${en
 // hold the rule in force since 23 Dec. (region ≥ 80 %, no department under 75 %, three days in a row).
 // Owner decision (25 Dec. 2026): Grand Est and Provence-Alpes-Côte d’Azur, on condition that the measures of 25, 26 and 27 Dec.
 // hold the same rule.
+// Owner request (27 Dec. 2026): Centre-Val de Loire, Bretagne and Pays de la Loire, on condition that the measures of 26, 27 and
+// 28 Dec. hold the same rule.
 export {SALE_OPEN_REGIONS};
 export type RegionSaleState='OPEN'|'OPENING'|'SOON';
 export const WATCH_EXAMPLE_HREF='/veille-entreprises#exemple';

@@ -7,7 +7,7 @@
 // The words after « pour », « aux », « à des » describe the customers, never the trade.
 import {TABLE,type Trade} from './target-table.ts';
 import {fold,siteWords,tradesByCode} from './trade.ts';
-import {isNeighbour,tooBroad} from './neighbours.ts';
+import {isNeighbour,tooBroad,wideCode} from './neighbours.ts';
 import {TRADE_WORDS,NOT_TYPOS} from './trade-words.ts';
 import {attribute,elements,openTags,withoutBlocks,withoutTags} from '../discovery/html-scan.ts';
 import type {ReadPage} from './site-reader.ts';
@@ -75,13 +75,18 @@ const WORKS="(?:fabrication|réparation|reparation|rénovation|renovation|négoc
 const REPAIRED="(?:mobiliers?|meubles?|mat[ée]riels?|machines?|tableaux|œuvres?|oeuvres?|objets?|antiquit[ée]s|vitraux|patrimoine|monuments?|b[âa]timents?|b[âa]tis?|fa[çc]ades?|toitures?|charpentes?|boiseries|parquets?|pierres?|sols?|marbres?|peintures?|sculptures?|v[ée]hicules?|voitures?|automobiles?|motos?|bateaux|pianos?|instruments?|livres?|photos?|photographies|films?|tapis|si[èe]ges|fauteuils|bijoux|montres|horloges)";
 const REPAIR=new RegExp(`(?<!\\p{L})restauration(?= (?:de |du |des |d[’'])(?:la |l[’'])?${REPAIRED}(?!\\p{L}))|(?<=${WORKS} ?(?:,|/|&|et|ou) ?)restauration(?= ?(?:,|/|&|et|ou) ?${WORKS}(?!\\p{L}))`,'giu');
 export const withoutRepair=(text:string)=>text.normalize('NFC').replace(/\s+/g,' ').replace(REPAIR,'remiseenetat');
+// « Bienvenue sur notre site web » speaks of the page, not of what the company sells: an estate agency was offered « Agence web » for
+// it (28 Dec. 2026). « Nous créons votre site web » and « notre site vitrine à 990 € » stay a trade; so does whatever a person types.
+const WEB="(?: (?:internet|web))?";
+const THIS_SITE=new RegExp(`(?<!\\p{L})(?:(?:bienvenue (?:sur|dans) (?:le|la|les|notre|mon|votre)|notre|mon|ce)(?: tout)?(?: nouveau| propre)? site(?!${WEB} (?:vitrine|cl[ée]|sur mesure|e-?commerce|pour|dès|à (?:partir|\\d)))${WEB}(?!\\p{L})|(?:le |un )?(?:nouveau )?site${WEB} (?:officiel|en (?:cours de )?(?:construction|maintenance)|(?:de la|de notre) société|de (?:l[’']|notre )entreprise)(?!\\p{L}))`,'giu');
+const withoutThisSite=(text:string)=>text.replace(THIS_SITE,'cettepage');
 
 // ——— the decision ———
 // « Assurance », « peinture » : a weak word is enough when it is all the person typed — still proposed, never announced.
 const TALK=new Set(stems('je j on nous vends vend vendons fais fait faisons propose proposons suis sommes realise installe un une des de du d la le les l mon ma mes notre nos entreprise societe et en a dans pour'));
 type Score={trade:Trade;points:number;sure:number;best:Passage|null};
 function score(ps:Passage[]):Score[]{
- const read=ps.map(p=>{const said=withoutRepair(p.text),{sells}=splitCustomers(said);const words=(t:string)=>` ${(p.typed?stems(t).map(corrected):stems(t)).join(' ')} `;
+ const read=ps.map(p=>{const told=withoutRepair(p.text),said=p.typed?told:withoutThisSite(told),{sells}=splitCustomers(said);const words=(t:string)=>` ${(p.typed?stems(t).map(corrected):stems(t)).join(' ')} `;
   return {p,sells:sells.split(/[.|–—:;!?]/).map(words),all:words(said)}});
  return LEXICON.map(({trade,sure,maybe,both})=>{
   let points=0,strong=0,top=0;let best:Passage|null=null;
@@ -103,7 +108,14 @@ export function recognise(naf:string|null|undefined,ps:Passage[]):Reading{
  // business next door (src/onboarding/neighbours.ts).
  const scores=score(ps);const own=(t:Trade)=>scores.some(s=>s.trade===t&&(s.sure>0||s.points>=1.8));
  const kept=(t:Trade)=>!isNeighbour(t,naf,text,own(t));
- const coded=tradesByCode(naf).filter(kept).filter(t=>!tooBroad(t,text,own(t)));
+ // Owner decision (28 Dec. 2026): the register's code never decides alone. A site was read → its code only backs a trade the site
+ // itself speaks of; nothing of it on the site → « Que vendez-vous ? ». No site was read → the code is proposed, to be confirmed,
+ // except the codes shared by several businesses (WIDE_CODES): the person is asked. Those need the trade's own words in the title or
+ // the headings: a coordinator of building sites who « works with the bureau de contrôle » is not one. A page that says nothing at all
+ // (drawn by a script, an image) counts as a site that could not be read.
+ const wide=wideCode(naf),head=wide?score(ps.filter(p=>!p.aside)):scores;
+ const backed=(t:Trade)=>ps.length?head.some(s=>s.trade===t&&(!wide||s.sure>0||s.points>=1.8)):!wide;
+ const coded=tradesByCode(naf).filter(kept).filter(t=>backed(t)&&!tooBroad(t,text,own(t)));
  // A trade is named by a sure word, or by several weak ones that agree; what is typed is short: one sure word is enough.
  const named=scores.filter(s=>kept(s.trade)&&(s.sure>=(typed?.5:.6)||s.points>=1.8||coded.includes(s.trade)))
   .map(s=>({...s,points:s.points+(coded.includes(s.trade)?2:0)})).sort((a,b)=>b.points-a.points);

@@ -1,7 +1,7 @@
 // Owner request (28 Dec. 2026): the zone chosen on the homepage is taken over by the trial, like the trade (home-trade.ts), and someone
 // who leaves before the end finds « Votre cible » again. It travels in the address (?zone=31, or a region: ?zone=occitanie), through
 // the confirmation e-mail included. Only a department or a region of the list the caller gives counts. Pure, no list imported here.
-import {HOME_TRADE_PARAM,homeTradeQuery} from './home-trade.ts';
+import {HOME_TRADE_PARAM,homeTradeQuery,withHomeTrade} from './home-trade.ts';
 export const HOME_ZONE_PARAM='zone';
 const SHAPE=/^(?:\d{2}|2[AB]|[a-z][a-z-]{2,39})$/;
 const once=(search:string,name:string)=>{const v=new URLSearchParams(search).getAll(name);return v.length===1?v[0]!:null};
@@ -18,6 +18,8 @@ export const homeZoneValue=(p:HomePlace<Region>)=>p.zone||p.region.slug;
 export function withHomeZone(href:string,value:string|null):string{
  const u=new URL(href);u.searchParams.delete(HOME_ZONE_PARAM);if(value&&SHAPE.test(value))u.searchParams.set(HOME_ZONE_PARAM,value);return u.toString();
 }
+// Signed out, or another project: the choices made for the first target leave the address.
+export const withoutHomeChoice=(href:string)=>withHomeZone(withHomeTrade(href,null),null);
 export function homeZoneQuery(search:string):string{const v=once(search,HOME_ZONE_PARAM);return v&&SHAPE.test(v)?`?${HOME_ZONE_PARAM}=${v}`:''}
 // What « Votre cible » starts with: the departments of the choice, and its words (« Nous cherchons en Haute-Garonne »).
 export function homeZoneOf(p:HomePlace<Region>|null){

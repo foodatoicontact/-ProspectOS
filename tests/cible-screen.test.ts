@@ -174,7 +174,8 @@ test('the « C’est bon » bar: fixed above the bottom navigation on a phone, u
 test('after « C’est bon »: « Votre cible est enregistrée », then Aujourd’hui',()=>{
  assert.match(read('../src/ui/v2/onboarding/TargetScreen.tsx'),/saved:'Votre cible est enregistrée\.'/);
  const v2=read('../app/page.tsx').slice(read('../app/page.tsx').indexOf(' if(v2){'));
- assert.match(v2,/<v2\.TargetScreen [^>]*? onConfirmed=\{m=>\{setNotice\(m\);v2Navigate\('today'\)\}\}/);
+ // Owner request (28 Dec. 2026): the choices of the homepage are forgotten once a target is saved.
+ assert.match(v2,/<v2\.TargetScreen [^>]*? onConfirmed=\{m=>\{void targetSaved\(project\.id\);setNotice\(m\);v2Navigate\('today'\)\}\}/);
 });
 test('measured, anonymous: « cible_proposee » once when figures show (not for a restored profile), « cible_confirmee » by the server after the save',async()=>{
  const w=read('../src/ui/v2/onboarding/WatchSetup.tsx');

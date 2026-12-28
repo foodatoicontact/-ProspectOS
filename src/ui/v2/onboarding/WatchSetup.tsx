@@ -121,7 +121,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
  const leave=()=>{turn.current++;setBusy(false);setError(null)};
  // The screen is left (another tab, another project): what was asked is dropped.
  useEffect(()=>()=>{turn.current++},[]);
- const choose=(q:Proposal)=>{const p=carryZone(q,kept,found?.zone);setPick(p);setTargets(p.targets.filter(t=>t.by_default).map(t=>t.key));setEvents(p.events.map(e=>e.key));
+ const choose=(q:Proposal,left:Zone|null=kept)=>{const p=carryZone(q,left,found?.zone);setPick(p);setTargets(p.targets.filter(t=>t.by_default).map(t=>t.key));setEvents(p.events.map(e=>e.key));
   setCorps(p.boamp?.preselected??[]);setCorpsFrom(p.boamp?.from??null);setSaved(false);setCounts(null);setTouched(false);setZoneEdit(false);setZoneAdd(false)};
  const change=()=>{leave();setTouched(true);setSaved(false)};
  // From the site: « recognised » is shown to be confirmed, « close » is asked even when there is one proposal only. Typed by
@@ -198,7 +198,7 @@ export function WatchSetup({projectId,token,website,onPhase,onConfirmed}:{projec
    <button type="button" className="link" onClick={()=>setFallback(1)}>Revenir en arrière</button></div>}
   {pick&&<div className="card">
    {homeTrade==='shown'&&<div data-testid="cible-home-trade"><h2>Votre cible</h2>
-    <label className="field">Votre métier<select value={pick.trade_key} onChange={e=>{const t=trades.find(x=>x.trade_key===e.target.value);if(t){leave();choose(t);inAddress(t.trade_key)}}}>
+    <label className="field">Votre métier<select value={pick.trade_key} onChange={e=>{const t=trades.find(x=>x.trade_key===e.target.value);if(t){const z=zone();leave();choose(t,hasZone(z)?z:kept);inAddress(t.trade_key)}}}>
      {[...trades].sort((a,b)=>a.label.localeCompare(b.label,'fr')).map(t=><option key={t.trade_key} value={t.trade_key}>{t.label}</option>)}</select></label>
     <button type="button" className="link" onClick={()=>{inAddress(null);setHomeTrade('none');setSource('SITE');restart()}}>Partir plutôt de mon site</button></div>}
    {homeTrade!=='shown'&&(pick.trade_key!==OTHER||saved)&&<h2>Votre cible</h2>}

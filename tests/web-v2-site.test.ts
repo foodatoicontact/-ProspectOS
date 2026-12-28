@@ -161,8 +161,9 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner request (27 Dec. 2026): « C'est bien vrai ? », « Oui, c'est vrai », « Non, ou ça ne m'intéresse pas », « Voir ce qui manque »
   // in place of technical words, and no long dash in the words of Prospects, Recherche and Activité.
   // Owner request (27 Dec. 2026): on the sign-up card, the trial button without a long dash and « Dernière étape » without capitals.
-  'src/i18n/fr.ts':'c5f9f90b835fc3cfbb54fe8189e3cdb5f24480fdf6b56939a46633d201496a2e',
-  'src/i18n/en.ts':'ebeffff2756152b35305fc1d55279aa08a3eecef07e055761048b954587ee022',
+  // Owner decision (28 Dec. 2026): one sentence added, what a watch alone does not include.
+  'src/i18n/fr.ts':'8132671d01fcb64e2acc8cac051e21e8d5c5ade02326eb0e51200d85352617ba',
+  'src/i18n/en.ts':'61fa7cf943ed6f7d127563bbb866c2fe6f725f96e4dc66cd0341b1fee4e5078f',
   'src/domain/demo.ts':'28c30042ebbc95826ef75cda7595f52c07001f3e45840985a370eb3d8343166a',
  };
  // Self-Outreach (035) adds its own i18n keys: the frozen texts are compared without them (tests/self-outreach-strip.ts).

@@ -61,7 +61,7 @@ test('screen — offers, consult (read-only bar without a close button), export;
  assert.ok(ui.indexOf('Continuer avec la veille : chaque lundi')<ui.indexOf('Solo 49 €/mois'),'the watch before the software');
  assert.doesNotMatch(ui.slice(ui.indexOf('const TEXT='),ui.indexOf('} as const;')),/—/,'no long dash in the texts');
  assert.match(ui,/onConsult=\{\(\)=>setConsulting\(true\)\}/);
- const bar=ui.slice(ui.indexOf('className="pos-readonly"'),ui.indexOf(':page(t.title,'));
+ const bar=ui.slice(ui.indexOf('className="pos-readonly"'),ui.indexOf(':read.failed?page('));
  assert.equal((bar.match(/<button/g)??[]).length,1,'one button on the bar: the offers — no close');
  assert.match(bar,/onClick=\{onOffers\}/);
  assert.doesNotMatch(ui,/fetch\(|api\(|checkout|stripe/i,'it never starts a payment by itself');

@@ -83,6 +83,8 @@ test('what the screen knows: the database\u2019s answer, an unpaid watch, no pro
  let n=0;const twice=async(p:string)=>{if(++n<3)throw Error('429');return api({status:'ACTIVE'},true)(p)};
  assert.deepEqual(await readWatch(twice,true,[1,1]),{state:'mine',open:true,...NOT});
  assert.deepEqual(await readWatch(async()=>{throw Error('x')},true,[1,1]),{state:'none',open:false,...NOT,failed:true});
+ let asked=0;await readWatch(async()=>{asked++;throw Error('401')},true,[1,1],()=>false);assert.equal(asked,1,'a closed screen asks nothing more');
+ assert.match(read('src/ui/v2/watch/state.ts'),/return read&&!read\.failed\?read\.state:null/,'the offers never conclude « no watch » from a failure');
 });
 
 test('the screen itself, for each situation',async()=>{
@@ -92,7 +94,8 @@ test('the screen itself, for each situation',async()=>{
  const none=say({state:'mine',open:true,noProject:true});assert.match(none,/^Votre veille est active Votre essai est terminé\. Vos entreprises de la semaine sont dans « Votre veille »\. Ouvrir « Votre veille »/);
  assert.match(none,/Voir Solo et Pro Exporter mes données$/);
  const unpaid=say({state:'mine',unpaid:true});assert.match(unpaid,/^Votre essai est terminé/);assert.match(unpaid,/Votre veille est en pause : le dernier paiement n’a pas abouti\. Ouvrir « Votre veille »/);assert.doesNotMatch(unpaid,/179 €/);
- const failed=say({failed:true});assert.equal(failed,'Votre espace ne s’ouvre pas Nous n’avons pas pu lire votre abonnement. Rien n’est perdu. Réessayer');
+ const failed=say({failed:true});assert.match(failed,/^Votre espace ne s’ouvre pas Nous n’avons pas pu lire votre abonnement\. Rien n’est perdu\. Réessayer/);assert.match(failed,/Voir Solo et Pro.*Consulter mes données Exporter mes données$/);
+ assert.match(say({failed:true},{consulting:true}),/^Lecture seule\./,'consulting works without the answer');
  assert.match(say({state:'online'}),/179 € par mois par région, sans engagement\. Activer ma veille/);assert.match(say({state:'none'}),/Recevoir une démo et un devis/);
  assert.equal(say({state:'none'},{consulting:true}),'Lecture seule. Votre essai est terminé. Continuer avec la veille');
  for(const r of [{state:'mine',open:true,noProject:true},{state:'mine',unpaid:true},{failed:true},{state:'online'},{state:'none'}])

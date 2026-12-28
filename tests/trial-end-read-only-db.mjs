@@ -107,13 +107,18 @@ try {
     await as(A, `update public.discovery_runs set query='autre' where id=$1`, [runA]);
     assert.equal((await sql(`select query from public.discovery_runs where id=$1`, [runA])).rows[0].query, 'autre', 'a running trial still updates');
   });
-  await check('POLICIES: the 19 write policies carry write_access_open(); the read policies are unchanged', async () => {
+  await check('POLICIES: the 19 write policies carry the access rule; the read policies are unchanged', async () => {
     const r = (await sql(`select tablename,policyname,cmd,coalesce(with_check,qual) e from pg_policies where schemaname='public'
       and tablename in ('projects','icps','prospects','evidence','channels','outreach','discovery_runs') and cmd in ('INSERT','UPDATE','DELETE')`)).rows;
     assert.equal(r.length, 19);
-    for (const p of r) assert.match(p.e, /write_access_open/, `${p.tablename}.${p.policyname}`);
+    // Owner decision (28 Dec. 2026, migration 102): a paid watch opens the daily work only. These eight keep 062's own rule (the trial or a
+    // plan) under the name plan_access_open(); the eleven others also open for a paid watch. None is left without a rule.
+    const plan = ['discovery_runs.UPDATE', 'icps.DELETE', 'icps.INSERT', 'icps.UPDATE', 'projects.DELETE', 'projects.INSERT', 'projects.UPDATE', 'prospects.INSERT'];
+    for (const p of r) assert.match(p.e, /(write|plan)_access_open\(\)/, `${p.tablename}.${p.policyname}`);
+    assert.deepEqual(r.filter(p => /plan_access_open/.test(p.e)).map(p => `${p.tablename}.${p.cmd}`).sort(), plan);
+    assert.equal(r.filter(p => /write_access_open/.test(p.e)).length, 11);
     const reads = (await sql(`select coalesce(qual,'') e from pg_policies where schemaname='public' and tablename in ('projects','prospects','channels') and cmd='SELECT'`)).rows;
-    for (const p of reads) assert.doesNotMatch(p.e, /write_access_open/);
+    for (const p of reads) assert.doesNotMatch(p.e, /(write|plan)_access_open/);
   });
   await check('DEMO_COPY: a demo shared link is copied right after sign-up (security definer, not subject to the policies)', async () => {
     await ent(M, 'BETA', 'ACTIVE', "now()+interval '7 days'");

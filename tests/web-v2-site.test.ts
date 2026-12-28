@@ -94,7 +94,8 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner decision (26 nov. 2026, RGPD): PRIVACY_VERSION 2026-11-26 for the forms stored above; terms unchanged.
   // Owner decision (13 Dec. 2026, partner space 088): PRIVACY_VERSION 2026-12-14 for the partner paragraph of section 13.2.
   // Owner decision (14 Dec. 2026, PR 2): TERMS_VERSION 2026-12-14 for the annual sentence of CGV section 5.
-  'src/domain/legal.ts':'68053a54795e479bed062071750bafb3a96647fe30a4b882d792b1609af7d6cd',
+  // Owner decision (28 Dec. 2026): TERMS_VERSION 2026-12-28 for the weekly volume of the watch in CGV section 3.
+  'src/domain/legal.ts':'07ef97f723649e14b5cfd7ed5fa7aec2b057d26731eb80e75304290a4be31b2e',
   // WEB-2.1 / 2.2: the /a-propos entry (demo wording, recommendation instead of score, its date) and the /prospection-b2b
   // closing call to action only; every other page is main's text.
   // Owner decision (11 nov. 2026, SEO): the /tarifs and /a-propos titles, descriptions and dates rewritten.

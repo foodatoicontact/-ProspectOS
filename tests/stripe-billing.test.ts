@@ -86,7 +86,7 @@ test('F — an unauthenticated request never reaches billing: the route sits beh
  const route=await read('../app/api/v1/[...path]/route.ts');
  const handlerStart=route.indexOf('async function handler(');
  assert.ok(route.indexOf('const {db,user}=await authenticatedDb(request)',handlerStart)<route.indexOf("if(resource==='billing'",handlerStart));
- assert.match(route,/startCheckout\(\{userId:user\.id,email:user\.email\?\?null,body,origin:appOrigin\(request\)\},deps\)/);
+ assert.match(route,/startCheckout\(\{userId:user\.id,email:user\.email\?\?null,body,origin:appOrigin\(request\)\},\{\.\.\.deps,companyKnown:/);
  assert.match(route,/openPortal\(\{userId:user\.id,body,origin:appOrigin\(request\)\},deps\)/);
  const db=await read('../src/server/db.ts');
  assert.match(db,/if\(!\/\^Bearer \[\\w\.\\-\]\+\$\/\.test\(authorization\)\)throw new Error\('UNAUTHORIZED'\)/);

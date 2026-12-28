@@ -11,7 +11,9 @@ import type {BillingStore} from './store.ts';
 // Paying on the Stripe page grants nothing by itself: the plan is granted by the webhook (webhook.ts).
 export type BillingResult={status:number;body:Record<string,unknown>};
 // partnerOf: the partner programme (052), only when its flag is on — the referring partner, copied into the Stripe metadata.
-export type BillingDeps={config:BillingConfig|null;stripe:StripeApi;store:BillingStore;log?:(message:string)=>void;partnerOf?:(userId:string)=>Promise<string|null>};
+export type BillingDeps={config:BillingConfig|null;stripe:StripeApi;store:BillingStore;log?:(message:string)=>void;partnerOf?:(userId:string)=>Promise<string|null>;
+ // companyKnown: the user already pays for a watch, whose company they confirmed (src/domain/company.ts).
+ companyKnown?:(userId:string)=>Promise<boolean>};
 // Strict: a price_id, amount, currency, customer_id or any other key is refused, never ignored silently.
 // interval: 'month' (default, unchanged) or 'year' (owner decision, 13 Dec. 2026). The browser never names a price.
 const CheckoutBody=z.object({plan:z.string(),interval:z.enum(['month','year']).optional()}).strict();
@@ -60,6 +62,8 @@ export async function startCheckout(input:{userId:string;email:string|null;body:
  // An existing customer gets the partner id too (best effort: the commission is decided by the database, not by this field).
  if(partnerId&&account?.stripe_customer_id&&stripe.updateCustomerMetadata)await stripe.updateCustomerMetadata(customerId,{prospectos_partner_id:partnerId}).catch(()=>deps.log?.('billing: partner metadata not copied to the customer'));
  const metadata={prospectos_user_id:input.userId,prospectos_plan:plan,...(interval==='year'?{prospectos_interval:'year'}:{}),...(partnerId?{prospectos_partner_id:partnerId}:{})};
+ // Asked again on the Stripe page, another name would go on the invoices of the watch, beside its SIREN.
+ const known=await deps.companyKnown?.(input.userId).catch(()=>false)??false;
  // Same user + offer within 5 minutes (double click, retry) → Stripe returns the same session.
  const bucket=Math.floor((input.now??Date.now())/300000);
  const session=await stripe.createCheckoutSession({
@@ -70,12 +74,12 @@ export async function startCheckout(input:{userId:string;email:string|null;body:
   success_url:`${input.origin}/?billing=success`,cancel_url:`${input.origin}/?billing=cancel`,
   metadata,subscription_data:{metadata},
   // B2B invoicing data collected by Stripe: company name, billing address, VAT number.
-  billing_address_collection:'required',tax_id_collection:{enabled:true},customer_update:{name:'auto',address:'auto'},
+  billing_address_collection:'required',...(known?{customer_update:{address:'auto'}}:{tax_id_collection:{enabled:true},customer_update:{name:'auto',address:'auto'}}),
   // Always in euros (owner decision, 28 Dec. 2026), whatever the Stripe account says.
   adaptive_pricing:{enabled:false},
   allow_promotion_codes:false,
   ...(config.automaticTax?{automatic_tax:{enabled:true}}:{}),
- },`prospectos-checkout-${input.userId}-${plan}${interval==='year'?'-year':''}-${bucket}`);
+ },`prospectos-checkout-${input.userId}-${plan}${interval==='year'?'-year':''}${known?'-known':''}-${bucket}`);
  if(!session.url||!/^https:\/\/checkout\.stripe\.com\//.test(session.url))throw Error('STRIPE_REQUEST_FAILED');
  return {status:200,body:{url:session.url}};
 }

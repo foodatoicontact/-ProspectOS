@@ -86,7 +86,7 @@ export async function startWatchCheckout(input:{userId:string;email:string|null;
  // The customer confirmed the name they saw. The register now says another one (it was silent a moment ago, or the request was
  // forged): shown again and confirmed again, never put on an invoice unseen. A silent register changes nothing.
  const official=await deps.company?.(b.company.siren).catch(()=>null);
- if(official?.status==='FOUND'&&official.name!==b.company.name)return {status:409,body:{error:'Voici l’entreprise trouvée à ce numéro. Confirmez-la, puis payez.',code:'COMPANY_TO_CONFIRM'}};
+ if(official?.status==='FOUND'&&official.name!==b.company.name)return {status:409,body:{error:'Voici l’entreprise trouvée à ce numéro. Confirmez-la, puis payez.',code:'COMPANY_TO_CONFIRM',company:official}};
  let intent:{id:string};
  try{intent=await deps.watch.createIntent({organizationId:b.organization_id,scope:b.scope,regions,tradeKey:b.trade_key,interval:b.interval})}
  catch(e){

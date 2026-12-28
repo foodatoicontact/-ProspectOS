@@ -568,7 +568,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // user; the browser only names an offer (BETA or PRO) — price, amount, currency and customer are server-side.
  const deps=billingDeps();
  const result=id==='checkout'
-  ?await startCheckout({userId:user.id,email:user.email??null,body,origin:appOrigin(request)},deps)
+  ?await startCheckout({userId:user.id,email:user.email??null,body,origin:appOrigin(request)},{...deps,companyKnown:async payer=>{const {data}=await db.from('watch_subscriptions').select('id').eq('owner_user_id',payer).in('status',['ACTIVE','PAST_DUE']).limit(1);return !!data?.length}})
   :await openPortal({userId:user.id,body,origin:appOrigin(request)},deps);
  return json(result.body,result.status);
  }

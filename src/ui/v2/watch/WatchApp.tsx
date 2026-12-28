@@ -63,8 +63,8 @@ function WatchScreen({api,file,account,projects}:PageContext){
   setData(d=>d&&{...d,organization_id:id});return id;
  };
  // fn answers true when the browser is leaving for another page: the button stays off until then (a second click would do it all twice).
- const [recheck,setRecheck]=useState(0);
- const act=async(fn:()=>Promise<boolean|void>)=>{setBusy(true);setError('');setNotice('');let leaving:boolean|void=false;try{leaving=await fn()}catch(e){setError(said(e));if((e as {code?:string}).code==='COMPANY_TO_CONFIRM')setRecheck(n=>n+1)}finally{if(!leaving)setBusy(false)}};
+ const [official,setOfficial]=useState<FoundCompany|null>(null);
+ const act=async(fn:()=>Promise<boolean|void>)=>{setBusy(true);setError('');setNotice('');let leaving:boolean|void=false;try{leaving=await fn()}catch(e){setError(said(e));const f=e as {code?:string;company?:FoundCompany};if(f.code==='COMPANY_TO_CONFIRM'&&f.company)setOfficial({...f.company})}finally{if(!leaving)setBusy(false)}};
  // Back with the browser's button: the page comes back as it was left, its buttons must work again.
  useEffect(()=>{const back=(e:PageTransitionEvent)=>{if(e.persisted)setBusy(false)};window.addEventListener('pageshow',back);return()=>window.removeEventListener('pageshow',back)},[]);
  const download=(id:string,format:'pdf'|'csv')=>act(async()=>{
@@ -101,7 +101,7 @@ function WatchScreen({api,file,account,projects}:PageContext){
     onAnnual={()=>{
      if(!window.confirm(`Passer votre veille à la facturation annuelle ? Votre carte est débitée aujourd’hui de ${euros(watchAmount(scopeOf(data.watch!),'year'))}, moins le montant non utilisé du mois en cours.`))return;
      void act(async()=>{await api('watch/annual','POST',{organization_id:data.organization_id});await load();setNotice('C’est fait : votre veille passe à l’année. L’affichage se met à jour dans quelques instants.')})}}/>
-   :<WatchSubscribe data={data} busy={busy} api={api} recheck={recheck} onSubmit={choice=>act(async()=>{
+   :<WatchSubscribe data={data} busy={busy} api={api} official={official} onSubmit={choice=>act(async()=>{
      const r=await api('watch/checkout','POST',{organization_id:data.organization_id??await firstOrganization(),...choice});if(typeof r.url!=='string'||!r.url.startsWith('https://checkout.stripe.com/'))return;window.location.assign(r.url);return true})}/>)}
  </div>;
 }
@@ -150,29 +150,36 @@ function WatchStatus({data,busy,justPaid,api,onDownload,onAnnual,onManage,onToda
 
 // The company to invoice (owner decision, 28 Dec. 2026): its number, then the name the register gives, confirmed by the customer.
 // Register silent, or company too recent: the name is typed. Asked here, so the Stripe page asks for it no more.
-function CompanyField({api,known,recheck,onCompany}:{api:PageContext['api'];known:string|null;recheck:number;onCompany:(c:Company|null)=>void}){
+type FoundCompany=Extract<CompanyAnswer,{status:'FOUND'}>;
+// official: the name the server just answered for this number, to confirm. asked: how many times « Payer » was pressed without a company.
+function CompanyField({api,known,official,asked,onCompany}:{api:PageContext['api'];known:string|null;official:FoundCompany|null;asked:number;onCompany:(c:Company|null)=>void}){
  const [typed,setTyped]=useState(known?sirenShown(known):'');const [name,setName]=useState('');const [sure,setSure]=useState(false);
  const [answer,setAnswer]=useState<CompanyAnswer|null>(null);
  const siren=sirenTyped(typed),valid=sirenValid(siren),wrong=!valid&&siren.length>=9;
- useEffect(()=>{setAnswer(null);setSure(false);if(!valid)return;let on=true;
-  api(`watch/company?siren=${siren}`).then(r=>{if(on)setAnswer(r)}).catch(()=>{if(on)setAnswer({status:'SILENT'})});return()=>{on=false}},[api,siren,valid,recheck]);
+ useEffect(()=>{setAnswer(null);setSure(false);if(!valid)return;if(official?.siren===siren){setAnswer(official);return}let on=true;
+  api('watch/company','POST',{siren}).then(r=>{if(on)setAnswer(r)}).catch(()=>{if(on)setAnswer({status:'SILENT'})});return()=>{on=false}},[api,siren,valid,official]);
  const found=answer?.status==='FOUND'?answer:null,byHand=!!answer&&!found,written=companyName(name);
  useEffect(()=>{onCompany(!valid?null:found?(sure?{siren,name:found.name}:null):byHand&&written.length>=2?{siren,name:written}:null)},[onCompany,siren,valid,found,sure,byHand,written]);
+ // Pressed too early: the field that is missing says so and takes the focus; it stops as soon as something is written.
+ const [told,setTold]=useState(false);const missing=!valid?'watch-siren':byHand&&written.length<2?'watch-company':null;
+ useEffect(()=>{if(!asked)return;setTold(true);if(missing)document.getElementById(missing)?.focus()},[asked]);// eslint-disable-line react-hooks/exhaustive-deps
+ const short=told&&missing==='watch-siren'&&!wrong,unnamed=told&&missing==='watch-company';
  return <fieldset className="pos-field pos-page__company"><legend>Votre entreprise</legend>
   <label className="pos-field__label" htmlFor="watch-siren">Numéro SIREN</label>
-  <input id="watch-siren" type="text" inputMode="numeric" autoComplete="off" maxLength={24} required value={typed} onChange={e=>setTyped(e.target.value)} aria-invalid={wrong} aria-describedby="watch-siren-help"/>
-  <p id="watch-siren-help" className={wrong?'pos-declare__error':'pos-page__soft'}>{wrong?'Vérifiez ce numéro : il compte 9 chiffres, et l’un d’eux semble faux.':'9 chiffres. Le numéro et le nom de votre entreprise figurent sur votre facture.'}</p>
+  <input id="watch-siren" type="text" inputMode="numeric" autoComplete="off" maxLength={24} required value={typed} onChange={e=>{setTold(false);setTyped(e.target.value)}} aria-invalid={wrong||short} aria-describedby="watch-siren-help"/>
+  <p id="watch-siren-help" role="status" className={wrong||short?'pos-declare__error':'pos-page__soft'}>{wrong?'Vérifiez ce numéro : il compte 9 chiffres, et l’un d’eux semble faux.':short?'Écrivez les 9 chiffres de votre numéro.':'9 chiffres. Le numéro et le nom de votre entreprise figurent sur votre facture.'}</p>
   <div role="status">{valid&&!answer&&<p className="pos-page__soft">Nous cherchons votre entreprise…</p>}
    {found&&<p><b>{found.name}</b>{found.city&&<>, {found.city}</>}</p>}
-   {byHand&&<p>{answer!.status==='UNKNOWN'?'Le registre ne donne pas encore le nom de cette entreprise.':'Le registre ne répond pas pour le moment.'} Écrivez‑le ici.</p>}</div>
+   {byHand&&<p>{answer!.status==='UNKNOWN'?'Le registre ne donne pas de nom à ce numéro. Vérifiez-le. S’il est juste, écrivez le nom ici.':'Le registre ne répond pas pour le moment. Écrivez le nom ici.'}</p>}</div>
   {found&&<label className="pos-radio"><input type="checkbox" checked={sure} required onChange={e=>setSure(e.target.checked)}/> C’est bien mon entreprise</label>}
   {byHand&&<><label className="pos-field__label" htmlFor="watch-company">Nom de votre entreprise</label>
-   <input id="watch-company" type="text" autoComplete="organization" minLength={2} maxLength={COMPANY_NAME_MAX} required value={name} onChange={e=>setName(e.target.value)}/></>}
+   <input id="watch-company" type="text" autoComplete="organization" minLength={2} maxLength={COMPANY_NAME_MAX} required value={name} onChange={e=>{setTold(false);setName(e.target.value)}} aria-invalid={unnamed} aria-describedby={unnamed?'watch-company-help':undefined}/>
+   {unnamed&&<p id="watch-company-help" role="alert" className="pos-declare__error">Écrivez le nom de votre entreprise.</p>}</>}
  </fieldset>;
 }
 
-function WatchSubscribe({data,busy,api,recheck,onSubmit}:{data:Data;busy:boolean;api:PageContext['api'];recheck:number;onSubmit:(c:{scope:'REGIONS'|'FRANCE';regions:string[];trade_key:string;interval:BillingInterval;company:Company})=>void}){
- const [company,setCompany]=useState<Company|null>(null);
+function WatchSubscribe({data,busy,api,official,onSubmit}:{data:Data;busy:boolean;api:PageContext['api'];official:FoundCompany|null;onSubmit:(c:{scope:'REGIONS'|'FRANCE';regions:string[];trade_key:string;interval:BillingInterval;company:Company})=>void}){
+ const [company,setCompany]=useState<Company|null>(null);const [asked,setAsked]=useState(0);
  const [interval,setInterval]=useState<BillingInterval>('month');
  const [france,setFrance]=useState(false);
  // Only the regions read today can be chosen (owner decision, 14 Dec. 2026): a prefilled region outside them is dropped.
@@ -188,7 +195,7 @@ function WatchSubscribe({data,busy,api,recheck,onSubmit}:{data:Data;busy:boolean
  return <><h2>Votre veille</h2>
   <p className="pos-page__lead">Chaque lundi, les entreprises de votre zone qui viennent d’être créées, de transférer leur siège ou d’être reprises, avec la raison de les appeler et l’annonce officielle.</p>
   <p className="pos-page__soft">Sans exclusivité. Aucun volume minimum n’est promis.</p>
-  <form className="pos-page__form" onSubmit={e=>{e.preventDefault();if(!company)document.getElementById('watch-siren')?.focus();else if(trade&&(france||regions.length))onSubmit({scope:scope.scope,regions:france?[]:regions,trade_key:trade,interval,company})}}>
+  <form className="pos-page__form" onSubmit={e=>{e.preventDefault();if(!company)setAsked(n=>n+1);else if(trade&&(france||regions.length))onSubmit({scope:scope.scope,regions:france?[]:regions,trade_key:trade,interval,company})}}>
   <fieldset className="pos-field"><legend>Votre métier</legend>
    <select value={trade} onChange={e=>setTrade(e.target.value)} required aria-label="Votre métier">
     <option value="">Choisissez…</option>{TRADES.map(t=><option key={t.key} value={t.key}>{t.label}</option>)}</select>
@@ -203,7 +210,7 @@ function WatchSubscribe({data,busy,api,recheck,onSubmit}:{data:Data;busy:boolean
    {(later.length>0||!data.france_available)&&<a className="pos-textlink" href="/demande-veille">{data.france_available?'Demander un devis pour une autre région':'Demander un devis pour une autre zone'}</a>}
    {suggestFrance&&<p>À partir de {data.france_suggested_from} régions, la France entière ({euros(WATCH_PRICES.WATCH_FRANCE[interval])} {per(interval)}) vous coûte moins cher.</p>}
   </fieldset>
-  <CompanyField api={api} known={data.prefill?.siren??null} recheck={recheck} onCompany={setCompany}/>
+  <CompanyField api={api} known={data.prefill?.siren??null} official={official} asked={asked} onCompany={setCompany}/>
   <fieldset><legend>Votre paiement</legend>
    <label className="pos-radio"><input type="radio" name="interval" checked={interval==='month'} onChange={()=>setInterval('month')}/> Chaque mois</label>
    <label className="pos-radio"><input type="radio" name="interval" checked={interval==='year'} onChange={()=>setInterval('year')}/> Chaque année : {ANNUAL_BADGE}</label>

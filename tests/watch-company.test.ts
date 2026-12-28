@@ -8,6 +8,7 @@ import {CompanyBody,companyName,sirenShown,sirenTyped,sirenValid} from '../src/d
 import {readCompany} from '../src/watch/company.ts';
 import {handleWatch,type WatchApiDeps} from '../src/watch/api.ts';
 import {startWatchCheckout,type WatchCheckoutDeps} from '../src/server/billing/watch.ts';
+import {startCheckout} from '../src/server/billing/checkout.ts';
 import {billingConfig} from '../src/server/billing/config.ts';
 import {createStripeClient,formEncode} from '../src/server/billing/stripe-client.ts';
 import {openCoverage} from '../src/domain/watch-coverage.ts';
@@ -17,7 +18,7 @@ const SIREN='123456782';
 
 test('number — spaces, SIRET and VAT number are understood; a wrong digit is seen',()=>{
  for(const t of ['123456782','123 456 782','123.456.782','123 456 782 00011','FR11 123456782'])assert.equal(sirenTyped(t),SIREN,t);
- assert.equal(sirenValid('123456783'),false);assert.equal(sirenValid('12345678'),false);assert.equal(sirenShown(SIREN),'123 456 782');
+ assert.equal(sirenValid('123456783'),false);assert.equal(sirenValid('12345678'),false);assert.equal(sirenValid('000000000'),false);assert.equal(sirenShown(SIREN),'123 456 782');
 });
 test('name — one clean line, two characters at least',()=>{
  assert.equal(companyName('  Exemple\n\tServices\u202e '),'Exemple Services');
@@ -43,11 +44,12 @@ test('register — found, too recent, hidden, down, slow, busy',async()=>{
 });
 test('route — a wrong number is told, a failure asks for the name',async()=>{
  const json=(v:unknown,s=200)=>new Response(JSON.stringify(v),{status:s});
- const ask=async(q:string,company:WatchApiDeps['company'])=>{const r=await handleWatch(new Request(`https://x.test/api/v1/watch/company${q}`),['watch','company'],{} as never,json,{company} as unknown as WatchApiDeps);return {status:r!.status,body:await r!.json()}};
- assert.equal((await ask('?siren=123456783',async()=>{throw Error('never')})).status,400);
- assert.equal((await ask('',async()=>{throw Error('never')})).status,400);
- assert.deepEqual(await ask('?siren=123%20456%20782',async s=>({status:'FOUND',siren:s,name:'EXEMPLE SERVICES',city:null})),{status:200,body:{status:'FOUND',siren:SIREN,name:'EXEMPLE SERVICES',city:null}});
- assert.deepEqual((await ask(`?siren=${SIREN}`,async()=>{throw Error('down')})).body,{status:'SILENT'});
+ const ask=async(body:unknown,company:WatchApiDeps['company'],method='POST')=>{const r=await handleWatch(new Request('https://x.test/api/v1/watch/company?siren=123456782',{method,...(method==='POST'?{body:JSON.stringify(body)}:{})}),['watch','company'],{} as never,json,{company} as unknown as WatchApiDeps);return r&&{status:r.status,body:await r.json()}};
+ const never=async()=>{throw Error('never')};
+ for(const b of [{siren:'123456783'},{siren:'000000000'},{},{siren:123456782},null])assert.equal((await ask(b,never))!.status,400,JSON.stringify(b));
+ assert.deepEqual(await ask({siren:'123 456 782'},async s=>({status:'FOUND',siren:s,name:'EXEMPLE SERVICES',city:null})),{status:200,body:{status:'FOUND',siren:SIREN,name:'EXEMPLE SERVICES',city:null}});
+ assert.deepEqual((await ask({siren:SIREN},async()=>{throw Error('down')}))!.body,{status:'SILENT'});
+ assert.notEqual((await ask(null,never,'GET'))?.status,200,'never in the address');
 });
 
 const P=['REGION','REGION_YEAR','EXTRA','EXTRA_YEAR','FRANCE','FRANCE_YEAR'];
@@ -83,6 +85,7 @@ test('payment — never held back by the register: silent, unknown, failing or a
 test('payment — another name in the register: shown and confirmed first, nothing stored, nothing at Stripe',async()=>{
  const {r,calls}=await pay({siren:SIREN,name:'Autre Nom'},{official:async s=>({status:'FOUND',siren:s,name:'EXEMPLE SERVICES',city:null})});
  assert.equal(r.status,409);assert.equal(r.body.code,'COMPANY_TO_CONFIRM');assert.deepEqual(calls,[]);
+ assert.deepEqual(r.body.company,{status:'FOUND',siren:SIREN,name:'EXEMPLE SERVICES',city:null},'the name to confirm comes with the refusal');
 });
 test('payment — without a company, or if Stripe refuses it, no payment page',async()=>{
  for(const c of [undefined,{siren:'123456783',name:'Exemple'},{siren:SIREN,name:'-'}]){const {r,calls}=await pay(c);assert.equal(r.status,400);assert.equal(r.body.code,'COMPANY_REQUIRED');assert.deepEqual(calls,[])}
@@ -97,12 +100,21 @@ test('Stripe — the request sent for the customer, field by field',async()=>{
  await assert.rejects(async()=>c.updateCustomer!('../prices',{}));
  assert.equal(decodeURIComponent(formEncode({adaptive_pricing:{enabled:false}})),'adaptive_pricing[enabled]=false');
 });
+test('Solo, Pro, Équipe — a watch customer is not asked for a company again: the name stays beside its SIREN',async()=>{
+ for(const known of [true,false]){let sent:any;
+  const stripe={retrievePrice:async(id:string)=>({id,active:true,currency:'eur',unit_amount:9900,livemode:false,type:'recurring',billing_scheme:'per_unit',recurring:{interval:'month',interval_count:1}}),createCheckoutSession:async(p:unknown,key:string)=>{sent={p,key};return {id:'cs',url:'https://checkout.stripe.com/c/pay/cs'}}};
+  const r=await startCheckout({userId:'u',email:null,body:{plan:'PRO'},origin:'https://x.test',now:0},{config,stripe:stripe as never,store:{getAccount:async()=>({stripe_customer_id:'cus_1'})} as never,companyKnown:async()=>known});
+  assert.equal(r.status,200);assert.deepEqual(sent.p.customer_update,known?{address:'auto'}:{name:'auto',address:'auto'});assert.deepEqual(sent.p.tax_id_collection,known?undefined:{enabled:true});
+  assert.equal(sent.key.includes('-known'),known);
+ }
+ assert.match(read('../app/api/v1/[...path]/route.ts'),/companyKnown:async payer=>\{const \{data\}=await db\.from\('watch_subscriptions'\)\.select\('id'\)\.eq\('owner_user_id',payer\)\.in\('status',\['ACTIVE','PAST_DUE'\]\)/);
+});
 test('euros — every payment page turns the currency conversion off',()=>{
  for(const f of ['../src/server/billing/checkout.ts','../src/server/billing/watch.ts']){const s=read(f);assert.equal(s.split('createCheckoutSession({').length,s.split('adaptive_pricing:{enabled:false}').length,f)}
 });
 test('page — the number once, the name confirmed or typed, the register read through the shared limit',()=>{
  const ui=read('../src/ui/v2/watch/WatchApp.tsx'),field=ui.slice(ui.indexOf('function CompanyField'),ui.indexOf('function WatchSubscribe'));
- for(const t of ['Votre entreprise','Numéro SIREN','C’est bien mon entreprise','Nom de votre entreprise','Le registre ne répond pas pour le moment.','Le registre ne donne pas encore le nom de cette entreprise.'])assert.ok(field.includes(t),t);
+ for(const t of ['Votre entreprise','Numéro SIREN','C’est bien mon entreprise','Nom de votre entreprise','Le registre ne répond pas pour le moment.','Le registre ne donne pas de nom à ce numéro. Vérifiez-le. S’il est juste, écrivez le nom ici.','Écrivez les 9 chiffres de votre numéro.','Écrivez le nom de votre entreprise.'])assert.ok(field.includes(t),t);
  assert.match(read('../app/api/v1/[...path]/route.ts'),/readCompany\(siren,\{fetch,gate:registerGate\(createAdminClient\(\)\),allowed:/);
 });
 test('CGV — the weekly volume of the watch, as validated by the owner (28 Dec. 2026), from the catalogue',()=>{

@@ -2,7 +2,7 @@
 // signed-in user: the database decides what they see (RLS: members of the organization; a delivery only once SENT).
 //   GET  watch                              the caller's organization: its watch, its sent deliveries, the prefill from « Votre cible »
 //   GET  watch/starter                      active, no list sent yet: the first companies of its zone and trade, nothing recorded
-//   GET  watch/company?siren=               the company to invoice, by its SIREN: its name in the official register, or to be typed
+//   POST watch/company                      {siren} → the company to invoice, by its SIREN: its name in the official register, or to be typed
 //   GET  watch/deliveries/<id>?format=csv|pdf   one sent delivery (JSON by default)
 //   POST watch/checkout                     {organization_id,scope,regions,trade_key,interval,company} → Stripe Checkout URL
 //   POST watch/annual                       {organization_id} → the watch moves to annual billing (Stripe proration)
@@ -91,8 +91,9 @@ export async function handleWatch(request:Request,path:string[],db:SupabaseClien
   const found=await deps.candidates({p_watch_id:watch.id,p_departments:q.departments,p_kinds:q.kinds,p_naf_prefixes:q.nafPrefixes,p_since:starterSince(now),p_limit:STARTER_LIMIT*2});
   return json({companies:starterCompanies(found.map(c=>({...toItem(c,watch.trade_key),named:!!c.name?.trim()})),now)});
  }
- if(method==='GET'&&a==='company'&&!b){
-  const siren=sirenTyped(new URL(request.url).searchParams.get('siren')??'');
+ // POST: the number of a sole trader is not left in the addresses the servers keep. It records nothing.
+ if(method==='POST'&&a==='company'&&!b){
+  const siren=typeof body?.siren==='string'?sirenTyped(body.siren.slice(0,40)):'';
   if(!sirenValid(siren))return json({error:'Vérifiez ce numéro : il compte 9 chiffres.',code:'INVALID_SIREN'},400);
   return json(await deps.company(siren).catch(():CompanyAnswer=>({status:'SILENT'})));
  }

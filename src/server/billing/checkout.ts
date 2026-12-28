@@ -71,6 +71,8 @@ export async function startCheckout(input:{userId:string;email:string|null;body:
   metadata,subscription_data:{metadata},
   // B2B invoicing data collected by Stripe: company name, billing address, VAT number.
   billing_address_collection:'required',tax_id_collection:{enabled:true},customer_update:{name:'auto',address:'auto'},
+  // Always in euros (owner decision, 28 Dec. 2026), whatever the Stripe account says.
+  adaptive_pricing:{enabled:false},
   allow_promotion_codes:false,
   ...(config.automaticTax?{automatic_tax:{enabled:true}}:{}),
  },`prospectos-checkout-${input.userId}-${plan}${interval==='year'?'-year':''}-${bucket}`);

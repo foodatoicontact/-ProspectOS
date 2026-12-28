@@ -45,6 +45,7 @@ function fakeStripe(prices=PRICES,subs:Record<string,StripeSubscription>={},invo
   updateSubscription:async(id:string,params:any,key:string)=>{calls.push(['update',id,params,key]);return {id}},
   retrieveInvoice:async(id:string)=>{calls.push(['invoice',id]);return invoices[id]},
   retrieveCharge:async()=>{throw Error('unused')},invoiceForPaymentIntent:async()=>null,updateCustomerMetadata:async()=>({}),
+  updateCustomer:async(id:string,params:any)=>{calls.push(['company',id,params]);return {id}},
  };
  return {api:api as StripeApi&Record<string,any>,calls};
 }
@@ -65,7 +66,9 @@ function fakeWatchStore(o:{exists?:boolean;forbidden?:boolean;live?:WatchRecord|
  };
  return {watch,intents};
 }
-const body=(over:Record<string,unknown>={})=>({organization_id:ORG,scope:'REGIONS',regions:['11'],trade_key:'securite-incendie',interval:'month',...over});
+// The company to invoice (owner decision, 28 Dec. 2026): a number with a valid key, an invented name.
+const COMPANY={siren:'123456782',name:'Exemple Services'};
+const body=(over:Record<string,unknown>={})=>({organization_id:ORG,scope:'REGIONS',regions:['11'],trade_key:'securite-incendie',interval:'month',company:COMPANY,...over});
 // Every department read by default (the tests of the lines); the coverage tests narrow it.
 const ALL_READ=ALL_DEPARTMENTS();
 // Every listed department fully re-read, unless a test gives its own measure (migration 096).
@@ -187,7 +190,7 @@ test('coverage — « Votre veille » greys the regions not read and hides Franc
  assert.match(api,/deps\.coverage\(\)\.catch\(\(\)=>NO_COVERAGE\)/,'a failed measure shows nothing open');
  const route=await read('../app/api/v1/[...path]/route.ts');
  assert.match(route,/const watchCoverage=\(\)=>loadWatchCoverage\(createAdminClient,enrichDepartments\(process\.env\)\)/,'the same departments as the collection, the measured rates');
- assert.match(route,/coverage:watchCoverage\}\)\}/,'the checkout checks the same coverage as the screen');
+ assert.match(route,/coverage:watchCoverage,company:watchCompany\}\)\}/,'the checkout checks the same coverage as the screen');
  assert.match(route,/coverage:watchCoverage,/);
 });
 

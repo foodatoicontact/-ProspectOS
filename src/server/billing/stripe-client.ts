@@ -39,6 +39,8 @@ export interface StripeApi{
  retrieveSubscription(id:string):Promise<StripeSubscription>;
  // Veille en libre-service (090): monthly → annual (absent from test doubles that do not need it).
  updateSubscription?(id:string,params:Record<string,unknown>,idempotencyKey:string):Promise<unknown>;
+ // Veille en libre-service (28 Dec. 2026): the company to invoice, written on the customer before the payment page.
+ updateCustomer?(customerId:string,params:Record<string,unknown>):Promise<unknown>;
  // Programme partenaires only (absent from test doubles that do not need it).
  updateCustomerMetadata?(customerId:string,metadata:Record<string,string>):Promise<unknown>;
 }
@@ -88,6 +90,7 @@ export function createStripeClient(secretKey:string,fetchImpl:typeof fetch=fetch
    const r=await call<{data?:Array<{invoice?:unknown}>}>('GET','/invoice_payments',{payment:{type:'payment_intent',payment_intent:id(pi,'pi')},limit:1});
    const inv=r.data?.[0]?.invoice;return typeof inv==='string'&&/^in_[A-Za-z0-9]+$/.test(inv)?inv:null;
   },
+  updateCustomer:(cusId,params)=>call('POST',`/customers/${id(cusId,'cus')}`,params),
   updateCustomerMetadata:(cusId,metadata)=>call('POST',`/customers/${id(cusId,'cus')}`,{metadata}),
   listInvoices:(cusId,limit)=>call('GET','/invoices',{customer:id(cusId,'cus'),limit:Math.max(1,Math.min(limit,24))}),
  };

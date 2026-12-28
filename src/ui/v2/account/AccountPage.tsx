@@ -46,7 +46,7 @@ export function AccountPage({title,signedOut,children}:{title:string;signedOut:R
   return fetch(`/api/v1/${path}`,{method,headers:{Authorization:`Bearer ${t}`,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
  },[]);
  const api=useCallback<PageApi>(async(path,method='GET',body)=>{
-  const res=await call(path,method,body),d=await res.json().catch(()=>({}));if(!res.ok)throw Error(typeof d?.error==='string'?d.error:NOT_NOW);return d},[call]);
+  const res=await call(path,method,body),d=await res.json().catch(()=>({}));if(!res.ok)throw Object.assign(Error(typeof d?.error==='string'?d.error:NOT_NOW),{code:d?.code});return d},[call]);
  const file=useCallback(async(path:string)=>{const res=await call(path,'GET');if(!res.ok)throw Error('Téléchargement impossible pour le moment.');return res.blob()},[call]);
  const signedIn=!!token;
  useEffect(()=>{if(!signedIn)return;

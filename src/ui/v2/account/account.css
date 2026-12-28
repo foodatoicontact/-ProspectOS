@@ -21,6 +21,12 @@
 .pos-ui .pos-page__form{display:grid;gap:var(--pos-space-6);margin-top:var(--pos-space-6)}
 .pos-ui .pos-page__form fieldset{min-width:0;margin:0;padding:0;border:0}
 .pos-ui .pos-page__form legend{padding:0;margin:0 0 var(--pos-space-2);font-family:var(--pos-font-display);font-size:var(--pos-text-xl);line-height:var(--pos-leading-title);color:var(--pos-text-1)}
+/* The company to invoice: a field of the form, sized for its number, not for the page. */
+.pos-ui .pos-page__form input[type=text]{box-sizing:border-box;width:100%;max-width:420px;min-height:var(--pos-size-target);margin:0;padding:var(--pos-space-2) var(--pos-space-3);border:1px solid var(--pos-border-strong);border-radius:var(--pos-radius-md);background:var(--pos-surface-card);color:var(--pos-text-1);font:inherit;font-size:var(--pos-text-base)}
+.pos-ui .pos-page__form input[type=text]:focus-visible{outline:3px solid var(--pos-focus);outline-offset:1px}
+.pos-ui .pos-page fieldset.pos-page__company{gap:var(--pos-space-2)}
+.pos-ui .pos-page fieldset.pos-page__company legend{margin:0 0 var(--pos-space-1)}
+.pos-ui .pos-page__company label{margin:0}
 .pos-ui .pos-page__choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:0 var(--pos-space-5)}
 .pos-ui .pos-page label.pos-radio{margin:0;font-weight:var(--pos-weight-regular)}
 .pos-ui .pos-page label.pos-radio input{min-height:0;padding:0}

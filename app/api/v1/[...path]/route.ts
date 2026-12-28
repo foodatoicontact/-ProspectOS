@@ -43,7 +43,7 @@ import {handleUserDeclared} from '../../../../src/server/user-declared';
 import {buildAccountExportZip,anonymizeAuthUser} from '../../../../src/server/account';
 import {recordApiUsage} from '../../../../src/server/usage';
 import {readAllPages} from '../../../../src/server/paged';
-import {hitForAccount,ruleForPath,tooManyRequests,SITE_RULE} from '../../../../src/server/rate-limit';
+import {hitForAccount,ruleForPath,tooManyRequests,SITE_RULE,COMPANY_RULE} from '../../../../src/server/rate-limit';
 import {releaseCommercialUse} from '../../../../src/server/commercial-usage';
 import {newInviteToken,inviteTokenHash,isInviteToken,inviteLink,teamError,TEAM_ERRORS} from '../../../../src/server/team';
 import {createAdminClient} from '../../../../src/server/admin-client';
@@ -57,7 +57,7 @@ import {zeroFrictionTodayEnabledFor,zeroFrictionTodayGate} from '../../../../src
 import {parseUxHeader,UX_HEADER} from '../../../../src/ux/variant';
 import {createHash} from 'node:crypto';
 import {handleSignals} from '../../../../src/signals/api';
-import {autoVerifyProspect} from '../../../../src/autoverify/run';
+import {autoVerifyProspect,registerGate} from '../../../../src/autoverify/run';
 import {withSystemVerifier} from '../../../../src/autoverify/rules';
 import {handleSignalDiscovery,signalDiscoveryEnabled} from '../../../../src/signal-discovery/api';
 import {BraveSignalSearchProvider} from '../../../../src/signal-discovery/brave';
@@ -73,6 +73,7 @@ import {startWatchCheckout,switchWatchToAnnual} from '../../../../src/server/bil
 import {enrichDepartments} from '../../../../src/collect/config';
 import {handleWatch} from '../../../../src/watch/api';
 import {notifyWatchCustomer,sendOwedWatchMails} from '../../../../src/watch/send';
+import {readCompany} from '../../../../src/watch/company';
 import type {Candidate} from '../../../../src/watch/model';
 import {loadWatchCoverage} from '../../../../src/watch/coverage';
 import {sellableCoverage} from '../../../../src/domain/watch-coverage';
@@ -188,11 +189,12 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // checkout (the server builds the lines; WATCH_CHECKOUT_ENABLED required) and the administrator's « Valider l'envoi ».
  // Owner decision (21 Dec. 2026): sold online = in the sale list AND measured open (src/domain/watch-coverage.ts).
  const watchCoverage=()=>loadWatchCoverage(createAdminClient,enrichDepartments(process.env)).then(c=>sellableCoverage(c,{testOpen:watchTestOpenRegions(process.env)}));
+ const watchCompany=async(siren:string)=>readCompany(siren,{fetch,gate:registerGate(createAdminClient()),allowed:async()=>(await hitForAccount((fn,args)=>db.rpc(fn,args),COMPANY_RULE,e=>console.warn(JSON.stringify(e)))).allowed});
  const watchResponse=await handleWatch(request,path,db,json,{user:{id:user.id,email:user.email??null},
-  checkout:b=>{const d=billingDeps();return startWatchCheckout({userId:user.id,email:user.email??null,body:b,origin:appOrigin(request)},{...d,watch:supabaseWatchStore(db),coverage:watchCoverage})},
+  checkout:b=>{const d=billingDeps();return startWatchCheckout({userId:user.id,email:user.email??null,body:b,origin:appOrigin(request)},{...d,watch:supabaseWatchStore(db),coverage:watchCoverage,company:watchCompany})},
   annual:b=>{const d=billingDeps();return switchWatchToAnnual({userId:user.id,body:b},{...d,watch:supabaseWatchStore(db)})},
   availability:()=>checkoutAvailability(billingConfig()).watch,
-  coverage:watchCoverage,
+  coverage:watchCoverage,company:watchCompany,
   candidates:async args=>{const {data,error}=await createAdminClient().rpc('watch_candidates',args);if(error)throw Error('DATABASE_REQUEST_FAILED');return (data??[]) as Candidate[]},
   notifyCustomer:async v=>{await notifyWatchCustomer(v)}});
  // Back from the payment, the customer opens this page: an e-mail still waiting (migration 098) gets another try.

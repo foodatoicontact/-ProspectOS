@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {scopeOpen,NO_COVERAGE,type Coverage} from '../../domain/watch-coverage.ts';
 import {WATCH_PRICES,isWatchRegion,watchLines,type BillingInterval,type WatchPriceKey,type WatchScope} from '../../domain/billing-catalog.ts';
+import {CompanyBody,sirenShown,type CompanyAnswer} from '../../domain/company.ts';
 import {tradeByKey} from '../../onboarding/target-table.ts';
 import {watchPriceFor,type BillingConfig} from './config.ts';
 import {recurringMatches,type BillingResult} from './checkout.ts';
@@ -35,6 +36,8 @@ export type WatchCheckoutDeps={config:BillingConfig|null;stripe:StripeApi;store:
  // The regions open to self-service (src/domain/watch-coverage.ts, migration 091): all departments read AND the measured
  // re-read rate reached. A zone outside them is never sold online; absent or failing, nothing is open.
  coverage?:()=>Promise<Coverage>;
+ // The register, read again before the payment page (src/watch/company.ts); absent or silent, the name typed is kept.
+ company?:(siren:string)=>Promise<CompanyAnswer>;
  partnerOf?:(userId:string)=>Promise<string|null>};
 
 const fail=(status:number,code:string,error:string):BillingResult=>({status,body:{error,code}});
@@ -48,6 +51,7 @@ const WatchCheckoutBody=z.object({
  regions:z.array(z.string()).max(18).default([]),
  trade_key:z.string().regex(/^[a-z0-9-]{1,40}$/),
  interval:z.enum(['month','year']).default('month'),
+ company:CompanyBody,
 }).strict();
 
 // A watch line price: the catalogue amount for its key and interval, a plain (not tiered) recurring EUR price.
@@ -58,13 +62,14 @@ export const isWatchSubscription=(sub:Pick<StripeSubscription,'metadata'>)=>sub.
 
 export async function startWatchCheckout(input:{userId:string;email:string|null;body:unknown;origin:string;now?:number},deps:WatchCheckoutDeps):Promise<BillingResult>{
  const parsed=WatchCheckoutBody.safeParse(input.body);
+ if(!parsed.success&&parsed.error.issues.every(i=>i.path[0]==='company'))return fail(400,'COMPANY_REQUIRED','Indiquez le numéro SIREN et le nom de votre entreprise : ils figurent sur votre facture.');
  if(!parsed.success)return fail(400,'INVALID_WATCH_REQUEST','Choix de veille invalide.');
  const b=parsed.data;
  const regions=b.scope==='FRANCE'?[]:[...new Set(b.regions)].sort();
  if(b.scope==='REGIONS'&&(regions.length<1||regions.length!==b.regions.length||!regions.every(isWatchRegion)))return fail(400,'INVALID_WATCH_REQUEST','Choisissez au moins une région.');
  if(tradeByKey(b.trade_key)?.status!=='VALIDE')return fail(400,'INVALID_WATCH_REQUEST','Choisissez votre métier.');
  const {config,stripe,store}=deps;
- if(!config||!config.checkoutEnabled||!config.watchCheckoutEnabled)return UNAVAILABLE();
+ if(!config||!config.checkoutEnabled||!config.watchCheckoutEnabled||!stripe.updateCustomer)return UNAVAILABLE();
  const scope:WatchScope=b.scope==='FRANCE'?{scope:'FRANCE'}:{scope:'REGIONS',regions};
  // Never sell a zone that is not read — even when the request is forged (owner decision, 14 Dec. 2026).
  if(!scopeOpen(scope,await (deps.coverage?deps.coverage().catch(()=>NO_COVERAGE):Promise.resolve(NO_COVERAGE))))return fail(400,'WATCH_ZONE_NOT_COVERED','Cette zone n’est pas encore disponible en ligne : demandez un devis.');
@@ -78,6 +83,10 @@ export async function startWatchCheckout(input:{userId:string;email:string|null;
   if(!watchPriceMatches(p,l.key,b.interval,config.mode)){deps.log?.(`billing: configured ${l.key} ${b.interval} price does not match the watch offer`);return UNAVAILABLE()}
   priced.push({price:id,quantity:l.quantity});
  }
+ // The customer confirmed the name they saw. The register now says another one (it was silent a moment ago, or the request was
+ // forged): shown again and confirmed again, never put on an invoice unseen. A silent register changes nothing.
+ const official=await deps.company?.(b.company.siren).catch(()=>null);
+ if(official?.status==='FOUND'&&official.name!==b.company.name)return {status:409,body:{error:'Voici l’entreprise trouvée à ce numéro. Confirmez-la, puis payez.',code:'COMPANY_TO_CONFIRM'}};
  let intent:{id:string};
  try{intent=await deps.watch.createIntent({organizationId:b.organization_id,scope:b.scope,regions,tradeKey:b.trade_key,interval:b.interval})}
  catch(e){
@@ -90,6 +99,10 @@ export async function startWatchCheckout(input:{userId:string;email:string|null;
  const partnerId=deps.partnerOf?await deps.partnerOf(input.userId):null;
  // The same Stripe customer as the user's other subscriptions: one customer per user (the partner commission follows it).
  const customerId=account?.stripe_customer_id??await store.linkCustomer(input.userId,(await stripe.createCustomer({email:input.email,userId:input.userId,...(partnerId?{partnerId}:{})},`prospectos-customer-${input.userId}`)).id);
+ // Written on every invoice of this customer: the name, the SIREN, in French (owner decision, 28 Dec. 2026). Not best effort: an
+ // invoice without them must not leave.
+ await stripe.updateCustomer(customerId,{name:b.company.name,preferred_locales:['fr'],
+  invoice_settings:{custom_fields:[{name:'SIREN',value:sirenShown(b.company.siren)}]},metadata:{prospectos_siren:b.company.siren}});
  const metadata={prospectos_kind:'watch',prospectos_watch_id:intent.id,prospectos_user_id:input.userId,prospectos_organization_id:b.organization_id,
   ...(partnerId?{prospectos_partner_id:partnerId}:{})};
  const session=await stripe.createCheckoutSession({
@@ -98,7 +111,10 @@ export async function startWatchCheckout(input:{userId:string;email:string|null;
   line_items:priced,
   success_url:`${input.origin}/veille?souscription=ok`,cancel_url:`${input.origin}/veille`,
   metadata,subscription_data:{metadata},
-  billing_address_collection:'required',tax_id_collection:{enabled:true},customer_update:{name:'auto',address:'auto'},
+  // The company is known: the Stripe page asks for its address only, and never replaces its name.
+  billing_address_collection:'required',customer_update:{address:'auto'},
+  // Always in euros (owner decision, 28 Dec. 2026), whatever the Stripe account says.
+  adaptive_pricing:{enabled:false},
   allow_promotion_codes:false,
   // The page can be paid for one hour only (Stripe: 30 minutes to 24 hours): an old tab does not linger.
   expires_at:Math.floor((input.now??Date.now())/1000)+WATCH_CHECKOUT_MINUTES*60,

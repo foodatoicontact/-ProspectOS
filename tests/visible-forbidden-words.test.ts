@@ -13,6 +13,7 @@ import {proposalSentence,appEventsPhrase,defaultProposal} from '../src/onboardin
 import {demoTargetView} from '../src/demo-share/target.ts';
 import {leadLines,leadText,whyNowOf} from '../src/transfer-origin/lead.ts';
 import {HOME_TRADES,WHY_EN} from '../src/ui/v2/home/trades.ts';
+import {CARD_WHY,CARD_WHY_EN,cardWhy} from '../src/ui/v2/home/card-why.ts';
 import {seoPages} from '../src/domain/seo-content.ts';
 import {KIND_LABEL,KIND_SOURCE} from '../src/leads/model.ts';
 import {HOME_EVENTS} from '../src/onboarding/api.ts';
@@ -73,6 +74,8 @@ test('records, cards and the recap: every shown event’s lines; a merger has no
 test('home page FR/EN, public pages and the dedicated watch: no merger word',()=>{
  for(const t of HOME_TRADES)clean(JSON.stringify(t),`home ${t.key}`,false);
  for(const s of WHY_EN)clean(s,'home EN',false);
+ for(const t of Object.keys(CARD_WHY))for(const k of [0,1,2])clean(cardWhy(t,k,'fr')??'',`home card ${t}`,false);
+ for(const s of CARD_WHY_EN)clean(s,'home card EN',false);
  clean(read('../src/ui/v2/home/HomeV2.tsx'),'home page',false);
  for(const p of seoPages)clean(JSON.stringify(p),`page ${p.slug}`,false);
  for(const f of ['../src/components/CompanyCreations.tsx','../src/ui/v2/search/SaleOptions.tsx','../src/i18n/fr.ts','../src/i18n/en.ts'])

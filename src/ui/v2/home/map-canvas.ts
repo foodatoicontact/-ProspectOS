@@ -54,6 +54,7 @@ export class NoticeMap{
  private cx:CanvasRenderingContext2D;private hit:CanvasRenderingContext2D;private cv:HTMLCanvasElement;private o:MapOptions;
  private towns:Town[]=[];private order:Town[]=[];private lines=new Path2D();private w=0;private h=0;private d=1;
  private v:View={k:.1,x:0,y:0};private home:View|null=null;private raf=0;private fly=0;private fade=0;private hover:Town|null=null;
+ private aim:View|null=null;// where a movement ends, while it lasts
  private zone='';private selected:Town|null=null;private calm:boolean;private stop:(()=>void)[]=[];
  constructor(canvas:HTMLCanvasElement,options:MapOptions){
   this.cv=canvas;this.o=options;this.cx=canvas.getContext('2d')!;this.hit=document.createElement('canvas').getContext('2d')!;
@@ -67,12 +68,16 @@ export class NoticeMap{
  private inZone=(t:Town)=>!this.zone||t.code.startsWith(this.zone);
  resize(w:number,h:number){
   if(!w||!h||(w===this.w&&h===this.h))return;
-  const first=!this.home,still=!this.home||this.v.k===this.home.k;this.w=w;this.h=h;this.d=Math.min(2,devicePixelRatio||1);
+  // The card under the map gains or loses a line: the box changes height. The map fits its zone again only if it was showing it whole;
+  // brought closer, it keeps what was in its middle.
+  const first=!this.home,old=first?null:this.rest(),at=this.aim??this.v,still=!old||(at.k===old.k&&at.x===old.x&&at.y===old.y),dx=(w-this.w)/2,dy=(h-this.h)/2;this.w=w;this.h=h;this.d=Math.min(2,devicePixelRatio||1);
   this.cv.width=Math.round(w*this.d);this.cv.height=Math.round(h*this.d);this.home=this.start();
-  if(this.zone)this.v=this.fit();else if(still)this.v={...this.home};
+  const moved=(v:View)=>({k:v.k,x:v.x+dx,y:v.y+dy});
+  if(still){cancelAnimationFrame(this.fly);this.aim=null;this.v={...this.rest()}}else{this.v=moved(this.v);if(this.aim)this.aim=moved(this.aim)}
   // The very first drawing waits for its colours, asked in the same instant: drawn once, not twice.
   if(first)this.dirty();else this.draw();
  }
+ private rest=():View=>this.zone?this.fit():this.home!;
  private start():View{
   if(!this.o.home)return this.fit(this.towns);
   const k=Math.min(this.w/2350,this.h/2350);return {k,x:this.w/2-2300*k,y:this.h/2-1760*k};
@@ -82,7 +87,7 @@ export class NoticeMap{
   const pad=24,w=this.w-pad*2,h=this.h-pad*2,k=Math.min(w/(b[2]-b[0]),h/(b[3]-b[1]),1);
   return {k,x:pad+(w-(b[2]-b[0])*k)/2-b[0]*k,y:pad+(h-(b[3]-b[1])*k)/2-b[1]*k};
  }
- setZone(zone:string,ms=700){this.zone=zone;if(this.home)this.to(zone?this.fit():this.home,ms)}
+ setZone(zone:string,ms=700){this.zone=zone;if(this.home)this.to(this.rest(),ms)}
  select(t:Town|null,centre=false){
   this.selected=t;if(!t||!centre||!this.home)return this.dirty();
   const k=this.v.k<this.home.k*1.9?this.home.k*2:this.v.k;
@@ -98,10 +103,10 @@ export class NoticeMap{
   this.fade=requestAnimationFrame(step);
  }
  private to(v:View,ms:number){
-  cancelAnimationFrame(this.fly);this.touch(v);if(this.calm||!ms||(v.k===this.v.k&&v.x===this.v.x&&v.y===this.v.y)){this.v=v;return this.dirty()}
-  const a={...this.v},t0=performance.now(),cx=this.w/2,cy=this.h/2,c0=[(cx-a.x)/a.k,(cy-a.y)/a.k] as const,c1=[(cx-v.x)/v.k,(cy-v.y)/v.k] as const;
-  const step=(n:number)=>{const p=Math.min(1,(n-t0)/ms),e=1-(1-p)**3,k=a.k*(v.k/a.k)**e;
-   this.v=p<1?{k,x:cx-(c0[0]+(c1[0]-c0[0])*e)*k,y:cy-(c0[1]+(c1[1]-c0[1])*e)*k}:v;this.dirty();if(p<1)this.fly=requestAnimationFrame(step)};
+  cancelAnimationFrame(this.fly);this.aim=null;this.touch(v);if(this.calm||!ms||(v.k===this.v.k&&v.x===this.v.x&&v.y===this.v.y)){this.v={...v};return this.dirty()}
+  const a=this.v,t0=performance.now(),c0=[(this.w/2-a.x)/a.k,(this.h/2-a.y)/a.k] as const;this.aim={...v};
+  const step=(n:number)=>{const g=this.aim??this.v,cx=this.w/2,cy=this.h/2,c1=[(cx-g.x)/g.k,(cy-g.y)/g.k] as const,p=Math.min(1,(n-t0)/ms),e=1-(1-p)**3,k=a.k*(g.k/a.k)**e;
+   if(p<1){this.v={k,x:cx-(c0[0]+(c1[0]-c0[0])*e)*k,y:cy-(c0[1]+(c1[1]-c0[1])*e)*k};this.fly=requestAnimationFrame(step)}else{this.v=g;this.aim=null}this.dirty()};
   this.fly=requestAnimationFrame(step);
  }
  // One finger scrolls the page; once the map is zoomed in, it moves the map.
@@ -136,7 +141,7 @@ export class NoticeMap{
   const cv=this.cv,pts=new Map<number,[number,number]>();let moved=0,last:{m:[number,number];g:number}|null=null;
   const on=<K extends keyof HTMLElementEventMap>(k:K,f:(e:HTMLElementEventMap[K])=>void,o?:AddEventListenerOptions)=>{cv.addEventListener(k,f as EventListener,o);this.stop.push(()=>cv.removeEventListener(k,f as EventListener,o))};
   const at=(e:MouseEvent):[number,number]=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
-  on('pointerdown',e=>{cancelAnimationFrame(this.fly);pts.set(e.pointerId,at(e));moved=0;last=null;try{cv.setPointerCapture(e.pointerId)}catch{/* a pointer already released */}});
+  on('pointerdown',e=>{cancelAnimationFrame(this.fly);this.aim=null;pts.set(e.pointerId,at(e));moved=0;last=null;try{cv.setPointerCapture(e.pointerId)}catch{/* a pointer already released */}});
   on('pointermove',e=>{
    const p=at(e),q=pts.get(e.pointerId);
    if(!q){const t=this.under(...p);if(t!==this.hover){this.hover=t;cv.style.cursor=t?'pointer':'grab';this.dirty()}return}
@@ -147,7 +152,7 @@ export class NoticeMap{
   const up=(e:PointerEvent)=>{const tap=pts.size===1&&moved<=5&&e.type==='pointerup';pts.delete(e.pointerId);last=null;cv.style.cursor='grab';this.touch(this.v);if(tap){const t=this.under(...at(e),!this.o.home&&e.pointerType!=='mouse');if(t)this.o.onPick(t)}};
   on('pointerup',up);on('pointercancel',up);on('pointerleave',()=>{this.hover=null;this.dirty()});
   // The wheel scrolls the page; with Ctrl or Cmd (and the trackpad pinch) it zooms the map.
-  on('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();cancelAnimationFrame(this.fly);const p=at(e),k=this.limit(this.v.k*Math.exp(-e.deltaY*.01)),r=k/this.v.k;this.v={k,x:p[0]-(p[0]-this.v.x)*r,y:p[1]-(p[1]-this.v.y)*r};this.dirty()},{passive:false});
+  on('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();cancelAnimationFrame(this.fly);this.aim=null;const p=at(e),k=this.limit(this.v.k*Math.exp(-e.deltaY*.01)),r=k/this.v.k;this.v={k,x:p[0]-(p[0]-this.v.x)*r,y:p[1]-(p[1]-this.v.y)*r};this.dirty()},{passive:false});
   on('dblclick',e=>this.zoom(1.7,...at(e)));
  }
 }

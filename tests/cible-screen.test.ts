@@ -52,8 +52,8 @@ test('1. the old manual form is NOT RENDERED on « Votre cible » — not hidden
  assert.match(page.slice(0,page.indexOf(' if(v2){')),/\{view==='icp'&&<div className="icp-grid">/,'the element removed is the legacy form');
  // …and the v2 shell renders the workspace without it on this view.
  // Owner decision (23 Dec. 2026): a new account coming with the trade it chose on the home page first sees that trade; without
- // one, HomeTradeStart renders the same workspace, untouched.
- assert.match(v2,/\{view==='icp'\?<>\{v2\.withoutLegacyForm\(workspace,notice===tr\('project\.createdNotice'\)\)\}<\/>:showQuickStart\?<v2\.HomeTradeStart api=\{api\} busy=\{busy\} onStart=\{[^]*?\}\}>\{workspace\}<\/v2\.HomeTradeStart>:workspace\}/);
+ // one, HomeTradeStart renders the same workspace, untouched. Owner request (28 Dec. 2026): it also brings back who left before the end.
+ assert.match(v2,/\{view==='icp'\?<>\{v2\.withoutLegacyForm\(workspace,notice===tr\('project\.createdNotice'\)\)\}<\/>:showQuickStart\?<v2\.HomeTradeStart api=\{api\} busy=\{busy\} remembered=\{homeChoice\.current\} resume=\{!!resumeProject&&!homeStarted\.current\} onForget=\{\(\)=>keepHomeChoice\(NO_CHOICE\)\} onStart=\{[^]*?\}\}>\{workspace\}<\/v2\.HomeTradeStart>:workspace\}/);
  assert.doesNotMatch(read('../src/ui/v2/onboarding/TargetScreen.tsx'),/display:none|pos-cible-legacy/,'never a CSS mask');
  // Rendered for real: the form is absent from the markup, everything else of the workspace stays, in order.
  const form=createElement('div',{className:'icp-grid'},createElement('section',null,'Poids · Total 100/100 · Enregistrer l’offre et la cible'));

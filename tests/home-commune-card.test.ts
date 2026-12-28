@@ -58,7 +58,7 @@ test('few notices: one line with the department, from the figures already loaded
  assert.match(canvas,/still=!old\|\|\(at\.k===old\.k&&at\.x===old\.x&&at\.y===old\.y\)/);assert.match(canvas,/if\(still\)\{[^}]*this\.v=\{\.\.\.this\.rest\(\)\}\}else\{this\.v=moved\(this\.v\)/);
  assert.match(map,/<button type="button" className="pos-home__textlink" onClick=\{showDepartment\}/);
  assert.equal((map.match(/fetch\(/g)??[]).length,1,'no new request: the outlines only, as before');
- const home=readFileSync(new URL('../src/ui/v2/home/HomeV2.tsx',import.meta.url),'utf8');assert.match(home,/onZone=\{z=>setPlace\(\{region,zone:z\}\)\}/);
+ const home=readFileSync(new URL('../src/ui/v2/home/HomeV2.tsx',import.meta.url),'utf8');assert.match(home,/onZone=\{z=>choosePlace\(\{region,zone:z\}\)\}/);
 });
 
 test('a kind without a notice: grey, under the others, never hidden',()=>{

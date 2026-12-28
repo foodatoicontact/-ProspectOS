@@ -60,7 +60,7 @@ test('one list for the whole choice: the open regions in a fixed order, the one 
  assert.equal(zoneName(nor,'14'),'Calvados');assert.equal(zoneName(nor,''),'Normandie');assert.equal(inZone(nor,'14','fr'),'dans le Calvados');assert.equal(inZone(nor,'','fr'),'en Normandie');assert.equal(inZone(nor,'','en'),'in Normandie');
  assert.equal(wholeOf(nor,'en'),'All of Normandie');
  // The list lives outside the part that starts afresh with each region: it keeps the keyboard.
- const page=read('src/ui/v2/home/HomeV2.tsx');assert.match(page,/ref=\{mapRef\}>\{onMap\}\{soon\?/);assert.doesNotMatch(read('src/ui/v2/home/NoticesMap.tsx'),/<select/);assert.match(page,/if\(p\)setPlace\(p\)/);
+ const page=read('src/ui/v2/home/HomeV2.tsx');assert.match(page,/ref=\{mapRef\}>\{onMap\}\{soon\?/);assert.doesNotMatch(read('src/ui/v2/home/NoticesMap.tsx'),/<select/);assert.match(page,/if\(p\)choosePlace\(p\)/);
 });
 test('« Bientôt »: said in the validated words, a request instead of a map, never a figure nor a price',()=>{
  const c=HOME_COPY.fr.soon,hdf=mapRegion('hauts-de-france')!;assert.equal(regionOpen(hdf),false);

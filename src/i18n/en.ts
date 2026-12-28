@@ -614,6 +614,7 @@ export const en={
  'account.paidEnded':'ProspectOS Solo period ended.',
  'account.upgrade':'ProspectOS Solo — €49/month',
  'error.activeSubscriptionBlocked':'Your subscription is still active. Cancel it from “Manage my subscription” before deleting your account.',
+ 'error.watchPlanOnly':'Your watch does not include this action. It is part of the Solo, Pro and Team plans.',
  'error.activeWatchBlocked':'Your weekly watch still renews. Cancel it from “Manage my subscription”, then delete your account.',
  'error.subscriptionExists':'You already have a subscription. Manage it from “Manage my subscription”.',
  'error.billingUnavailable':'Online payment is not available right now.',

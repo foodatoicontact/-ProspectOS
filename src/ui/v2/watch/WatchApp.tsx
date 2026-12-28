@@ -95,7 +95,7 @@ function WatchScreen({api,file,account,projects}:PageContext){
    <p className="pos-page__lead">{reads<20?'Votre veille s’active, cela prend quelques instants. Ne payez pas une seconde fois.'
     :'Votre paiement est enregistré par Stripe, mais l’activation prend plus de temps que prévu. Ne payez pas une seconde fois : écrivez-nous à contact@prospectos.fr, nous vérifions tout de suite.'}</p></div>}
   {data&&!waiting&&(data.watch&&data.watch.status!=='CANCELED'
-   ?<WatchStatus data={data} busy={busy} justPaid={justPaid} api={api} onDownload={download} onToday={!projects||!account||account.entitlement&&!account.entitlement.active?null:openToday}
+   ?<WatchStatus data={data} busy={busy} justPaid={justPaid} api={api} onDownload={download} onToday={!projects||!account||account.entitlement&&!account.entitlement.active&&!projects.length?null:openToday}
     // The customer portal's address comes from the server (POST billing/portal): nothing is built here.
     onManage={()=>act(async()=>{const r=await api('billing/portal','POST',{});if(typeof r.url!=='string')return;window.location.assign(r.url);return true})}
     onAnnual={()=>{

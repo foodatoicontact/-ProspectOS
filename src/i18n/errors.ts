@@ -30,6 +30,7 @@ const CODE_KEYS={
  SITE_TOO_LARGE:'error.analysis.SITE_TOO_LARGE',
  ACTIVE_SUBSCRIPTION_BLOCKED:'error.activeSubscriptionBlocked',
  ACTIVE_WATCH_BLOCKED:'error.activeWatchBlocked',
+ WATCH_PLAN_ONLY:'error.watchPlanOnly',
  SUBSCRIPTION_EXISTS:'error.subscriptionExists',
  BILLING_UNAVAILABLE:'error.billingUnavailable',
  BETA_OFFER_CLOSED:'error.betaOfferClosed',

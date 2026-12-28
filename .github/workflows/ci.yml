@@ -66,6 +66,7 @@ jobs:
       - run: npm run test:watch-self-service-db
       - run: npm run test:watch-coverage-db
       - run: npm run test:watch-mails-db
+      - run: npm run test:watch-daily-access-db
       - run: npm run test:partner-retention-db
       - run: npm run test:bodacc-sale-rules-db
       - run: npm run test:public-event-reclassification-db

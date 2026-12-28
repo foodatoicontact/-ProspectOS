@@ -51,6 +51,7 @@ import {verifyTrialFill} from '../../../../src/trial/verify';
 import {recordUxEvent,handleZfEvent,UX_KIND_BY_ACTION} from '../../../../src/server/ux-events';
 import {handleProductEvent} from '../../../../src/server/product-events';
 import {writesBusinessData} from '../../../../src/server/read-only';
+import {requireBusinessAccess} from '../../../../src/server/watch-access';
 // The event-first search's own business resources, named here only (tests/signal-discovery.test.ts 14): read-only too.
 const SIGNAL_FIRST_RESOURCES:ReadonlySet<string>=new Set(['signal-discovery-runs','signal-discovery-candidates']);
 import {zeroFrictionTodayEnabledFor,zeroFrictionTodayGate} from '../../../../src/ux/zero-friction';
@@ -109,6 +110,8 @@ const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{'Cac
 // Commercial plan refusals (migration 016): their own code, status and sentence (localized by the client).
 const COMMERCIAL_REFUSALS:Record<string,[string,number]>={
  PLAN_LIMIT_REACHED:['Limite de votre offre atteinte pour la période en cours. Consultez votre utilisation dans Compte.',429],
+ // Owner decision (28 Dec. 2026): the watch opens the daily work, not the software.
+ WATCH_PLAN_ONLY:['Votre veille ne comprend pas cette action. Elle fait partie des offres Solo, Pro et Équipe.',402],
  OFFER_LIMIT_REACHED:['Quota d’analyses d’offre atteint pour cette période.',429],
  OFFER_ANALYSIS_IN_PROGRESS:['Cette analyse d’offre est déjà en cours. Patientez quelques secondes.',409],
 };
@@ -150,7 +153,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  const ux=parseUxHeader(request.headers.get(UX_HEADER));
  const uxAdmin=()=>{try{return createAdminClient()}catch{return null}};
  // Fin d'essai en lecture seule (src/server/read-only.ts, migration 062): an ended access reads its data but changes none of it.
- if(writesBusinessData(request.method,path,SIGNAL_FIRST_RESOURCES))await requireActiveEntitlement(db,user.id);
+ // A paid watch keeps the daily work open (src/server/watch-access.ts, migration 102): « Aujourd'hui », the records, the follow-up.
+ const byWatch=writesBusinessData(request.method,path,SIGNAL_FIRST_RESOURCES)&&await requireBusinessAccess(db,user.id,request.method,path);
  // ICP import (src/icp-import/api.ts, docs/ICP_IMPORT.md): a file arrives as the raw body (≤ 4 MiB) and pasted text up to
  // 50 000 characters — both read there with their own limits, BEFORE the generic JSON read below (20 000 characters).
  const icpImportResponse=await handleIcpImport(request,path,db,json,{enabled:icpImportEnabled(process.env),userId:user.id,now:Date.now,
@@ -282,7 +286,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // Next Best Action (src/nba/api.ts, migration 031): decisions and drafts only — nothing is sent. Flag off = 404.
  const nbaResponse=await handleNextBestActions(request,path,body,db,json,{enabled:nextBestActionEnabled(process.env)||zeroFrictionTodayGate(process.env),now:()=>new Date(),
   alert:e=>after(async()=>{await alertListRefused(e,{admin:uxAdmin,env:process.env,log:line=>console.error(JSON.stringify(line))})}),
-  requireEntitlement:()=>requireActiveEntitlement(db,user.id),registerFacts:readRegisterFacts});if(nbaResponse)return nbaResponse;
+  requireEntitlement:async()=>{if(!byWatch)await requireActiveEntitlement(db,user.id)},registerFacts:readRegisterFacts});if(nbaResponse)return nbaResponse;
  // Morning recap (src/digest/api.ts, migration 040): the member's own choice — nothing is enabled without it.
  const morningDigestResponse=await handleMorningDigest(request,path,body,db,json,{env:process.env,userId:user.id});if(morningDigestResponse)return morningDigestResponse;
  // Demo links (src/demo-share/api.ts, migration 042): owner-only create / list / revoke, and the copy after sign-up.
@@ -348,7 +352,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  const p=await checked(db.from('prospects').select('*').eq('id',body.prospect_id).single());return json(await checked(db.from('channels').insert({prospect_id:p.id,organization_id:p.organization_id,kind:body.kind,value:body.value,source_url:body.source_url,verified:body.verified===true}).select().single()),201);
  }
  if(resource==='outreach'&&request.method==='POST'){
- await requireActiveEntitlement(db,user.id);
+ if(!byWatch)await requireActiveEntitlement(db,user.id);
  // Under the name of the screen: a message never greets « l'équipe » of a page title (src/domain/shown-name.ts).
  const [p]=await shownNow(withSystemVerifier([await checked(db.from('prospects').select('*,evidence(*)').eq('id',body.prospect_id).single())]),readRegisterFacts);
  // Owner rule (5 Dec. 2026, migration 063): no message for a company that refused prospecting — nothing generated, no cost.

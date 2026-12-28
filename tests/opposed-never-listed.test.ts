@@ -117,7 +117,8 @@ test('Aujourd’hui, « À faire » and the recommendation itself — dropped wh
  const one=await get(['next-best-actions',A1]);assert.equal(one!.status,409);assert.ok(!(await one!.text()).includes('OPPOSEE'));
  assert.match(read('src/nba/api.ts'),/select\('id,project_id,name,status,evidence\(\*\)'\)\.eq\('project_id',projectId\)\.is\('registry_excluded_at',null\)/,'none is computed again for it');
  assert.deepEqual((await keepProspectable(client,[{prospect_id:P1},{prospect_id:P2},{prospect_id:'unknown'}],readFacts)).map(x=>x.prospect_id),[P2]);
- assert.match(read('app/api/v1/[...path]/route.ts'),/requireEntitlement:\(\)=>requireActiveEntitlement\(db,user\.id\),registerFacts:readRegisterFacts\}\);if\(nbaResponse\)/);
+ // Owner decision (28 Dec. 2026): the daily list also opens for a paid watch (src/server/watch-access.ts).
+ assert.match(read('app/api/v1/[...path]/route.ts'),/requireEntitlement:async\(\)=>\{if\(!byWatch\)await requireActiveEntitlement\(db,user\.id\)\},registerFacts:readRegisterFacts\}\);if\(nbaResponse\)/);
 });
 
 test('notices to confirm, and the results of an earlier search — dropped too',async()=>{

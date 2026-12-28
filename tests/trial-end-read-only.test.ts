@@ -31,7 +31,8 @@ test('API — never gated: the account, billing, notifications, app, measurement
 });
 test('API — wired once, right after the rate limit and before every handler; answered 402 « accès expiré »',()=>{
  const route=read('../app/api/v1/[...path]/route.ts');
- const gate=" if(writesBusinessData(request.method,path,SIGNAL_FIRST_RESOURCES))await requireActiveEntitlement(db,user.id);\n";
+ // Owner decision (28 Dec. 2026): the same gate, which a paid watch passes for the daily work only (tests/watch-daily-access.test.ts).
+ const gate=" const byWatch=writesBusinessData(request.method,path,SIGNAL_FIRST_RESOURCES)&&await requireBusinessAccess(db,user.id,request.method,path);\n";
  assert.equal(route.split(gate).length,2,'exactly once');
  const at=route.indexOf(gate);
  assert.ok(at>route.indexOf('if(!rate.allowed)')&&at<route.indexOf('const icpImportResponse=await handleIcpImport('),'before the first handler');
@@ -60,12 +61,12 @@ test('screen — offers, consult (read-only bar without a close button), export;
  assert.ok(ui.indexOf('Continuer avec la veille : chaque lundi')<ui.indexOf('Solo 49 €/mois'),'the watch before the software');
  assert.doesNotMatch(ui.slice(ui.indexOf('const TEXT='),ui.indexOf('} as const;')),/—/,'no long dash in the texts');
  assert.match(ui,/onClick=\{\(\)=>setConsulting\(true\)\}/);
- const bar=ui.slice(ui.indexOf('className="pos-readonly"'),ui.indexOf(':<div className="pos-trialend"'));
+ const bar=ui.slice(ui.indexOf('className="pos-readonly"'),ui.indexOf(':page(t.title'));
  assert.equal((bar.match(/<button/g)??[]).length,1,'one button on the bar: the offers — no close');
  assert.match(bar,/onClick=\{onOffers\}/);
  assert.doesNotMatch(ui,/fetch\(|api\(|checkout|stripe/i,'it never starts a payment by itself');
- // Owner request (28 Dec. 2026): a customer of the watch reads that it goes on, never the offer to buy it.
- for(const t of ['Votre veille continue : votre liste arrive chaque lundi.','Ouvrir « Votre veille »','Activer ma veille'])assert.ok(ui.includes(t),t);
+ // Owner decision (28 Dec. 2026): a paid watch keeps the application open; an unpaid one is said as such, never offered again.
+ for(const t of ['Votre veille est en pause : le dernier paiement n’a pas abouti.','Votre veille est active','Vos entreprises de la semaine sont dans « Votre veille ».','Ouvrir « Votre veille »','Activer ma veille'])assert.ok(ui.includes(t),t);
  assert.match(ui,/watch==='mine'\?t\.mine:t\.watch/);assert.match(ui,/watch==='none'\?DEMO_HREF:WATCH_HREF/);
  const st=read('../src/ui/v2/watch/state.ts');assert.match(st,/api\('watch'\)/);assert.doesNotMatch(st,/POST|checkout|stripe/i,'a reading, never a payment');
  assert.match(ui,/\.pos-ui \.pos-trialend\{position:fixed;inset:0;z-index:8;/,'above the shell (5), below the dialogs (10)');

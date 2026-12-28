@@ -282,7 +282,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
   log:line=>console.info(JSON.stringify(line)),
  });if(signalDiscoveryResponse)return signalDiscoveryResponse;
  // O1/O2 (src/outreach/api.ts): the caller's own style profile, and public content (pasted by a person, reviewed by a person).
- const outreachResponse=await handleOutreachIntelligence(request,path,body,db,json,{requireEntitlement:()=>requireActiveEntitlement(db,user.id)});if(outreachResponse)return outreachResponse;
+ const outreachResponse=await handleOutreachIntelligence(request,path,body,db,json,{requireEntitlement:async()=>{if(!byWatch)await requireActiveEntitlement(db,user.id)}});if(outreachResponse)return outreachResponse;
  // Next Best Action (src/nba/api.ts, migration 031): decisions and drafts only — nothing is sent. Flag off = 404.
  const nbaResponse=await handleNextBestActions(request,path,body,db,json,{enabled:nextBestActionEnabled(process.env)||zeroFrictionTodayGate(process.env),now:()=>new Date(),
   alert:e=>after(async()=>{await alertListRefused(e,{admin:uxAdmin,env:process.env,log:line=>console.error(JSON.stringify(line))})}),

@@ -3,24 +3,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import './helpers/tsx.ts';
 import {dailyWork,requireBusinessAccess} from '../src/server/watch-access.ts';
 import {BUSINESS_RESOURCES} from '../src/server/read-only.ts';
-import {readWatch,watchPaid} from '../src/ui/v2/watch/state.ts';
+import {readWatch} from '../src/ui/v2/watch/state.ts';
+import {handleWatch} from '../src/watch/api.ts';
 import {localizeApiErrorMessage} from '../src/i18n/errors.ts';
 import {paywallReasonForCode} from '../src/domain/paywall.ts';
 const read=(p:string)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const route=read('app/api/v1/[...path]/route.ts');
 const P='00000000-0000-4000-8000-0000000000a1';
 
+// The routes as they exist: src/nba/api.ts, src/signals/api.ts, src/notices/api.ts, src/outreach/api.ts, src/discovery/api.ts, route.ts.
 const DAILY:[string,string[]][]=[
- ['POST',['projects',P,'next-best-actions','compute']],['POST',['projects',P,'next-best-actions','ensure-fresh']],['PATCH',['next-best-actions',P]],['POST',['next-best-actions',P,'done']],
- ['PATCH',['prospects',P]],['POST',['prospects',P,'observations',P,'confirm']],['POST',['evidence']],['POST',['channels']],['POST',['outreach']],['PATCH',['outreach',P]],
+ ['POST',['projects',P,'next-best-actions','compute']],['POST',['projects',P,'next-best-actions','ensure-fresh']],['POST',['next-best-actions',P,'decision']],['POST',['next-best-actions',P,'outcome']],
+ ['PATCH',['prospects',P]],['POST',['prospects',P,'observations',P,'confirm']],['POST',['prospects',P,'signals']],['POST',['prospects',P,'public-content']],['POST',['public-content',P,'review']],
+ ['POST',['evidence']],['POST',['channels']],['POST',['outreach']],['PATCH',['outreach',P]],
  ['POST',['signals',P,'review']],['POST',['signals',P,'confirm-notice']],['POST',['signals',P,'revoke-notice']]];
 const PLAN:[string,string[]][]=[
- ['POST',['projects']],['PATCH',['projects',P]],['DELETE',['projects',P]],['PUT',['projects',P,'watch-profile']],['POST',['projects',P,'discovery']],['POST',['projects',P,'signal-scan']],['PATCH',['icps',P]],
- ['POST',['prospects']],['DELETE',['prospects',P]],['POST',['prospects',P,'analyze']],['POST',['prospects',P,'public-records']],['POST',['prospects',P,'monitor']],['POST',['analyze-company']],
- ['POST',['discovery-runs',P]],['POST',['discovery-results',P]],['POST',['candidates',P]],['POST',['signals',P,'mission']],['POST',['signals',P]],['POST',['signal-discovery-runs']],['POST',['signal-discovery-candidates',P]],
- ['POST',['public-content',P]],['PUT',['outreach-style']],['POST',['icp-imports']],['POST',['a-new-action']],['POST',[]]];
+ ['POST',['projects']],['PATCH',['projects',P]],['DELETE',['projects',P]],['PUT',['projects',P,'watch-profile']],['POST',['projects',P,'intent-profile']],['POST',['projects',P,'discovery']],['PATCH',['icps',P]],
+ ['POST',['prospects']],['DELETE',['prospects',P]],['POST',['prospects',P,'analyze']],['POST',['prospects',P,'registry']],['POST',['prospects',P,'signal-scan']],['POST',['prospects',P,'monitor']],['POST',['analyze-company']],
+ ['POST',['discovery-runs',P]],['POST',['discovery-results',P]],['POST',['candidates',P]],['POST',['signals',P]],['POST',['signal-discovery-runs']],['POST',['signal-discovery-candidates',P]],
+ ['PUT',['outreach-style']],['POST',['icp-imports']],['POST',['a-new-action']],['POST',[]]];
 
 test('the daily work is a closed list; every search, analysis, monitoring and target stays in the plans',()=>{
  for(const [m,p] of DAILY)assert.equal(dailyWork(m,p),true,`${m} ${p.join('/')}`);
@@ -49,22 +55,46 @@ test('trial over, watch paid: the daily work opens, the rest is refused in plain
  assert.equal(paywallReasonForCode('WATCH_PLAN_ONLY'),null,'never « votre accès est terminé »');
 });
 test('wired: only the list and the message skip the second plan check; everything that uses a unit keeps it',()=>{
- assert.equal(route.split('byWatch').length-1,3,'the gate, the daily list, the message');
+ assert.equal(route.split('byWatch').length-1,4,'the gate, the daily list, the public text of a record, the message');
+ const code=['src/nba/api.ts','src/signals/api.ts','src/notices/api.ts','src/outreach/api.ts','src/discovery/api.ts','src/onboarding/api.ts'].map(read).join('')+route;
+ for(const [,p] of [...DAILY,...PLAN])for(const word of p)if(word!==P&&word!=='a-new-action')assert.ok(new RegExp(`['/\\]]${word}\\b`).test(code)||BUSINESS_RESOURCES.has(word),`« ${word} » is a route that exists`);
  assert.match(route,/if\(resource==='outreach'&&request\.method==='POST'\)\{\n if\(!byWatch\)await requireActiveEntitlement\(db,user\.id\);/);
  assert.doesNotMatch(read('src/server/entitlement.ts'),/watch/i,'the plan rule itself is untouched');
 });
 
-test('the screens: open only while paid; an unpaid watch is said, an ended one is not « mine »',async()=>{
- const now=Date.parse('2027-01-10T00:00:00Z');
- assert.equal(watchPaid({status:'ACTIVE'},now),true);assert.equal(watchPaid({status:'ACTIVE',cancel_at_period_end:true,current_period_end:'2027-01-20T00:00:00Z'},now),true);
- for(const w of [{status:'ACTIVE',cancel_at_period_end:true,current_period_end:'2027-01-09T00:00:00Z'},{status:'PAST_DUE'},{status:'PENDING'},{status:'CANCELED'},null,undefined])assert.equal(watchPaid(w,now),false,JSON.stringify(w));
- const api=(watch:unknown,projects:unknown[]=[{id:P}])=>async(p:string)=>p==='watch'?{watch,offers:{month:{}}}:projects;
- assert.deepEqual(await readWatch(api({status:'ACTIVE'}),true),{state:'mine',open:true,noProject:false});
- assert.deepEqual(await readWatch(api({status:'ACTIVE'},[]),true),{state:'mine',open:true,noProject:true});
- assert.deepEqual(await readWatch(api({status:'PAST_DUE'},[]),true),{state:'mine',open:false,noProject:false});
- assert.deepEqual(await readWatch(api({status:'CANCELED'})),{state:'online',open:false,noProject:false});
- assert.deepEqual(await readWatch(api({status:'ACTIVE',cancel_at_period_end:true,current_period_end:'2020-01-01T00:00:00Z'})),{state:'online',open:false,noProject:false});
- assert.deepEqual(await readWatch(async()=>{throw Error('x')}),{state:'none',open:false,noProject:false});
- const ui=read('src/ui/v2/shell/TrialEnded.tsx');
- assert.match(ui,/if\(!read\)return null;/,'nothing is said before knowing');
+test('GET watch asks the database whether the application stays open; before migration 102: no; not read: an error',async()=>{
+ const ask=async(rpc:unknown)=>{const rows=(d:unknown)=>{const q:any={select:()=>q,eq:()=>q,in:()=>q,order:()=>q,limit:()=>q,maybeSingle:async()=>({data:null,error:null}),then:(f:any,g:any)=>Promise.resolve({data:d,error:null}).then(f,g)};return q};
+  const c:any={from:(t:string)=>rows(t==='memberships'?[{organization_id:P,role:'owner'}]:[]),rpc:async()=>rpc};
+  return handleWatch(new Request('https://x/api/v1/watch'),['watch'],c,(v,s=200)=>Response.json(v,{status:s}),{user:{id:P,email:null},availability:()=>({month:true,year:true}),coverage:async()=>({regions:['11'],france:false})} as any).then(async r=>(await r!.json()).access_open)};
+ assert.equal(await ask({data:true,error:null}),true);assert.equal(await ask({data:false,error:null}),false);assert.equal(await ask({data:null,error:null}),false);
+ for(const code of ['PGRST202','42883'])assert.equal(await ask({data:null,error:{code}}),false);
+ await assert.rejects(ask({data:null,error:{code:'57014'}}),/DATABASE_REQUEST_FAILED/);
+});
+
+const NOT={unpaid:false,noProject:false,failed:false};
+test('what the screen knows: the database\u2019s answer, an unpaid watch, no project; a failed reading is tried again, never « no watch »',async()=>{
+ const api=(watch:unknown,access_open:boolean,projects:unknown[]=[{id:P}])=>async(p:string)=>p==='watch'?{watch,access_open,offers:{month:{}}}:projects;
+ assert.deepEqual(await readWatch(api({status:'ACTIVE'},true),true),{state:'mine',open:true,...NOT});
+ assert.deepEqual(await readWatch(api({status:'ACTIVE'},true,[]),true),{state:'mine',open:true,...NOT,noProject:true});
+ assert.deepEqual(await readWatch(api({status:'PAST_DUE'},false,[]),true),{state:'mine',open:false,...NOT,unpaid:true});
+ assert.deepEqual(await readWatch(api({status:'ACTIVE'},false)),{state:'mine',open:false,...NOT},'its scheduled end has passed');
+ assert.deepEqual(await readWatch(api({status:'CANCELED'},false)),{state:'online',open:false,...NOT});
+ assert.deepEqual(await readWatch(api(null,true)),{state:'mine',open:true,...NOT},'paid by another of the person\u2019s organizations');
+ let n=0;const twice=async(p:string)=>{if(++n<3)throw Error('429');return api({status:'ACTIVE'},true)(p)};
+ assert.deepEqual(await readWatch(twice,true,[1,1]),{state:'mine',open:true,...NOT});
+ assert.deepEqual(await readWatch(async()=>{throw Error('x')},true,[1,1]),{state:'none',open:false,...NOT,failed:true});
+});
+
+test('the screen itself, for each situation',async()=>{
+ const {TrialEndedView}=await import('../src/ui/v2/shell/TrialEnded.tsx');
+ const say=(read:object,o:object={})=>renderToStaticMarkup(createElement(TrialEndedView,{read:{state:'none',open:false,...NOT,...read},locale:'fr',onConsult(){},onOffers(){},onExport(){},...o} as never)).replace(/<(style|script)[^]*?<\/\1>/g,'').replace(/<[^>]+>/g,' ').replace(/&#x27;/g,"'").replace(/\s+/g,' ').trim();
+ assert.equal(say({state:'mine',open:true}),'','a paying customer sees the application, nothing over it');
+ const none=say({state:'mine',open:true,noProject:true});assert.match(none,/^Votre veille est active Votre essai est terminé\. Vos entreprises de la semaine sont dans « Votre veille »\. Ouvrir « Votre veille »/);
+ assert.match(none,/Voir Solo et Pro Exporter mes données$/);
+ const unpaid=say({state:'mine',unpaid:true});assert.match(unpaid,/^Votre essai est terminé/);assert.match(unpaid,/Votre veille est en pause : le dernier paiement n’a pas abouti\. Ouvrir « Votre veille »/);assert.doesNotMatch(unpaid,/179 €/);
+ const failed=say({failed:true});assert.equal(failed,'Votre espace ne s’ouvre pas Nous n’avons pas pu lire votre abonnement. Rien n’est perdu. Réessayer');
+ assert.match(say({state:'online'}),/179 € par mois par région, sans engagement\. Activer ma veille/);assert.match(say({state:'none'}),/Recevoir une démo et un devis/);
+ assert.equal(say({state:'none'},{consulting:true}),'Lecture seule. Votre essai est terminé. Continuer avec la veille');
+ for(const r of [{state:'mine',open:true,noProject:true},{state:'mine',unpaid:true},{failed:true},{state:'online'},{state:'none'}])
+  assert.equal(renderToStaticMarkup(createElement(TrialEndedView,{read:{state:'none',open:false,...NOT,...r},locale:'fr',onConsult(){},onOffers(){},onExport(){}} as never)).match(/pos-btn--primary/g)!.length,1,'one main button');
 });

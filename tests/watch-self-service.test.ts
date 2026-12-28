@@ -568,7 +568,7 @@ test('new account — no organization yet: the zones and prices are shown, readi
  const writes:string[]=[];const from=(table:string)=>({select:async()=>{assert.equal(table,'memberships');return {data:[],error:null}},insert:()=>{writes.push(table)}});
  const deps={user:{id:'u',email:null},availability:()=>({month:true,year:true}),coverage:async()=>({regions:['11'],france:false})};
  const get=async(d:unknown)=>{const r=await handleWatch(new Request('https://x/api/v1/watch'),['watch'],{from,rpc:async(n:string)=>{writes.push(n);return {data:null,error:null}}} as never,(v,status=200)=>Response.json(v,{status}),d as never);return [r!.status,await r!.json()]};
- assert.deepEqual(await get(deps),[200,{organization_id:null,watch:null,deliveries:[],prefill:null,offers:{month:true,year:true},france_suggested_from:WATCH_FRANCE_SUGGESTED_FROM,covered_regions:['11'],france_available:false}]);
+ assert.deepEqual(await get(deps),[200,{organization_id:null,watch:null,deliveries:[],prefill:null,access_open:false,offers:{month:true,year:true},france_suggested_from:WATCH_FRANCE_SUGGESTED_FROM,covered_regions:['11'],france_available:false}]);
  const closed=await get({...deps,coverage:async()=>{throw Error('x')}});
  assert.deepEqual((closed as any)[1].covered_regions,[],'a failed measure still opens nothing');
  assert.deepEqual(writes,[],'reading the page writes nothing');

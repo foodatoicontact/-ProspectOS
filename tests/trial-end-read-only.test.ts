@@ -60,14 +60,14 @@ test('screen — offers, consult (read-only bar without a close button), export;
  for(const s of ['Votre essai est terminé','Continuer avec la veille : chaque lundi','179 € par mois par région, sans engagement','Recevoir une démo et un devis','Voir Solo et Pro','Consulter mes données','Exporter mes données','rien n’est supprimé','Lecture seule. Votre essai est terminé.','Continuer avec la veille'])assert.ok(ui.includes(s),s);
  assert.ok(ui.indexOf('Continuer avec la veille : chaque lundi')<ui.indexOf('Solo 49 €/mois'),'the watch before the software');
  assert.doesNotMatch(ui.slice(ui.indexOf('const TEXT='),ui.indexOf('} as const;')),/—/,'no long dash in the texts');
- assert.match(ui,/onClick=\{\(\)=>setConsulting\(true\)\}/);
- const bar=ui.slice(ui.indexOf('className="pos-readonly"'),ui.indexOf(':page(t.title'));
+ assert.match(ui,/onConsult=\{\(\)=>setConsulting\(true\)\}/);
+ const bar=ui.slice(ui.indexOf('className="pos-readonly"'),ui.indexOf(':page(t.title,'));
  assert.equal((bar.match(/<button/g)??[]).length,1,'one button on the bar: the offers — no close');
  assert.match(bar,/onClick=\{onOffers\}/);
  assert.doesNotMatch(ui,/fetch\(|api\(|checkout|stripe/i,'it never starts a payment by itself');
  // Owner decision (28 Dec. 2026): a paid watch keeps the application open; an unpaid one is said as such, never offered again.
  for(const t of ['Votre veille est en pause : le dernier paiement n’a pas abouti.','Votre veille est active','Vos entreprises de la semaine sont dans « Votre veille ».','Ouvrir « Votre veille »','Activer ma veille'])assert.ok(ui.includes(t),t);
- assert.match(ui,/watch==='mine'\?t\.mine:t\.watch/);assert.match(ui,/watch==='none'\?DEMO_HREF:WATCH_HREF/);
+ assert.match(ui,/read\.unpaid\?t\.mine:t\.watch/);assert.match(ui,/watch==='none'\?DEMO_HREF:WATCH_HREF/);
  const st=read('../src/ui/v2/watch/state.ts');assert.match(st,/api\('watch'\)/);assert.doesNotMatch(st,/POST|checkout|stripe/i,'a reading, never a payment');
  assert.match(ui,/\.pos-ui \.pos-trialend\{position:fixed;inset:0;z-index:8;/,'above the shell (5), below the dialogs (10)');
  assert.match(read('../app/globals.css'),/\.modal-backdrop\{position:fixed;inset:0;z-index:10;/);

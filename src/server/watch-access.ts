@@ -5,13 +5,14 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {requireActiveEntitlement} from './entitlement.ts';
 
 export const WATCH_PLAN_ONLY='WATCH_PLAN_ONLY';
-// A closed list: a new action asks for a plan until someone decides otherwise. None of these uses a unit of a plan.
+// A closed list: a new action asks for a plan until someone decides otherwise. None of these uses a unit of a plan,
+// calls an AI or starts a search: they are what a person writes or decides on a record they already have.
 export function dailyWork(method:string,path:readonly string[]):boolean{
  const [resource,id,action,sub]=path,m=method.toUpperCase();
- if(resource==='next-best-actions'||resource==='evidence'||resource==='channels'||resource==='outreach')return true;
+ if(resource==='next-best-actions'||resource==='evidence'||resource==='channels'||resource==='outreach'||resource==='public-content')return true;
  if(resource==='signals')return m==='POST'&&['review','confirm-notice','revoke-notice'].includes(action??'');
  if(resource==='projects')return m==='POST'&&action==='next-best-actions'&&(sub==='compute'||sub==='ensure-fresh');
- if(resource==='prospects')return !!id&&(m==='PATCH'&&!action||m==='POST'&&action==='observations');
+ if(resource==='prospects')return !!id&&(m==='PATCH'&&!action||m==='POST'&&['observations','signals','public-content'].includes(action??''));
  return false;
 }
 // true: opened by the watch alone, without a trial nor a plan. Refused like before for everyone else.

@@ -9,7 +9,8 @@
 --  2. prospectos_private.plan_access_open(): the rule of 062, unchanged, under its own name: the trial or a plan.
 --  3. prospectos_private.write_access_open() = 2 or 1. It guards the changes of a record that already exists: status, notes,
 --     evidence, channels, messages, a notice confirmed or cancelled.
---  4. What is not daily work keeps rule 2: a project, its target (another zone or trade), a new company, a search.
+--  4. What is not daily work keeps rule 2: a project, its criteria, a new company, a search. (watch_profiles, the zone and trade, keeps
+--     072's rule, membership only: the server refuses its change to a watch alone.)
 --  5. public.watch_access_open(): rule 1 for the caller, read by the server, which refuses the searches, the analyses, the
 --     monitoring and the AI to a watch alone (src/server/watch-access.ts). The quota functions (089) are untouched: they
 --     already refuse an account without an active plan.

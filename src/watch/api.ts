@@ -54,6 +54,14 @@ async function offer(deps:WatchApiDeps){
  return {offers:deps.availability(),france_suggested_from:WATCH_FRANCE_SUGGESTED_FROM,covered_regions:c.regions,france_available:c.france};
 }
 
+// Owner decision (28 Dec. 2026, migration 102): a paid watch keeps the daily work open after the trial. The database's own rule is asked, so the
+// screen never says otherwise. Before that migration: no. Not read: an error, never a « no » told to someone who pays.
+async function accessOpen(db:SupabaseClient):Promise<boolean>{
+ const {data,error}=await db.rpc('watch_access_open');
+ if(!error)return data===true;
+ if(error.code==='PGRST202'||error.code==='42883')return false;
+ throw Error('DATABASE_REQUEST_FAILED');
+}
 export async function handleWatch(request:Request,path:string[],db:SupabaseClient,json:Json,deps:WatchApiDeps):Promise<Response|null>{
  if(path[0]!=='watch')return null;
  const [,a,b,c]=path;const method=request.method;
@@ -64,7 +72,7 @@ export async function handleWatch(request:Request,path:string[],db:SupabaseClien
   const org=await callerOrganization(db);
   // A new account has no organization until its first project: it can still choose a watch and pay. The screen creates the
   // organization with the click on « Payer » (POST organizations, like the first project does); reading creates nothing.
-  if(!org)return json({organization_id:null,watch:null,deliveries:[],prefill:null,...await offer(deps)});
+  if(!org)return json({organization_id:null,watch:null,deliveries:[],prefill:null,access_open:false,...await offer(deps)});
   const {data:subs,error}=await db.from('watch_subscriptions').select('id,owner_user_id,scope,regions,trade_key,billing_interval,status,current_period_end,cancel_at_period_end,first_delivery_on,activated_at')
    .eq('organization_id',org).in('status',['ACTIVE','PAST_DUE','CANCELED']).order('created_at',{ascending:false}).limit(1);
   if(error)throw Error('DATABASE_REQUEST_FAILED');
@@ -76,7 +84,7 @@ export async function handleWatch(request:Request,path:string[],db:SupabaseClien
   }
   // payer: may this person change the billing (annual, portal)? The payer's id itself is not sent.
   const view=watch?(({owner_user_id,...w})=>({...w,payer:owner_user_id===deps.user.id,scope_label:scopeLabel(w)}))(watch):null;
-  return json({organization_id:org,watch:view,deliveries,prefill:await prefill(db,org),...await offer(deps)});
+  return json({organization_id:org,watch:view,deliveries,prefill:await prefill(db,org),access_open:await accessOpen(db),...await offer(deps)});
  }
  if(method==='GET'&&a==='starter'&&!b){
   // RLS decides which watch is the caller's; only then does the server run its query. Once a list was sent, the lists speak.

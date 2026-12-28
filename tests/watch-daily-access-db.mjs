@@ -45,7 +45,8 @@ try{
  const daily=c=>[
   ['status',()=>as(c.u,`update public.prospects set status='À contacter' where id=$1 returning id`,[c.prospect])],
   ['evidence',()=>as(c.u,`insert into public.evidence(prospect_id,organization_id,criterion,value,status,source_url,excerpt,observed_at) values($1,$2,'effectif',true,'NOT_VERIFIED','https://exemple.example','Extrait',now()) returning id`,[c.prospect,c.org])],
-  ['channel',()=>as(c.u,`insert into public.channels(prospect_id,organization_id,kind,value,source_url) values($1,$2,'form','https://exemple.example/contact','https://exemple.example/contact') returning id`,[c.prospect,c.org])]];
+  ['channel',()=>as(c.u,`insert into public.channels(prospect_id,organization_id,kind,value,source_url) values($1,$2,'form','https://exemple.example/contact','https://exemple.example/contact') returning id`,[c.prospect,c.org])],
+  ['message',()=>as(c.u,`insert into public.outreach(prospect_id,organization_id,content) values($1,$2,'Bonjour') returning id`,[c.prospect,c.org])]];
  const paidOnly=c=>[
   ['a new project',()=>as(c.u,`insert into public.projects(organization_id,name) values($1,'Autre') returning id`,[c.org])],
   ['a new target',()=>as(c.u,`insert into public.icps(organization_id,project_id,criteria) values($1,$2,'[]') returning id`,[c.org,c.project])],
@@ -66,6 +67,20 @@ try{
  await check('someone else’s record stays out of reach, watch or not',async()=>{
   assert.equal((await as(W.u,`update public.prospects set status='À contacter' where id=$1 returning id`,[S.prospect])).rows.length,0);
   await refused(()=>as(W.u,`insert into public.channels(prospect_id,organization_id,kind,value,source_url) values($1,$2,'form','https://x.example','https://x.example')`,[S.prospect,S.org]),RLS,'another organization');
+ });
+ await check('an official notice: confirming and cancelling pass the gate with a paid watch only',async()=>{
+  for(const c of [W,S])c.signal=(await sql(`insert into public.signals(organization_id,project_id,prospect_id,provider,signal_type,title,excerpt,source_url,source_type,observed_at,confidence,content_hash,event_key,raw_metadata)
+   values($1,$2,$3,'bodacc','expansion','Transfert','Transfert de siège','https://www.bodacc.fr/x','legal_announcement',now(),0.9,$4,$4,'{}') returning id`,[c.org,c.project,c.prospect,c.u.slice(-4).repeat(16)])).rows[0].id;
+  for(const f of ['confirm_official_notice','revoke_official_notice']){
+   const sig=(await sql(`select pg_get_function_identity_arguments(oid) a,pronargs n,pronargdefaults d from pg_proc where proname=$1`,[f])).rows[0],call=c=>as(c.u,`select public.${f}(${['$1',...Array(sig.n-sig.d-1).fill('null')].join(',')})`,[c.signal]);
+   await refused(()=>call(S),/Access ended/,`${f} without a watch`);
+   let said='';try{await call(W)}catch(e){said=String(e.message)}assert.doesNotMatch(said,/Access ended/,`${f} with a paid watch`);
+  }
+ });
+ await check('two organizations: the watch is the person’s, their rights stay those of each organization',async()=>{
+  const other=(await as(W.u,'select public.create_organization($1) id',['Deuxième'])).rows[0]?.id??null;
+  assert.equal((await as(W.u,'select public.watch_access_open() r')).rows[0].r,true,'whatever organization is read first');
+  if(other)await refused(()=>as(W.u,`insert into public.projects(organization_id,name) values($1,'X')`,[other]),RLS,'still no new project');
  });
  await check('the server asks the same rule: open for its customer, closed without a session',async()=>{
   assert.equal((await as(W.u,'select public.watch_access_open() r')).rows[0].r,true);

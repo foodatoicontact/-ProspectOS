@@ -35,7 +35,7 @@ grant usage on schema auth,public to anon,authenticated,service_role; grant exec
 SQL
 "${ADMIN[@]}" -f "$ROOT/db/schema.sql" >/dev/null
 for f in "$ROOT"/db/migrations/*.sql; do "${ADMIN[@]}" -f "$f" >/dev/null; done
-"${ADMIN[@]}" -f "$ROOT/db/migrations/checks/099_data_runner.sql" >/dev/null
+"${ADMIN[@]}" -f "$ROOT/db/migrations/checks/103_data_runner.sql" >/dev/null
 "${ADMIN[@]}" -c "alter role data_runner login" >/dev/null
 # Fictional companies: siren = 100000000 + the row number, names « SOCIETE n ». Every event, a few that must never come out.
 "${ADMIN[@]}" >/dev/null <<SQL

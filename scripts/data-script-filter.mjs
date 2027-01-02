@@ -1,5 +1,5 @@
 // Reads a data script before it runs (owner decisions of 22-23 Dec. 2026). SECOND barrier only: the first one is the
-// rights of the role data_runner (db/migrations/099_data_runner.sql). Used twice by the runner: by the job « check », which
+// rights of the role data_runner (db/migrations/103_data_runner.sql). Used twice by the runner: by the job « check », which
 // holds no secret, and by scripts/data-runner.sh right before the connection.
 //
 // A data script is ONE block, and nothing else:

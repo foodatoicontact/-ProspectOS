@@ -12,7 +12,7 @@
 #  3. the session: the connected role is data_runner, without privilege nor membership — otherwise nothing runs; and the
 #     script is executed INSIDE a function call, where PostgreSQL itself refuses to commit or to roll back: whatever its
 #     text, it can never leave the transaction of the runner;
-#  4. the rights and policies of the role (099): demo projects of one organization, no deletion, no account, no payment.
+#  4. the rights and policies of the role (103): demo projects of one organization, no deletion, no account, no payment.
 #     This one is the real barrier; the others only stop mistakes earlier.
 #
 # The journal of the run shows figures only. An error shows its code, and its message only when it cannot quote data.

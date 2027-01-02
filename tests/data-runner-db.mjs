@@ -1,7 +1,7 @@
-// Migration 099 — the role data_runner and the mark is_demo (owner decisions of 22-23 Dec. 2026), on real PostgreSQL
+// Migration 103 — the role data_runner and the mark is_demo (owner decisions of 22-23 Dec. 2026), on real PostgreSQL
 // (PGlite) with the full migration chain. A member never sets is_demo; a project called « Démo, … » is not a demo; the role
 // writes demo projects of one organization only, deletes nothing, changes no structure, reads no account nor payment.
-// WITHOUT_099=1 runs the same checks without the migration: they must fail (proof the test exercises 099).
+// WITHOUT_103=1 runs the same checks without the migration: they must fail (proof the test exercises 103).
 import { strict as assert } from 'node:assert';
 import { readFile, readdir } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
@@ -62,10 +62,10 @@ try {
     grant usage on schema auth,public to anon,authenticated,service_role;grant execute on function auth.uid() to anon,authenticated,service_role;`);
   await db.exec(await read('../db/schema.sql'));
   const files = (await readdir(new URL('../db/migrations/', import.meta.url))).filter(f => f.endsWith('.sql')).sort();
-  const last = files.indexOf('099_data_runner.sql');
-  assert.ok(last > 0, '099 present');
+  const last = files.indexOf('103_data_runner.sql');
+  assert.ok(last > 0, '103 present');
   for (const f of files.slice(0, last)) await db.exec(await read(`../db/migrations/${f}`));
-  // The four demos exist before 099, as in production, next to a project that only looks like one.
+  // The four demos exist before 103, as in production, next to a project that only looks like one.
   await db.exec(`insert into auth.users(id,email,email_confirmed_at) values('${OWNER}','owner@example.test',now()),('${OTHER}','other@example.test',now());
     insert into public.organizations(id,name,owner_id) values('${ORG}','Org A','${OWNER}'),('${OTHER_ORG}','Org B','${OTHER}');
     insert into public.memberships(organization_id,user_id,role) values('${ORG}','${OWNER}','owner'),('${OTHER_ORG}','${OTHER}','owner') on conflict do nothing;
@@ -74,8 +74,8 @@ try {
      ('bodacc','B202600010001','TRANSFERT_SIEGE','000000001','ALPHA','2026-12-20','75','Paris','Commerce de gros','https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:B202600010001','ACTIVE'),
      ('bodacc','B202600010002','TRANSFERT_SIEGE','000000002','BETA','2026-12-20','75','Paris','Commerce de gros','https://www.bodacc.fr/pages/annonces-commerciales-detail/?q.id=id:B202600010002','ACTIVE');`);
   const before = await catalogue();
-  if (!process.env.WITHOUT_099) {
-    const text = await read('../db/migrations/099_data_runner.sql'), verify = await read('../db/migrations/checks/099_data_runner.sql');
+  if (!process.env.WITHOUT_103) {
+    const text = await read('../db/migrations/103_data_runner.sql'), verify = await read('../db/migrations/checks/103_data_runner.sql');
     await db.exec(text); await db.exec(text); // applied twice: the same result
     await db.exec(verify);
   }
@@ -187,8 +187,8 @@ try {
   });
   await check('the rollback gives back the exact catalogue of before', async () => {
     assert.ok(!before.includes('role data_runner'));
-    assert.notDeepEqual(await catalogue(), before, '099 is there');
-    await db.exec(await read('../db/rollbacks/099_data_runner.down.sql'));
+    assert.notDeepEqual(await catalogue(), before, '103 is there');
+    await db.exec(await read('../db/rollbacks/103_data_runner.down.sql'));
     assert.deepEqual(await catalogue(), before);
   });
 } catch (error) { results.push(['setup', 'FAIL', String(error?.stack ?? error).slice(0, 900)]); }

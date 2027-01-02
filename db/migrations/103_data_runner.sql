@@ -1,4 +1,5 @@
--- 099 — Data scripts: the role data_runner and the mark is_demo (owner decisions of 22-23 Dec. 2026).
+-- 103 — Data scripts: the role data_runner and the mark is_demo (owner decisions of 22-23 Dec. 2026).
+-- Number 103 (2 Jan. 2027): 099 went to the watch, 100 to 102 to the demo link, the trial and the watch access. Never applied under 099.
 -- « données de prod = script versionné + runner + mon approbation, sans exception ». The runner of data scripts
 -- (.github/workflows/production-data.yml, scripts/data-runner.sh) connects as data_runner and as nobody else.
 --
@@ -15,7 +16,7 @@
 -- What it does not touch: no existing policy, no evidence, quota, plan, billing, partner nor watch object. The members keep
 -- on projects exactly the rights they had, column by column, minus is_demo.
 --
--- Rollback: db/rollbacks/099_data_runner.down.sql.
+-- Rollback: db/rollbacks/103_data_runner.down.sql.
 begin;
 
 -- 1. The mark ---------------------------------------------------------------------------------------------------------

@@ -22,7 +22,7 @@ chiffres et rôle.
 
 ## Les barrières
 
-1. **Les droits du rôle `data_runner`** (migration 099), la seule vraie protection :
+1. **Les droits du rôle `data_runner`** (migration 103), la seule vraie protection :
    - il ne voit et n'écrit que les projets marqués `is_demo` de l'organisation des démos ;
    - il lit les annonces officielles et les faits du registre utiles à la sélection ;
    - aucune suppression, aucune modification de structure, rien sur les comptes, les fichiers, le paiement, les accès, les
@@ -39,7 +39,7 @@ modifier.
 
 ## Mise en place (une seule fois, par le propriétaire)
 
-Après la migration 099, passée en staging puis en production par les runners de migration :
+Après la migration 103, passée en staging puis en production par les runners de migration :
 
 1. GitHub → **Settings → Environments → New environment** → `prospectos-data`. Mêmes réglages que `prospectos-production` :
    **Required reviewers** (vous seul), « Allow administrators to bypass » décoché, déploiement limité à `main`.

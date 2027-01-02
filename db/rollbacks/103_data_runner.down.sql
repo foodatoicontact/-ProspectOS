@@ -1,7 +1,7 @@
--- Rollback of 099_data_runner. Not a migration: never applied by any runner; by hand, with the owner's agreement.
+-- Rollback of 103_data_runner. Not a migration: never applied by any runner; by hand, with the owner's agreement.
 -- Removes the role data_runner, its schema, its policies and the mark is_demo; the demo projects themselves stay. Disable the
--- workflow « Production data scripts » first. Verified by tests/data-runner-db.mjs: after 099 then this file, the
--- catalogue equals the one before 099.
+-- workflow « Production data scripts » first. Verified by tests/data-runner-db.mjs: after 103 then this file, the
+-- catalogue equals the one before 103.
 begin;
 drop policy if exists data_runner_read on public.public_events;
 drop policy if exists data_runner_read on public.company_cache;

@@ -436,6 +436,9 @@ export const watchCtaHref=(dep:{code:string})=>`/demande-veille?departement=${en
 // hold the same rule.
 // Owner request (27 Dec. 2026): Centre-Val de Loire, Bretagne and Pays de la Loire, on condition that the measures of 26, 27 and
 // 28 Dec. hold the same rule.
+// Owner request (28 Dec. 2026): Hauts-de-France, on condition that three measures in a row hold the same rule (held on every measure
+// from 28 Dec. to 2 Jan. 2027). Owner decision (2 Jan. 2027): Corse holds it too but stays closed, for lack of volume (34 companies to
+// call in 30 days, every trade together). It is still read every night, and its pages lead to the request form, without a price.
 export {SALE_OPEN_REGIONS};
 export type RegionSaleState='OPEN'|'OPENING'|'SOON';
 export const WATCH_EXAMPLE_HREF='/veille-entreprises#exemple';

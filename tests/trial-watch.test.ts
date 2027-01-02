@@ -9,28 +9,28 @@ import {day6Mail,reminderToken,verifyReminderUnsubscribe,reminderUnsubscribeUrl,
 import {unsubscribeToken} from '../src/digest/morning.ts';
 import {NOTIFY} from '../src/pwa/copy.ts';
 const read=(p:string)=>readFileSync(new URL(p,import.meta.url),'utf8');
-const IDF=['75','77','78','91','92','93','94','95'],HDF=['59','62']; // the « not open yet » examples: Occitanie until 24 Dec. 2026, Bretagne until 27 Dec., then Hauts-de-France
+const IDF=['75','77','78','91','92','93','94','95'],OUT=['2A','974']; // the « not open yet » examples: Corse, closed for lack of volume (owner decision, 2 Jan. 2027), and overseas
 const NOW=Date.parse('2026-12-20T09:00:00Z');
 const st=(o:Partial<TrialStatus>):TrialStatus=>({trial:true,trial_ends_at:new Date(NOW+5*86400_000).toISOString(),filled:20,departments:['77'],zone_notices:100,zone_read:95,...o});
 const DASH=/—/;
 
 test('banner — the validated text during the trial, the price only in a region open to sale',()=>{
- const b=trialBanner(st({}),[...IDF,...HDF],NOW)!;
+ const b=trialBanner(st({}),[...IDF,...OUT],NOW)!;
  assert.equal(b.title,'Votre essai de la veille · encore 5 jours');
  assert.equal(b.body,'Voici les entreprises de votre zone à appeler en ce moment. Avec la veille, vous en recevez de nouvelles chaque lundi, avec la raison d’appeler. 179 € par mois par région, sans engagement.');
  // Owner decision (21 Dec. 2026): « Activer la veille <région> » where the region is open to sale, otherwise
  // « Demander la veille de ma région »; both lead to the current watch request until #177 is live.
  assert.equal(b.cta,'Activer la veille Île-de-France');assert.equal(b.secondary,CTA_SELF);assert.equal(b.cta_href,'/demande-veille?departement=77');
- const hdf=trialBanner(st({departments:['59']}),[...IDF,...HDF],NOW)!;
- assert.equal(hdf.price,false);assert.doesNotMatch(hdf.body,/€/,'no price outside the regions open to sale');
- assert.equal(hdf.cta,CTA_ASK);assert.equal(CTA_ASK,'Demander la veille de ma région');assert.equal(hdf.cta_href,'/demande-veille?departement=59');
+ const out=trialBanner(st({departments:['974']}),[...IDF,...OUT],NOW)!;
+ assert.equal(out.price,false);assert.doesNotMatch(out.body,/€/,'no price outside the regions open to sale');
+ assert.equal(out.cta,CTA_ASK);assert.equal(CTA_ASK,'Demander la veille de ma région');assert.equal(out.cta_href,'/demande-veille?departement=974');
  // Owner decision (24 Dec. 2026): Occitanie and Auvergne-Rhône-Alpes are open: price and named button, both regions.
- for(const [d,region] of [['31','Occitanie'],['69','Auvergne-Rhône-Alpes'],['67','Grand Est'],['13','Provence-Alpes-Côte d’Azur'],['45','Centre-Val de Loire'],['35','Bretagne'],['44','Pays de la Loire']]){const b2=trialBanner(st({departments:[d]}),[d],NOW)!;
+ for(const [d,region] of [['31','Occitanie'],['69','Auvergne-Rhône-Alpes'],['67','Grand Est'],['13','Provence-Alpes-Côte d’Azur'],['45','Centre-Val de Loire'],['35','Bretagne'],['44','Pays de la Loire'],['59','Hauts-de-France']]){const b2=trialBanner(st({departments:[d]}),[d],NOW)!;
   assert.equal(b2.price,true);assert.equal(b2.cta,`Activer la veille ${region}`);assert.match(b2.body,/179 € par mois par région, sans engagement\.$/)}
  assert.equal(priceShown(['31','69'],['31','69']),true,'a zone across two open regions');
- assert.equal(watchCta(['77','59'],[...IDF,...HDF]),CTA_ASK,'a zone across an open and a closed region: no « Activer »');
+ assert.equal(watchCta(['77','974'],[...IDF,...OUT]),CTA_ASK,'a zone across an open and a closed region: no « Activer »');
  assert.equal(watchCta([],IDF),CTA_ASK);
- assert.equal(priceShown(['77','59'],[...IDF,...HDF]),false,'a zone across an open and a closed region: no price');
+ assert.equal(priceShown(['77','974'],[...IDF,...OUT]),false,'a zone across an open and a closed region: no price');
  assert.equal(priceShown([],IDF),false);
 });
 test('banner — last two days, and nothing outside a trial',()=>{
@@ -41,7 +41,7 @@ test('banner — last two days, and nothing outside a trial',()=>{
  assert.equal(trialBanner(st({trial:false}),IDF,NOW),null);assert.equal(trialBanner(st({trial_ends_at:null}),IDF,NOW),null);
 });
 test('fill — an honest message, never an empty screen without an explanation',()=>{
- assert.equal(fillState(st({departments:['59']}),IDF),'zone_not_read');
+ assert.equal(fillState(st({departments:['974']}),IDF),'zone_not_read');
  assert.equal(fillState(st({filled:3,zone_notices:100,zone_read:40}),IDF),'reading');
  assert.equal(fillState(st({filled:0}),IDF),'none');
  assert.equal(fillState(st({filled:4}),IDF),'few');
@@ -61,9 +61,9 @@ test('day-6 e-mail — the watch first, Solo/Pro as the option, price only where
  assert.ok(m.text.includes('la veille, 179 € par mois par région, sans engagement.'));
  assert.ok(m.text.indexOf('la veille')<m.text.indexOf('Solo ou Pro'),'the watch first');
  assert.ok(m.text.includes('Activer la veille Île-de-France : https://prospectos.fr/demande-veille?departement=77'));
- assert.ok(day6Mail({...c,departments:['59']},IDF,'https://prospectos.fr','U').text.includes('Demander la veille de ma région : '));assert.ok(m.text.includes('https://prospectos.fr/app#aujourdhui'));
+ assert.ok(day6Mail({...c,departments:['974']},IDF,'https://prospectos.fr','U').text.includes('Demander la veille de ma région : '));assert.ok(m.text.includes('https://prospectos.fr/app#aujourdhui'));
  assert.ok(m.text.includes('U'),'the unsubscribe link');assert.doesNotMatch(m.text,DASH);
- assert.doesNotMatch(day6Mail({...c,departments:['59']},IDF,'https://prospectos.fr','U').text,/179/,'no price outside an open region');
+ assert.doesNotMatch(day6Mail({...c,departments:['974']},IDF,'https://prospectos.fr','U').text,/179/,'no price outside an open region');
  const s='x'.repeat(40),tok=reminderToken(s,c.user_id);
  assert.equal(verifyReminderUnsubscribe(s,c.user_id,tok),c.user_id);
  assert.equal(verifyReminderUnsubscribe(s,c.user_id,unsubscribeToken(s,c.user_id)),null,'a morning-recap token never unsubscribes from this e-mail');
@@ -73,7 +73,7 @@ test('day-6 e-mail — the watch first, Solo/Pro as the option, price only where
 test('day-6 run — one e-mail per claim, finished as sent or released; nothing without the flag',async()=>{
  const calls:[string,unknown][]=[];const sent:string[]=[];
  const claims=[{organization_id:'o1',user_id:'11111111-1111-4111-8111-111111111111',email:'a@b.fr',expires_at:'',departments:['77']},
-  {organization_id:'o2',user_id:'22222222-2222-4222-8222-222222222222',email:'c@d.fr',expires_at:'',departments:['59']}];
+  {organization_id:'o2',user_id:'22222222-2222-4222-8222-222222222222',email:'c@d.fr',expires_at:'',departments:['974']}];
  const r=await runTrialDay6({rpc:async(n,a)=>{calls.push([n,a]);return n==='claim_trial_day6'?claims:null},secret:'x'.repeat(40),site:'https://prospectos.fr',read:IDF,messageDomain:'prospectos.fr',now:()=>new Date(NOW),
   transport:async()=>({name:'mock',send:async m=>{sent.push(m.to);return m.to==='c@d.fr'?{kind:'FAILED',code:'X'}:{kind:'SENT',providerMessageId:null}},close:async()=>{}})});
  assert.deepEqual(r,{claimed:2,sent:1,failed:1});assert.deepEqual(sent,['a@b.fr','c@d.fr']);
@@ -113,7 +113,7 @@ test('switch — TRIAL_AUTOFILL_ENABLED: absent or anything but true/1 means no 
  assert.equal(trialAutofillEnabled({TRIAL_AUTOFILL_ENABLED:'true'}),true);assert.equal(trialAutofillEnabled({TRIAL_AUTOFILL_ENABLED:' 1 '}),true);
 });
 test('banner — with no company on the screen, it never says « Voici les entreprises… »',()=>{
- for(const s of [st({departments:['59'],filled:0}),st({filled:0,zone_notices:0,zone_read:0})]){
+ for(const s of [st({departments:['974'],filled:0}),st({filled:0,zone_notices:0,zone_read:0})]){
   const b=trialBanner(s,IDF,NOW)!;assert.doesNotMatch(b.body,/Voici les entreprises/);assert.equal(b.body,'Avec la veille, vous recevez chaque lundi les entreprises de votre zone à appeler, et pourquoi maintenant.'+(b.price?' 179 € par mois par région, sans engagement.':''));assert.ok(b.fill_text)}
  assert.match(trialBanner(st({filled:15}),IDF,NOW)!.body,/^Voici les entreprises de votre zone/);
  assert.match(read('../src/ui/v2/today/TrialBanner.tsx'),/pos-banner--trial/);assert.match(read('../src/ui/v2/today/today.css'),/\.pos-banner--trial\{flex-direction:column/);

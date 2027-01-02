@@ -6,8 +6,8 @@ import {absentRule,ABSENT_EVERY_PASS_DAYS,ABSENT_RETRY_DAYS,type EnrichSlot} fro
 import {enrichConfigFrom,enrichTiers,ENRICH_KINDS} from '../src/collect/config.ts';
 import {enrichCompanies} from '../src/collect/run.ts';
 import {addDays} from '../src/dedicated/model.ts';
-// '59': a region not on sale (Hauts-de-France). When it opens, take another one.
-const T='2026-12-25',OPEN=['75','50'],env={PUBLIC_EVENTS_COLLECT_ENABLED:'true',PUBLIC_EVENTS_ENRICH_DEPARTMENTS:'75,50,59'};
+// '974': a region not on sale (La Réunion). Every region of mainland France is open since January 2027.
+const T='2026-12-25',OPEN=['75','50'],env={PUBLIC_EVENTS_COLLECT_ENABLED:'true',PUBLIC_EVENTS_ENRICH_DEPARTMENTS:'75,50,974'};
 type Notice={siren:string;department:string;kind:string;day:string;knownFrom?:string;read?:boolean};
 // The database and the register, day by day: sirens_to_enrich answers like the real function (never read, since a day,
 // most recent first, at most p_limit).
@@ -38,7 +38,7 @@ test('absent 1 — a creation never found: asked on the chosen days only, at mos
 });
 test('absent 2 — the first pass asks on days 1, 2, 3, 8 to 11, 14, 18, 21, 25 and 29; the second only on days 1 and 2',()=>{
  const ages=(slot:EnrichSlot)=>{const out:number[]=[];for(let age=1;age<=30;age++){const today=addDays(T,age);
-  const hit=absentRule(enrichTiers([...OPEN,'59'],today),ENRICH_KINDS,OPEN,today,slot).some(t=>t.departments.includes('75')&&(t.kinds??ENRICH_KINDS).includes('CREATION')&&t.since<=T&&(!t.before||T<t.before));
+  const hit=absentRule(enrichTiers([...OPEN,'974'],today),ENRICH_KINDS,OPEN,today,slot).some(t=>t.departments.includes('75')&&(t.kinds??ENRICH_KINDS).includes('CREATION')&&t.since<=T&&(!t.before||T<t.before));
   if(hit)out.push(age)}return out};
  assert.deepEqual(ages('1'),[1,2,3,8,9,10,11,14,18,21,25,29]);
  assert.deepEqual(ages('2'),[1,2]);
@@ -57,21 +57,21 @@ test('absent 4 — the freed reads go to the other regions, and what is left of 
  const today=addDays(T,1);
  // 40 creations of an open region missing for 5 days, 30 creations of another region never asked for; 30 reads a pass.
  const make=()=>[...Array.from({length:40},(_,i)=>({siren:String(900000000+i),department:'75',kind:'CREATION',day:addDays(today,-5)})),
-  ...Array.from({length:30},(_,i)=>({siren:String(800000000+i),department:'59',kind:'CREATION',day:addDays(today,-20),knownFrom:T}))];
+  ...Array.from({length:30},(_,i)=>({siren:String(800000000+i),department:'974',kind:'CREATION',day:addDays(today,-20),knownFrom:T}))];
  const before=make(),b=world(before);await b.night(today,undefined,30);
- assert.equal(before.filter(n=>n.department==='59'&&n.read).length,0,'without the rule the other region waits');
+ assert.equal(before.filter(n=>n.department==='974'&&n.read).length,0,'without the rule the other region waits');
  const after=make(),a=world(after);for(const s of slots)await a.night(today,s,30);
- assert.equal(after.filter(n=>n.department==='59'&&n.read).length,30,'with the rule the other region is read');
+ assert.equal(after.filter(n=>n.department==='974'&&n.read).length,30,'with the rule the other region is read');
  const order=a.asked.map(x=>x.siren[0]);assert.ok(order.lastIndexOf('8')<order.indexOf('9'),'the missing ones come after');
  assert.ok(a.asked.some(x=>x.siren.startsWith('9')&&x.slot==='3'),'and they are asked again once there is room');
 });
 test('absent 5 — takeovers, head-office moves and the regions not on sale keep their order; without a pass number nothing changes',()=>{
- const base=enrichTiers([...OPEN,'59'],T);
+ const base=enrichTiers([...OPEN,'974'],T);
  for(const slot of slots){const t=absentRule(base,ENRICH_KINDS,OPEN,T,slot);
-  assert.ok(t.some(x=>x.departments.join()==='59'&&!x.kinds&&!x.before&&x.since===addDays(T,-30)),'other region untouched');
+  assert.ok(t.some(x=>x.departments.join()==='974'&&!x.kinds&&!x.before&&x.since===addDays(T,-30)),'other region untouched');
   assert.ok(t.some(x=>x.departments.join()==='75,50'&&x.since===addDays(T,-14)&&x.kinds?.join()==='ETABLISSEMENT,TRANSFERT_SIEGE,VENTE_FONDS'));
   assert.ok(t.some(x=>x.departments.join()==='75,50'&&x.since===addDays(T,-30)&&x.kinds?.join()==='ETABLISSEMENT,TRANSFERT_SIEGE,VENTE_FONDS'))}
  const rt={deadline:0,now:()=>0,sleep:async()=>{}};
  assert.deepEqual(enrichConfigFrom(env,new Date(`${T}T04:30:00Z`),rt)!.enrich.tiers,base);
- assert.deepEqual(absentRule([{departments:['59'],since:addDays(T,-30)}],ENRICH_KINDS,OPEN,T,'1'),[{departments:['59'],since:addDays(T,-30)}],'no open region listed: nothing changes');
+ assert.deepEqual(absentRule([{departments:['974'],since:addDays(T,-30)}],ENRICH_KINDS,OPEN,T,'1'),[{departments:['974'],since:addDays(T,-30)}],'no open region listed: nothing changes');
 });

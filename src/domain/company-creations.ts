@@ -426,6 +426,8 @@ export const watchCtaHref=(dep:{code:string})=>`/demande-veille?departement=${en
 // hold the same rule.
 // Owner request (27 Dec. 2026): Centre-Val de Loire, Bretagne and Pays de la Loire, on condition that the measures of 26, 27 and
 // 28 Dec. hold the same rule.
+// Owner request (28 Dec. 2026): Hauts-de-France and Corse, on condition that three measures in a row hold the same rule (held on
+// every measure from 28 Dec. to 2 Jan. 2027). Every region of mainland France is now on sale; the overseas ones are not read.
 export {SALE_OPEN_REGIONS};
 export type RegionSaleState='OPEN'|'OPENING'|'SOON';
 export const WATCH_EXAMPLE_HREF='/veille-entreprises#exemple';

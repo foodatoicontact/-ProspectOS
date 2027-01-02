@@ -118,7 +118,7 @@ function Home({opening,locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDem
      <div className="pos-home__ctas">{onQuote?<a className="pos-btn pos-btn--primary pos-btn--lg" href={demoHref('')} data-testid="home-quote">{copy.quote.ask}</a>
       :<a className="pos-btn pos-btn--primary pos-btn--lg" href="#inscription" data-testid="home-cta">{copy.hero.trial(BETA_OFFER.trialDays)}</a>}
       {!soon&&demo}</div>
-     {cta.sub&&<p className="pos-home__cta-sub">{cta.sub}</p>}
+     {cta.sub&&!onQuote&&<p className="pos-home__cta-sub">{cta.sub}</p>}
      <a className="pos-home__textlink pos-home__barometer" href="/creations-entreprises">{copy.hero.barometer}</a>
     </div>
     <div className={soon?'pos-home__map pos-home__map--soon':'pos-home__map'} id={MAP_ANCHOR} ref={mapRef}>{onMap}{soon?<div className="pos-home__stage" data-testid="home-soon">

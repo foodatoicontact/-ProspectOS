@@ -75,6 +75,7 @@ test('« Bientôt »: said in the validated words, a request instead of a map, n
  assert.match(home,/onQuote=mapRegionOnQuote\(region\),closed=onQuote\?copy\.quote:copy\.soon;/);assert.match(home,/\{onQuote\?<a [^>]*href=\{demoHref\(''\)\} data-testid="home-quote">\{copy\.quote\.ask\}<\/a>\s*:<a [^>]*href="#inscription" data-testid="home-cta">/);
  assert.doesNotMatch(card,/count|zoneCounts|euros|eur/);
  assert.match(home,/\{!soon&&demo\}/,'no demo of a zone that is not open');assert.match(home,/\{soon&&<>\{closed\.title\(inZone\(region,'',locale\)\)\}\.<\/>\}/);
+ assert.match(home,/\{cta\.sub&&!onQuote&&<p className="pos-home__cta-sub">/,'the line about the trial goes with the trial');
  // No figure asked for a region that is not open, neither by the page nor by the server.
  const hook=read('src/ui/v2/home/use-notices.ts');assert.match(hook,/if\(!open\|\|had\)\{if\(had\)/);assert.match(hook,/return !open\?SOON:n\.slug===region\.slug\?n\.notices:LOADING;/,'nor the figures of the region just left');
  assert.equal(openMapRegion('hauts-de-france')?.name,'Hauts-de-France');assert.equal(openMapRegion('normandie')?.name,'Normandie');for(const x of ['','corse','la-reunion','NORMANDIE','normandie/','../x','ile-de-france,normandie'])assert.equal(openMapRegion(x),null,x);

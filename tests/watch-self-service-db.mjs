@@ -255,6 +255,12 @@ try{
   const renewed=(await db.exec(renew)).at(-1).rows[0];assert.deepEqual([renewed.notices_renewed,renewed.companies_renewed,renewed.notices_added,renewed.companies_added].map(Number),[84,72,30,30]);
   assert.deepEqual(open(await rates()),opened);
   const again=(await db.exec(renew)).at(-1).rows[0];assert.deepEqual([again.notices_renewed,again.companies_renewed,again.notices_added,again.companies_added].map(Number),[114,102,0,0],'run twice: nothing twice');
+  // Owner request (21 Dec. 2026): the fictitious partner AGENCESIA, added once, refused beside a real partner.
+  const partner=await read('partner-agencesia');const made=async()=>{const r=(await db.exec(partner)).at(-1).rows[0];return [Number(r.partners_added),Number(r.journal_lines)]};
+  assert.deepEqual(await made(),[1,1]);assert.deepEqual(await made(),[0,0],'run twice: one partner');
+  assert.deepEqual((await sql(`select code,status,rate_percent::int rate,user_id from public.partners`)).rows,[{code:'AGENCESIA',status:'ACTIVE',rate:30,user_id:null}]);
+  await sql(`insert into public.partners(name,company,siret,email,code,created_by) values('Autre','Autre société','73282932000074','autre@exemple.test','AUTRE01','00000000-0000-4000-8000-000000000001')`);
+  await refused(()=>db.exec(partner),/this database has a real partner/,'beside a real partner');await db.exec('rollback').catch(()=>{});await sql(`delete from public.partners where code='AUTRE01'`);
   const run=async()=>(await db.exec(list)).at(-1).rows[0];
   const make=async(n,label,trade='nettoyage',regions=['11'])=>{const a=await solo(n,label);const w=(await intent(a.u,a.org,'REGIONS',regions,trade)).id;await apply(w,`evt_l${n}`,{sub:`sub_l${n}`,count:regions.length});return w};
   const paid=await make(30,'Payée'),ended=await make(31,'Annulée'),unpaid=await make(32,'Impayée'),before=await make(33,'Annulée avant');

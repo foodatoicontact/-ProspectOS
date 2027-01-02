@@ -73,3 +73,14 @@ test('the renewal: fictitious companies only, 10 per open region, each one a com
 test('the waiting list carries the trade’s own sentences',()=>{
  for(const e of tradeByKey('securite-incendie')!.events)assert.ok(list.includes(`then '${e.why}'`)||list.includes(`else '${e.why}'`),e.why);
 });
+
+// Owner request (21 Dec. 2026): the code AGENCESIA and its commission are tested on staging with a fictitious partner.
+test('the fictitious partner: refused on production before writing, nothing of a real partner, nothing sent',()=>{
+ const partner=readFileSync(new URL('../scripts/staging-fixtures/partner-agencesia.sql',import.meta.url),'utf8');
+ const guard=partner.indexOf('STAGING_FIXTURE_REFUSED');const write=partner.indexOf('insert into public.');
+ assert.ok(guard>0&&write>guard);
+ assert.match(partner,/published_on >= current_date - 14 and source_id not like 'FICTIF-TEST-%'/);
+ assert.match(partner,/a real partner \(production\?\)/);
+ const siren=partner.match(/'(\d{14})'/)![1]!.slice(0,9);assert.ok(siren.startsWith('000000'));assert.equal(luhnValid(siren),false);
+ assert.deepEqual([...partner.matchAll(/'([^'\s]+@[^'\s]+)'/g)].map(m=>m[1]),['partenaire@fictif-test.invalid']);
+});

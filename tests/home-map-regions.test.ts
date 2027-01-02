@@ -6,7 +6,7 @@ import {gzipSync} from 'node:zlib';
 import {readFileSync} from 'node:fs';
 import {SALE_OPEN_REGIONS} from '../src/domain/sale-regions.ts';
 import * as pages from '../src/domain/company-creations.ts';
-import {HOME_REGION,MAP_REGIONS,mapRegion,openMapRegion,regionOpen} from '../src/home/map-regions.ts';
+import {HOME_REGION,MAP_REGIONS,mapRegion,mapRegionOnQuote,openMapRegion,regionOpen} from '../src/home/map-regions.ts';
 import {MAP_DAYS,MAP_DEPARTMENTS,buildNotices,departmentOf,isLive,minLive,sumNotices,totalNotices,townKey,type NoticesPayload} from '../src/home/notices-map.ts';
 import {inZone,wholeOf,zoneChoice,zoneGroups,zoneName,zoneValue} from '../src/ui/v2/home/zones.ts';
 import {noticesOf,readTowns,setLevels,townAt,type RawTown,type Town} from '../src/ui/v2/home/map-canvas.ts';
@@ -43,11 +43,11 @@ test('every region is ready to open: its outlines, its recorded month, and nearl
   assert.ok(lost>=0&&lost/totalNotices(p)<.04,`${r.slug}: ${lost} of ${totalNotices(p)} without an outline`);
  }
 });
-test('one list for the whole choice: the open regions in a fixed order, the one shown with its departments, then « Bientôt »',()=>{
- const g=zoneGroups(HOME_REGION,'fr',words('fr'));assert.deepEqual(g.map(x=>x.label),['Autres régions','Île-de-France','Autres régions','Bientôt']);assert.equal(new Set(g.map(x=>x.key)).size,4);
+test('one list for the whole choice: the open regions in a fixed order, the one shown with its departments, then « Sur devis »',()=>{
+ const g=zoneGroups(HOME_REGION,'fr',words('fr'));assert.deepEqual(g.map(x=>x.label),['Autres régions','Île-de-France','Autres régions','Sur devis']);assert.equal(new Set(g.map(x=>x.key)).size,4);
  const home=g[1]!.options;assert.equal(home[0]!.label,'Toute l’Île-de-France');assert.equal(home.length,9);assert.deepEqual(home[1],{value:'75',label:'Paris (75)'});
  assert.deepEqual([...g[0]!.options,...g[2]!.options].map(o=>o.label).sort(),SALE_OPEN_REGIONS.filter(n=>n!=='Île-de-France').sort());
- // Owner decision (2 Jan. 2027): only Corse stays closed.
+ // Owner decision (2 Jan. 2027): only Corse stays closed, sold on quote; « Bientôt » comes back with a region to come.
  assert.equal(SALE_OPEN_REGIONS.length,12);assert.deepEqual(g[3]!.options.map(o=>o.label),['Corse']);
  const nor=mapRegion('normandie')!;assert.equal(zoneGroups(nor,'fr',words('fr')).find(x=>x.key==='shown')!.options[0]!.label,'Toute la Normandie');
  // Every region once, always in the same order, whatever is shown; the value shown is always one of the list.
@@ -68,8 +68,14 @@ test('« Bientôt »: said in the validated words, a request instead of a map, n
  const c=HOME_COPY.fr.soon,hdf=mapRegion('hauts-de-france')!;assert.equal(regionOpen(hdf),true);assert.equal(regionOpen(mapRegion('corse')!),false);
  assert.equal(`${c.title(inZone(hdf,'','fr'))}. ${c.body}`,'Bientôt dans les Hauts-de-France. Laissez votre demande, vous serez prévenu à l’ouverture.');assert.equal(c.ask,'Être prévenu');
  const home=read('src/ui/v2/home/HomeV2.tsx'),card=home.slice(home.indexOf('data-testid="home-soon"'),home.indexOf(':near&&<NoticesMap'));
- assert.match(card,/href=\{demoHref\(''\)\}>\{copy\.soon\.ask\}/);assert.doesNotMatch(card,/count|zoneCounts|euros|eur/);
- assert.match(home,/\{!soon&&demo\}/,'no demo of a zone that is not open');assert.match(home,/\{soon&&<>\{copy\.soon\.title\(inZone\(region,'',locale\)\)\}\.<\/>\}/);
+ assert.match(card,/href=\{demoHref\(''\)\}>\{closed\.ask\}/);
+ // Owner decision (2 Jan. 2027): Corse in the words of its pages, and the quote in place of the trial as its main button.
+ const q=HOME_COPY.fr.quote,corse=mapRegion('corse')!;assert.equal(mapRegionOnQuote(corse),true);assert.equal(MAP_REGIONS.filter(mapRegionOnQuote).length,1);
+ assert.equal(`${q.title(inZone(corse,'','fr'))}. ${q.body}`,pages.regionQuoteText('Corse'));assert.equal(q.ask,'Demander un devis');
+ assert.match(home,/onQuote=mapRegionOnQuote\(region\),closed=onQuote\?copy\.quote:copy\.soon;/);assert.match(home,/\{onQuote\?<a [^>]*href=\{demoHref\(''\)\} data-testid="home-quote">\{copy\.quote\.ask\}<\/a>\s*:<a [^>]*href="#inscription" data-testid="home-cta">/);
+ assert.doesNotMatch(card,/count|zoneCounts|euros|eur/);
+ assert.match(home,/\{!soon&&demo\}/,'no demo of a zone that is not open');assert.match(home,/\{soon&&<>\{closed\.title\(inZone\(region,'',locale\)\)\}\.<\/>\}/);
+ assert.match(home,/\{cta\.sub&&!onQuote&&<p className="pos-home__cta-sub">/,'the line about the trial goes with the trial');
  // No figure asked for a region that is not open, neither by the page nor by the server.
  const hook=read('src/ui/v2/home/use-notices.ts');assert.match(hook,/if\(!open\|\|had\)\{if\(had\)/);assert.match(hook,/return !open\?SOON:n\.slug===region\.slug\?n\.notices:LOADING;/,'nor the figures of the region just left');
  assert.equal(openMapRegion('hauts-de-france')?.name,'Hauts-de-France');assert.equal(openMapRegion('normandie')?.name,'Normandie');for(const x of ['','corse','la-reunion','NORMANDIE','normandie/','../x','ile-de-france,normandie'])assert.equal(openMapRegion(x),null,x);

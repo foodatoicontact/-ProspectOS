@@ -4,7 +4,7 @@
 // The watch's price is shown ONLY when every department of the zone lies in a region open to sale (SALE_OPEN_REGIONS);
 // elsewhere the region « ouvre bientôt », with the same button. Until the self-service watch (#177) is live, the button is
 // « Activer la veille <région> » / « Demander la veille de ma région » → /demande-veille with the zone's department prefilled.
-import {CREATIONS_DEPARTMENTS,departmentSaleState} from '../domain/company-creations.ts';
+import {CREATIONS_DEPARTMENTS,departmentSaleState,regionOnQuote} from '../domain/company-creations.ts';
 import {dayNumber,parisDay} from '../domain/paris-day.ts';
 
 // Owner decision (20 Dec. 2026): the automatic fill (at « C'est bon » and the nightly top-up) runs only with
@@ -61,6 +61,8 @@ export function fillText(fill:FillState,s:Pick<TrialStatus,'to_verify'|'verify'>
 // « Demander la veille de ma région » (no « Être prévenu de l'ouverture » function exists: it is the same request form).
 // Until the online watch (#177) is live, both lead to the current watch request (/demande-veille, department prefilled).
 export const CTA_ASK='Demander la veille de ma région';
+// Owner decision (2 Jan. 2027): a zone in a region sold on quote only (Corse) is told so, never « ouvre bientôt ».
+export const zoneOnQuote=(departments:readonly string[])=>departments.some(code=>{const d=CREATIONS_DEPARTMENTS.find(x=>x.code===code);return !!d&&regionOnQuote(d.region)});
 export function watchCta(departments:readonly string[],read:readonly string[]):string{
  if(!priceShown(departments,read))return CTA_ASK;
  const region=CREATIONS_DEPARTMENTS.find(x=>x.code===departments[0])?.region;
@@ -84,6 +86,7 @@ export function trialBanner(s:TrialStatus,read:readonly string[],now:number):Tri
  // Texts validated by the owner (20 Dec. 2026): no long dash; the price only where the region is open to sale.
  const body=ending
   ?(price?'Pour continuer à recevoir chaque lundi les entreprises à appeler dans votre zone : la veille, 179 € par mois par région.'
+    :zoneOnQuote(s.departments)?'Pour continuer à recevoir chaque lundi les entreprises à appeler dans votre zone : la veille, sur devis dans votre région.'
     :'Pour continuer à recevoir chaque lundi les entreprises à appeler dans votre zone : la veille ouvre bientôt dans votre région.')
   // With no company on the screen (zone not read, or none yet), the first sentence would contradict the message below.
   // Owner decision (20 Dec. 2026): « …à appeler, et pourquoi maintenant. », then the price where the region is open.

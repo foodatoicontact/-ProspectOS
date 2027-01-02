@@ -1,5 +1,6 @@
 // Pure helpers of the France map (CreationsMap.tsx), testable without a browser.
-// Six quantile classes over the metropolitan departments: the map shows contrasts, the exact figure is in the tooltip.
+// Quantile classes over the metropolitan departments (CreationsMap.tsx says how many): the map shows contrasts, the exact
+// figures are written above it.
 export const MAP_CLASSES=6;
 export function quantileBreaks(values:readonly number[],classes=MAP_CLASSES):number[]{
  const s=[...values].sort((a,b)=>a-b);const out:number[]=[];

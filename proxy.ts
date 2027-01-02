@@ -6,13 +6,14 @@
 import {NextResponse,type NextRequest} from 'next/server';
 import {zoneBySlug} from './src/domain/company-creations';
 import {readCreationFigures} from './src/server/creation-figures';
+import {PAPER} from './src/ui/v2/home/palette';
 
 export const RETRY_AFTER_SECONDS=3600;
 const KNOWN_TTL_MS=10*60*1000;
 const known=new Map<string,number>();
 const UNAVAILABLE=`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Créations d’entreprises — momentanément indisponible · ProspectOS</title></head>
-<body style="font-family:system-ui,sans-serif;max-width:36rem;margin:4rem auto;padding:0 1rem;color:#19342c">
+<body style="font-family:system-ui,sans-serif;max-width:36rem;margin:4rem auto;padding:0 1rem;color:${PAPER.ink};background:${PAPER.bg}">
 <h1>Chiffres momentanément indisponibles</h1>
 <p>Les chiffres de cette zone ne sont pas encore disponibles. Ils sont calculés chaque jour à partir du BODACC.</p>
 <p><a href="/creations-entreprises">Toutes les zones</a> · <a href="/">ProspectOS</a></p></body></html>`;

@@ -11,6 +11,7 @@ import {withoutSelfOutreach} from './self-outreach-strip.ts';
 import {readFileSync,readdirSync,existsSync} from 'node:fs';
 import {webV2Enabled} from '../src/ui/v2/public/flag.ts';
 import {seoPages,sitemapEntries} from '../src/domain/seo.ts';
+import {forDisplay,frSpaces,sentenceCase} from '../src/ui/v2/public/text.ts';
 
 const root=new URL('../',import.meta.url);
 const read=(p:string)=>readFileSync(new URL(p,root),'utf8');
@@ -172,13 +173,24 @@ test('SEO v2 render — same H1, sections, blocks, FAQ, call to action, related 
  const cta=read('src/ui/v2/public/PublicSite.tsx');
  assert.match(cta,/<h2>\{title\}<\/h2><p>\{text\}<\/p>/,'the call to action keeps its H2');
  assert.match(cta,/<h1 className="pos-public__h1">\{title\}<\/h1>/);
+ // Display only (owner request, 27 Dec. 2026): spaces that keep « : ? ! » and the quotes on their line, and normal sentences above the titles. Same words, addresses untouched.
+ const plain=(s:string)=>s.replace(/\u00a0/g,' ');
+ for(const p of seoPages){
+  const shown=forDisplay(p);
+  assert.equal(plain(JSON.stringify(shown)),plain(JSON.stringify(p)),p.slug);
+  assert.equal(shown.slug,p.slug);assert.deepEqual(JSON.stringify(shown).match(/\]\(\/[^)]*\)/g),JSON.stringify(p).match(/\]\(\/[^)]*\)/g),p.slug);
+  assert.equal(sentenceCase(p.eyebrow).toLowerCase(),p.eyebrow.toLowerCase(),p.slug);assert.doesNotMatch(sentenceCase(p.eyebrow).replaceAll('BODACC',''),/[A-ZÀÂÉÈ]{4,}/,p.slug);
+ }
+ assert.equal(sentenceCase('VEILLE BODACC · CHAQUE LUNDI'),'Veille BODACC · Chaque lundi');assert.equal(sentenceCase('PROSPECTION & IA'),'Prospection & IA');
+ assert.equal(frSpaces('Essai : « gratuit » ?'),'Essai\u00a0: «\u00a0gratuit\u00a0»\u00a0?');
 });
 
 test('legal v2 — the page’s own sections, untouched; only an id per section for the table of contents',()=>{
  const v2=read('src/components/LegalPage.tsx').split('\n// WEB-2 (docs/UI_V2.md)')[1]!;
  assert.match(v2,/return cloneElement\(el,\{id\}\);/,'the only change to a section: its id');
  assert.match(v2,/<div className="pos-public__legal pos-public__prose">\{nodes\}<\/div>/);
- assert.match(v2,/eyebrow="PROSPECTOS — INFORMATION LÉGALE" title=\{title\} meta=\{<>Dernière mise à jour : \{updated\}<\/>\}/,'same eyebrow, title and date as the legacy page');
+ // Owner request (27 Dec. 2026): no capitals above a title, no long dash.
+ assert.match(v2,/eyebrow="Information légale" title=\{title\} meta=\{<>Dernière mise à jour : \{updated\}<\/>\}/,'same title and date as the legacy page');
  assert.match(v2,/\{LEGAL_PAGES\.map\(p=><Link key=\{p\.href\} href=\{p\.href\}/);
  assert.doesNotMatch(v2.replace(/^\/\/.*$/gm,''),/<p>|<li>|<h2>/,'no legal wording of its own');
 });

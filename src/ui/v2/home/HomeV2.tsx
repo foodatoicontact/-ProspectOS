@@ -15,8 +15,6 @@ import type {Locale} from '../../../i18n/locale.ts';
 import {VAT_PRICE_NOTE} from '../../../domain/legal.ts';
 import {BETA_OFFER} from '../../../domain/pricing.ts';
 import {HOME_COPY} from './copy.ts';
-import {HOME_FONT_CSS} from './fonts.ts';
-import {homePaletteCss} from './palette.ts';
 import {DEFAULT_TRADE,HOME_TRADES,tradeOrder,whyNow} from './trades.ts';
 import {HOME_TRADE_PARAM,homeTradeFrom,withHomeTrade} from '../../../onboarding/home-trade.ts';
 import {HOME_ZONE_PARAM,homePlaceFrom,homeZoneValue,withHomeZone} from '../../../onboarding/home-zone.ts';
@@ -89,7 +87,6 @@ function Home({opening,locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDem
  const header=<PublicHeader labels={{...copy.nav,login:loginLabel,creations:locale==='en'?'New businesses (FR)':'Créations d’entreprises'}} locale={localeSwitch}
   login={<button type="button" className="pos-pbtn pos-pbtn--secondary pos-pbtn--sm" onClick={login}>{loginLabel}</button>}/>;
  return <PublicSiteShell className="pos-home" lang={locale} header={header} footer={<PublicFooter labels={{...copy.footer,contact:contactLabel}}/>}>
-  <style href="pos-home-palette" precedence="default">{HOME_FONT_CSS+homePaletteCss()}</style>
   <OpeningCurtain/>
   <div data-testid="home-v2">
   <main>

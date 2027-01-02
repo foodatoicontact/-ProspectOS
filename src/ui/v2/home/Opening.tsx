@@ -6,8 +6,6 @@ import {useEffect,useRef} from 'react';
 import './opening.css';
 import {Button} from '../primitives.tsx';
 import {Mark,PublicSiteShell} from '../public/PublicSite.tsx';
-import {HOME_FONT_CSS} from './fonts.ts';
-import {homePaletteCss} from './palette.ts';
 import type {Locale} from '../../../i18n/locale.ts';
 import {LOCALE_STORAGE_KEY} from '../../../i18n/locale.ts';
 import {OPENING_COPY,OPENING_LIMIT_MS,SESSION_KEY,type Opening} from '../../../domain/opening.ts';
@@ -18,7 +16,7 @@ export function OpeningScreen({opening,locale,onRetry,onSignIn}:{opening:Opening
  // The keyboard and the screen reader follow the words: the button that was pressed is gone.
  const said=useRef<HTMLDivElement>(null),was=useRef(opening.failed);
  useEffect(()=>{if(was.current!==opening.failed)said.current?.focus();was.current=opening.failed},[opening.failed]);
- return <PublicSiteShell className="pos-home" lang={locale} header={<></>} footer={<></>}><style href="pos-home-palette" precedence="default">{HOME_FONT_CSS+homePaletteCss()}</style>
+ return <PublicSiteShell className="pos-home" lang={locale} header={<></>} footer={<></>}>
  <main className="pos-opening" data-testid="opening"><div className="pos-home__night pos-opening__in">
   <p className="pos-opening__brand"><Mark/>ProspectOS</p>
   <div ref={said} tabIndex={-1} className="pos-opening__words" role={opening.failed?'alert':'status'}><h1 className="pos-opening__title">{title}</h1>{line&&<p className="pos-opening__line">{line}</p>}</div>

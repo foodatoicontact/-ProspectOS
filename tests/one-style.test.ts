@@ -2,7 +2,7 @@
 // decorative gradients, soft shadows, glass, corners above 4 px, pills, an initial in a square, small titles in spaced capitals,
 // decorative icons, emoji, long dashes, and any colour or typeface written outside src/ui/v2/home/palette.ts.
 // COVERED grows with each PR of the plan: 1. Aujourd'hui and the record; 2. Prospects, Recherche, Activité; 3. sign-up,
-// sign-in, « Votre cible », the end of the trial (here); 4. public pages; 5. e-mails and demo link. A file leaves the list only with the owner's word.
+// sign-in, « Votre cible », the end of the trial; 4. public pages (here); 5. e-mails and demo link. A file leaves the list only with the owner's word.
 import './helpers/tsx.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,6 +25,15 @@ const COVERED:Record<string,()=>string>={
   'search/search.css','search/SearchV2.tsx','search/SearchNative.tsx','search/SaleOptions.tsx','search/model.ts','activity/activity.css','activity/ActivityV2.tsx',
   'onboarding/setup.css','onboarding/WatchSetup.tsx','onboarding/HomeTradeStart.tsx','onboarding/TargetScreen.tsx','onboarding/AdvancedTarget.tsx','shell/TrialEnded.tsx',
   '../../components/IcpImport.tsx','../../components/QuickStart.tsx','../../icp-import/messages.ts','../../partners/SignupCode.tsx'].map(f=>[f,()=>read(f)])),
+ // The public pages. Their validated texts (src/domain, PricingPage, the legal pages) are frozen elsewhere: only the style is judged here.
+ ...Object.fromEntries(['public/styles.ts','public/request-form.ts','public/text.ts','../../components/CreationsMap.tsx',
+  '../../components/WatchRequestForm.tsx','../../components/ProspectRequestForm.tsx','../../components/InstallHelpCaptures.tsx','../../../app/alerte-bodacc/page.tsx','../../../app/veille-entreprises/page.tsx'].map(f=>[f,()=>read(f)])),
+ // The header and the footer of the site keep the official logo, as on the homepage: the logo, not a company's initial.
+ 'public/PublicSite.tsx':()=>read('public/PublicSite.tsx').replaceAll('<Mark/>',''),
+ // The name of the official source for search engines keeps its own form: never shown on the page.
+ '../../components/CompanyCreations.tsx':()=>read('../../components/CompanyCreations.tsx').replace("name:'BODACC — annonces commerciales'",''),
+ 'the articles (SeoPageV2)':()=>read('../../components/PublicSeoPage.tsx').split('// WEB-2 (docs/UI_V2.md)')[1]!,
+ 'the legal pages (LegalPageV2)':()=>read('../../components/LegalPage.tsx').split('// WEB-2 (docs/UI_V2.md)')[1]!,
  'home/home.css (sign-up and sign-in)':()=>between(read('home/home.css'),'.pos-ui .pos-home__auth{','/* ── Larger screens'),
  'i18n (the words of sign-up and sign-in)':()=>['fr','en'].flatMap(l=>read(`../../i18n/${l}.ts`).split('\n').filter(x=>/^ '(?:auth\.|landing\.(?:trial|login|legal|email|password|createAccount)|pricing\.(?:trialLimits|afterTrial|terms|seePricing))/.test(x))).join('\n'),
  'prospects/ProspectsV2.tsx (the record)':record,
@@ -82,7 +91,8 @@ test('one source — the application takes its colours, typefaces and corners fr
  for(const n of ['blur-glass','blur-glass-compact'])assert.match(css,new RegExp(`--pos-${n}:0px;`));
 });
 test('pink — what has just changed only: the « mark », once on the first company, once on the record',async()=>{
- for(const [file,source] of Object.entries(COVERED))if(!file.startsWith('shell/'))assert.doesNotMatch(code(source()),/--pos-(?:on-)?hot|action-contact|signal-dot/,file);
+ for(const [file,source] of Object.entries(COVERED))if(!file.startsWith('shell/')&&!file.endsWith('CompanyCreations.tsx'))assert.doesNotMatch(code(source()),/--pos-(?:on-)?hot|action-contact|signal-dot/,file);
+ // The pages of a department: the companies created in the last 30 days, once (tests/company-creations.test.ts).
  assert.equal(code(read('shell/shell.css')).match(/--pos-hot\b/g)!.length,1,'the « mark » rule');
  assert.equal(code(read('today/TodayV2.tsx')).match(/<mark>/g)!.length,1);assert.match(read('today/TodayV2.tsx'),/\{first\?<mark>\{c\.fresh\.event\}<\/mark>:c\.fresh\.event\}/);
  assert.doesNotMatch(record(),/<mark/);

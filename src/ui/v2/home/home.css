@@ -10,10 +10,8 @@
 .pos-ui .pos-home__light{color:var(--pos-text-1)}
 .pos-ui .pos-home__wrap{width:100%;max-width:1440px;margin-inline:auto;padding-inline:var(--pos-home-gutter)}
 .pos-ui.pos-home .pos-public__wrap{max-width:1440px;padding-inline:var(--pos-home-gutter)}
-/* The shared header and footer, on night, without glass. */
-.pos-ui.pos-home .pos-public__top{position:relative;border-bottom:0;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--pos-text-1)}
-.pos-ui.pos-public.pos-home a.pos-public__brand{font-family:var(--pos-font-ui);font-weight:650;letter-spacing:-.01em}
-.pos-ui.pos-public.pos-home .pos-mark{border-radius:4px}
+/* The shared header and footer (public/styles.ts), on the page's wider gutters. */
+.pos-ui.pos-public.pos-home a.pos-public__brand{letter-spacing:-.01em}
 .pos-ui.pos-home .pos-public__menu-panel{right:var(--pos-home-gutter)}
 .pos-ui.pos-public.pos-home .pos-public__footer{margin-top:0;background:var(--pos-bg);color:var(--pos-text-1)}
 /* Links that are not buttons: underlined, 44 px. */

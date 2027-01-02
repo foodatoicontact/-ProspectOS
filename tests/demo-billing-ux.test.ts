@@ -101,7 +101,7 @@ test('the intent is acted on once, after the authenticated account answer, and n
  assert.match(resume,/forgetPlanIntent\(\);[\s\S]*if\(decision\.action==='CHECKOUT'\)\{setModal\('pricing'\);setNotice\(tr\('plan\.confirmNotice'\)\.replace\('\{plan\}',tr\(offerNameKey\(decision\.plan\)\)\)\);return\}/,'a buyable offer reopens the offers for an explicit confirmation; the intent is used once');
  assert.match(page,/await loadAccount\(t\);\n setMode\('live'\);void resumePlanIntent\(t\)/,'after a sign-in, with the session token (React state is not updated yet in this closure)');
  assert.match(page,/setMode\('live'\);if\(AUTH_RETURN==='CONFIRMED'[^\n]*void resumePlanIntent\(t\)\}catch/,'after the confirmation link / reload');
- assert.match(page,/async function loadAccount\(t=token\)\{try\{\n const invite=readPendingInvite\(\);if\(invite\)await acceptPendingInvite\(invite,t\);\n const acc=await api\('account','GET',undefined,t\);lastAccount\.current=acc;/);
+ assert.match(page,/async function loadAccount\(t=token\)\{const who=identity\.current;try\{\n const invite=readPendingInvite\(\);if\(invite\)await acceptPendingInvite\(invite,t\);\n const acc=await api\('account','GET',undefined,t\);\/\/[^\n]*\n if\(who&&identity\.current!==who\)return false;\n lastAccount\.current=acc;/); // the check on the person: owner request, 28 Dec. 2026
 });
 test('the intent is removed only once the hosted payment page URL was returned',()=>{
  assert.match(fn('async function startCheckout('),/^async function startCheckout\(plan:PlanName,t=token\)\{const \{url\}=await api\('billing\/checkout','POST',\{plan\},t\);if\(typeof url==='string'\)\{clearPlanIntent\(browserStorage\(\)\);setPlanIntent\(null\);window\.location\.assign\(url\)\}\}$/);

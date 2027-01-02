@@ -4,20 +4,21 @@
 // is in the HTML, the chart is plain markup with a text equivalent (table) for screen readers and search engines.
 import Link from 'next/link';
 import {CreationsMap} from './CreationsMap';
-import {creationsBrandCss} from '../ui/v2/tokens';
 import type {Metadata} from 'next';
 import {SITE_URL,socialImage,type SeoPage} from '../domain/seo';
 import {TRIAL_SIGNUP_HREF} from './PricingPage';
 import {neighborsOf} from '../domain/department-neighbors';
 import {enrichDepartments} from '../collect/config';
-import {ACTIVITY_RULES,BODACC_LICENSE,prospectingTitle,BODACC_PUBLIC_PAGE,CREATIONS_DEPARTMENTS,CREATIONS_HUB,CREATIONS_REGIONS,MIN_COMMUNE_NOTICES,creationsPath,creationsTitle,last12Months,monthLabel,percentChange,regionOf,shortMonthLabel,
+import {ACTIVITY_RULES,BODACC_LICENSE,prospectingTitle,BODACC_PUBLIC_PAGE,CREATIONS_DEPARTMENTS,CREATIONS_HUB,CREATIONS_REGIONS,MIN_COMMUNE_NOTICES,ofDepartment,creationsPath,creationsTitle,last12Months,monthLabel,percentChange,regionOf,shortMonthLabel,
  type CreationsDepartment,type CreationsRegion,watchCtaHref,watchCtaText,watchPriceText,regionOpeningText,regionSoonText,regionsOpeningText,regionsSoonText,departmentSaleState,regionSaleState,WATCH_EXAMPLE_HREF,type RegionSaleState,type DepartmentCreations,type MonthCount,type Purchases,type Recent,type ZoneCreations} from '../domain/company-creations';
+import {mapHref} from '../home/map-link';
+import {DepartmentMapButton} from './DepartmentMapButton';
 
 const nf=new Intl.NumberFormat('fr-FR');
 const n=(v:number)=>nf.format(v);
 // French typography: a narrow no-break space before % and :, never "0 %" for a share that exists.
 const pct=(v:number)=>v>0&&v<.005?'<1\u202f%':`${Math.round(v*100)}\u202f%`;
-const signed=(v:number|null)=>v===null?'—':`${v>0?'+':v<0?'−':''}${Math.abs(v)}\u202f%`;
+const signed=(v:number|null)=>v===null?'':`${v>0?'+':v<0?'−':''}${Math.abs(v)}\u202f%`;
 const RELATED=['prospection-b2b','prospection-restaurants','qualifier-un-prospect-b2b'];
 const dayLabel=(iso:string)=>new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(`${iso}T12:00:00Z`));
 // Pages for B2B prospectors (11 nov. 2026): the call to action opens the trial sign-up. ProspectOS does not send a weekly
@@ -148,60 +149,85 @@ export const regionSeoPage=(z:ZoneCreations,r:CreationsRegion)=>zoneSeoPage(z,{s
 export const franceSeoPage=(z:ZoneCreations|null,updated:string)=>zoneSeoPage(z,{slug:CREATIONS_HUB,name:'France',in:'en France',parts:'région par région et département par département'},updated);
 
 // ── Data blocks (rendered right after the hero) ─────────────────────────────────────────────────────────────────────────
+// The homepage's style (owner request, 27 Dec. 2026: one style for the whole site): parts separated by a line, large condensed
+// figures, no card. The green palette of these pages (3 Dec. 2026) is gone. Pink marks one figure: the companies just created.
 const CSS=`
-.pos-creations{display:grid;gap:var(--pos-space-5,20px)}
+.pos-creations{display:grid;gap:var(--pos-space-8)}
 .pos-creations>*{min-width:0}
-.pos-creations__kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--pos-space-3,12px);margin:0;padding:0;list-style:none}
-.pos-creations__kpi{padding:var(--pos-space-4,16px);background:var(--pos-surface-card);border:1px solid var(--pos-border);border-radius:var(--pos-radius-lg,12px)}
-.pos-creations__kpi dt{font-size:var(--pos-text-sm,14px);color:var(--pos-text-3)}
-.pos-creations__kpi dd{margin:4px 0 0;font-family:var(--pos-font-display);font-size:clamp(24px,5vw,32px);font-weight:var(--pos-weight-heavy,800);letter-spacing:-.03em;color:var(--pos-text-1)}
-.pos-creations__kpi dd small{display:block;font-family:inherit;font-size:var(--pos-text-sm,14px);font-weight:400;letter-spacing:0;color:var(--pos-text-3)}
-.pos-creations__watch{display:grid;gap:12px;margin:var(--pos-space-5,20px) 0}.pos-creations__watch h2{margin:0}.pos-creations__watch p{margin:0}.pos-creations__watch a.secondary{min-height:44px;display:inline-flex;align-items:center}.pos-creations__actions{display:flex;flex-wrap:wrap;gap:12px}.pos-creations__price{font-weight:600}.pos-creations__regions{display:grid;gap:12px}.pos-creations__watch h3{margin:0}.pos-creations__pills{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}.pos-creations__pills a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--pos-accent-ring);background:var(--pos-accent-soft);color:var(--pos-accent);text-decoration:none;font-weight:500}.pos-creations__regions .pos-creations__watch{margin:0}
-.pos-creations__card{padding:var(--pos-space-5,20px);background:var(--pos-surface-card);border:1px solid var(--pos-border);border-radius:var(--pos-radius-xl,16px);box-shadow:var(--pos-shadow-card)}
-.pos-creations__card h2{margin:0 0 var(--pos-space-1,4px);font-size:var(--pos-text-xl,20px);font-weight:var(--pos-weight-heavy,800);letter-spacing:-.02em;color:var(--pos-text-1)}
-.pos-creations__card p.pos-creations__sub{margin:0 0 var(--pos-space-4,16px);font-size:var(--pos-text-sm,14px);color:var(--pos-text-3)}
-.pos-creations__grid{display:grid;gap:var(--pos-space-5,20px);grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
-.pos-creations__chart{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:2px;align-items:end;height:180px;padding-top:22px;border-bottom:1px solid var(--pos-border)}
+.pos-creations__card{padding-top:var(--pos-space-5);border-top:2px solid var(--pos-text-1)}
+.pos-creations>section:first-of-type{padding-top:0;border-top:0}
+.pos-creations .pos-creations__card h2{margin:0 0 var(--pos-space-3);font-size:clamp(34px,8.6vw,46px)}
+.pos-creations .pos-creations__card h3{margin:var(--pos-space-6) 0 var(--pos-space-1);font-family:var(--pos-font-ui);font-size:var(--pos-text-lg);font-weight:650;line-height:1.3}
+.pos-creations__card p{margin:0;max-width:40em}
+.pos-ui.pos-public .pos-creations a{text-underline-offset:3px}
+.pos-creations__sub{color:var(--pos-text-2)}
+.pos-creations__card>.pos-creations__sub{margin-bottom:var(--pos-space-4)}
+.pos-creations__grid{display:grid;gap:var(--pos-space-8);grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.pos-creations__facts{display:grid;gap:var(--pos-space-6) var(--pos-space-7);margin:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.pos-creations__facts>div:first-of-type{grid-column:1/-1}
+.pos-creations__facts dt,.pos-creations__kpi dt{color:var(--pos-text-2)}
+.pos-creations__facts dd{margin:var(--pos-space-1) 0 0}
+.pos-creations__facts small{display:block;color:var(--pos-text-3)}
+.pos-creations__facts ol{margin:0;padding:0;list-style:none}
+.pos-creations__facts li{display:flex;justify-content:space-between;align-items:baseline;gap:var(--pos-space-4);padding:10px 0;border-top:1px solid var(--pos-border)}
+.pos-creations__facts li b{font-weight:600;font-variant-numeric:tabular-nums}
+.pos-creations__facts dd.pos-creations__big{width:fit-content;margin-top:var(--pos-space-2);padding:6px 12px 2px;background:var(--pos-hot);color:var(--pos-on-hot);font-family:var(--pos-font-display);font-size:clamp(64px,19vw,112px);line-height:1}
+.pos-creations__kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0 var(--pos-space-8);margin:0;border-top:2px solid var(--pos-text-1)}
+.pos-creations__kpi{display:flex;align-items:baseline;justify-content:space-between;gap:var(--pos-space-4);padding:var(--pos-space-4) 0;border-bottom:1px solid var(--pos-border)}
+.pos-creations__kpi dt{max-width:11em}
+.pos-creations__kpi dd{margin:0;text-align:right;font-family:var(--pos-font-display);font-size:clamp(36px,9.5vw,48px);line-height:1;color:var(--pos-text-1)}
+.pos-creations__kpi dd small{display:block;margin-top:6px;font-family:var(--pos-font-ui);font-size:var(--pos-text-sm);line-height:1.35;color:var(--pos-text-3)}
+.pos-creations__watch{display:grid;gap:var(--pos-space-3)}
+.pos-creations .pos-creations__watch :is(h2,h3){margin:0}
+.pos-creations__actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--pos-space-2) var(--pos-space-5);margin-top:var(--pos-space-2)}
+.pos-ui.pos-public .pos-creations__watch a.secondary{display:inline-flex;align-items:center;min-height:44px;color:var(--pos-accent);font-weight:600;text-decoration:underline}
+.pos-creations__price{font-weight:600}
+.pos-creations__regions{display:grid;gap:var(--pos-space-8);margin-bottom:var(--pos-space-5)}
+.pos-creations__regions h3{font-family:var(--pos-font-display);font-size:clamp(30px,7.6vw,38px);font-weight:var(--pos-weight-regular);line-height:1}
+.pos-creations__sale{display:grid;gap:0 var(--pos-space-8);margin:0;padding:0;border-top:1px solid var(--pos-border);list-style:none;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.pos-creations__sale li{margin:0;padding:var(--pos-space-2) 0 var(--pos-space-3);border-bottom:1px solid var(--pos-border)}
+.pos-creations__sale p.pos-creations__price{margin:0;font-weight:var(--pos-weight-regular)}
+.pos-ui.pos-public :is(.pos-creations__links,.pos-creations__pills){display:flex;flex-wrap:wrap;gap:0 var(--pos-space-5);margin:0;padding:0;list-style:none}
+.pos-ui.pos-public :is(.pos-creations__links,.pos-creations__pills) li{margin:0}
+.pos-ui.pos-public :is(.pos-creations__links,.pos-creations__pills,.pos-creations__sale) a{display:inline-flex;align-items:center;min-height:44px;color:var(--pos-text-1);font-weight:600;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.pos-ui.pos-public .pos-creations__links a{font-weight:var(--pos-weight-regular)}
+.pos-ui.pos-public .pos-creations__links a[aria-current]{font-weight:650;text-decoration:none}
+.pos-creations__chart{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:3px;align-items:end;height:200px;margin-top:var(--pos-space-5);padding-top:26px;border-bottom:1px solid var(--pos-text-1)}
 .pos-creations__bar{position:relative;display:flex;align-items:flex-end;height:100%}
-.pos-creations__bar span{display:block;width:100%;max-width:28px;margin:0 auto;border-radius:4px 4px 0 0;background:var(--pos-accent-soft);min-height:2px}
-.pos-creations__bar--current span{background:var(--pos-accent)}
-.pos-creations__bar:hover span{background:var(--pos-accent-hover,var(--pos-accent))}
-.pos-creations__bar b{position:absolute;left:50%;transform:translateX(-50%);font-size:var(--pos-text-xs,12px);font-weight:var(--pos-weight-semibold,600);color:var(--pos-text-1);white-space:nowrap}
-.pos-creations__axis{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:2px;margin-top:6px;font-size:11px;color:var(--pos-text-3);text-align:center}
-.pos-creations__table{width:100%;border-collapse:collapse;font-size:var(--pos-text-sm,14px)}
-.pos-creations__table th,.pos-creations__table td{padding:8px 4px;border-bottom:1px solid var(--pos-border);text-align:left;vertical-align:top}
-.pos-creations__table th{font-weight:var(--pos-weight-semibold,600);color:var(--pos-text-3)}
+.pos-creations__bar span{display:block;width:100%;background:var(--pos-border);min-height:2px;border-top:2px solid var(--pos-text-1)}
+.pos-creations__bar--current span{background:var(--pos-text-1)}
+.pos-creations__bar b{position:absolute;left:50%;transform:translateX(-50%);font-size:var(--pos-text-xs);font-weight:650;color:var(--pos-text-1);white-space:nowrap}
+.pos-creations__bar--current b{left:auto;right:0;transform:none}
+.pos-creations__axis{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:3px;margin-top:6px;font-size:12px;color:var(--pos-text-3);text-align:center}
+.pos-creations__table{width:100%;border-collapse:collapse}
+.pos-creations__table th,.pos-creations__table td{padding:11px 0 11px 10px;border-top:1px solid var(--pos-border);text-align:left;vertical-align:top}
+.pos-creations__table :is(th,td):first-child{padding-left:0}
+.pos-creations__table th{border-top:0;font-size:var(--pos-text-sm);font-weight:600;color:var(--pos-text-2)}
 .pos-creations__table td{color:var(--pos-text-1)}
 .pos-creations__table .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.pos-creations__share{display:block;height:4px;margin-top:4px;border-radius:2px;background:var(--pos-accent-soft)}
-.pos-creations__share i{display:block;height:100%;border-radius:2px;background:var(--pos-accent)}
-.pos-creations__links{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
-.pos-ui.pos-public .pos-creations__links a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--pos-border);border-radius:var(--pos-radius-pill,999px);font-size:var(--pos-text-sm,14px);color:var(--pos-text-1);text-decoration:none}
-.pos-ui.pos-public .pos-creations__links a:hover{border-color:var(--pos-accent)}
-.pos-ui.pos-public .pos-creations__links a[aria-current]{background:var(--pos-accent);border-color:var(--pos-accent);color:var(--pos-on-accent);font-weight:var(--pos-weight-semibold,600)}
-.pos-creations__picker{display:grid;gap:8px}
-.pos-creations__picker label{font-weight:var(--pos-weight-semibold,600);color:var(--pos-text-1)}
-.pos-creations__picker div{display:flex;flex-wrap:wrap;gap:8px}
-.pos-creations__picker select{flex:1 1 220px;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--pos-border-strong,var(--pos-border));border-radius:var(--pos-radius-md,8px);background:var(--pos-surface-card);color:var(--pos-text-1);font:inherit}
-.pos-creations__picker button{min-height:44px}
-.pos-creations__card .pos-creations__picker{margin-top:var(--pos-space-4,16px)}
-.pos-creations__card>.pos-creations__picker:first-child{margin-top:0}
-.pos-creations__group+.pos-creations__group{margin-top:var(--pos-space-4,16px)}
-.pos-creations__group h3{margin:0 0 8px;font-size:var(--pos-text-md,15px);font-weight:var(--pos-weight-semibold,600)}
-.pos-creations__source{margin:0;font-size:var(--pos-text-xs,12px);color:var(--pos-text-3)}
-.pos-creations__source a{color:inherit;text-decoration:underline}
-.pos-creations details summary{cursor:pointer;font-size:var(--pos-text-sm,14px);color:var(--pos-text-2);margin-top:var(--pos-space-3,12px)}
-.pos-creations__facts{display:grid;gap:var(--pos-space-4,16px);grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
-.pos-creations__facts h2{grid-column:1/-1;margin:0}
-.pos-creations__facts ol{margin:6px 0 0;padding-left:20px;font-size:var(--pos-text-sm,14px);color:var(--pos-text-1)}
-.pos-creations__facts dt{font-size:var(--pos-text-sm,14px);color:var(--pos-text-3)}
-.pos-creations__facts dd{margin:4px 0 0}
-.pos-creations__big{font-family:var(--pos-font-display);font-size:clamp(28px,6vw,40px);font-weight:var(--pos-weight-heavy,800);letter-spacing:-.03em;color:var(--pos-text-1)}
+/* Links in a line: 44 px to the finger, without moving the line. */
+.pos-ui.pos-public .pos-creations :is(.pos-creations__table td,.pos-creations__facts li)>a{display:inline-block;margin-block:-11px;padding-block:11px}
+.pos-ui.pos-public :is(.pos-creations__more,.pos-creations__sub)>a{display:inline-block;margin-block:-11px;padding-block:11px}
+.pos-map+p{margin-top:var(--pos-space-3)}
+.pos-creations__share{display:block;height:4px;margin-top:6px}
+.pos-creations__share i{display:block;height:100%;background:var(--pos-text-1)}
+.pos-creations__picker{display:grid;gap:var(--pos-space-2);max-width:640px}
+.pos-creations__card>*+.pos-creations__picker{margin-top:var(--pos-space-6)}
+.pos-ui.pos-public .pos-creations__picker label{margin:0;font-size:var(--pos-text-base);font-weight:600;color:var(--pos-text-1)}
+.pos-creations__picker div{display:flex;flex-wrap:wrap;gap:var(--pos-space-2)}
+.pos-creations__picker select{flex:1 1 240px;min-width:0;min-height:50px;padding:0 12px;border:1px solid var(--pos-border-strong);border-radius:var(--pos-radius-md);background:var(--pos-surface-card);color:var(--pos-text-1);font:inherit;font-size:16px}
+.pos-ui.pos-public .pos-creations__picker button{min-height:50px}
+.pos-creations__group+.pos-creations__group{margin-top:var(--pos-space-4);padding-top:var(--pos-space-2);border-top:1px solid var(--pos-border)}
+.pos-creations .pos-creations__group h3{display:flex;align-items:center;min-height:44px;margin:0}
+.pos-ui.pos-public .pos-creations__group h3 a{display:inline-flex;align-items:center;min-height:44px}
+.pos-creations__source{margin:0;font-size:var(--pos-text-sm);color:var(--pos-text-3);max-width:48em}
+.pos-ui.pos-public .pos-creations__source a{color:inherit}
+.pos-creations details summary{display:flex;align-items:center;min-height:44px;margin-top:var(--pos-space-3);width:fit-content;color:var(--pos-text-1);font-weight:600;cursor:pointer}
 .pos-creations__sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (min-width:1100px){.pos-creations,.pos-creations__regions{gap:var(--pos-space-9)}.pos-creations__facts{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (forced-colors:active){.pos-creations__bar span,.pos-creations__share i{background:CanvasText}.pos-creations__bar--current span{background:Highlight}}
 `;
-// The brand palette of these pages (owner decision 3 Dec. 2026) comes from the design tokens, scoped to them.
-const Styles=()=><style href="pos-creations" precedence="default">{creationsBrandCss()+'\n'+CSS}</style>;
+const Styles=()=><style href="pos-creations" precedence="default">{CSS}</style>;
 
 function datasetJsonLd(name:string,description:string,url:string,updated:string,spatial:string){
  return JSON.stringify({'@context':'https://schema.org','@type':'Dataset',name,description,url,inLanguage:'fr-FR',dateModified:updated,
@@ -215,6 +241,7 @@ function datasetJsonLd(name:string,description:string,url:string,updated:string,
 }
 
 // Pick any zone: a plain GET form (works without JavaScript) answered by app/creations-entreprises/aller/route.ts.
+// The main button on the France page only: elsewhere the page's action is the demo.
 export function ZonePicker({current}:{current?:string}){
  const singles=CREATIONS_DEPARTMENTS.filter(d=>!regionOf(d));
  return <form className="pos-creations__picker" action={`/${CREATIONS_HUB}/aller`} method="get">
@@ -223,12 +250,12 @@ export function ZonePicker({current}:{current?:string}){
    <select id="creations-zone" name="zone" defaultValue={current??''} required>
     <option value="" disabled>Choisir une zone…</option>
     {CREATIONS_REGIONS.map(r=><optgroup key={r.slug} label={r.name}>
-     <option value={r.slug}>{r.name} — toute la région</option>
+     <option value={r.slug}>{r.name}, toute la région</option>
      {r.departments.map(d=><option key={d.code} value={d.slug}>{d.name} ({d.code})</option>)}
     </optgroup>)}
     <optgroup label="Outre-mer">{singles.map(d=><option key={d.code} value={d.slug}>{d.name} ({d.code})</option>)}</optgroup>
    </select>
-   <button type="submit" className="pos-pbtn pos-pbtn--primary">Voir les chiffres</button>
+   <button type="submit" className={current?'pos-pbtn pos-pbtn--secondary':'pos-pbtn pos-pbtn--primary'}>Voir les chiffres</button>
   </div>
  </form>;
 }
@@ -249,13 +276,13 @@ function QuickFacts({recent,month,activities,communes,departments,updated}:{rece
  const top5=<T,>(xs:T[]|undefined)=>(xs??[]).slice(0,5);
  const acts=top5(activities?.filter(a=>a.key!=='OTHER'&&a.key!=='NO_ACTIVITY'));
  return <section className="pos-creations__card" aria-labelledby="creations-facts">
+  <h2 id="creations-facts">En bref</h2>
   <dl className="pos-creations__facts">
-   <h2 id="creations-facts">En bref</h2>
    {recent&&<div><dt>Créations publiées ces {recent.days} derniers jours</dt><dd className="pos-creations__big">{n(recent.count)}</dd></div>}
-   {acts.length>0&&<div><dt>Top 5 des secteurs ({monthLabel(month)})</dt><dd><ol>{acts.map(a=><li key={a.key}>{a.label} — {n(a.count)}</li>)}</ol></dd></div>}
-   {communes&&communes.length>0&&<div><dt>Top 5 des communes ({monthLabel(month)})</dt><dd><ol>{top5(communes).map(c=><li key={c.key}>{c.label} — {n(c.count)}</li>)}</ol></dd></div>}
-   {departments&&departments.length>0&&<div><dt>Top 5 des départements ({monthLabel(month)})</dt><dd><ol>{top5(departments).map(r=><li key={r.department.code}><Link href={`/${creationsPath(r.department)}`}>{r.department.name}</Link> — {n(r.count)}</li>)}</ol></dd></div>}
-   <div><dt>Dernière mise à jour</dt><dd>{dayLabel(recent?.lastPublished??updated)}<small style={{display:'block',color:'var(--pos-text-3)'}}>{recent?.lastPublished?'date de la dernière annonce publiée':'date de lecture du registre'}</small></dd></div>
+   {acts.length>0&&<div><dt>Top 5 des secteurs ({monthLabel(month)})</dt><dd><ol>{acts.map(a=><li key={a.key}><span>{a.label}</span> <b>{n(a.count)}</b></li>)}</ol></dd></div>}
+   {communes&&communes.length>0&&<div><dt>Top 5 des communes ({monthLabel(month)})</dt><dd><ol>{top5(communes).map(c=><li key={c.key}><span>{c.label}</span> <b>{n(c.count)}</b></li>)}</ol></dd></div>}
+   {departments&&departments.length>0&&<div><dt>Top 5 des départements ({monthLabel(month)})</dt><dd><ol>{top5(departments).map(r=><li key={r.department.code}><Link href={`/${creationsPath(r.department)}`}>{r.department.name}</Link> <b>{n(r.count)}</b></li>)}</ol></dd></div>}
+   <div><dt>Dernière mise à jour</dt><dd>{dayLabel(recent?.lastPublished??updated)}<small>{recent?.lastPublished?'date de la dernière annonce publiée':'date de lecture du registre'}</small></dd></div>
   </dl>
  </section>;
 }
@@ -263,7 +290,7 @@ function QuickFacts({recent,month,activities,communes,departments,updated}:{rece
 function NeighborLinks({department}:{department:CreationsDepartment}){
  const near=neighborsOf(department.code).map(c=>CREATIONS_DEPARTMENTS.find(d=>d.code===c)).filter((d):d is CreationsDepartment=>!!d);
  if(!near.length)return null;
- return <><h3 style={{margin:'16px 0 8px'}}>Départements voisins</h3><nav aria-label={`Départements voisins de ${department.name}`}><DepartmentLinks departments={near}/></nav></>;
+ return <><h3>Départements voisins</h3><nav aria-label={`Départements voisins de ${department.name}`}><DepartmentLinks departments={near}/></nav></>;
 }
 function OtherZones({department}:{department:CreationsDepartment}){
  const region=regionOf(department);
@@ -271,7 +298,7 @@ function OtherZones({department}:{department:CreationsDepartment}){
   <h2 id="creations-zones">Prospecter aussi les zones voisines</h2>
   <p className="pos-creations__sub">{region&&<><Link href={`/${creationsPath(region)}`}>Voir toute la région {region.name}</Link> · </>}<Link href={`/${CREATIONS_HUB}`}>Voir la France entière</Link></p>
   <NeighborLinks department={department}/>
-  {region&&<><h3 style={{margin:'16px 0 8px'}}>Région {region.name}</h3><nav aria-label={`Départements ${region.in}`}><DepartmentLinks departments={region.departments} current={department}/></nav></>}
+  {region&&<><h3>Région {region.name}</h3><nav aria-label={`Départements ${region.in}`}><DepartmentLinks departments={region.departments} current={department}/></nav></>}
   <ZonePicker current={department.slug}/>
  </section>;
 }
@@ -303,11 +330,17 @@ function YearTile({trend}:{trend:readonly MonthCount[]}){
  return <div className="pos-creations__kpi"><dt>Sur les 12 derniers mois</dt><dd>{n(y.total)}<small>{span(y)}</small></dd></div>;
 }
 
+// Left out when there is nothing to compare with, never shown as a dash.
+function Change({label,total,from}:{label:string;total:number;from:MonthCount|null|undefined}){
+ const v=from?percentChange(total,from.count):null;
+ if(!from||v===null)return null;
+ return <div className="pos-creations__kpi"><dt>{label}</dt><dd>{signed(v)}<small>{n(from.count)} en {monthLabel(from.month)}</small></dd></div>;
+}
 function Kpis({total,month,previous,lastYear,trend}:{total:number;month:string;previous:MonthCount|null;lastYear:MonthCount|null;trend:readonly MonthCount[]}){
  return <>
   <div className="pos-creations__kpi"><dt>Annonces de création, {monthLabel(month)}</dt><dd>{n(total)}</dd></div>
-  <div className="pos-creations__kpi"><dt>Par rapport au mois précédent</dt><dd>{signed(percentChange(total,previous?.count))}<small>{previous?`${n(previous.count)} en ${monthLabel(previous.month)}`:'—'}</small></dd></div>
-  <div className="pos-creations__kpi"><dt>Sur un an</dt><dd>{signed(percentChange(total,lastYear?.count))}<small>{lastYear?`${n(lastYear.count)} en ${monthLabel(lastYear.month)}`:'—'}</small></dd></div>
+  <Change label="Par rapport au mois précédent" total={total} from={previous}/>
+  <Change label="Sur un an" total={total} from={lastYear}/>
   <YearTile trend={trend}/>
  </>;
 }
@@ -318,34 +351,37 @@ function PurchasesTile({p}:{p:Purchases|null}){
  return <div className="pos-creations__kpi"><dt>Reprises de fonds, {monthLabel(p.month)}</dt><dd>{n(p.count)}<small>rachats de fonds ou d’établissement annoncés</small></dd></div>;
 }
 
-const Source=({month,sales}:{month?:string;sales?:boolean})=><p className="pos-creations__source">Source : <a href={BODACC_PUBLIC_PAGE} rel="noopener">BODACC</a>, DILA, données ouvertes sous <a href={BODACC_LICENSE} rel="noopener">Licence Ouverte 2.0</a>.{month&&<> Annonces de{sales?<>s familles « Créations » et « Ventes et cessions »</>:<> la famille « Créations »</>} publiées en {monthLabel(month)}.</>} Totaux calculés par ProspectOS.</p>;
+const Source=({month,sales}:{month?:string;sales?:boolean})=><p className="pos-creations__source">Source : <a href={BODACC_PUBLIC_PAGE} rel="noopener">BODACC</a>, DILA, données ouvertes sous <a href={BODACC_LICENSE} rel="noopener">Licence Ouverte 2.0</a>.{month&&<> Annonces de{sales?<>{'s familles «\u00a0Créations\u00a0» et «\u00a0Ventes et cessions\u00a0»'}</>:<>{' la famille «\u00a0Créations\u00a0»'}</>} publiées en {monthLabel(month)}.</>} Totaux calculés par ProspectOS.</p>;
 
 // Owner decision (19 Dec. 2026): each department page offers the weekly watch, with the validated wording, towards the
 // quote form with the department preselected (every department, covered or not). It moves to /veille once the
 // self-service watch is live.
 // Owner decision (20 Dec. 2026): one component for the sale state, used by the department pages and /alerte-bodacc,
-// so the two never drift apart. The price shows only in the OPEN branch. Without a region (the grouped cards of
+// so the two never drift apart. The price shows only in the OPEN branch. Without a region (the grouped parts of
 // /alerte-bodacc), the sentence speaks of « ces régions ».
-export function RegionSaleOffer({region,state,href,example=true}:{region?:string;state:RegionSaleState;href:string;example?:boolean}){
+// Owner request (27 Dec. 2026, one main button per screen): /alerte-bodacc lists the prices without a button each
+// (action={false}), and only its first group keeps the main button (main={false} for the two others).
+export function RegionSaleOffer({region,state,href,example=true,action=true,main=true}:{region?:string;state:RegionSaleState;href:string;example?:boolean;action?:boolean;main?:boolean}){
+ const button=main?'pos-pbtn pos-pbtn--primary':'pos-pbtn pos-pbtn--secondary';
  return state==='OPEN'?<>
    {region&&<p className="pos-creations__price">{watchPriceText(region)}</p>}
-   <div className="pos-creations__actions">
-    <a className="pos-pbtn pos-pbtn--primary" href={href}>Recevoir une démo de ma zone</a>
+   {action&&<div className="pos-creations__actions">
+    <a className={button} href={href}>Recevoir une démo de ma zone</a>
     {example&&<a className="secondary" href={WATCH_EXAMPLE_HREF}>Voir un exemple</a>}
-   </div>
+   </div>}
   </>:state==='OPENING'?<>
    <p>{region?regionOpeningText(region):regionsOpeningText}</p>
    <div className="pos-creations__actions">
-    <a className="pos-pbtn pos-pbtn--primary" href={href}>Recevoir une démo de ma zone</a>
+    <a className={button} href={href}>Recevoir une démo de ma zone</a>
     {example&&<a className="secondary" href={WATCH_EXAMPLE_HREF}>Voir un exemple</a>}
    </div>
   </>:<>
    <p>{region?regionSoonText(region):regionsSoonText}</p>
-   <div className="pos-creations__actions"><a className="pos-pbtn pos-pbtn--primary" href={href}>Être prévenu</a></div>
+   <div className="pos-creations__actions"><a className={button} href={href}>Être prévenu</a></div>
   </>;
 }
-// /alerte-bodacc (owner decision, 20 Dec. 2026): three cards by state instead of one card per region — « Disponible
-// maintenant » (each region on sale: price + demo), « Ouverture en cours » and « Bientôt » (the regions as pills linking
+// /alerte-bodacc (owner decision, 20 Dec. 2026): three parts by state instead of one card per region — « Disponible
+// maintenant » (each region on sale with its price, one button), « Ouverture en cours » and « Bientôt » (the regions as links
 // to their departments, one button; the request form asks for the department). Same component as the department pages.
 const SALE_CARD_TITLE:Record<RegionSaleState,string>={OPEN:'Disponible maintenant',OPENING:'Ouverture en cours',SOON:'Bientôt'};
 export function RegionSaleList({read}:{read:readonly string[]}){
@@ -356,30 +392,38 @@ export function RegionSaleList({read}:{read:readonly string[]}){
   <div className="pos-creations__regions">
    {open.length>0&&<section data-state="OPEN" className="pos-creations__card pos-creations__watch" aria-labelledby="sale-open">
     <h3 id="sale-open">{SALE_CARD_TITLE.OPEN}</h3>
-    {open.map(r=><div key={r.slug} className="pos-creations__watch">
-     <p><a href={`/${creationsPath(r)}`}>{r.name}</a></p>
-     <RegionSaleOffer region={r.name} state="OPEN" href={`/demande-veille?departement=${encodeURIComponent(r.departments[0].code)}`} example={false}/>
-    </div>)}
+    <ul className="pos-creations__sale">{open.map(r=><li key={r.slug}>
+     <a href={`/${creationsPath(r)}`}>{r.name}</a>
+     <RegionSaleOffer region={r.name} state="OPEN" href="/demande-veille" action={false}/>
+    </li>)}</ul>
+    <RegionSaleOffer state="OPEN" href="/demande-veille" example={false}/>
    </section>}
    {opening.length>0&&<section data-state="OPENING" className="pos-creations__card pos-creations__watch" aria-labelledby="sale-opening">
     <h3 id="sale-opening">{SALE_CARD_TITLE.OPENING}</h3>
     {pills(opening)}
-    <RegionSaleOffer state="OPENING" href="/demande-veille" example={false}/>
+    <RegionSaleOffer state="OPENING" href="/demande-veille" example={false} main={open.length===0}/>
    </section>}
    {soon.length>0&&<section data-state="SOON" className="pos-creations__card pos-creations__watch" aria-labelledby="sale-soon">
     <h3 id="sale-soon">{SALE_CARD_TITLE.SOON}</h3>
     {pills(soon)}
-    <RegionSaleOffer state="SOON" href="/demande-veille" example={false}/>
+    <RegionSaleOffer state="SOON" href="/demande-veille" example={false} main={false}/>
    </section>}
   </div>
-  <p><a href={WATCH_EXAMPLE_HREF}>Voir un exemple</a></p>
+  <p className="pos-creations__more"><a href={WATCH_EXAMPLE_HREF}>Voir un exemple</a></p>
  </>;
+}
+// Owner request (28 Dec. 2026): at the very top, « Voir la carte de la Haute-Garonne » opens the homepage map set on the
+// department. No button where the map has no region for it: it appears by itself the day the region opens. It is the main button of the
+// screen, so the one of the watch, just below, becomes secondary.
+export function DepartmentMapFirst({department}:{department:CreationsDepartment}){
+ const href=mapHref(department.code);
+ return href?<DepartmentMapButton code={department.code} href={href} label={`Voir la carte ${ofDepartment(department)}`}/>:null;
 }
 function WatchCta({department,state}:{department:CreationsDepartment;state:RegionSaleState}){
  return <section className="pos-creations__card pos-creations__watch" aria-labelledby="creations-watch">
   <h2 id="creations-watch">Veille chaque lundi</h2>
   {state!=='SOON'&&<p>{watchCtaText(department)}</p>}
-  <RegionSaleOffer region={department.region} state={state} href={watchCtaHref(department)}/>
+  <RegionSaleOffer region={department.region} state={state} href={watchCtaHref(department)} main={!mapHref(department.code)}/>
  </section>;
 }
 export function DepartmentCreationsBlock({d,page}:{d:DepartmentCreations;page:SeoPage}){
@@ -392,9 +436,9 @@ export function DepartmentCreationsBlock({d,page}:{d:DepartmentCreations;page:Se
   <WatchCta department={d.department} state={departmentSaleState(d.department,enrichDepartments(process.env))}/>
   <dl className="pos-creations__kpis">
    <div className="pos-creations__kpi"><dt>Annonces de création, {month}</dt><dd>{n(d.total)}</dd></div>
-   <div className="pos-creations__kpi"><dt>Par rapport au mois précédent</dt><dd>{signed(percentChange(d.total,d.previous?.count))}<small>{d.previous?`${n(d.previous.count)} en ${monthLabel(d.previous.month)}`:'—'}</small></dd></div>
-   <div className="pos-creations__kpi"><dt>Sur un an</dt><dd>{signed(percentChange(d.total,d.lastYear?.count))}<small>{d.lastYear?`${n(d.lastYear.count)} en ${monthLabel(d.lastYear.month)}`:'—'}</small></dd></div>
-   <div className="pos-creations__kpi"><dt>Part des sociétés</dt><dd>{d.total?pct(companies/d.total):'—'}<small>{n(companies)} sociétés, {n(d.kinds.individual)} entrepreneurs individuels</small></dd></div>
+   <Change label="Par rapport au mois précédent" total={d.total} from={d.previous}/>
+   <Change label="Sur un an" total={d.total} from={d.lastYear}/>
+   {d.total>0&&<div className="pos-creations__kpi"><dt>Part des sociétés</dt><dd>{pct(companies/d.total)}<small>{n(companies)} sociétés, {n(d.kinds.individual)} entrepreneurs individuels</small></dd></div>}
    <YearTile trend={d.trend}/>
    <PurchasesTile p={d.purchases}/>
   </dl>
@@ -413,11 +457,11 @@ export function DepartmentCreationsBlock({d,page}:{d:DepartmentCreations;page:Se
     {d.communes.length?<table className="pos-creations__table"><thead><tr><th scope="col">Commune</th><th scope="col" className="num">Annonces</th><th scope="col" className="num">Part</th></tr></thead>
      <tbody>{d.communes.map(c=><tr key={c.key}><td>{c.label}</td><td className="num">{n(c.count)}</td><td className="num">{pct(c.share)}</td></tr>)}</tbody>
     </table>:<p>Aucune commune n’atteint {MIN_COMMUNE_NOTICES} annonces ce mois-ci.</p>}
-    {d.communesHidden>0&&<p className="pos-creations__sub" style={{marginTop:12}}>{n(d.communesHidden)} autres communes, non détaillées.</p>}
+    {d.communesHidden>0&&<p className="pos-creations__sub">{n(d.communesHidden)} autres communes, non détaillées.</p>}
    </section>
   </div>
   <OtherZones department={d.department}/>
-  <p className="pos-creations__source">Source : <a href={BODACC_PUBLIC_PAGE} rel="noopener">BODACC</a>, DILA, données ouvertes sous <a href={BODACC_LICENSE} rel="noopener">Licence Ouverte 2.0</a>. Annonces des familles « Créations »{d.purchases&&<> et « Ventes et cessions »</>} publiées en {month}. Totaux calculés par ProspectOS, données lues le {new Intl.DateTimeFormat('fr-FR',{dateStyle:'long',timeZone:'Europe/Paris'}).format(new Date(d.source.retrievedAt))}.</p>
+  <p className="pos-creations__source">Source : <a href={BODACC_PUBLIC_PAGE} rel="noopener">BODACC</a>, DILA, données ouvertes sous <a href={BODACC_LICENSE} rel="noopener">Licence Ouverte 2.0</a>. Annonces des familles {'«\u00a0Créations\u00a0»'}{d.purchases&&<> et {'«\u00a0Ventes et cessions\u00a0»'}</>} publiées en {month}. Totaux calculés par ProspectOS, données lues le {new Intl.DateTimeFormat('fr-FR',{dateStyle:'long',timeZone:'Europe/Paris'}).format(new Date(d.source.retrievedAt))}.</p>
  </div>;
 }
 
@@ -446,7 +490,7 @@ export function ZoneCreationsBlock({z,page,region}:{z:ZoneCreations|null;page:Se
    <p className="pos-creations__sub">Survolez un département pour ses chiffres, cliquez pour son baromètre détaillé.</p>
    <CreationsMap month={monthLabel(z.month)} departments={z.rows.map(r=>({code:r.department.code,name:r.department.name,slug:r.department.slug,creations:r.count,
     sales:z.purchases?z.purchases.byDepartment[r.department.code]??0:null}))}/>
-   <p className="pos-creations__sub" style={{marginTop:12}}>Fond de carte : IGN Admin Express (Licence Ouverte), contours simplifiés par france-geojson. Outre-mer : voir le tableau par région.</p>
+   <p className="pos-creations__sub">Fond de carte : IGN Admin Express (Licence Ouverte), contours simplifiés par france-geojson. Outre-mer : voir le tableau par région.</p>
   </section>}
   {z&&areas&&<section className="pos-creations__card" aria-labelledby="creations-areas">
    <h2 id="creations-areas">Par région, {monthLabel(z.month)}</h2>
@@ -470,7 +514,7 @@ export function ZoneCreationsBlock({z,page,region}:{z:ZoneCreations|null;page:Se
   {region&&<section className="pos-creations__card" aria-labelledby="creations-neighbors">
    <h2 id="creations-neighbors">Régions voisines</h2>
    <ul className="pos-creations__links">{neighborRegions(region).map(r=><li key={r.slug}><Link href={`/${creationsPath(r)}`}>{r.name}</Link></li>)}</ul>
-   <p className="pos-creations__sub" style={{margin:'12px 0 0'}}><Link href={`/${CREATIONS_HUB}`}>Voir la France entière</Link></p>
+   <p className="pos-creations__sub"><Link href={`/${CREATIONS_HUB}`}>Voir la France entière</Link></p>
   </section>}
   <Source month={z?.month} sales={!!z?.purchases}/>
  </div>;

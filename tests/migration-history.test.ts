@@ -79,13 +79,16 @@ test('the pull request job has no environment, no secret and read-only permissio
  const job=wf.slice(wf.indexOf('\n  pull-request-files:'));
  assert.ok(job.length>100,'the pull request job exists');
  assert.match(job,/if: github\.event_name == 'pull_request'\n/);
- assert.match(job,/permissions:\n      contents: read\n/);
+ // Owner request (28 Dec. 2026): the open pull requests of this repository are listed too (read only), to refuse a number used twice.
+ assert.match(job,/permissions:\n      contents: read\n      pull-requests: read\n    steps:/);
+ assert.match(job,/select\(\.number!=\(env\.PULL\|tonumber\) and \.head\.repo\.full_name==env\.REPO\)/,'never a fork: a stranger must not be able to block a number');
+ assert.doesNotMatch(job,/run: [^\n]*\$\{\{|\n {10,}[^\n]*(?:gh|node|echo) [^\n]*\$\{\{/,'values reach the shell through env only');
  assert.doesNotMatch(job,/environment:|secrets\.|psql|SUPABASE|write/);
  // Owner decision (21 Dec. 2026): current main (base.ref), and the pull request as it would be merged into it.
  assert.match(job,/ref: \$\{\{ github\.event\.pull_request\.base\.ref \}\}\n          path: base\n/);
  assert.match(job,/ref: refs\/pull\/\$\{\{ github\.event\.pull_request\.number \}\}\/merge\n          path: target\n/);
  assert.doesNotMatch(job,/base\.sha|head\.sha/,'never the branch start point nor the branch alone');
- assert.match(job,/node base\/scripts\/check-migration-files\.mjs base target/,'the script of current main always exists');
+ assert.match(job,/node base\/scripts\/check-migration-files\.mjs base target "\$RUNNER_TEMP\/open\.txt"/,'the script of current main always exists');
 });
 
 test('no workflow of the repository uses pull_request_target',()=>{

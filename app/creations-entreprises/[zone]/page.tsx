@@ -2,7 +2,7 @@ import type {Metadata} from 'next';
 import {notFound} from 'next/navigation';
 import {cache} from 'react';
 import {PublicSeoPage} from '../../../src/components/PublicSeoPage';
-import {DepartmentCreationsBlock,ZoneCreationsBlock,creationsMetadata,departmentSeoPage,regionSeoPage} from '../../../src/components/CompanyCreations';
+import {DepartmentCreationsBlock,DepartmentMapFirst,ZoneCreationsBlock,creationsMetadata,departmentSeoPage,regionSeoPage} from '../../../src/components/CompanyCreations';
 import {zoneBySlug,type DepartmentCreations,type ZoneCreations} from '../../../src/domain/company-creations';
 import {readCreationFigures} from '../../../src/server/creation-figures';
 
@@ -35,5 +35,5 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
 
 export default async function Page({params}:Props){
  const z=await load((await params).zone);
- return <PublicSeoPage page={z.page}>{z.kind==='department'?<DepartmentCreationsBlock d={z.data} page={z.page}/>:<ZoneCreationsBlock z={z.data} page={z.page} region={z.region}/>}</PublicSeoPage>;
+ return <PublicSeoPage page={z.page} first={z.kind==='department'&&<DepartmentMapFirst department={z.data.department}/>}>{z.kind==='department'?<DepartmentCreationsBlock d={z.data} page={z.page}/>:<ZoneCreationsBlock z={z.data} page={z.page} region={z.region}/>}</PublicSeoPage>;
 }

@@ -43,10 +43,11 @@ test('the target screen — checked against the server\'s list, editable, a save
 test('the first screen of a new account — the chosen trade first, nothing created before the click, the usual screen otherwise',()=>{
  const src=read('../src/ui/v2/onboarding/HomeTradeStart.tsx'),page=read('../app/page.tsx');
  assert.match(src,/if\(state==='none'\)return <>\{children\}<\/>;/);
- assert.match(src,/const chosen=homeTradeFrom\(window\.location\.search,list\.map\(t=>t\.trade_key\)\);\n   if\(!chosen\)\{inAddress\(null\);setState\('none'\);return\}/);
+ assert.match(src,/const chosen=homeTradeFrom\(window\.location\.search,list\.map\(t=>t\.trade_key\)\);\n   if\(!chosen\)inAddress\(null\);if\(!place\(\)\)\{zoneInAddress\(null\);if\(!chosen\)\{setState\('none'\);return\}\}/);
  assert.equal(src.match(/api\(/g)!.length,1,'one read, no write');assert.match(src,/api\('onboarding\/trades'\)/);
- assert.equal(src.match(/onStart/g)!.length,3,'only the button starts');assert.match(src,/disabled=\{busy\} onClick=\{onStart\}>Continuer</);
+ // Owner request (28 Dec. 2026): the button, and the return of someone whose project exists already (tests/home-zone.test.ts).
+ assert.equal(src.match(/onStart\(/g)!.length,2,'only the button starts, or the return');assert.match(src,/disabled=\{busy\|\|!key\} onClick=\{\(\)=>onStart\(choice\(\)\)\}>Continuer</);
  assert.doesNotMatch(src,/localStorage|sessionStorage|document\.cookie/);
  // The same project is reused, never a second one; then « Votre cible ».
- assert.match(page,/onStart=\{\(\)=>\{work\(async\(\)=>\{const id=resumeProject\?\.id\?\?await quickApi\.createProject\('Mon projet',''\);await quickApi\.manual\(id,null\)\}\)\}\}/);
+ assert.match(page,/onStart=\{c=>\{homeStarted\.current=true;keepHomeChoice\(c\);work\(async\(\)=>\{const id=resumeProject\?\.id\?\?await quickApi\.createProject\('Mon projet',''\);await quickApi\.manual\(id,null\)\}\)\}\}/);
 });

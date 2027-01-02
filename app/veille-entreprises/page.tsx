@@ -11,13 +11,13 @@ export const metadata:Metadata=seoPageMetadata(page);
 // Owner decision (12-14 Dec. 2026): the watch can be subscribed online, without a quote; « Demander un devis » stays for
 // the results-based formula and exclusivity. The full rewrite of this page is PR 3.
 export default function Page(){return <PublicSeoPage page={page}>
- <figure id="exemple" style={{margin:'0 auto',maxWidth:600,scrollMarginTop:80}}>
+ <figure id="exemple" className="pos-public__figure">
   <picture>
    <source media="(max-width: 640px)" srcSet="/prospectos-veille-entreprises-capture-portrait.png"/>
    <img src="/prospectos-veille-entreprises-capture.png" alt={productCapture.alt} width={productCapture.width} height={productCapture.height}
-    loading="lazy" decoding="async" style={{width:'100%',height:'auto',borderRadius:12,display:'block'}}/>
+    loading="lazy" decoding="async"/>
   </picture>
-  <figcaption style={{fontSize:13,opacity:.75,marginTop:8}}>Écran « Aujourd’hui » d’une démo réelle : noms d’entreprises, communes et dates floutés.</figcaption>
+  <figcaption>Écran « Aujourd’hui » d’une démo réelle : noms d’entreprises, communes et dates floutés.</figcaption>
  </figure>
  <section id="souscrire" className="pricing-team pricing-service" aria-labelledby="souscrire-veille">
   <h2 id="souscrire-veille">Souscrire la veille en ligne</h2>

@@ -160,6 +160,8 @@ const load=()=>import('./screens.tsx');
 let asked:ReturnType<typeof load>|null=null;
 const screens=()=>asked??=load().catch(()=>new Promise(r=>setTimeout(r,1000)).then(load)).catch(e=>{asked=null;throw e});
 const warm=()=>{screens().catch(()=>{})};
+// The page asks for them as soon as a session arrives with the address (back from the confirmation e-mail).
+export const warmScreens=warm;
 const signedIn=()=>{try{return Object.keys(window.localStorage).some(k=>/^sb-.+-auth-token/.test(k))}catch{return false}};
 if(typeof window!=='undefined'){
  if(signedIn())warm();

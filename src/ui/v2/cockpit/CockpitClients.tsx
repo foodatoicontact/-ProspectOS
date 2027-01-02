@@ -5,7 +5,7 @@
 import {useCallback,useEffect,useState} from 'react';
 import {KIND_LABEL,KIND_TONE,eventSummary,when,offerLine,canReactivateTrial,TRIAL_REACTIVATION_DAYS,clientDay as day,CLIENT_PLAN_LABEL as PLAN_LABEL,STATUS_LABEL,SUB_LABEL,INVOICE_LABEL,DED_LABEL,type FeedEvent} from '../../../cockpit/model.ts';
 import type {InvoiceLine} from '../../../cockpit/clients.ts';
-import {CockpitActivation} from './CockpitActivation.tsx';
+import {CockpitActivation,CockpitDepartmentPages} from './CockpitActivation.tsx';
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
 export type ClientRow={id:string;name:string;created_at:string;owner_email:string|null;plan:string|null;status:string|null;expires_at:string|null;seats:number|null;
  subscription_status:string|null;cancel_at_period_end:boolean;members:number;last_activity:string|null;partner:string|null;dedicated:string|null;notes:number};
@@ -141,7 +141,7 @@ export function CockpitClients({api}:{api:Api}){
   {error&&<div className="pos-ded" style={{paddingBottom:0}}><p className="pos-ded__note pos-ded__note--error" role="alert">{error}</p></div>}
   {sheet?<ClientSheetView s={sheet} busy={busy} onBack={()=>{setSheet(null);load(query,0)}} onNote={addNote} onReactivate={reactivate}
     testAccount={tests.has(sheet.organization.id)} onTestAccount={setTestAccount}/>
-   :<><div className="pos-ded pos-cockpit" style={{paddingBottom:0}}><CockpitActivation api={api} refresh={refresh}/></div>
+   :<><div className="pos-ded pos-cockpit" style={{paddingBottom:0}}><CockpitActivation api={api} refresh={refresh}/><CockpitDepartmentPages api={api}/></div>
     <ClientList rows={rows} total={total} query={query} busy={busy} onQuery={setQuery} onOpen={open} onMore={()=>load(query,rows.length)} tests={tests}/></>}
  </>;
 }

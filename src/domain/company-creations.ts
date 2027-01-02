@@ -50,6 +50,16 @@ const REGION_IN:Record<string,string>={
 };
 export const slugOf=(name:string)=>name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 export type CreationsDepartment={code:string;name:string;prefecture:string;slug:string;in:string;region:string};
+// « la carte de la Haute-Garonne », « du Gers », « de l’Aude », « des Landes », « de Paris »: read from the form above. « En » hides the
+// gender; the three departments it hides a masculine for are named.
+const EN_MASCULINE=['41','47','49'];
+export function ofDepartment(d:Pick<CreationsDepartment,'code'|'name'|'in'>):string{
+ const the=/^dans (l’|le |la |les )(.+)$/.exec(d.in);
+ if(the)return the[1]==='le '?`du ${the[2]}`:the[1]==='les '?`des ${the[2]}`:`de ${the[1]}${the[2]}`;
+ if(d.in.startsWith('à '))return `de ${d.in.slice(2)}`;
+ if(EN_MASCULINE.includes(d.code))return `du ${d.name}`;
+ return /^[AEIOUYÉÎ]/i.test(d.name)?`de l’${d.name}`:`de la ${d.name}`;
+}
 export type CreationsRegion={name:string;slug:string;in:string;departments:CreationsDepartment[]};
 export const CREATIONS_DEPARTMENTS:readonly CreationsDepartment[]=DEPARTMENTS.map(d=>({code:d.code,name:d.name,prefecture:d.prefecture,slug:slugOf(d.name),in:IN[d.code]??`dans le département ${d.name}`,region:d.region}));
 // A region of one department (the overseas ones) is that department's page: no second page with the same figures.
@@ -426,6 +436,9 @@ export const watchCtaHref=(dep:{code:string})=>`/demande-veille?departement=${en
 // hold the same rule.
 // Owner request (27 Dec. 2026): Centre-Val de Loire, Bretagne and Pays de la Loire, on condition that the measures of 26, 27 and
 // 28 Dec. hold the same rule.
+// Owner request (28 Dec. 2026): Hauts-de-France, on condition that three measures in a row hold the same rule (held on every measure
+// from 28 Dec. to 2 Jan. 2027). Owner decision (2 Jan. 2027): Corse holds it too but stays closed, for lack of volume (34 companies to
+// call in 30 days, every trade together). It is still read every night, and its pages lead to the request form, without a price.
 export {SALE_OPEN_REGIONS};
 export type RegionSaleState='OPEN'|'OPENING'|'SOON';
 export const WATCH_EXAMPLE_HREF='/veille-entreprises#exemple';

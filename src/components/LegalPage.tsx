@@ -47,7 +47,7 @@ function LegalPageV2({title,updated,currentPath,children}:{title:string;updated:
  const {nodes,toc}=withAnchors(children);
  return <PublicSiteShell>
   <main className="pos-public__main">
-   <PublicHero eyebrow="PROSPECTOS — INFORMATION LÉGALE" title={title} meta={<>Dernière mise à jour : {updated}</>}>
+   <PublicHero eyebrow="Information légale" title={title} meta={<>Dernière mise à jour : {updated}</>}>
     <nav className="pos-public__legal-nav" aria-label="Pages légales">
      {LEGAL_PAGES.map(p=><Link key={p.href} href={p.href} className={p.href===currentPath?'active':''} aria-current={p.href===currentPath?'page':undefined}>{p.label}</Link>)}
     </nav>

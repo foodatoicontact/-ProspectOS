@@ -26,7 +26,7 @@ export type HomeCopy={
 
 export const HOME_COPY:Record<Locale,HomeCopy>={
  fr:{
-  nav:{nav:'Navigation principale',pricing:'Tarifs',home:'ProspectOS — accueil',menu:'Menu'},
+  nav:{nav:'Navigation principale',pricing:'Tarifs',home:'ProspectOS, accueil',menu:'Menu'},
   footer:{discover:'Découvrir ProspectOS',legal:'Informations légales'},
   hero:{title:'La boulangerie d’en face a changé de patron. Vous le saviez\u00a0?',
    subtitle:'ProspectOS vous dit quelles entreprises appeler cette semaine dans votre zone, et pourquoi maintenant.',
@@ -72,7 +72,7 @@ export const HOME_COPY:Record<Locale,HomeCopy>={
    points:['La raison d’appeler, sur chaque fiche','La source officielle, à un clic','Un premier message à adapter']},
  },
  en:{
-  nav:{nav:'Main navigation',pricing:'Pricing',home:'ProspectOS — home',menu:'Menu'},
+  nav:{nav:'Main navigation',pricing:'Pricing',home:'ProspectOS, home',menu:'Menu'},
   footer:{discover:'Discover ProspectOS',legal:'Legal information'},
   hero:{title:'The bakery across the street has a new owner. Did you know?',
    subtitle:'ProspectOS tells you which companies to call this week in your area, and why now.',

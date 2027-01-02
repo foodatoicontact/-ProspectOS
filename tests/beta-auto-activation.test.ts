@@ -15,8 +15,9 @@ test('a session that arrives without login() — confirmation link, restored ses
  // Hotfix #11: from the welcome screen the session enters the app (enterWorkspace → loadProjects, loadAccount, live);
  // during a manual login or in any other mode, loadAccount alone, as before. Either way the trial is claimed.
  assert.match(body,/if\(event==='SIGNED_IN'\|\|event==='INITIAL_SESSION'\)\{const t=session\.access_token;setTimeout\(\(\)=>\{modeRef\.current==='welcome'&&!loginInFlight\.current\?void enterWorkspace\(t\):void loadAccount\(t\)\},0\)\}/);
- const enter=page.slice(page.indexOf('async function enterWorkspace('),page.indexOf('async function enterWorkspace(')+300);
- assert.match(enter,/await loadAccount\(t\)/,'enterWorkspace claims through loadAccount, unchanged');
+ const enter=page.slice(page.indexOf('async function enterWorkspace('),page.indexOf('async function enterWorkspace(')+600);
+ // Owner request (28 Dec. 2026): the projects are read at the same time as the account.
+ assert.match(enter,/await Promise\.all\(\[loadProjects\(t\),loadAccount\(t\),/,'enterWorkspace claims through loadAccount, unchanged');
  assert.doesNotMatch(body,/TOKEN_REFRESHED/,'a routine token refresh never re-attempts activation');
  assert.ok(body.indexOf('loadAccount')>body.indexOf('if(session)'),'only ever with an authenticated session');
 });

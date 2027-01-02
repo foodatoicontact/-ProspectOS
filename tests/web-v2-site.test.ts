@@ -11,6 +11,7 @@ import {withoutSelfOutreach} from './self-outreach-strip.ts';
 import {readFileSync,readdirSync,existsSync} from 'node:fs';
 import {webV2Enabled} from '../src/ui/v2/public/flag.ts';
 import {seoPages,sitemapEntries} from '../src/domain/seo.ts';
+import {forDisplay,frSpaces,sentenceCase} from '../src/ui/v2/public/text.ts';
 
 const root=new URL('../',import.meta.url);
 const read=(p:string)=>readFileSync(new URL(p,root),'utf8');
@@ -58,10 +59,14 @@ test('flag OFF parity — the legacy envelopes are byte-for-byte main’s once t
   return s.split('\n').filter(l=>!/^import .*(ui\/v2\/public\/|Children,cloneElement)|if\(WEB_V2\)return </.test(l)).join('\n');
  };
  // Owner request (18 nov. 2026, SEO): the shared block renderer learns the « table » block (one case added), legacy and v2 alike.
- assert.equal(sha(legacy('src/components/PublicSeoPage.tsx')),'d4d4e3018903f1fda1fe09bacd525e1a8f75e9587fa487d96ae760aab28bde5f');
+ // Owner request (28 Dec. 2026): the v2 page may receive what the visitor came for (`first`), shown under its title. The legacy page
+ // receives it and shows nothing: set aside here, exactly, everything else is still main's.
+ const withoutFirst=legacy('src/components/PublicSeoPage.tsx').replace('// `first`: what the visitor came for, right under the title (the department pages).\n','')
+  .replace('export function PublicSeoPage({page,first,children}:{page:SeoPage;first?:ReactNode;children?:ReactNode}){','export function PublicSeoPage({page,children}:{page:SeoPage;children?:ReactNode}){');
+ assert.equal(sha(withoutFirst),'d4d4e3018903f1fda1fe09bacd525e1a8f75e9587fa487d96ae760aab28bde5f');
  assert.equal(sha(legacy('src/components/LegalPage.tsx')),'da4b65ef59aa51e03aa5994ada8ff714c510bb4d42211a7ab05dd38a87e470db');
  // The v2 branch is the first statement after the JSON-LD (SEO) or the very first one (legal): nothing else moved.
- assert.match(read('src/components/PublicSeoPage.tsx'),/\.replace\(\/<\/g,'\\\\u003c'\);\n  if\(WEB_V2\)return <SeoPageV2 page=\{page\} jsonLd=\{jsonLd\}>\{children\}<\/SeoPageV2>;\n  return <main className="seo-public seo-article-page">/);
+ assert.match(read('src/components/PublicSeoPage.tsx'),/\.replace\(\/<\/g,'\\\\u003c'\);\n  if\(WEB_V2\)return <SeoPageV2 page=\{page\} jsonLd=\{jsonLd\} first=\{first\}>\{children\}<\/SeoPageV2>;\n  return <main className="seo-public seo-article-page">/);
  assert.match(read('src/components/LegalPage.tsx'),/children:React\.ReactNode\}\)\{\n if\(WEB_V2\)return <LegalPageV2 title=\{title\} updated=\{updated\} currentPath=\{currentPath\}>\{children\}<\/LegalPageV2>;\n return <main className="seo-public legal-page">/);
 });
 
@@ -84,7 +89,9 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner decision (26 nov. 2026, RGPD, PWA — migration 057): section 3.8 (installed app and notifications, the four measured
   // facts), section 6 the browsers' push services, section 7 the local storage and cache of the installed app, section 8.
   // Owner decision (13 Dec. 2026, partner space 088): section 13.2 states what a partner sees (the validated paragraph).
-  'app/confidentialite/page.tsx':'c6705546772a8406ff3fceffdf8ff39006dad56bdf838d300d648f302bee9880',
+  // Owner decision (28 Dec. 2026, department pages): section 7 states the anonymous counts of these pages and the use of the IP address.
+  // Owner decision (28 Dec. 2026, pushed with his agreement of 2 Jan. 2027): Stripe also receives the company's name and SIREN for a watch.
+  'app/confidentialite/page.tsx':'bd13c18502aeb88aa606b7037aae45d848b2a4df83c5e6dfbd85f8da925482cc',
   'app/mentions-legales/page.tsx':'2efbad023e459aa36de624415f119b61f8372d80cecd1c60722f1a9f23b0f65e',
   // Owner decision (14 nov. 2026): ACTIVITY_FORMALITY.filedAt corrected to 13/11/2026, the date the INPI formality was signed.
   // Owner decision (18 nov. 2026, RGPD): PRIVACY_VERSION 2026-11-18 for the retention lines above; terms unchanged.
@@ -95,7 +102,10 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner decision (13 Dec. 2026, partner space 088): PRIVACY_VERSION 2026-12-14 for the partner paragraph of section 13.2.
   // Owner decision (14 Dec. 2026, PR 2): TERMS_VERSION 2026-12-14 for the annual sentence of CGV section 5.
   // Owner decision (28 Dec. 2026): TERMS_VERSION 2026-12-28 for the weekly volume of the watch in CGV section 3.
-  'src/domain/legal.ts':'07ef97f723649e14b5cfd7ed5fa7aec2b057d26731eb80e75304290a4be31b2e',
+  // Owner decision (28 Dec. 2026): PRIVACY_VERSION 2026-12-28 for the counts of section 7; terms unchanged.
+  // Owner decision (28 Dec. 2026, pushed with his agreement of 2 Jan. 2027): PRIVACY_VERSION 2027-01-02, the company's name and
+  // SIREN given to Stripe for a watch.
+  'src/domain/legal.ts':'7f9f7f090ebc4de761dce1c84cfb4c94a57a5c2907c3f1143bc7bf6e9c1a080f',
   // WEB-2.1 / 2.2: the /a-propos entry (demo wording, recommendation instead of score, its date) and the /prospection-b2b
   // closing call to action only; every other page is main's text.
   // Owner decision (11 nov. 2026, SEO): the /tarifs and /a-propos titles, descriptions and dates rewritten.
@@ -173,7 +183,8 @@ test('SEO v2 render — same H1, sections, blocks, FAQ, call to action, related 
  const v2=read('src/components/PublicSeoPage.tsx').split('\n// WEB-2 (docs/UI_V2.md)')[1]!;
  for(const piece of [
   '<script type="application/ld+json" dangerouslySetInnerHTML={{__html:jsonLd}}/>',
-  'title={page.h1} intro={page.intro}','<time dateTime={page.updated}>{updatedLabel(page.updated)}</time>',
+  // Owner request (28 Dec. 2026): `first`, the button of the department pages, right under the title.
+  'title={page.h1} first={first} intro={page.intro}','<time dateTime={page.updated}>{updatedLabel(page.updated)}</time>',
   '{page.sections.map(section=><section key={section.h2}>','<h2>{section.h2}</h2>','{section.blocks.map((block,i)=><Block key={i} block={block}/>)}',
   '<h2>Questions fréquentes</h2>','<h3>{item.q}</h3><p>{renderRich(item.a)}</p>',
   "href={page.cta.href??'/'} label={page.cta.label??'Explorer la démonstration'}",
@@ -183,13 +194,24 @@ test('SEO v2 render — same H1, sections, blocks, FAQ, call to action, related 
  const cta=read('src/ui/v2/public/PublicSite.tsx');
  assert.match(cta,/<h2>\{title\}<\/h2><p>\{text\}<\/p>/,'the call to action keeps its H2');
  assert.match(cta,/<h1 className="pos-public__h1">\{title\}<\/h1>/);
+ // Display only (owner request, 27 Dec. 2026): spaces that keep « : ? ! » and the quotes on their line, and normal sentences above the titles. Same words, addresses untouched.
+ const plain=(s:string)=>s.replace(/\u00a0/g,' ');
+ for(const p of seoPages){
+  const shown=forDisplay(p);
+  assert.equal(plain(JSON.stringify(shown)),plain(JSON.stringify(p)),p.slug);
+  assert.equal(shown.slug,p.slug);assert.deepEqual(JSON.stringify(shown).match(/\]\(\/[^)]*\)/g),JSON.stringify(p).match(/\]\(\/[^)]*\)/g),p.slug);
+  assert.equal(sentenceCase(p.eyebrow).toLowerCase(),p.eyebrow.toLowerCase(),p.slug);assert.doesNotMatch(sentenceCase(p.eyebrow).replaceAll('BODACC',''),/[A-ZÀÂÉÈ]{4,}/,p.slug);
+ }
+ assert.equal(sentenceCase('VEILLE BODACC · CHAQUE LUNDI'),'Veille BODACC · Chaque lundi');assert.equal(sentenceCase('PROSPECTION & IA'),'Prospection & IA');
+ assert.equal(frSpaces('Essai : « gratuit » ?'),'Essai\u00a0: «\u00a0gratuit\u00a0»\u00a0?');
 });
 
 test('legal v2 — the page’s own sections, untouched; only an id per section for the table of contents',()=>{
  const v2=read('src/components/LegalPage.tsx').split('\n// WEB-2 (docs/UI_V2.md)')[1]!;
  assert.match(v2,/return cloneElement\(el,\{id\}\);/,'the only change to a section: its id');
  assert.match(v2,/<div className="pos-public__legal pos-public__prose">\{nodes\}<\/div>/);
- assert.match(v2,/eyebrow="PROSPECTOS — INFORMATION LÉGALE" title=\{title\} meta=\{<>Dernière mise à jour : \{updated\}<\/>\}/,'same eyebrow, title and date as the legacy page');
+ // Owner request (27 Dec. 2026): no capitals above a title, no long dash.
+ assert.match(v2,/eyebrow="Information légale" title=\{title\} meta=\{<>Dernière mise à jour : \{updated\}<\/>\}/,'same title and date as the legacy page');
  assert.match(v2,/\{LEGAL_PAGES\.map\(p=><Link key=\{p\.href\} href=\{p\.href\}/);
  assert.doesNotMatch(v2.replace(/^\/\/.*$/gm,''),/<p>|<li>|<h2>/,'no legal wording of its own');
 });

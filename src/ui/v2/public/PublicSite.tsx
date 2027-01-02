@@ -1,16 +1,20 @@
 // WEB-2 — the shared envelope of the ProspectOS 2.0 public site (docs/UI_V2.md): one header, one footer and a few layout
 // pieces used by the homepage, /tarifs, the SEO pages and the legal pages. No hooks and no client directive: the server pages
 // render it as static HTML with no client JavaScript; the homepage (a client page) renders the same markup.
-// Styles: tokens (tokens.ts) and PUBLIC_CSS (styles.ts) are inlined as <style> elements only when this envelope renders, so a
-// page that does not use it (flag off) ships exactly the CSS it had before.
+// Styles: tokens (tokens.ts), the homepage's palette and typefaces (owner request, 27 Dec. 2026: one style) and PUBLIC_CSS
+// (styles.ts) are inlined as <style> elements only when this envelope renders.
 import Link from 'next/link';
 import type {ReactNode} from 'react';
 import {tokensCss} from '../tokens.ts';
 import {PUBLIC_CSS} from './styles.ts';
+import {HOME_FONT_CSS} from '../home/fonts.ts';
+import {homePaletteCss} from '../home/palette.ts';
 import {LEGAL_PAGES} from '../../../domain/legal.ts';
 import {CONTACT_MAILTO} from '../../../domain/contact.ts';
 import {SEO_NAV} from '../../../domain/seo-nav.ts';
+import {frSpaces,sentenceCase} from './text.ts';
 
+const spaced=(x:ReactNode):ReactNode=>typeof x==='string'?frSpaces(x):x;
 const cx=(...c:(string|false|null|undefined)[])=>c.filter(Boolean).join(' ');
 
 export function Mark(){
@@ -22,13 +26,13 @@ export function Mark(){
 export function StaticLocaleSwitch(){
  return <div className="locale-switch" role="group" aria-label="FR / EN">
   <a className="active" aria-current="true" href="#top" lang="fr">FR</a>
-  <a href="/?lang=en" lang="en" hrefLang="en" aria-label="EN — English (home page)">EN</a>
+  <a href="/?lang=en" lang="en" hrefLang="en" aria-label="EN, English (home page)">EN</a>
  </div>;
 }
 
 // `creations`: the company-creation barometer (/creations-entreprises), the one public tool reachable from the header.
 export type HeaderLabels={nav:string;home:string;pricing:string;menu:string;login:string;creations?:string};
-export const HEADER_FR:HeaderLabels={nav:'Navigation principale',home:'ProspectOS — accueil',pricing:'Tarifs',menu:'Menu',login:'Me connecter',creations:'Créations d’entreprises'};
+export const HEADER_FR:HeaderLabels={nav:'Navigation principale',home:'ProspectOS, accueil',pricing:'Tarifs',menu:'Menu',login:'Me connecter',creations:'Créations d’entreprises'};
 
 // One header for every public page: ProspectOS · Créations d’entreprises · Tarifs · FR | EN · Me connecter. Phones: the brand and
 // "Me connecter" stay in the bar, the barometer, Tarifs and the language go into a native <details> menu (works without JavaScript).
@@ -73,11 +77,12 @@ export function PublicFooter({labels=FOOTER_FR}:{labels?:FooterLabels}){
  </footer>;
 }
 
-// The page root: light canvas with the static halos, tokens and public styles inlined (deduplicated by React via `href`).
+// The page root: tokens, palette and public styles inlined (deduplicated by React via `href`).
 export function PublicSiteShell({className,lang,header,footer,children}:{className?:string;lang?:string;header?:ReactNode;footer?:ReactNode;children:ReactNode}){
  return <div className={cx('pos-ui pos-canvas pos-public',className)} data-theme="light" lang={lang} data-testid="public-site-shell">
   <style href="pos-ui-tokens" precedence="default">{tokensCss()}</style>
   <style href="pos-public" precedence="default">{PUBLIC_CSS}</style>
+  <style href="pos-public-palette" precedence="default">{HOME_FONT_CSS+homePaletteCss()}</style>
   {header??<PublicHeader/>}
   {children}
   {footer??<PublicFooter/>}
@@ -88,10 +93,13 @@ export function PublicSection({className,width='wide',children,...rest}:{classNa
  return <section {...rest} className={cx('pos-public__section',width==='reading'&&'pos-public__section--reading',className)}><div className="pos-public__wrap">{children}</div></section>;
 }
 
-export function PublicHero({eyebrow,title,intro,meta,children}:{eyebrow:string;title:ReactNode;intro?:ReactNode;meta?:ReactNode;children?:ReactNode}){
+// `first`: what the visitor came for, right under the title (the department pages, owner request of 28 Dec. 2026).
+export function PublicHero({meta,first,children,...texts}:{eyebrow:string;title:ReactNode;first?:ReactNode;intro?:ReactNode;meta?:ReactNode;children?:ReactNode}){
+ const eyebrow=sentenceCase(texts.eyebrow),title=spaced(texts.title),intro=spaced(texts.intro);
  return <header className="pos-public__hero"><div className="pos-public__wrap">
   <p className="pos-public__eyebrow">{eyebrow}</p>
   <h1 className="pos-public__h1">{title}</h1>
+  {first}
   {intro&&<p className="pos-public__lead">{intro}</p>}
   {meta&&<p className="pos-public__meta">{meta}</p>}
   {children}
@@ -108,12 +116,13 @@ export function PublicCard({as:Tag='div',className,children}:{as?:'div'|'article
 export const DEMO_CTA=Object.freeze({href:'/demande-veille',label:'Recevoir une démo de ma zone'});
 export const TRIAL_LINK=Object.freeze({href:'/#inscription',label:'Essai gratuit 7 jours'});
 const isTrialHref=(h:string)=>h==='/#inscription'||h==='#inscription';
-export function PublicCTA({title,text,href,label,className}:{title:string;text:string;href:string;label:string;className?:string}){
+export function PublicCTA({href,label,className,...texts}:{title:string;text:string;href:string;label:string;className?:string}){
+ const title=frSpaces(texts.title),text=frSpaces(texts.text);
  const own=!isTrialHref(href)&&!href.startsWith(DEMO_CTA.href);
  const primary=href.startsWith(DEMO_CTA.href)?href:DEMO_CTA.href;
  return <section className={cx('pos-public__cta',className)}><div className="pos-public__wrap"><div className="pos-public__cta-panel">
   <h2>{title}</h2><p>{text}</p>
-  <Link href={primary} className="pos-pbtn pos-pbtn--primary pos-pbtn--lg">{DEMO_CTA.label} <span aria-hidden="true">↗</span></Link>
+  <Link href={primary} className="pos-pbtn pos-pbtn--primary pos-pbtn--lg">{DEMO_CTA.label}</Link>
   <p className="pos-public__cta-links">{own&&<><Link href={href}>{label}</Link>{' · '}</>}<Link href={TRIAL_LINK.href}>{TRIAL_LINK.label}</Link></p>
  </div></div></section>;
 }

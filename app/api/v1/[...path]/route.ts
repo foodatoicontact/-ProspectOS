@@ -50,6 +50,7 @@ import {createAdminClient} from '../../../../src/server/admin-client';
 import {verifyTrialFill} from '../../../../src/trial/verify';
 import {recordUxEvent,handleZfEvent,UX_KIND_BY_ACTION} from '../../../../src/server/ux-events';
 import {handleProductEvent} from '../../../../src/server/product-events';
+import {countTrialStarted,readPublicCounts} from '../../../../src/server/public-events';
 import {writesBusinessData} from '../../../../src/server/read-only';
 // The event-first search's own business resources, named here only (tests/signal-discovery.test.ts 14): read-only too.
 const SIGNAL_FIRST_RESOURCES:ReadonlySet<string>=new Set(['signal-discovery-runs','signal-discovery-candidates']);
@@ -206,7 +207,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  if(partnersResponse)return partnersResponse;
  // Cockpit administrateur (migration 056, src/cockpit/api.ts): administrator only, checked by the database (INTERNAL + RLS).
  const cockpitResponse=await handleCockpit(request,path,db,json,{invoices:stripeInvoiceReader(),
-  testAlert:()=>sendTestAlert({admin:uxAdmin,env:process.env,log:line=>console.error(JSON.stringify(line))})});
+  testAlert:()=>sendTestAlert({admin:uxAdmin,env:process.env,log:line=>console.error(JSON.stringify(line))}),
+  publicCounts:async days=>{const admin=uxAdmin();return admin?readPublicCounts(admin,days,new Date()):null}});
  if(cockpitResponse)return cockpitResponse;
  // ProspectOS installable (migration 057, src/pwa/api.ts): the account's own notification settings and install invitation.
  const appResponse=await handleApp(request,path,db,json,{vapidPublicKey:vapidConfig(process.env)?.publicKey??null});
@@ -576,18 +578,20 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  if(request.method==='GET'&&!id){
  // V0's own single-org-per-user assumption (same one createProject already makes): role/organization
  // are read from this user's own membership row(s), never from anything the client asserts.
- const memberships=await checked(db.from('memberships').select('organization_id,role'));
+ // Owner request (28 Dec. 2026): five independent readings, asked at the same time instead of one after the other.
+ const own=(async()=>{const memberships=await checked(db.from('memberships').select('organization_id,role'));
  // A team membership (role 'member', migration 022) is the account's workspace; otherwise its own organization.
  const membership=memberships.find((m:any)=>m.role==='member')??memberships[0]??null;
- const organization=membership?await checked(db.from('organizations').select('name').eq('id',membership.organization_id).single()):null;
- // The effective access (023): a team member sees and uses its owner's team plan.
- const entitlement=await effectiveEntitlement(db,user.id).then(r=>{if(r.error)throw Error('DATABASE_REQUEST_FAILED');return r.data});
- // Commercial counters (migration 016). Best-effort and read-only: until that migration is applied the
- // function does not exist and the account answer simply carries usage:null, exactly as before.
- const usageAnswer=await db.rpc('get_commercial_usage');
- // Subscription summary (migration 017, own row only, no Stripe identifier) and which offers can be bought
- // on this deployment (booleans: no configuration value ever reaches the browser). Best-effort like usage.
- const billingAnswer=await db.rpc('get_billing_status');
+ return {membership,organization:membership?await checked(db.from('organizations').select('name').eq('id',membership.organization_id).single()):null}})();
+ const [{membership,organization},entitlement,usageAnswer,billingAnswer,dedicated]=await Promise.all([own,
+  // The effective access (023): a team member sees and uses its owner's team plan.
+  effectiveEntitlement(db,user.id).then(r=>{if(r.error)throw Error('DATABASE_REQUEST_FAILED');return r.data}),
+  // Commercial counters (migration 016). Best-effort and read-only: until that migration is applied the
+  // function does not exist and the account answer simply carries usage:null, exactly as before.
+  db.rpc('get_commercial_usage'),
+  // Subscription summary (migration 017, own row only, no Stripe identifier) and which offers can be bought
+  // on this deployment (booleans: no configuration value ever reaches the browser). Best-effort like usage.
+  db.rpc('get_billing_status'),dedicatedTrackingFor(db)]);
  return json({
   email:user.email??null,
   organization:organization?{name:organization.name}:null,
@@ -602,7 +606,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
   zero_friction_today_enabled:zeroFrictionTodayEnabledFor(process.env,membership?.organization_id??null),
   // Veille dédiée (migration 043): the flag, and whether this account has a contract to follow (RLS: its own) — the
   // administrator's dashboard is shown from the INTERNAL entitlement above.
-  dedicated_tracking:await dedicatedTrackingFor(db),
+  dedicated_tracking:dedicated,
   billing:billingAnswer.error?null:billingAnswer.data??null,
   billing_offers:checkoutAvailability(billingConfig()),
  });
@@ -632,6 +636,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
   if(rpcError.message?.includes('BETA_CAPACITY_REACHED'))return json({error:'Les places d’essai gratuit sont momentanément complètes. Choisissez une offre pour continuer, ou écrivez-nous à contact@prospectos.fr.',code:'BETA_CAPACITY_REACHED'},409);
   throw Error('DATABASE_REQUEST_FAILED');
  }
+ // Owner request (28 Dec. 2026): a trial that began on a department page, counted without the account (src/server/public-events.ts).
+ await countTrialStarted(request.headers.get('referer'),data?.expires_at,{admin:uxAdmin,now:()=>new Date(),log:line=>console.info(JSON.stringify(line))});
  return json(data,201);
  }
  if(id==='delete'&&request.method==='POST'){

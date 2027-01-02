@@ -35,7 +35,10 @@ test('flag — one build-time switch for the whole public site',()=>{
 test('inventory — every public page renders through one of the three envelopes',()=>{
  // Owner decision (26 nov. 2026): /cockpit is the administrator's page (migration 056), never indexed — not a public page.
  // Owner decision (26 nov. 2026, PWA): /app is the start page of the installed app (the application itself), never indexed.
- const routes=readdirSync(new URL('app',root),{withFileTypes:true}).filter(d=>d.isDirectory()&&!['api','ui-v2','cockpit','app'].includes(d.name)&&existsSync(new URL(`app/${d.name}/page.tsx`,root))).map(d=>d.name);
+ // Owner request (2 Jan. 2027): /rencontre, behind the QR code of an event, never indexed: the shell of the public site, without its menu.
+ for(const f of ['app/rencontre/page.tsx','app/rencontre/merci/page.tsx'])assert.match(read(f),/<RencontreShell>/,f);
+ assert.match(read('src/components/RencontreShell.tsx'),/<PublicSiteShell /);
+ const routes=readdirSync(new URL('app',root),{withFileTypes:true}).filter(d=>d.isDirectory()&&!['api','ui-v2','cockpit','app','rencontre'].includes(d.name)&&existsSync(new URL(`app/${d.name}/page.tsx`,root))).map(d=>d.name);
  assert.ok(routes.length>=13,routes.join(','));
  for(const r of routes){
   const src=read(`app/${r}/page.tsx`);
@@ -85,7 +88,8 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // facts), section 6 the browsers' push services, section 7 the local storage and cache of the installed app, section 8.
   // Owner decision (13 Dec. 2026, partner space 088): section 13.2 states what a partner sees (the validated paragraph).
   // Owner decision (28 Dec. 2026, department pages): section 7 states the anonymous counts of these pages and the use of the IP address.
-  'app/confidentialite/page.tsx':'1efc5fc638ee4efabb310192db7efa791e65e86e171dd42198de67b051178c3b',
+  // Owner request (2 Jan. 2027, /rencontre): sections 3.6, 5 and 8 name the page « On s’est rencontrés » (what is asked, why, 12 months).
+  'app/confidentialite/page.tsx':'2a5e7f94acc7732e90bea617fe27b29c8f852b1e044957e88920c857ffa70bef',
   'app/mentions-legales/page.tsx':'2efbad023e459aa36de624415f119b61f8372d80cecd1c60722f1a9f23b0f65e',
   // Owner decision (14 nov. 2026): ACTIVITY_FORMALITY.filedAt corrected to 13/11/2026, the date the INPI formality was signed.
   // Owner decision (18 nov. 2026, RGPD): PRIVACY_VERSION 2026-11-18 for the retention lines above; terms unchanged.
@@ -95,7 +99,8 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // Owner decision (26 nov. 2026, RGPD): PRIVACY_VERSION 2026-11-26 for the forms stored above; terms unchanged.
   // Owner decision (13 Dec. 2026, partner space 088): PRIVACY_VERSION 2026-12-14 for the partner paragraph of section 13.2.
   // Owner decision (28 Dec. 2026): PRIVACY_VERSION 2026-12-28 for the counts of section 7; terms unchanged.
-  'src/domain/legal.ts':'3334ed0bdb80bfec57f506e13d54ea076c6ad41189566341d1c79d223f0e4fca',
+  // Owner request (2 Jan. 2027): PRIVACY_VERSION 2027-01-02 for the page /rencontre; terms unchanged.
+  'src/domain/legal.ts':'e04aaa6a8da3892e1632e845e350fc8eee670715f7655e33bdc34fe17a4dc5a2',
   // WEB-2.1 / 2.2: the /a-propos entry (demo wording, recommendation instead of score, its date) and the /prospection-b2b
   // closing call to action only; every other page is main's text.
   // Owner decision (11 nov. 2026, SEO): the /tarifs and /a-propos titles, descriptions and dates rewritten.

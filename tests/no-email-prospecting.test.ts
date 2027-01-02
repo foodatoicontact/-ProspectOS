@@ -27,6 +27,8 @@ test('the SMTP transport lives in src/mail only, and every sender writes to Pros
   'app/api/cron/partner-statements/route.ts',
   // Owner decision (20 Dec. 2026, migration 093): one e-mail on day 6 of the trial, to the trial's own user, never a follow-up.
   'app/api/cron/trial-reminders/route.ts','app/api/public/demande-prospects/route.ts','app/api/public/demande-veille/route.ts','app/api/public/partenaires/route.ts',
+  // Owner request (2 Jan. 2027): the page /rencontre tells ProspectOS's own mailbox, never the person.
+  'app/api/public/rencontre/route.ts',
   'app/d/[token]/route.ts','src/dedicated/send.ts','src/mail/transport.ts',
   // Owner request (27 Dec. 2026): the owner is told, at the owner's own address, when a list « Aujourd'hui » could not be saved.
   'src/server/ops-alert.ts'],'the transactional senders only (no new one without a decision)');

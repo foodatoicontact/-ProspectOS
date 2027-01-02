@@ -1,5 +1,6 @@
 // Cockpit administrateur — the feed's vocabulary (migration 056). Pure: labels, filters, one line per event. Shared by the
 // API (validation of the filters) and the screen.
+import {isRencontre,rencontreName} from '../domain/rencontre-origin.ts';
 export const FEED_KINDS=['SIGNUP','TRIAL_ENDED','INVOICE_PAID','PLAN_CHANGED','CANCELLATION','PAYMENT_FAILED','WATCH_REQUEST',
  'PROSPECT_REQUEST','PARTNER_APPLIED','PARTNER_CREATED','COMMISSION_DUE','COLLECT_FAILED',
  // ProspectOS installable (migration 057).
@@ -92,6 +93,9 @@ export const REQUEST_KIND_LABEL:Record<'PROSPECTS'|'WATCH',string>={PROSPECTS:'P
 export type PipelineItem={id:string;kind:'PROSPECTS'|'WATCH';activity:string;target:string;department:string;email:string;company:string;message:string;
  created_at:string;stage:PipelineStage;version:number;moved_at:string|null;moved_by:string|null};
 export type PipelineBoard={items:PipelineItem[];total:number};
+// Owner request (2 Jan. 2027): a request left on /rencontre says so, and is called by the first name of the person.
+export const requestLabel=(i:Pick<PipelineItem,'kind'|'company'>)=>isRencontre(i.company)?'Rencontre':REQUEST_KIND_LABEL[i.kind];
+export const requestName=(i:Pick<PipelineItem,'company'|'activity'>)=>(isRencontre(i.company)?rencontreName(i.company):i.company)||i.activity;
 export function byStage(items:readonly PipelineItem[]):Record<PipelineStage,PipelineItem[]>{
  const out=Object.fromEntries(PIPELINE_STAGES.map(s=>[s,[] as PipelineItem[]])) as Record<PipelineStage,PipelineItem[]>;
  for(const i of items)(out[i.stage]??out.NEW).push(i);

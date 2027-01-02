@@ -61,8 +61,9 @@ test('route — same origin, bounded body, the notification goes to ProspectOS o
  assert.match(route,/if\(raw\.length>4000\)return json\(413/);
  assert.match(route,/parsed\.error==='SPAM'\?json\(200,\{ok:true\}\)/,'a robot is answered like a success and never emailed');
  assert.equal(PROSPECT_REQUEST_TO,'contact@prospectos.fr','the founder\'s professional mailbox, not the old Gmail');
- assert.match(route,/transport\.send\(\{to:PROSPECT_REQUEST_TO,/,'the recipient is a constant');
- assert.equal((route.match(/\.send\(/g)??[]).length,1,'one email per request');
+ // Owner request (2 Jan. 2027): the e-mail leaves from src/server/request-notice.ts, shared by the three forms (tests/request-notice.test.ts).
+ assert.match(read('src/server/request-notice.ts'),/transport\.send\(\{to:PROSPECT_REQUEST_TO,/,'the recipient is a constant');
+ assert.equal((route.match(/tellOwner\('prospects',/g)??[]).length,1,'one email per request');assert.doesNotMatch(route,/\.send\(/);
  // Owner decision (26 nov. 2026): the request is stored for the cockpit (migration 056) — through the server-only function
  // submit_contact_request (kind PROSPECTS), never by a direct insert; it is still never sent to the requester.
  assert.doesNotMatch(route,/to:parsed|to:request|request\.email|createClient\(|supabase|insert\(/i,'never sent to the requester, no direct write');

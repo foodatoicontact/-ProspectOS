@@ -5,7 +5,7 @@
 // then confirmed by the server; a move made from a stale screen is refused there and the board is reloaded.
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Chip,ChipGroup} from '../primitives.tsx';
-import {PIPELINE_STAGES,STAGE_LABEL,REQUEST_KIND_LABEL,requestLabel,requestName,byStage,withStage,clientDay as day,when,
+import {PIPELINE_STAGES,STAGE_LABEL,REQUEST_KIND_LABEL,replyLink,requestLabel,requestName,byStage,withStage,clientDay as day,when,
  type PipelineBoard,type PipelineItem,type PipelineStage} from '../../../cockpit/model.ts';
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
 type Filter='ALL'|'PROSPECTS'|'WATCH';
@@ -17,10 +17,11 @@ function Card({item,busy,onMove,onDragStart}:{item:PipelineItem;busy:boolean;onM
    <time className="pos-cockpit__time" dateTime={item.created_at}>{day(item.created_at)}</time>
   </span>
   <span className="pos-ded__name">{requestName(item)}</span>
-  <span className="pos-cockpit__summary">{item.activity}{item.target?` → ${item.target}`:''} · {item.department}</span>
-  <a href={`mailto:${item.email}`} className="pos-cockpit__mail">{item.email}</a>
+  <span className="pos-cockpit__summary">{[...(requestName(item)===item.activity&&!item.target?[]:[`${item.activity}${item.target?` → ${item.target}`:''}`]),`département ${item.department}`].join(' · ')}</span>
+  <span className="pos-cockpit__summary">{item.email}</span>
   {item.message&&<p className="pos-cockpit__summary pos-cockpit__notebody pos-cockpit__clamp">{item.message}</p>}
   {item.moved_at&&<span className="pos-ded__meta">Déplacée le {when(item.moved_at)}{item.moved_by?` · ${item.moved_by}`:''}</span>}
+  <div className="pos-ded__actions"><a className="pos-ded__btn" href={replyLink(item)} draggable={false}>Répondre</a></div>
   <label className="pos-cockpit__stage">Statut
    <select value={item.stage} disabled={busy} onChange={e=>onMove(e.target.value as PipelineStage)}>
     {PIPELINE_STAGES.map(s=><option key={s} value={s}>{STAGE_LABEL[s]}</option>)}
@@ -46,7 +47,7 @@ export function PipelineColumns({items,pending,onMove}:{items:PipelineItem[];pen
  </div>;
 }
 
-export function CockpitPipeline({api}:{api:Api}){
+export function CockpitPipeline({api,onMoved}:{api:Api;onMoved?:()=>void}){
  const [filter,setFilter]=useState<Filter>('ALL');
  const [items,setItems]=useState<PipelineItem[]>([]);const [total,setTotal]=useState(0);
  const [loaded,setLoaded]=useState(false);const [error,setError]=useState('');const [said,setSaid]=useState('');
@@ -60,7 +61,7 @@ export function CockpitPipeline({api}:{api:Api}){
   const before=items.find(i=>i.id===id);if(!before||pending.has(id))return;
   setItems(x=>withStage(x,id,{stage}));setPending(p=>new Set(p).add(id));setError('');
   try{const r=await api(`cockpit/pipeline/${id}`,'POST',{stage,version:before.version});
-   setItems(x=>withStage(x,id,{stage:r.stage,version:r.version,moved_at:r.moved_at}));setSaid(`${requestName(before)} : ${STAGE_LABEL[stage as PipelineStage]}.`)}
+   setItems(x=>withStage(x,id,{stage:r.stage,version:r.version,moved_at:r.moved_at}));setSaid(`${requestName(before)} : ${STAGE_LABEL[stage as PipelineStage]}.`);onMoved?.()}
   catch(e){setItems(x=>withStage(x,id,{stage:before.stage}));setError(e instanceof Error?e.message:'Action impossible pour le moment.');load(filter)}
   finally{setPending(p=>{const n=new Set(p);n.delete(id);return n})}
  };

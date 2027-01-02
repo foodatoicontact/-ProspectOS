@@ -1,9 +1,7 @@
-import {randomUUID} from 'node:crypto';
-import {PROSPECT_REQUEST_TO,createThrottle,notificationMail,parseProspectRequest} from '../../../../src/domain/prospect-request';
-import {smtpConfig} from '../../../../src/mail/config';
+import {createThrottle,notificationMail,parseProspectRequest} from '../../../../src/domain/prospect-request';
 import {createAdminClient} from '../../../../src/server/admin-client';
 import {hitForAddress} from '../../../../src/server/rate-limit';
-import {smtpTransportFrom} from '../../../../src/mail/transport';
+import {tellOwner} from '../../../../src/server/request-notice';
 
 // "3 prospects de votre zone" (src/domain/prospect-request.ts). Owner decision (26 nov. 2026): the request is stored for the
 // administrator's cockpit (public.contact_requests through the server function submit_contact_request, migration 056;
@@ -34,13 +32,7 @@ export async function POST(request:Request){
  const r=parsed.request;
  const stored=await (async()=>{try{const {error}=await createAdminClient().rpc('submit_contact_request',{p_kind:'PROSPECTS',p_activity:r.activity,p_target:r.target,
   p_department:r.department.code,p_email:r.email,p_company:'',p_message:r.message});return !error}catch{return false}})();
- const cfg=smtpConfig(process.env);
- let mailed=false;
- if(cfg){
-  const mail=notificationMail(r,new Date());
-  const transport=smtpTransportFrom(cfg,await import('nodemailer'));
-  try{mailed=(await transport.send({to:PROSPECT_REQUEST_TO,subject:mail.subject,text:mail.text,messageId:`<demande-${randomUUID()}@${cfg.fromEmail.split('@')[1]}>`})).kind==='SENT'}
-  catch{mailed=false}finally{await transport.close()}
- }
+ const admin=(()=>{try{return createAdminClient()}catch{return null}})();
+ const mailed=(await tellOwner('prospects',notificationMail(r,new Date()),{admin,env:process.env,log:line=>console.info(JSON.stringify(line))})).mail==='SENT';
  return stored||mailed?json(200,{ok:true}):json(503,{error:'UNAVAILABLE'});
 }

@@ -43,7 +43,8 @@ test('the route: the database names the administrator first; each answer has its
  const post=(answer:unknown,error:unknown=null)=>{let sent=0;const db={rpc:async()=>({data:[],error})} as never;
   return handleCockpit(new Request('https://x.test/api/v1/cockpit/test-alert',{method:'POST'}),['cockpit','test-alert'],db,json,{testAlert:async()=>{sent++;return answer as never}})
    .then(async r=>({status:r!.status,body:await r!.json() as {sent?:boolean;code?:string;error?:string},sent}))};
- assert.deepEqual(await post('SENT'),{status:200,body:{sent:true},sent:1});
+ // 2 Jan. 2027: the phone is tested by the same button (tests/request-notice.test.ts); here it is not set.
+ assert.deepEqual(await post('SENT'),{status:200,body:{sent:true,phone:'NOT_CONFIGURED'},sent:1});
  const other=await post('SENT',{message:'Admin access required'});assert.deepEqual([other.status,other.body.code,other.sent],[403,'ADMIN_ACCESS_REQUIRED',0]);
  for(const [code,status] of [['TOO_MANY',429],['NO_ADDRESS',503],['NOT_CONFIGURED',503],['UNSURE',502],['NOT_SENT',502]] as const){const r=await post(code);assert.deepEqual([r.status,r.body.code],[status,code]);assert.ok(r.body.error);assert.doesNotMatch(r.body.error!,/—|–/)}
  const get=await handleCockpit(new Request('https://x.test/api/v1/cockpit/test-alert'),['cockpit','test-alert'],{} as never,json,{testAlert:async()=>{throw Error('a GET sends nothing')}});assert.equal(get!.status,404);

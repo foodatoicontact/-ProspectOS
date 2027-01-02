@@ -1,12 +1,10 @@
-import {randomUUID} from 'node:crypto';
 import {after} from 'next/server';
 import {PROSPECT_REQUEST_TO,createThrottle,cleanLine} from '../../../../src/domain/prospect-request';
 import {RENCONTRE_RULE,RENCONTRE_THANKS,parseRencontre,rencontreMap,rencontreRow} from '../../../../src/domain/rencontre';
-import {smtpConfig} from '../../../../src/mail/config';
 import {createAdminClient} from '../../../../src/server/admin-client';
 import {hitForAddress} from '../../../../src/server/rate-limit';
-import {smtpTransportFrom} from '../../../../src/mail/transport';
-import {sendPendingPush,COCKPIT_URL} from '../../../../src/cockpit/dispatch';
+import {tellOwner} from '../../../../src/server/request-notice';
+import {COCKPIT_URL} from '../../../../src/cockpit/dispatch';
 
 // « On s'est rencontrés à Toulouse » (src/domain/rencontre.ts, owner request of 2 Jan. 2027). Stored like a quote request, with the same
 // protections (same-origin posts only, small bodies, a trap for robots, a shared limit): only the limit is wider, 60 an hour for one
@@ -42,14 +40,9 @@ export async function POST(request:Request){
  const r=parsed.request;
  const {error}=await admin.rpc('submit_contact_request',rencontreRow(r));
  if(error)return refused(503,'UNAVAILABLE');
- after(async()=>{
-  await sendPendingPush(admin);
-  // What was asked, not who asked: the name, the e-mail and the phone stay in the cockpit.
-  const cfg=smtpConfig(process.env);if(!cfg)return;
-  const transport=smtpTransportFrom(cfg,await import('nodemailer'));
-  try{await transport.send({to:PROSPECT_REQUEST_TO,subject:cleanLine(`[ProspectOS] Rencontre : ${r.activity.slice(0,60)} · ${r.department.name} (${r.department.code})`,180),
-   text:`Une personne rencontrée vient de remplir la page /rencontre.\n\nCe qu’elle vend : ${r.activity}\nDépartement : ${r.department.name} (${r.department.code})\n\nPromesse affichée : vous lui écrivez aujourd’hui.\nSon prénom et son adresse sont dans le cockpit : ${COCKPIT_URL}`,
-   messageId:`<rencontre-${randomUUID()}@${cfg.fromEmail.split('@')[1]}>`})}catch{console.error(JSON.stringify({event:'rencontre_notice_failed'}))}finally{await transport.close()}
- });
+ // What was asked, not who asked: the name, the e-mail and the phone stay in the cockpit.
+ after(()=>tellOwner('rencontre',{subject:cleanLine(`[ProspectOS] Rencontre : ${r.activity.slice(0,60)} · ${r.department.name} (${r.department.code})`,180),
+  text:`Une personne rencontrée vient de remplir la page /rencontre.\n\nCe qu’elle vend : ${r.activity}\nDépartement : ${r.department.name} (${r.department.code})\n\nPromesse affichée : vous lui écrivez aujourd’hui.\nSon prénom et son adresse sont dans le cockpit : ${COCKPIT_URL}\n\nPour répondre, touchez « Répondre » dans le cockpit. Une réponse à cet e-mail vous reviendrait.`},
+  {admin,env:process.env,log:line=>console.info(JSON.stringify(line))}));
  return done(r.department.code);
 }

@@ -20,21 +20,30 @@ export function pushConfig(env:Env):PushConfig|null{
  return {url:url.origin+url.pathname.replace(/\/+$/,''),topic,token:token&&/^[A-Za-z0-9_.-]{8,200}$/.test(token)?token:null};
 }
 
-const TEXT:Record<PushKind,{title:string;body:string;tags:string;priority:string}>={
- WATCH_REQUEST:{title:'Demande de veille',body:'Une nouvelle demande de devis de veille dédiée est arrivée.',tags:'inbox_tray',priority:'high'},
+const TEXT:Record<PushKind|'TEST',{title:string;body:string;tags:string;priority:string}>={
+ // A quote request or a person met (/rencontre, 2 Jan. 2027): the same kind, so the words fit both.
+ WATCH_REQUEST:{title:'Nouvelle demande',body:'Une personne attend votre réponse.',tags:'inbox_tray',priority:'high'},
  PAYMENT_FAILED:{title:'Paiement échoué',body:'Un paiement d’abonnement a échoué.',tags:'warning',priority:'high'},
  CANCELLATION:{title:'Résiliation',body:'Un abonnement a été résilié ou prendra fin à son échéance.',tags:'wave',priority:'default'},
+ TEST:{title:'Test',body:'Ceci est un test. Les alertes de ProspectOS arrivent bien sur ce téléphone.',tags:'white_check_mark',priority:'default'},
  COMMISSION_DUE:{title:'Commission à verser',body:'Un relevé partenaire atteint le seuil de paiement.',tags:'moneybag',priority:'default'},
 };
 // The exact request sent for one event. ASCII-only headers (ntfy reads the title from a header): accents are removed there.
-export function pushRequest(cfg:PushConfig,kind:PushKind,cockpitUrl:string):{url:string;init:RequestInit}{
+export function pushRequest(cfg:PushConfig,kind:PushKind|'TEST',cockpitUrl:string):{url:string;init:RequestInit}{
  const t=TEXT[kind];
  const ascii=(s:string)=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[’]/g,"'").replace(/[^\x20-\x7e]/g,'');
  const headers:Record<string,string>={'Content-Type':'text/plain; charset=utf-8',Title:ascii(`ProspectOS - ${t.title}`),Tags:t.tags,Priority:t.priority,Click:cockpitUrl};
  if(cfg.token)headers.Authorization=`Bearer ${cfg.token}`;
- return {url:`${cfg.url}/${cfg.topic}`,init:{method:'POST',headers,body:`${t.body} Ouvrez le cockpit pour le détail.`,redirect:'error'}};
+ return {url:`${cfg.url}/${cfg.topic}`,init:{method:'POST',headers,body:kind==='TEST'?t.body:`${t.body} Ouvrez le cockpit pour le détail.`,redirect:'error'}};
 }
 
+// One message sent at once, outside the queue (2 Jan. 2027): « Envoyer une alerte de test », and the requests that the queue of
+// migration 056 leaves out (src/server/request-notice.ts). Never throws.
+export async function sendOnePush(cfg:PushConfig|null,cockpitUrl:string,kind:PushKind|'TEST',send:typeof fetch=fetch):Promise<'SENT'|'NOT_CONFIGURED'|'NOT_SENT'>{
+ if(!cfg)return 'NOT_CONFIGURED';
+ const {url,init}=pushRequest(cfg,kind,cockpitUrl);
+ try{return (await send(url,{...init,signal:AbortSignal.timeout(5000)})).ok?'SENT':'NOT_SENT'}catch{return 'NOT_SENT'}
+}
 export type PushDeps={rpc:(fn:string,args:Record<string,unknown>)=>Promise<unknown>;fetch:typeof fetch;config:PushConfig|null;cockpitUrl:string;timeoutMs?:number};
 // Claims the pending notifications and sends each one; a failure is retried at the next dispatch (up to 5 attempts in all).
 // Never throws: a push is a convenience, the feed is the record.

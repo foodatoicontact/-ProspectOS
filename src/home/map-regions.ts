@@ -4,7 +4,7 @@
 // figures are already in the repository (scripts/build-home-map.ts), and a test fails if one is missing.
 // Names and « in » as on the public pages (src/domain/company-creations.ts, compared by tests/home-map-regions.test.ts); this
 // file stays small because the homepage loads it. Overseas departments are not collected yet: not listed.
-import {SALE_OPEN_REGIONS} from '../domain/sale-regions.ts';
+import {SALE_OPEN_REGIONS,SALE_QUOTE_REGIONS} from '../domain/sale-regions.ts';
 
 // departments: [code, name, « in » it].
 export type MapRegion={slug:string;name:string;in:string;all:string;outlines:string;departments:readonly (readonly [string,string,string])[]};
@@ -59,6 +59,7 @@ export const MAP_REGIONS:readonly MapRegion[]=[
 ];
 export const HOME_REGION:MapRegion=MAP_REGIONS.find(r=>r.slug==='ile-de-france')!;
 export const regionOpen=(r:MapRegion)=>SALE_OPEN_REGIONS.includes(r.name);
+export const mapRegionOnQuote=(r:MapRegion)=>SALE_QUOTE_REGIONS.includes(r.name);
 export const mapRegion=(slug:string)=>MAP_REGIONS.find(r=>r.slug===slug)??null;
 // The figures of a region: only for those that can be chosen, from a closed list.
 export const openMapRegion=(slug:string)=>{const r=mapRegion(slug);return r&&regionOpen(r)?r:null};

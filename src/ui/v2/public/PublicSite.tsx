@@ -12,6 +12,7 @@ import {homePaletteCss} from '../home/palette.ts';
 import {LEGAL_PAGES} from '../../../domain/legal.ts';
 import {CONTACT_MAILTO} from '../../../domain/contact.ts';
 import {SEO_NAV} from '../../../domain/seo-nav.ts';
+import {QUOTE_LABEL} from '../../../domain/sale-regions.ts';
 import {frSpaces,sentenceCase} from './text.ts';
 
 const spaced=(x:ReactNode):ReactNode=>typeof x==='string'?frSpaces(x):x;
@@ -116,13 +117,15 @@ export function PublicCard({as:Tag='div',className,children}:{as?:'div'|'article
 export const DEMO_CTA=Object.freeze({href:'/demande-veille',label:'Recevoir une démo de ma zone'});
 export const TRIAL_LINK=Object.freeze({href:'/#inscription',label:'Essai gratuit 7 jours'});
 const isTrialHref=(h:string)=>h==='/#inscription'||h==='#inscription';
+// « Demander un devis »: this button and nothing else, neither the demo nor the trial (owner decision, 2 Jan. 2027: a region sold on quote).
 export function PublicCTA({href,label,className,...texts}:{title:string;text:string;href:string;label:string;className?:string}){
+ const only=label===QUOTE_LABEL;
  const title=frSpaces(texts.title),text=frSpaces(texts.text);
  const own=!isTrialHref(href)&&!href.startsWith(DEMO_CTA.href);
- const primary=href.startsWith(DEMO_CTA.href)?href:DEMO_CTA.href;
+ const primary=only||href.startsWith(DEMO_CTA.href)?href:DEMO_CTA.href;
  return <section className={cx('pos-public__cta',className)}><div className="pos-public__wrap"><div className="pos-public__cta-panel">
   <h2>{title}</h2><p>{text}</p>
-  <Link href={primary} className="pos-pbtn pos-pbtn--primary pos-pbtn--lg">{DEMO_CTA.label}</Link>
-  <p className="pos-public__cta-links">{own&&<><Link href={href}>{label}</Link>{' · '}</>}<Link href={TRIAL_LINK.href}>{TRIAL_LINK.label}</Link></p>
+  <Link href={primary} className="pos-pbtn pos-pbtn--primary pos-pbtn--lg">{only?label:DEMO_CTA.label}</Link>
+  {!only&&<p className="pos-public__cta-links">{own&&<><Link href={href}>{label}</Link>{' · '}</>}<Link href={TRIAL_LINK.href}>{TRIAL_LINK.label}</Link></p>}
  </div></div></section>;
 }

@@ -316,7 +316,8 @@ test('routes — on-demand ISR, no register call at build for zones, a build-onl
  assert.match(zone,/export const revalidate=86400;/);
  assert.match(zone,/export async function generateStaticParams\(\)\{return \[\]\}/);
  assert.match(zone,/if\(!zone\)notFound\(\);/);
- assert.match(zone,/<PublicSeoPage page=\{z\.page\}>/);
+ // Owner request (28 Dec. 2026): the button to the map comes first on a department page, never on a region's.
+ assert.match(zone,/<PublicSeoPage page=\{z\.page\} first=\{z\.kind==='department'&&<DepartmentMapFirst department=\{z\.data\.department\}\/>\}>/);
  assert.doesNotMatch(zone,/catch/,'a zone page never renders a fallback of zeros');
  const hub=read('app/creations-entreprises/page.tsx');
  assert.match(hub,/export const revalidate=86400;/);
@@ -464,22 +465,25 @@ test('creations pages — noindex only on the 503 answer, never on a 200 page (r
  assert.match(conf,/\{source:'\/cockpit',headers:COCKPIT_NOINDEX\},\{source:'\/cockpit\/:path\*',headers:COCKPIT_NOINDEX\}/);
 });
 
-// Pages « Créations d'entreprises » aux couleurs de la marque (décision du propriétaire, 3 déc. 2026).
-test('creations pages: brand colours from the design tokens, scoped to these pages only', async () => {
- const {creationsBrandCss,CREATIONS_SCOPE,palette}=await import('../src/ui/v2/tokens.ts');
- assert.equal(palette.brand.green,'#236C53');assert.equal(palette.brand.lime,'#D8EB91');assert.equal(palette.brand.paper,'#F6F7F4');
- const css=creationsBrandCss();
- // Every override sits under the scope of the creations pages: the rest of the site keeps its indigo accent.
- assert.equal(CREATIONS_SCOPE,'.pos-ui.pos-public:has([data-seo-page^="creations-entreprises"])');
- for(const rule of css.split('\n'))assert.ok(rule.startsWith(CREATIONS_SCOPE+'{')||rule.startsWith('html:has([data-seo-page^="creations-entreprises"]){'),rule);
- assert.match(css,/--pos-accent:#236C53;/);assert.match(css,/--pos-bg:#F6F7F4;/);assert.match(css,/--pos-halo:none;/);
+// Owner request (27 Dec. 2026): « Le style de l'accueil devient le seul style de ProspectOS. » It replaces the green palette of
+// these pages (3 Dec. 2026): paper, ink, one pink mark (the companies just created) and the homepage map's scale, on night.
+test('creations pages: the homepage’s palette, one pink mark, the map on night with nothing over it', async () => {
  const src=(p:string)=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
- assert.match(src('src/components/CompanyCreations.tsx'),/<style href="pos-creations" precedence="default">\{creationsBrandCss\(\)\+'\\n'\+CSS\}<\/style>/);
- // The map: the brand's sequential scale, from the light green to a dark green, lightness strictly decreasing.
- assert.match(src('src/components/CreationsMap.tsx'),/const STEPS=palette\.brand\.scale;/);
- const steps=palette.brand.scale;assert.equal(steps.length,6);assert.ok(steps.includes('#D8EB91'));
+ const page=src('src/components/CompanyCreations.tsx'),map=src('src/components/CreationsMap.tsx');
+ assert.doesNotMatch(src('src/ui/v2/tokens.ts'),/creationsBrandCss|CREATIONS_SCOPE/,'no palette of their own');
+ assert.match(page,/<style href="pos-creations" precedence="default">\{CSS\}<\/style>/);
+ assert.equal(page.match(/var\(--pos-hot\)/g)!.length,1);assert.match(page,/dd\.pos-creations__big\{[^}]*background:var\(--pos-hot\);color:var\(--pos-on-hot\)/);
+ assert.equal(page.match(/className="pos-creations__big"/g)!.length,1,'one figure in pink: the creations of the last 30 days');
+ // The scale: as many classes as colours, lightness strictly increasing on night (the busiest department is the brightest).
+ const {MAP_RAMP}=await import('../src/ui/v2/home/palette.ts');
+ assert.equal(MAP_RAMP.length,5);assert.match(map,/const STEPS=\[MAP_RAMP\[0\],MAP_RAMP\[2\],MAP_RAMP\[3\],MAP_RAMP\[4\]\];/);assert.match(map,/quantileBreaks\(metro\.map\(value\),STEPS\.length\)/);
  const lum=(h:string)=>{const [r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(c=>c<=0.03928?c/12.92:((c+0.055)/1.055)**2.4);return 0.2126*r!+0.7152*g!+0.0722*b!};
- for(let i=1;i<steps.length;i++)assert.ok(lum(steps[i]!)<lum(steps[i-1]!),`${steps[i]} plus foncé que ${steps[i-1]}`);
+ for(let i=1;i<MAP_RAMP.length;i++)assert.ok(lum(MAP_RAMP[i]!)>lum(MAP_RAMP[i-1]!),`${MAP_RAMP[i]} plus clair que ${MAP_RAMP[i-1]}`);
+ assert.match(map,/className="pos-map pos-public__night"/);
+ // « plus aucune bulle sur la carte »: the figures of the department pointed at are said above the map.
+ assert.doesNotMatch(map,/tooltip|pos-map__tip|clientX/);assert.ok(map.indexOf('<p className="pos-map__now">')>0&&map.indexOf('<p className="pos-map__now">')<map.indexOf('<div className="pos-map__frame">'));
+ // Said once to a screen reader, by the link itself (both figures); the department pointed at is outlined last, whole.
+ assert.doesNotMatch(map,/role="status"|aria-live/);assert.match(map,/aria-label=\{`\$\{d\.name\} \(\$\{d\.code\}\) : \$\{figures\(d\)\}`\}/);assert.match(map,/\{at&&<path className="pos-map__at"/);
 });
 
 // Owner decision (19 Dec. 2026): every department page offers the weekly watch with the validated wording, towards the
@@ -539,19 +543,24 @@ test('department offer: price only for the regions on sale, « Ouverture en cour
  // Owner decision (20 Dec. 2026): the state texts name the region; the two main actions use the site's primary button.
  assert.ok(opening.includes('regionOpeningText(region)')&&opening.includes('Recevoir une démo de ma zone'));
  assert.ok(soon.includes('regionSoonText(region)')&&soon.includes('Être prévenu'));
- for(const part of [open,opening,soon])assert.ok(part.includes('<a className="pos-pbtn pos-pbtn--primary" href={href}>'),'primary button style');
+ // Owner request (27 Dec. 2026, one main button per screen): the button is the main one unless the page says otherwise.
+ for(const part of [open,opening,soon])assert.ok(part.includes('<a className={button} href={href}>'),'the site’s button style');
+ assert.ok(src.includes("action=true,main=true}")&&open.includes("const button=main?'pos-pbtn pos-pbtn--primary':'pos-pbtn pos-pbtn--secondary';"));
  assert.ok(!src.includes('<a className="primary"'),'no bare primary link left');
  for(const part of [opening,soon])assert.ok(!/179|watchPriceText|€/.test(part),'no price outside the sale list');
  const cta=src.slice(src.indexOf('function WatchCta('),src.indexOf('export function DepartmentCreationsBlock('));
- assert.ok(cta.includes('<RegionSaleOffer region={department.region} state={state} href={watchCtaHref(department)}/>'),'department pages use the shared component');
+ // Owner request (28 Dec. 2026): under the button to the map, the main one of the screen, the one of the watch is secondary.
+ assert.ok(cta.includes('<RegionSaleOffer region={department.region} state={state} href={watchCtaHref(department)} main={!mapHref(department.code)}/>'),'department pages use the shared component');
  assert.ok(!/179|watchPriceText|€/.test(cta),'the department card holds no price of its own');
  assert.ok(src.includes('state={departmentSaleState(d.department,enrichDepartments(process.env))}'),'reading state from the nightly departments');
  const list=src.slice(src.indexOf('export function RegionSaleList('),src.indexOf('function WatchCta('));
  assert.ok(list.includes('regionSaleState(r,read)')&&list.includes('<RegionSaleOffer region={r.name} state="OPEN"'),'/alerte-bodacc uses the shared component');
  assert.ok(!/179|watchPriceText|€/.test(list),'the region list holds no price of its own');
- // Owner decision (20 Dec. 2026): three cards by state; one button for the opening regions, one for the others.
- assert.ok(list.includes('<RegionSaleOffer state="OPENING" href="/demande-veille" example={false}/>')&&list.includes('<RegionSaleOffer state="SOON" href="/demande-veille" example={false}/>'));
- assert.equal((list.match(/<RegionSaleOffer /g)??[]).length,3,'one offer per open region, one per grouped card');
+ // Owner decision (20 Dec. 2026): three parts by state; one button for the opening regions, one for the others.
+ // Owner request (27 Dec. 2026): one button for the open regions too (their prices are lines), and a single main button.
+ assert.ok(list.includes('<RegionSaleOffer region={r.name} state="OPEN" href="/demande-veille" action={false}/>')&&list.includes('<RegionSaleOffer state="OPEN" href="/demande-veille" example={false}/>'));
+ assert.ok(list.includes('<RegionSaleOffer state="OPENING" href="/demande-veille" example={false} main={open.length===0}/>')&&list.includes('<RegionSaleOffer state="SOON" href="/demande-veille" example={false} main={false}/>'));
+ assert.equal((list.match(/<RegionSaleOffer /g)??[]).length,4,'one price per open region, one button per part');
  // Owner decision (20 Dec. 2026): one primary colour on the public site, the V2 indigo; no local green override here.
  assert.ok(!src.includes('.pos-creations__regions{--pos-accent:'),'the region cards keep the site primary colour (indigo V2)');
  const alert=readFileSync(new URL('../app/alerte-bodacc/page.tsx',import.meta.url),'utf8');

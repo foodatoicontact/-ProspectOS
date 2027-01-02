@@ -10,10 +10,8 @@
 .pos-ui .pos-home__light{color:var(--pos-text-1)}
 .pos-ui .pos-home__wrap{width:100%;max-width:1440px;margin-inline:auto;padding-inline:var(--pos-home-gutter)}
 .pos-ui.pos-home .pos-public__wrap{max-width:1440px;padding-inline:var(--pos-home-gutter)}
-/* The shared header and footer, on night, without glass. */
-.pos-ui.pos-home .pos-public__top{position:relative;border-bottom:0;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--pos-text-1)}
-.pos-ui.pos-public.pos-home a.pos-public__brand{font-family:var(--pos-font-ui);font-weight:650;letter-spacing:-.01em}
-.pos-ui.pos-public.pos-home .pos-mark{border-radius:4px}
+/* The shared header and footer (public/styles.ts), on the page's wider gutters. */
+.pos-ui.pos-public.pos-home a.pos-public__brand{letter-spacing:-.01em}
 .pos-ui.pos-home .pos-public__menu-panel{right:var(--pos-home-gutter)}
 .pos-ui.pos-public.pos-home .pos-public__footer{margin-top:0;background:var(--pos-bg);color:var(--pos-text-1)}
 /* Links that are not buttons: underlined, 44 px. */
@@ -225,6 +223,7 @@
  /* Owner decision (23 Dec. 2026): as on a phone, nothing covers the map — the filters and the hint above it, the days and the
     card under it. The map takes the height that is left. */
  .pos-ui .pos-home__map{display:flex;min-height:790px}
+ .pos-ui.pos-home .pos-home__map[id]{scroll-margin-top:160px}/* beside the title here: the arrival from a department page keeps the header in view */
  .pos-ui .pos-home__stage{flex:1;min-width:0}
  .pos-ui .pos-home__tools{grid-template-columns:minmax(0,1fr) 220px;gap:8px 12px;padding:4px 24px 10px 0}
  .pos-ui .pos-home__where{display:none}/* « Ma zone » is right beside the map */

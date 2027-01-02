@@ -11,7 +11,7 @@ export const metadata:Metadata=seoPageMetadata(page);
 // Owner decision (20 Dec. 2026): same component and same region texts as the department pages (RegionSaleOffer).
 export default function Page(){
  return <PublicSeoPage page={page}>
-  <section aria-labelledby="alerte-regions" style={{display:'grid',gap:12,maxWidth:720,margin:'0 auto'}}>
+  <section aria-labelledby="alerte-regions" className="pos-public__block">
    <h2 id="alerte-regions">Régions</h2>
    <RegionSaleList read={enrichDepartments(process.env)}/>
   </section>

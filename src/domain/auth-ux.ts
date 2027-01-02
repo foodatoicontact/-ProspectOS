@@ -4,6 +4,7 @@
 // an account (Supabase's own anti-enumeration behaviour is kept: a sign-up for an existing confirmed address
 // answers like a new one, and the screen says "already have an account? sign in" to everybody).
 import {homeTradeQuery} from '../onboarding/home-trade.ts';
+import {sourceQuery} from '../onboarding/home-source.ts';
 import {homeZoneQuery} from '../onboarding/home-zone.ts';
 export type AuthView='signup'|'login';
 // Seconds before the confirmation e-mail can be sent again from this screen. Supabase Auth applies its own
@@ -29,10 +30,11 @@ export function authOutcome(error:unknown):AuthOutcome{
 // when it is in the project's allowed redirect URLs, and falls back to the configured Site URL otherwise — so a
 // production sign-up comes back to production, never to localhost or another Preview.
 // `search` (owner decision, 23 Dec. 2026): the trade chosen on the home page (?metier=…, in the address of the sign-up page)
-// comes back with the link, even when it is opened on another device. Nothing else of the address is ever carried
-// (src/onboarding/home-trade.ts; the zone chosen with it, owner request of 28 Dec. 2026: home-zone.ts).
-const carried=(search:string)=>{const q=[homeTradeQuery(search),homeZoneQuery(search)].filter(Boolean).map(x=>x.slice(1)).join('&');return q?`?${q}`:''};
+// comes back with the link, even when it is opened on another device (src/onboarding/home-trade.ts). So do the zone chosen with it
+// (home-zone.ts) and the department page the visitor comes from (owner requests, 28 Dec. 2026: ?source=dep-66, home-source.ts).
+// Nothing else of the address is ever carried.
 const addressSearch=()=>typeof window==='undefined'?'':window.location.search;
+const carried=(search:string)=>{const q=[homeTradeQuery(search),homeZoneQuery(search),sourceQuery(search)].filter(Boolean).map(x=>x.slice(1)).join('&');return q?`?${q}`:''};
 export function confirmationRedirect(origin:string,search=addressSearch()):string|undefined{
  try{const u=new URL(origin);return u.protocol==='https:'||u.hostname==='localhost'?`${u.origin}/${carried(search)}`:undefined}catch{return undefined}
 }

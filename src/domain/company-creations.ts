@@ -50,6 +50,16 @@ const REGION_IN:Record<string,string>={
 };
 export const slugOf=(name:string)=>name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 export type CreationsDepartment={code:string;name:string;prefecture:string;slug:string;in:string;region:string};
+// « la carte de la Haute-Garonne », « du Gers », « de l’Aude », « des Landes », « de Paris »: read from the form above. « En » hides the
+// gender; the three departments it hides a masculine for are named.
+const EN_MASCULINE=['41','47','49'];
+export function ofDepartment(d:Pick<CreationsDepartment,'code'|'name'|'in'>):string{
+ const the=/^dans (l’|le |la |les )(.+)$/.exec(d.in);
+ if(the)return the[1]==='le '?`du ${the[2]}`:the[1]==='les '?`des ${the[2]}`:`de ${the[1]}${the[2]}`;
+ if(d.in.startsWith('à '))return `de ${d.in.slice(2)}`;
+ if(EN_MASCULINE.includes(d.code))return `du ${d.name}`;
+ return /^[AEIOUYÉÎ]/i.test(d.name)?`de l’${d.name}`:`de la ${d.name}`;
+}
 export type CreationsRegion={name:string;slug:string;in:string;departments:CreationsDepartment[]};
 export const CREATIONS_DEPARTMENTS:readonly CreationsDepartment[]=DEPARTMENTS.map(d=>({code:d.code,name:d.name,prefecture:d.prefecture,slug:slugOf(d.name),in:IN[d.code]??`dans le département ${d.name}`,region:d.region}));
 // A region of one department (the overseas ones) is that department's page: no second page with the same figures.

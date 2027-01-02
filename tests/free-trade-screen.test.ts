@@ -59,7 +59,7 @@ test('the company found on the site is kept when the trade is then typed: its nu
  assert.match(w,/if\(a\.client\)setFound\(\{client:a\.client,zone:a\.zone\?\?null\}\)/);
  // Third review (26 Dec. 2026): the zone the person typed or saved comes before that of the company, which used to win.
  const z=(d:string)=>({departments:[d],communes:[],postal_codes:[]}),none={departments:[],communes:[]};
- assert.match(w,/const p=carryZone\(q,kept,found\?\.zone\);setPick\(p\);/);assert.match(w,/const z=zone\(\);if\(hasZone\(z\)\)setKept\(z\)/,'the zone left is kept');
+ assert.match(w,/const choose=\(q:Proposal,left:Zone\|null=kept\)=>\{const p=carryZone\(q,left,found\?\.zone\);setPick\(p\);/);assert.match(w,/const z=zone\(\);if\(hasZone\(z\)\)setKept\(z\)/,'the zone left is kept');
  assert.deepEqual(carryZone({zone:none,sentence:'Vous êtes …'},z('13'),z('69')),{zone:z('13'),sentence:undefined},'typed 13, company in 69: 13');
  assert.deepEqual(carryZone({zone:none},null,z('69')).zone,z('69'));assert.deepEqual(carryZone({zone:none},none,z('69')).zone,z('69'));
  assert.deepEqual(carryZone({zone:z('75'),sentence:'s'},z('13'),z('69')),{zone:z('75'),sentence:'s'},'a zone named with the trade wins');
@@ -126,7 +126,7 @@ test('a refused company is forgotten everywhere: its number, its zone, its sente
 });
 test('a late answer, a late save, a late saved profile: dropped once the person has moved on',()=>{
  assert.match(w,/const save=\(\)=>run\(async live=>/);assert.match(w,/markTargetConfirmed\(projectId\);if\(!live\(\)\)return;setSaved\(true\)/);
- assert.match(w,/const change=\(\)=>\{leave\(\);setTouched\(true\);setSaved\(false\)\};/);assert.match(w,/onChange=\{\(\)=>\{leave\(\);toggle\(corps,setCorps,c\.key\)/);assert.match(w,/if\(t\)\{leave\(\);choose\(t\);/);
+ assert.match(w,/const change=\(\)=>\{leave\(\);setTouched\(true\);setSaved\(false\)\};/);assert.match(w,/onChange=\{\(\)=>\{leave\(\);toggle\(corps,setCorps,c\.key\)/);assert.match(w,/if\(t\)\{const z=zone\(\);leave\(\);choose\(t,hasZone\(z\)\?z:kept\);/);
  assert.match(w,/useEffect\(\(\)=>\(\)=>\{turn\.current\+\+\},\[\]\)/,'the screen left');assert.match(w,/if\(!t\|\|!live\|\|turn\.current\)return/,'the saved profile never takes over what is being typed');
  assert.match(w,/if\(!r\.ok\|\|d===null\)throw/,'a page that is not ours is an error');
 });

@@ -3,7 +3,9 @@
 #
 # Pull requests that touch a migration run a files-only check (scripts/check-migration-files.mjs) under pull_request,
 # with no environment, no secret and read-only permissions: an applied migration modified or deleted, a duplicate
-# number, a number not above main, or a missing final newline fails the pull request.
+# number, a number not above main, or a missing final newline fails the pull request. Owner request (28 Dec. 2026): so does
+# a number already taken by another open pull request of this repository (forks are not read: a stranger must not be able
+# to block a number).
 #
 # The comparison with the staging history (scripts/check-migration-history.mjs) no longer runs here, on main or at
 # night: the staging and production runners already compare fingerprints before applying. To be taken up later.
@@ -25,6 +27,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: read
     steps:
       # Owner decision (21 Dec. 2026): compare with main as it is NOW, not with the commit the branch started
       # from, and check the pull request as GitHub would merge it (refs/pull/N/merge): a migration added to
@@ -44,6 +47,18 @@ jobs:
           path: target
           fetch-depth: 1
           persist-credentials: false
+      - name: List the migrations added by the other open pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PULL: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          : > "$RUNNER_TEMP/open.txt"
+          gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" --jq '.[]|select(.number!=(env.PULL|tonumber) and .head.repo.full_name==env.REPO)|.number' > "$RUNNER_TEMP/pulls.txt"
+          while read -r n; do
+            N="$n" gh api --paginate "repos/$REPO/pulls/$n/files?per_page=100" --jq '.[]|select((.status=="added" or .status=="renamed") and (.filename|test("^db/migrations/[0-9]{3}_[a-z0-9_]+\\.sql$")))|"\(env.N) \(.filename)"' >> "$RUNNER_TEMP/open.txt"
+          done < "$RUNNER_TEMP/pulls.txt"
       - name: Check the migration files
         run: |
-          node base/scripts/check-migration-files.mjs base target
+          node base/scripts/check-migration-files.mjs base target "$RUNNER_TEMP/open.txt"

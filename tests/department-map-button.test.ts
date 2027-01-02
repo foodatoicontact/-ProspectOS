@@ -39,7 +39,9 @@ test('the arrival — one department of the list, anything else leaves the map a
  const home=read('src/ui/v2/home/HomeV2.tsx');
  assert.ok(home.includes('id={MAP_ANCHOR} ref={mapRef}'));assert.equal(MAP_ANCHOR,'carte');
  assert.match(home,/now\.hash='';window\.history\.replaceState/,'opened again, the page keeps the place the visitor had reached');
- assert.match(home,/const place=mapPlaceFrom\(window\.location\.search\);/);assert.match(home,/if\(place\)setPlace\(place\);/);
+ assert.match(home,/const place=mapPlaceFrom\(window\.location\.search\);/);
+ // Owner request (28 Dec. 2026): the zone chosen on the homepage is taken over by the trial; so is this department, unless another is chosen.
+ assert.match(home,/if\(chosen\)setPlace\(chosen\);else if\(place\)choosePlace\(place\);/);
 });
 test('the page — the button right under the title, one main button, nothing changed for the search engines',()=>{
  const button=read('src/components/DepartmentMapButton.tsx'),block=read('src/components/CompanyCreations.tsx');

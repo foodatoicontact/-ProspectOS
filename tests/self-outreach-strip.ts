@@ -40,9 +40,62 @@ const PARTNER_FRAGMENTS=[
  ",...(PARTNERS?partnerSignupData(partnerCode):{})",
  "{PARTNERS&&authView==='signup'&&<SignupCode value={partnerCode} onChange={setPartnerCode} locale={locale}/>}",
 ];
+// The opening of the workspace (owner request, 28 Dec. 2026: words while it opens, « Réessayer », one opening, readings at the same time):
+// each changed fragment of app/page.tsx with what it replaced, put back so every pin still compares its own baseline.
+const OPENING_FRAGMENTS:[string,string][]=[
+ ['catch{}}forgetHomeChoice();identity.current=null;',
+  'catch{}}identity.current=null;'],
+ ['{forgetHomeChoice();clearWorkspace();',
+  '{clearWorkspace();'],
+ [';if(mode===\'live\'&&projects.length)forgetHomeChoice()',
+  ''],
+ ['void targetSaved(project.id);setNotice(m);',
+  'setNotice(m);'],
+ ['import {NO_CHOICE,homeChoiceData,rememberedChoice,signupChoiceData,withoutHomeChoice,type HomeChoice} from \'../src/onboarding/home-zone.ts\';\n',
+  ''],
+ [',...signupChoiceData(window.location.search)',
+  ''],
+ ['homeChoice.current=rememberedChoice(session.user.user_metadata);',
+  ''],
+ ['import {holdsSession,linkCarriesSession,openingDelay,openingKind,type Opening} from \'../src/domain/opening\';\n',
+  ''],
+ ['// Owner request (28 Dec. 2026): what to show while a workspace opens, read before the auth client consumes the address. The session\'s\n// NAME in this browser is looked at, never its content (src/domain/opening.ts).\nconst storedNames=()=>{try{return Object.keys(window.localStorage)}catch{return []}};\nconst OPENING=typeof window===\'undefined\'?null:openingKind(window.location.href,storedNames());\nlet openingSeen=false;\n',
+  ''],
+ ['\n // The opening screen (homepage 2.0 only): from the first moment for someone who comes back with a session, until the workspace is there.\n const [opening,setOpening]=useState<Opening|null|undefined>(undefined);const entering=useRef(\'\'),attempt=useRef(0),homeChoice=useRef<HomeChoice>(NO_CHOICE),homeStarted=useRef(false);const v2Ready=useRef<Promise<V2Module|null>>(Promise.resolve(null));\n useEffect(()=>{const kind=openingSeen?openingKind(window.location.href,storedNames()):OPENING;setOpening(kind?{kind,failed:false,since:document.getElementById(\'ouverture\')?.hidden===false?0:performance.now()}:null);openingSeen=true},[]);\n useEffect(()=>{if(!opening||opening.failed)return;const id=window.setTimeout(()=>setOpening(o=>o&&{...o,failed:true}),openingDelay(opening.since,performance.now()));return()=>clearTimeout(id)},[opening]);\n useEffect(()=>{if(mode!==\'welcome\'){entering.current=\'\';setOpening(null)}},[mode]);\n // No session came: nothing to open (the homepage), unless this browser still holds one — then the network failed, and it is said.\n function noSessionYet(){attempt.current++;entering.current=\'\';setOpening(o=>o&&(linkCarriesSession(window.location.href)||holdsSession(storedNames()))?{...o,failed:true}:null)}\n async function retryOpening(){attempt.current++;entering.current=\'\';setOpening(o=>o&&{...o,failed:false,since:performance.now()});\n  const session=auth?(await auth.auth.getSession()).data.session:null;\n  if(session)await enterWorkspace(session.access_token);else if(linkCarriesSession(window.location.href))window.location.reload();else noSessionYet()}\n // The trade and the zone chosen on the homepage, kept with the account until a target is saved (src/onboarding/home-zone.ts).\n function keepHomeChoice(c:HomeChoice){const was=homeChoice.current;if(c.trade===was.trade&&c.zone===was.zone)return;homeChoice.current=c;void auth?.auth.updateUser({data:homeChoiceData(c)}).catch(()=>{})}\n // A saved target ends the quick start. With it the server wrote the criteria (076) and the companies of the trial (093): read again,\n // otherwise « Prospects » would still say that the project has no target.\n async function targetSaved(id:string){quickStartProject.current=null;setResumeProjectId(null);keepHomeChoice(NO_CHOICE);\n  const r=revision.current,who=identity.current;try{const rows=await api(\'projects\');if(who!==identity.current)return;setProjects(rows.map((p:any)=>({...p,criteria:projectCriteria(p.icps)})));if(r===revision.current)await loadProspects(id)}catch{/* read at the next opening */}}\n // Signed out, someone else, or one more project: these choices were for the first target of this account.\n function forgetHomeChoice(){homeChoice.current=NO_CHOICE;homeStarted.current=false;try{window.history.replaceState(window.history.state,\'\',withoutHomeChoice(window.location.href))}catch{/* history unavailable */}}\n // A way out of a session that never opens: the sign-in card at once (no call to wait for), and this session no longer opens by itself.\n function signInAgain(){attempt.current++;entering.current=identity.current??entering.current;setAuthView(\'login\');window.history.replaceState(window.history.state,\'\',`${window.location.pathname}${window.location.search}#connexion`);setOpening(null)}',
+  ''],
+ ['if(!session)noSessionYet()});return',
+  '});return'],
+ ['loadAccount(t=token){const who=identity.current;try{',
+  'loadAccount(t=token){try{'],
+ ['// Owner request (28 Dec. 2026): signed out, or someone else signed in, while it was read: nothing of it is shown.\n if(who&&identity.current!==who)return false;\n ',
+  ''],
+ ['void refreshUsage(t);return true\n }catch{return false}}',
+  'await refreshUsage(t)\n }catch{}}'],
+ ['await loadProspects(mapped[0].id,t)}return mapped.length}',
+  'await loadProspects(mapped[0].id,t)}}'],
+ [' // Owner request (28 Dec. 2026): the auth client announces the same session two or three times — one opening only; projects, account\n // and application read at the same time; a failure is said, with « Réessayer » (it used to be swallowed, the homepage staying there).\n',
+  ''],
+ ['const who=identity.current??t;if(entering.current===who)return;entering.current=who;const turn=++attempt.current;setOpening(o=>o??{kind:\'RESTORED\',failed:false,since:performance.now()});\n  void v2Ready.current.then(m=>m?.warmScreens());\n  try{const [known,read]=await Promise.all([loadProjects(t),loadAccount(t),HomeV2?v2Ready.current:null]);if(turn!==attempt.current)return;if(HomeV2&&!read&&!known)throw Error(\'ACCOUNT_UNREAD\');setMode(\'live\');',
+  'try{await loadProjects(t);await loadAccount(t);setMode(\'live\');'],
+ ['catch{if(turn!==attempt.current)return;entering.current=\'\';setOpening(o=>o&&{...o,failed:true})}}',
+  'catch{/* the welcome screen stays: sign-in remains available */}}'],
+ ['v2Ready.current=fetch(\'/api/public/ui-v2\'',
+  'fetch(\'/api/public/ui-v2\''],
+ ['if(!gone&&m)setV2(m);return m}).catch(()=>null)',
+  'if(!gone&&m)setV2(m)}).catch(()=>{})'],
+ ['remembered={homeChoice.current} resume={!!resumeProject&&!homeStarted.current} onForget={()=>keepHomeChoice(NO_CHOICE)} onStart={c=>{homeStarted.current=true;keepHomeChoice(c);',
+  'onStart={()=>{'],
+ ['   opening={opening} onRetry={()=>void retryOpening()} onSignIn={signInAgain}\n',
+  ''],
+];
+export function withoutOpening(src:string):string{
+ let out=src;for(const [now,before] of OPENING_FRAGMENTS)out=out.split(now).join(before);
+ if(/openingKind|OPENING|setOpening|entering\.|v2Ready|noSessionYet|attempt\./.test(out))throw Error('an opening fragment outside the known ones');
+ return out;
+}
 const I18N_KEYS=/^ '(?:nav\.selfOutreach|so\.[A-Za-z.]+)':.*\n/gm;
 export function withoutSelfOutreach(src:string):string{
- let out=src;
+ let out=withoutOpening(src);
  for(const f of PARTNER_FRAGMENTS)out=out.split(f).join('');
  if(/PARTNERS|partnerCode|SignupCode|partnerSignupData/.test(out))throw Error('a programme partenaires fragment outside the known ones');
  for(const f of DEDICATED_FRAGMENTS)out=out.split(f).join('');

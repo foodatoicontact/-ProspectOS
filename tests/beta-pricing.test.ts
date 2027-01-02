@@ -103,14 +103,15 @@ test('Counters — the page reads them from GET account only, and shows the rese
  assert.match(page,/async function refreshUsage\(t=token\)\{try\{const acc=await api\('account','GET',undefined,t\);setUsage\(usageView\(acc\.usage\)\);setBillingOffers\(acc\.billing_offers\?\?null\);setBillingStatus\(acc\.billing\?\?null\);/);
  assert.match(page,/setUsage\(usageView\(acc\.usage\)\)/);
  assert.match(page,/usage\.kind==='paid'\?usageResetLabel\(locale,usage\.periodEnd\):trialEndsInLabel\(locale,usage\.daysLeft\)/);
- assert.match(route,/const usageAnswer=await db\.rpc\('get_commercial_usage'\);/);
+ // Owner request (28 Dec. 2026): asked at the same time as the other readings of the account.
+ assert.match(route,/usageAnswer,billingAnswer,dedicated\]=await Promise\.all\(\[own,[\s\S]*?\n  db\.rpc\('get_commercial_usage'\),/);
  assert.match(route,/usage:usageAnswer\.error\?null:withAiOutreachUsage\(usageAnswer\.data\?\?null,aiOutreachEnabled\(process\.env\)\),/,'the account answer degrades to usage:null, never an error (the AI outreach pair only while the kill switch is on)');
  assert.match(page,/setEntitlementPlan\(null\);setUsage\(null\);/,'logout clears the counters');
 });
 
 // ---------------------------------------------------------------- J, K: reading is free, one click = one request
 test('J — refreshing the counters is a GET: it never reaches a quota function',()=>{
- const account=route.slice(route.indexOf("const usageAnswer"),route.indexOf("if(id==='export'"));
+ const account=route.slice(route.indexOf("usageAnswer,billingAnswer,dedicated]="),route.indexOf("if(id==='export'"));
  assert.doesNotMatch(account,/consume_|start_discovery|activate_trial/);
  assert.match(migration,/create or replace function public\.get_commercial_usage\(\) returns jsonb\nlanguage plpgsql stable security definer/);
 });

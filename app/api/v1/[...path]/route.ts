@@ -555,18 +555,20 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  if(request.method==='GET'&&!id){
  // V0's own single-org-per-user assumption (same one createProject already makes): role/organization
  // are read from this user's own membership row(s), never from anything the client asserts.
- const memberships=await checked(db.from('memberships').select('organization_id,role'));
+ // Owner request (28 Dec. 2026): five independent readings, asked at the same time instead of one after the other.
+ const own=(async()=>{const memberships=await checked(db.from('memberships').select('organization_id,role'));
  // A team membership (role 'member', migration 022) is the account's workspace; otherwise its own organization.
  const membership=memberships.find((m:any)=>m.role==='member')??memberships[0]??null;
- const organization=membership?await checked(db.from('organizations').select('name').eq('id',membership.organization_id).single()):null;
- // The effective access (023): a team member sees and uses its owner's team plan.
- const entitlement=await effectiveEntitlement(db,user.id).then(r=>{if(r.error)throw Error('DATABASE_REQUEST_FAILED');return r.data});
- // Commercial counters (migration 016). Best-effort and read-only: until that migration is applied the
- // function does not exist and the account answer simply carries usage:null, exactly as before.
- const usageAnswer=await db.rpc('get_commercial_usage');
- // Subscription summary (migration 017, own row only, no Stripe identifier) and which offers can be bought
- // on this deployment (booleans: no configuration value ever reaches the browser). Best-effort like usage.
- const billingAnswer=await db.rpc('get_billing_status');
+ return {membership,organization:membership?await checked(db.from('organizations').select('name').eq('id',membership.organization_id).single()):null}})();
+ const [{membership,organization},entitlement,usageAnswer,billingAnswer,dedicated]=await Promise.all([own,
+  // The effective access (023): a team member sees and uses its owner's team plan.
+  effectiveEntitlement(db,user.id).then(r=>{if(r.error)throw Error('DATABASE_REQUEST_FAILED');return r.data}),
+  // Commercial counters (migration 016). Best-effort and read-only: until that migration is applied the
+  // function does not exist and the account answer simply carries usage:null, exactly as before.
+  db.rpc('get_commercial_usage'),
+  // Subscription summary (migration 017, own row only, no Stripe identifier) and which offers can be bought
+  // on this deployment (booleans: no configuration value ever reaches the browser). Best-effort like usage.
+  db.rpc('get_billing_status'),dedicatedTrackingFor(db)]);
  return json({
   email:user.email??null,
   organization:organization?{name:organization.name}:null,
@@ -581,7 +583,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
   zero_friction_today_enabled:zeroFrictionTodayEnabledFor(process.env,membership?.organization_id??null),
   // Veille dédiée (migration 043): the flag, and whether this account has a contract to follow (RLS: its own) — the
   // administrator's dashboard is shown from the INTERNAL entitlement above.
-  dedicated_tracking:await dedicatedTrackingFor(db),
+  dedicated_tracking:dedicated,
   billing:billingAnswer.error?null:billingAnswer.data??null,
   billing_offers:checkoutAvailability(billingConfig()),
  });

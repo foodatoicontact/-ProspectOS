@@ -58,7 +58,11 @@ export function InstallBanner({kind,locale,onInstall,onLater,onNever,static:stil
  </aside>;
 }
 
-export function PwaLayer({api,locale}:{api:Api;locale:Locale}){
+export function PwaLayer({api:given,locale}:{api:Api;locale:Locale}){
+ // The application makes a new `api` at every drawing: the settings are read when it opens and when their panel opens (another device may
+ // have changed them, or the first reading failed), always through the latest one.
+ const latest=useRef(given);useEffect(()=>{latest.current=given});
+ const api=useCallback<Api>((...call)=>latest.current(...call),[]);
  const p=PUSH_COPY[locale];
  const [settings,setSettings]=useState<Settings|null>(null);
  const [invite,setInvite]=useState<null|'ios'|'android'>(null);
@@ -70,7 +74,8 @@ export function PwaLayer({api,locale}:{api:Api;locale:Locale}){
  const platform=useRef(devicePlatform());
  const event=useCallback((kind:string)=>{const s=loadState();api('app/events','POST',{kind,device:s.device,platform:platform.current}).catch(()=>{})},[api]);
 
- useEffect(()=>{api('app/settings').then(setSettings).catch(()=>{})},[api]);
+ const readSettings=useCallback(()=>{api('app/settings').then(setSettings).catch(()=>{})},[api]);
+ useEffect(readSettings,[readSettings]);
  useEffect(()=>{currentSubscription().then(s=>setSubscribed(!!s)).catch(()=>setSubscribed(false))},[]);
  // First launch of the installed app: measured once, and one offer to turn notifications on.
  useEffect(()=>{
@@ -90,7 +95,7 @@ export function PwaLayer({api,locale}:{api:Api;locale:Locale}){
   };
   window.addEventListener('prospectos:install-moment',h);return ()=>window.removeEventListener('prospectos:install-moment',h);
  },[settings,invite,event]);
- useEffect(()=>{const h=()=>{setNote(null);setOpen(true)};window.addEventListener(OPEN_NOTIFICATION_SETTINGS,h);return ()=>window.removeEventListener(OPEN_NOTIFICATION_SETTINGS,h)},[]);
+ useEffect(()=>{const h=()=>{setNote(null);setOpen(true);readSettings()};window.addEventListener(OPEN_NOTIFICATION_SETTINGS,h);return ()=>window.removeEventListener(OPEN_NOTIFICATION_SETTINGS,h)},[readSettings]);
 
  const never=async()=>{setInvite(null);event('invitation_refusee');try{setSettings(await api('app/install/refuse','POST',{}))}catch{}};
  const install=async()=>{setInvite(null);await promptAndroidInstall().catch(()=>false)};

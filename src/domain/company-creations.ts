@@ -9,7 +9,7 @@
 //    closed table published on the page itself: it is labelled "indicative", never presented as an official NAF code.
 //  - One fixed host, bounded time and size, redirects refused. An unanswered or malformed answer is an error, never "0".
 import {DEPARTMENTS} from '../discovery/geo-fr.ts';
-import {SALE_OPEN_REGIONS} from './sale-regions.ts';
+import {QUOTE_ASK,QUOTE_LABEL,SALE_OPEN_REGIONS,SALE_QUOTE_REGIONS} from './sale-regions.ts';
 import {purchaseOf,buyerSiren,dedupePurchases} from './bodacc-purchase.ts';
 import {previousNoticeId} from './bodacc-notice.ts';
 
@@ -440,13 +440,16 @@ export const watchCtaHref=(dep:{code:string})=>`/demande-veille?departement=${en
 // from 28 Dec. to 2 Jan. 2027). Owner decision (2 Jan. 2027): Corse holds it too but stays closed, for lack of volume (34 companies to
 // call in 30 days, every trade together). It is still read every night, and its pages lead to the request form, without a price.
 export {SALE_OPEN_REGIONS};
-export type RegionSaleState='OPEN'|'OPENING'|'SOON';
+//  - QUOTE: read, sold on quote only: « Demander un devis », no price and no date (owner decision, 2 Jan. 2027).
+export type RegionSaleState='OPEN'|'OPENING'|'SOON'|'QUOTE';
+export const regionOnQuote=(name:string)=>SALE_QUOTE_REGIONS.includes(name);
 export const WATCH_EXAMPLE_HREF='/veille-entreprises#exemple';
 export function regionCovered(region:Pick<CreationsRegion,'departments'>,read:readonly string[]):boolean{
  const set=new Set(read);return region.departments.length>0&&region.departments.every(d=>set.has(d.code));
 }
 export function regionSaleState(region:Pick<CreationsRegion,'name'|'departments'>,read:readonly string[]):RegionSaleState{
  if(SALE_OPEN_REGIONS.includes(region.name))return 'OPEN';
+ if(regionOnQuote(region.name))return 'QUOTE';
  return regionCovered(region,read)?'OPENING':'SOON';
 }
 export function departmentSaleState(dep:Pick<CreationsDepartment,'region'>,read:readonly string[]):RegionSaleState{
@@ -463,6 +466,8 @@ const PLURAL_SUBJECT=new Set(['Hauts-de-France','Pays de la Loire']);
 const MASCULINE_SUBJECT=new Set(['Centre-Val de Loire','Grand Est']);
 export const regionOpeningText=(region:string)=>`La veille ouvre bientôt ${REGION_IN[region]??`en ${region}`}. Demandez une démo sur votre zone en attendant.`;
 export const regionsOpeningText='La veille ouvre bientôt dans ces régions. Demandez une démo sur votre zone en attendant.';
+export {QUOTE_ASK,QUOTE_LABEL};
+export const regionQuoteText=(region:string)=>`${(REGION_IN[region]??`en ${region}`).replace(/^./,c=>c.toUpperCase())}, la veille se fait sur devis. ${QUOTE_ASK}`;
 export const regionsSoonText='Ces régions ne sont pas encore couvertes. Laissez votre demande, vous serez prévenu à l’ouverture.';
 export const regionSoonText=(region:string)=>`${REGION_SUBJECT[region]??region} ${PLURAL_SUBJECT.has(region)?'ne sont pas encore couverts':MASCULINE_SUBJECT.has(region)?'n’est pas encore couvert':'n’est pas encore couverte'}. Laissez votre demande, vous serez prévenu à l’ouverture.`;
 export const watchPriceText=(regionName:string)=>`179 € par mois pour la région ${regionName}, sans engagement.`;

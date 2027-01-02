@@ -527,8 +527,12 @@ test('department offer: price only for the regions on sale, « Ouverture en cour
  const idf=m.CREATIONS_REGIONS.find(r=>r.name==='Île-de-France')!;
  const read=[...out.departments,...idf.departments].map(d=>d.code);
  assert.equal(m.regionSaleState(idf,[]),'OPEN','on sale whatever is read');
- assert.equal(m.regionSaleState(out,read),'OPENING');
- assert.equal(m.regionSaleState(out,read.slice(1)),'SOON','a region missing one department is not read');
+ // Owner decision (2 Jan. 2027): Corse is read but sold on quote only, whatever is read; the two other states stay for a region to come.
+ assert.equal(m.regionSaleState(out,read),'QUOTE');assert.equal(m.regionSaleState(out,[]),'QUOTE');
+ const coming={...out,name:'Région fictive'};assert.equal(m.regionSaleState(coming,read),'OPENING');
+ assert.equal(m.regionSaleState(coming,read.slice(1)),'SOON','a region missing one department is not read');
+ assert.equal(m.regionQuoteText('Corse'),'En Corse, la veille se fait sur devis. Dites-nous qui vous cherchez : vous recevez une réponse avant tout engagement.');
+ assert.doesNotMatch(m.regionQuoteText('Corse'),/€|essai|bientôt|—/i);
  for(const d of m.CREATIONS_DEPARTMENTS)if(!m.SALE_OPEN_REGIONS.includes(d.region))assert.notEqual(m.departmentSaleState(d,m.CREATIONS_DEPARTMENTS.map(x=>x.code)),'OPEN',d.code);
  for(const code of ['01','03','07','15','26','38','42','43','63','69','73','74','09','11','12','30','31','32','34','46','48','65','66','81','82','08','10','51','52','54','55','57','67','68','88','04','05','06','13','83','84','18','28','36','37','41','45','22','29','35','56','44','49','53','72','85','02','59','60','62','80'])
   assert.equal(m.departmentSaleState(m.CREATIONS_DEPARTMENTS.find(d=>d.code===code)!,[]),'OPEN',code);
@@ -537,17 +541,20 @@ test('department offer: price only for the regions on sale, « Ouverture en cour
  // Owner decision (20 Dec. 2026): the sale state lives in ONE component, RegionSaleOffer, used by the department pages
  // and /alerte-bodacc, so the two can never show different texts.
  const block=src.slice(src.indexOf('export function RegionSaleOffer('),src.indexOf('// /alerte-bodacc: one card per region'));
- const [open,rest]=block.split(":state==='OPENING'?<>");
+ const [beforeOpening,rest]=block.split(":state==='OPENING'?<>");
+ const [open,quote]=beforeOpening.split(":state==='QUOTE'?<>");
  const [opening,soon]=rest.split('</>:<>');
  assert.ok(open.includes("state==='OPEN'")&&open.includes('watchPriceText(region)')&&open.includes('Recevoir une démo de ma zone')&&open.includes('Voir un exemple'));
  // Owner decision (20 Dec. 2026): the state texts name the region; the two main actions use the site's primary button.
  assert.ok(opening.includes('regionOpeningText(region)')&&opening.includes('Recevoir une démo de ma zone'));
  assert.ok(soon.includes('regionSoonText(region)')&&soon.includes('Être prévenu'));
  // Owner request (27 Dec. 2026, one main button per screen): the button is the main one unless the page says otherwise.
- for(const part of [open,opening,soon])assert.ok(part.includes('<a className={button} href={href}>'),'the site’s button style');
+ // Owner decision (2 Jan. 2027): on quote, one button and no demo, no trial, no example.
+ assert.ok(quote.includes('regionQuoteText(region)')&&quote.includes('{QUOTE_LABEL}</a>')&&!/démo|essai|WATCH_EXAMPLE_HREF/i.test(quote));
+ for(const part of [open,opening,soon,quote])assert.ok(part.includes('<a className={button} href={href}>'),'the site’s button style');
  assert.ok(src.includes("action=true,main=true}")&&open.includes("const button=main?'pos-pbtn pos-pbtn--primary':'pos-pbtn pos-pbtn--secondary';"));
  assert.ok(!src.includes('<a className="primary"'),'no bare primary link left');
- for(const part of [opening,soon])assert.ok(!/179|watchPriceText|€/.test(part),'no price outside the sale list');
+ for(const part of [opening,soon,quote])assert.ok(!/179|watchPriceText|€/.test(part),'no price outside the sale list');
  const cta=src.slice(src.indexOf('function WatchCta('),src.indexOf('export function DepartmentCreationsBlock('));
  // Owner request (28 Dec. 2026): under the button to the map, the main one of the screen, the one of the watch is secondary.
  assert.ok(cta.includes('<RegionSaleOffer region={department.region} state={state} href={watchCtaHref(department)} main={!mapHref(department.code)}/>'),'department pages use the shared component');
@@ -560,7 +567,12 @@ test('department offer: price only for the regions on sale, « Ouverture en cour
  // Owner request (27 Dec. 2026): one button for the open regions too (their prices are lines), and a single main button.
  assert.ok(list.includes('<RegionSaleOffer region={r.name} state="OPEN" href="/demande-veille" action={false}/>')&&list.includes('<RegionSaleOffer state="OPEN" href="/demande-veille" example={false}/>'));
  assert.ok(list.includes('<RegionSaleOffer state="OPENING" href="/demande-veille" example={false} main={open.length===0}/>')&&list.includes('<RegionSaleOffer state="SOON" href="/demande-veille" example={false} main={false}/>'));
- assert.equal((list.match(/<RegionSaleOffer /g)??[]).length,4,'one price per open region, one button per part');
+ assert.equal((list.match(/<RegionSaleOffer /g)??[]).length,5,'one price per open region, one button per part');
+ assert.ok(list.includes('<RegionSaleOffer state="QUOTE" href="/demande-veille" example={false} main={false}/>'));
+ // The bottom of a page on quote offers the quote alone: neither the demo nor the trial.
+ assert.ok(src.includes("cta:regionOnQuote(dep.region)?quoteCta(dep.region,dep.in,watchCtaHref(dep)):prospectingCta(dep.in),")&&src.includes("regionOnQuote(place.name)?quoteCta(place.name,place.in,'/demande-veille'):prospectingCta(place.in)"));
+ const shell=readFileSync(new URL('../src/ui/v2/public/PublicSite.tsx',import.meta.url),'utf8');
+ assert.ok(shell.includes('const only=label===QUOTE_LABEL;')&&shell.includes('{only?label:DEMO_CTA.label}</Link>')&&shell.includes('{!only&&<p className="pos-public__cta-links">'));
  // Owner decision (20 Dec. 2026): one primary colour on the public site, the V2 indigo; no local green override here.
  assert.ok(!src.includes('.pos-creations__regions{--pos-accent:'),'the region cards keep the site primary colour (indigo V2)');
  const alert=readFileSync(new URL('../app/alerte-bodacc/page.tsx',import.meta.url),'utf8');

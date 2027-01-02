@@ -10,7 +10,7 @@ import {TRIAL_SIGNUP_HREF} from './PricingPage';
 import {neighborsOf} from '../domain/department-neighbors';
 import {enrichDepartments} from '../collect/config';
 import {ACTIVITY_RULES,BODACC_LICENSE,prospectingTitle,BODACC_PUBLIC_PAGE,CREATIONS_DEPARTMENTS,CREATIONS_HUB,CREATIONS_REGIONS,MIN_COMMUNE_NOTICES,ofDepartment,creationsPath,creationsTitle,last12Months,monthLabel,percentChange,regionOf,shortMonthLabel,
- type CreationsDepartment,type CreationsRegion,watchCtaHref,watchCtaText,watchPriceText,regionOpeningText,regionSoonText,regionsOpeningText,regionsSoonText,departmentSaleState,regionSaleState,WATCH_EXAMPLE_HREF,type RegionSaleState,type DepartmentCreations,type MonthCount,type Purchases,type Recent,type ZoneCreations} from '../domain/company-creations';
+ type CreationsDepartment,type CreationsRegion,watchCtaHref,watchCtaText,watchPriceText,regionOpeningText,regionSoonText,regionsOpeningText,regionsSoonText,regionOnQuote,regionQuoteText,QUOTE_ASK,QUOTE_LABEL,departmentSaleState,regionSaleState,WATCH_EXAMPLE_HREF,type RegionSaleState,type DepartmentCreations,type MonthCount,type Purchases,type Recent,type ZoneCreations} from '../domain/company-creations';
 import {mapHref} from '../home/map-link';
 import {DepartmentMapButton} from './DepartmentMapButton';
 
@@ -26,6 +26,8 @@ const dayLabel=(iso:string)=>new Intl.DateTimeFormat('fr-FR',{day:'numeric',mont
 const prospectingCta=(where:string):SeoPage['cta']=>({title:`Suivez les nouvelles entreprises ${where} avec ProspectOS`,
  text:'ProspectOS cherche les entreprises de votre zone dans le registre officiel, par secteur et par effectif, et rattache chaque information à sa source. Essai gratuit de 7 jours, sans carte bancaire.',
  href:TRIAL_SIGNUP_HREF,label:'Démarrer mon essai gratuit'});
+// Owner decision (2 Jan. 2027): where the watch is sold on quote only, the page offers the quote and nothing else.
+const quoteCta=(region:string,where:string,href:string):SeoPage['cta']=>({title:`Suivez les nouvelles entreprises ${where} avec ProspectOS`,text:regionQuoteText(region),href,label:QUOTE_LABEL});
 const recentSentence=(r:Recent|null,where:string)=>r?`${n(r.count)} entreprises ont publié leur création au BODACC ${where} ces ${r.days} derniers jours. `:'';
 // Neighbouring regions: the regions of the departments that border this one, itself excluded.
 export function neighborRegions(region:CreationsRegion):CreationsRegion[]{
@@ -107,7 +109,7 @@ export function departmentSeoPage(d:DepartmentCreations):SeoPage{
    {q:'Pourquoi ces chiffres diffèrent-ils de ceux de l’INSEE ?',a:'L’INSEE compte toutes les créations, y compris les micro-entrepreneurs non commerçants, les artisans et les professions libérales. Le BODACC ne publie que les immatriculations au registre du commerce et des sociétés, datées de leur publication. Les deux séries ne se comparent pas directement.'},
    {q:'Les activités sont-elles des codes NAF officiels ?',a:'Non. Elles sont classées par mots-clés d’après l’activité déclarée dans l’annonce, selon les règles listées dans la méthode. C’est une répartition indicative, utile pour repérer les secteurs qui créent le plus.'},
   ],
-  cta:prospectingCta(dep.in),
+  cta:regionOnQuote(dep.region)?quoteCta(dep.region,dep.in,watchCtaHref(dep)):prospectingCta(dep.in),
   related:RELATED,
  };
 }
@@ -141,7 +143,7 @@ export function zoneSeoPage(z:ZoneCreations|null,place:{slug:string;name:string;
    {q:'D’où viennent ces chiffres ?',a:'Des annonces de la famille « Créations » du BODACC, publiées par la DILA en données ouvertes sous Licence Ouverte 2.0, comptées par département et par mois de publication.'},
    {q:'Pourquoi ces chiffres diffèrent-ils de ceux de l’INSEE ?',a:'L’INSEE compte toutes les créations, y compris les micro-entrepreneurs non commerçants, les artisans et les professions libérales. Le BODACC ne publie que les immatriculations au registre du commerce et des sociétés, datées de leur publication.'},
   ],
-  cta:!france?prospectingCta(place.in):{title:'Recevez 3 entreprises de votre zone à contacter maintenant',text:'Dites-moi ce que vous vendez et où : je vous envoie 3 entreprises qui ont une raison concrète d’être contactées, chacune avec sa source officielle. Sans compte.',href:'/prospects-de-votre-zone',label:'Recevoir mes 3 prospects'},
+  cta:!france?regionOnQuote(place.name)?quoteCta(place.name,place.in,'/demande-veille'):prospectingCta(place.in):{title:'Recevez 3 entreprises de votre zone à contacter maintenant',text:'Dites-moi ce que vous vendez et où : je vous envoie 3 entreprises qui ont une raison concrète d’être contactées, chacune avec sa source officielle. Sans compte.',href:'/prospects-de-votre-zone',label:'Recevoir mes 3 prospects'},
   related:RELATED,
  };
 }
@@ -369,6 +371,9 @@ export function RegionSaleOffer({region,state,href,example=true,action=true,main
     <a className={button} href={href}>Recevoir une démo de ma zone</a>
     {example&&<a className="secondary" href={WATCH_EXAMPLE_HREF}>Voir un exemple</a>}
    </div>}
+  </>:state==='QUOTE'?<>
+   <p>{region?regionQuoteText(region):QUOTE_ASK}</p>
+   <div className="pos-creations__actions"><a className={button} href={href}>{QUOTE_LABEL}</a></div>
   </>:state==='OPENING'?<>
    <p>{region?regionOpeningText(region):regionsOpeningText}</p>
    <div className="pos-creations__actions">
@@ -383,11 +388,11 @@ export function RegionSaleOffer({region,state,href,example=true,action=true,main
 // /alerte-bodacc (owner decision, 20 Dec. 2026): three parts by state instead of one card per region — « Disponible
 // maintenant » (each region on sale with its price, one button), « Ouverture en cours » and « Bientôt » (the regions as links
 // to their departments, one button; the request form asks for the department). Same component as the department pages.
-const SALE_CARD_TITLE:Record<RegionSaleState,string>={OPEN:'Disponible maintenant',OPENING:'Ouverture en cours',SOON:'Bientôt'};
+const SALE_CARD_TITLE:Record<RegionSaleState,string>={OPEN:'Disponible maintenant',OPENING:'Ouverture en cours',SOON:'Bientôt',QUOTE:'Sur devis'};
 export function RegionSaleList({read}:{read:readonly string[]}){
  const of=(state:RegionSaleState)=>CREATIONS_REGIONS.filter(r=>regionSaleState(r,read)===state);
  const pills=(rs:readonly CreationsRegion[])=><ul className="pos-creations__pills">{rs.map(r=><li key={r.slug}><a href={`/${creationsPath(r)}`}>{r.name}</a></li>)}</ul>;
- const open=of('OPEN'),opening=of('OPENING'),soon=of('SOON');
+ const open=of('OPEN'),opening=of('OPENING'),soon=of('SOON'),quote=of('QUOTE');
  return <><Styles/>
   <div className="pos-creations__regions">
    {open.length>0&&<section data-state="OPEN" className="pos-creations__card pos-creations__watch" aria-labelledby="sale-open">
@@ -407,6 +412,11 @@ export function RegionSaleList({read}:{read:readonly string[]}){
     <h3 id="sale-soon">{SALE_CARD_TITLE.SOON}</h3>
     {pills(soon)}
     <RegionSaleOffer state="SOON" href="/demande-veille" example={false} main={false}/>
+   </section>}
+   {quote.length>0&&<section data-state="QUOTE" className="pos-creations__card pos-creations__watch" aria-labelledby="sale-quote">
+    <h3 id="sale-quote">{SALE_CARD_TITLE.QUOTE}</h3>
+    {pills(quote)}
+    <RegionSaleOffer state="QUOTE" href="/demande-veille" example={false} main={false}/>
    </section>}
   </div>
   <p className="pos-creations__more"><a href={WATCH_EXAMPLE_HREF}>Voir un exemple</a></p>

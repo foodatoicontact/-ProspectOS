@@ -21,7 +21,7 @@ import {HOME_ZONE_PARAM,homePlaceFrom,homeZoneValue,withHomeZone} from '../../..
 import {useNotices,zoneCounts} from './use-notices.ts';
 import {count,euros,homePlans,period,plural} from './words.ts';
 import {inZone,zoneChoice,zoneGroups,zoneValue} from './zones.ts';
-import {HOME_REGION,MAP_REGIONS} from '../../../home/map-regions.ts';
+import {HOME_REGION,MAP_REGIONS,mapRegionOnQuote} from '../../../home/map-regions.ts';
 import {MAP_ANCHOR,mapPlaceFrom} from '../../../home/map-link.ts';
 import {dayBefore} from '../../../home/notices-map.ts';
 import {forgetRealDemo} from '../../../domain/demo.ts';
@@ -43,6 +43,8 @@ function Home({opening,locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDem
  const [tradeAt,setTrade]=useState(DEFAULT_TRADE);const trade=HOME_TRADES[tradeAt]!;
  // Owner decision (26 Dec. 2026): the region is chosen on the map; those not open yet are listed under « Bientôt ».
  const [place,setPlace]=useState({region:HOME_REGION,zone:''}),{region,zone}=place;const notices=useNotices(region),soon=notices.state==='soon';
+ // Owner decision (2 Jan. 2027): a region sold on quote says so, and its main button asks for the quote instead of the trial.
+ const onQuote=mapRegionOnQuote(region),closed=onQuote?copy.quote:copy.soon;
  // Owner decision (23 Dec. 2026): a trade the visitor CHOOSES here follows into the trial, in the address (?metier=…). The one
  // shown by default is not a choice: it is never carried.
  const chooseTrade=(i:number)=>{setTrade(i);window.history.replaceState(window.history.state,'',withHomeTrade(window.location.href,HOME_TRADES[i]!.key))};
@@ -111,16 +113,17 @@ function Home({opening,locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDem
       <label htmlFor="pos-home-zone">{copy.hero.zone}{zones('pos-home-zone')}</label>
      </div>
      <p className="pos-home__week" aria-live="polite">{week&&<>{locale==='en'?'Published':'Publié'} {inZone(region,zone,locale)} {week.when}{locale==='en'?': ':'\u00a0: '}
-      <b>{copy.map.counts.map((w,k)=>`${count(week.n[k]!,locale)} ${plural(week.n[k]!,w,locale)}`).join(', ')}</b>.</>}{soon&&<>{copy.soon.title(inZone(region,'',locale))}.</>}</p>
+      <b>{copy.map.counts.map((w,k)=>`${count(week.n[k]!,locale)} ${plural(week.n[k]!,w,locale)}`).join(', ')}</b>.</>}{soon&&<>{closed.title(inZone(region,'',locale))}.</>}</p>
      {/* Owner decision (22 Dec. 2026): the trial is the main button again; the demo of one's zone becomes a secondary link. */}
-     <div className="pos-home__ctas"><a className="pos-btn pos-btn--primary pos-btn--lg" href="#inscription" data-testid="home-cta">{copy.hero.trial(BETA_OFFER.trialDays)}</a>
+     <div className="pos-home__ctas">{onQuote?<a className="pos-btn pos-btn--primary pos-btn--lg" href={demoHref('')} data-testid="home-quote">{copy.quote.ask}</a>
+      :<a className="pos-btn pos-btn--primary pos-btn--lg" href="#inscription" data-testid="home-cta">{copy.hero.trial(BETA_OFFER.trialDays)}</a>}
       {!soon&&demo}</div>
      {cta.sub&&<p className="pos-home__cta-sub">{cta.sub}</p>}
      <a className="pos-home__textlink pos-home__barometer" href="/creations-entreprises">{copy.hero.barometer}</a>
     </div>
     <div className={soon?'pos-home__map pos-home__map--soon':'pos-home__map'} id={MAP_ANCHOR} ref={mapRef}>{onMap}{soon?<div className="pos-home__stage" data-testid="home-soon">
-      <article className="pos-home__card pos-home__light"><h3>{copy.soon.title(inZone(region,'',locale))}</h3><p className="pos-home__card-why">{copy.soon.body}</p>
-       <a className="pos-btn pos-btn--primary pos-btn--full" href={demoHref('')}>{copy.soon.ask}</a></article></div>
+      <article className="pos-home__card pos-home__light"><h3>{closed.title(inZone(region,'',locale))}</h3><p className="pos-home__card-why">{closed.body}</p>
+       <a className="pos-btn pos-btn--primary pos-btn--full" href={demoHref('')}>{closed.ask}</a></article></div>
      :near&&<NoticesMap key={region.slug} locale={locale} trade={trade} region={region} zone={zone} notices={notices} demoHref={demoHref} onZone={z=>choosePlace({region,zone:z})}/>}</div>
    </section>
 

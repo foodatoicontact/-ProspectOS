@@ -40,6 +40,12 @@ test('banner — last two days, and nothing outside a trial',()=>{
  assert.equal(trialBanner(st({trial_ends_at:new Date(NOW+1*86400_000).toISOString()}),IDF,NOW)!.title,'Votre essai se termine demain');
  assert.equal(trialBanner(st({trial:false}),IDF,NOW),null);assert.equal(trialBanner(st({trial_ends_at:null}),IDF,NOW),null);
 });
+test('banner — Corse, sold on quote only: no price, and never « ouvre bientôt » (owner decision, 2 Jan. 2027)',()=>{
+ const end=trialBanner(st({departments:['2A'],trial_ends_at:new Date(NOW+86400_000).toISOString()}),[...IDF,'2A','2B'],NOW)!;
+ assert.equal(end.body,'Pour continuer à recevoir chaque lundi les entreprises à appeler dans votre zone : la veille, sur devis dans votre région.');
+ assert.equal(end.price,false);assert.equal(end.cta,CTA_ASK);assert.equal(end.cta_href,'/demande-veille?departement=2A');
+ const during=trialBanner(st({departments:['2A','2B']}),[...IDF,'2A','2B'],NOW)!;assert.equal(during.price,false);assert.doesNotMatch(during.body,/€|bientôt/);
+});
 test('fill — an honest message, never an empty screen without an explanation',()=>{
  assert.equal(fillState(st({departments:['974']}),IDF),'zone_not_read');
  assert.equal(fillState(st({filled:3,zone_notices:100,zone_read:40}),IDF),'reading');

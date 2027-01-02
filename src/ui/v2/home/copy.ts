@@ -3,13 +3,14 @@
 // wording, the sign-up card and the demo link from src/i18n through app/page.tsx. Every company named here is invented and
 // shown as such (names checked against the public register on 21 Dec. 2026: no company bears them).
 import type {Locale} from '../../../i18n/locale.ts';
+import {QUOTE_ASK,QUOTE_LABEL} from '../../../domain/sale-regions.ts';
 
 export type HomeRow={name:string;activity:string;town:string;kind:0|1|2};
 export type HomeCopy={
  nav:{nav:string;pricing:string;home:string;menu:string};
  footer:{discover:string;legal:string};
- hero:{title:string;subtitle:string;trade:string;zone:string;others:string;soon:string;demo:string;trial:(days:number)=>string;barometer:string;audience:string};
- soon:{title:(where:string)=>string;body:string;ask:string};
+ hero:{title:string;subtitle:string;trade:string;zone:string;others:string;soon:string;quote:string;demo:string;trial:(days:number)=>string;barometer:string;audience:string};
+ soon:{title:(where:string)=>string;body:string;ask:string};quote:{title:(where:string)=>string;body:string;ask:string};
  map:{aria:(where:string)=>string;region:string;filter:string;kinds:[string,string,string,string];town:string;townHint:string;tap:string;zoomIn:string;zoomOut:string;
   week:string;month:string;more:string;replay:string;stop:string;source:string;loading:string;failed:string;none:string;other:string;
   counts:[[string,string],[string,string],[string,string]]};
@@ -30,11 +31,13 @@ export const HOME_COPY:Record<Locale,HomeCopy>={
   footer:{discover:'Découvrir ProspectOS',legal:'Informations légales'},
   hero:{title:'La boulangerie d’en face a changé de patron. Vous le saviez\u00a0?',
    subtitle:'ProspectOS vous dit quelles entreprises appeler cette semaine dans votre zone, et pourquoi maintenant.',
-   trade:'Mon métier',zone:'Ma zone',others:'Autres régions',soon:'Bientôt',demo:'Recevoir une démo de ma zone',trial:days=>`Essai gratuit ${days} jours`,
+   trade:'Mon métier',zone:'Ma zone',others:'Autres régions',soon:'Bientôt',quote:'Sur devis',demo:'Recevoir une démo de ma zone',trial:days=>`Essai gratuit ${days} jours`,
    barometer:'Ailleurs en France\u00a0: les créations d’entreprises de votre département',
    audience:'Pour les indépendants, les agences et les PME qui prospectent eux-mêmes.'},
   // Owner decision (26 Dec. 2026): a region that is not open yet says « Bientôt », in the words of the public pages.
   soon:{title:where=>`Bientôt ${where}`,body:'Laissez votre demande, vous serez prévenu à l’ouverture.',ask:'Être prévenu'},
+  // Owner decision (2 Jan. 2027): a region sold on quote only, in the words of its pages.
+  quote:{title:where=>`${where.replace(/^./,c=>c.toUpperCase())}, la veille se fait sur devis`,body:QUOTE_ASK,ask:QUOTE_LABEL},
   map:{aria:where=>`Carte des annonces officielles par commune ${where}. Choisissez une commune dans la liste, ou touchez-la.`,region:'Région ou département',filter:'Type d’annonce',
    kinds:['Tout','Reprises','Créations','Transferts de siège'],town:'Chercher une commune',townHint:'Meaux, Créteil…',tap:'Touchez une commune pour voir ce qui a bougé.',zoomIn:'Agrandir la carte',zoomOut:'Réduire la carte',
    week:'7 jours',month:'30 jours',more:'Voir les 30 derniers jours',replay:'Revoir le mois',stop:'Arrêter',source:'Bodacc, tous métiers',loading:'La carte arrive',
@@ -76,10 +79,11 @@ export const HOME_COPY:Record<Locale,HomeCopy>={
   footer:{discover:'Discover ProspectOS',legal:'Legal information'},
   hero:{title:'The bakery across the street has a new owner. Did you know?',
    subtitle:'ProspectOS tells you which companies to call this week in your area, and why now.',
-   trade:'My trade',zone:'My area',others:'Other regions',soon:'Coming soon',demo:'Get a demo of my area',trial:days=>`Free ${days}-day trial`,
+   trade:'My trade',zone:'My area',others:'Other regions',soon:'Coming soon',quote:'On quote',demo:'Get a demo of my area',trial:days=>`Free ${days}-day trial`,
    barometer:'Elsewhere in France: new businesses in your department (in French)',
    audience:'For self-employed professionals, agencies and small businesses who do their own prospecting.'},
   soon:{title:where=>`Coming soon ${where}`,body:'Leave your request and we will tell you when it opens.',ask:'Let me know'},
+  quote:{title:where=>`${where.replace(/^./,c=>c.toUpperCase())}, the weekly watch is on quote`,body:'Tell us who you are looking for and you get an answer before any commitment.',ask:'Ask for a quote'},
   map:{aria:where=>`Map of official notices by town ${where}. Choose a town in the list, or tap it.`,region:'Region or department',filter:'Type of notice',
    kinds:['All','Takeovers','New companies','Head-office moves'],town:'Find a town',townHint:'Meaux, Créteil…',tap:'Tap a town to see what has changed.',zoomIn:'Zoom in',zoomOut:'Zoom out',
    week:'7 days',month:'30 days',more:'See the last 30 days',replay:'Replay the month',stop:'Stop',source:'Bodacc, all trades',loading:'The map is on its way',

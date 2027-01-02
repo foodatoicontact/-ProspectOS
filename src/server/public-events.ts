@@ -22,12 +22,16 @@ export const PublicEventBody=z.object({kind:z.enum(BROWSER_KINDS),department:z.s
 export type PublicOutcome='recorded'|'invalid'|'robot'|'limited'|'capped'|'no_writer'|'failed';
 
 type Deps={admin:()=>SupabaseClient|null;now:()=>Date;log:(line:Record<string,unknown>)=>void};
+// The administrator's own organization, where the lines that belong to no customer are kept. Null when there is none.
+export async function adminOrganization(admin:SupabaseClient):Promise<string|null>{
+ const {data:owner}=await admin.from('account_entitlements').select('user_id').eq('plan','INTERNAL').eq('status','ACTIVE').order('created_at').limit(1).maybeSingle();
+ const user=(owner as {user_id?:string}|null)?.user_id;if(!user)return null;
+ const {data:member}=await admin.from('memberships').select('organization_id').eq('user_id',user).eq('role','owner').order('created_at').limit(1).maybeSingle();
+ return (member as {organization_id?:string}|null)?.organization_id??null;
+}
 // One line, dated of the day and not of the hour: next to the hour of a new account, it could otherwise be tied to it.
 async function write(admin:SupabaseClient,kind:PublicKind,department:string,now:Date):Promise<PublicOutcome>{
- const {data:owner}=await admin.from('account_entitlements').select('user_id').eq('plan','INTERNAL').eq('status','ACTIVE').order('created_at').limit(1).maybeSingle();
- const user=(owner as {user_id?:string}|null)?.user_id;if(!user)return 'no_writer';
- const {data:member}=await admin.from('memberships').select('organization_id').eq('user_id',user).eq('role','owner').order('created_at').limit(1).maybeSingle();
- const org=(member as {organization_id?:string}|null)?.organization_id;if(!org)return 'no_writer';
+ const org=await adminOrganization(admin);if(!org)return 'no_writer';
  const line=`${PUBLIC_EVENT_PREFIX}${kind}`,day=`${now.toISOString().slice(0,10)}T00:00:00.000Z`;
  const {count,error:countError}=await admin.from('events').select('id',{count:'exact',head:true}).eq('organization_id',org).eq('kind',line).gte('created_at',day);
  if(countError)return 'failed';

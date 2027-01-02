@@ -30,7 +30,6 @@
  background:var(--pos-surface-card)}
 .pos-ui .pos-cockpit__card[draggable=true]{cursor:grab}
 .pos-ui .pos-cockpit__card[draggable=true]:active{cursor:grabbing}
-.pos-ui .pos-cockpit__mail{font-size:var(--pos-text-sm)}
 .pos-ui .pos-cockpit__clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:var(--pos-text-2)}
 .pos-ui .pos-cockpit__stage{display:flex;align-items:center;justify-content:space-between;gap:var(--pos-space-2);margin-top:var(--pos-space-1);
  font-size:var(--pos-text-xs);color:var(--pos-text-3)}
@@ -43,3 +42,9 @@
  .pos-ui .pos-cockpit__hint{display:block}
  .pos-ui .pos-cockpit__stage select{min-height:32px;font-size:var(--pos-text-sm)}
 }
+/* « Demandes sans réponse » (2 Jan. 2027): above the tabs of the cockpit; the red is always said in words too. */
+.pos-ui .pos-cockpit__waiting--late{border-color:var(--pos-status-excluded-fg)}
+.pos-ui .pos-cockpit__wait{display:grid;gap:4px;min-width:0;padding-top:var(--pos-space-3);border-top:1px solid var(--pos-border)}
+.pos-ui .pos-cockpit__wait .pos-ded__actions{margin-top:var(--pos-space-1)}
+.pos-ui .pos-cockpit__age{font-size:var(--pos-text-sm);font-weight:var(--pos-weight-semibold);color:var(--pos-text-2)}
+.pos-ui .pos-cockpit__age--late{color:var(--pos-status-excluded-fg);font-weight:var(--pos-weight-bold)}

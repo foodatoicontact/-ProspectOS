@@ -33,7 +33,8 @@ test('push message — the kind and a link to the cockpit only: no name, no e-ma
   assert.doesNotMatch(String(init.body),/@|€|\d/,'no e-mail, no amount, no number');
   assert.equal(init.redirect,'error');
  }
- assert.match(pushRequest(cfg,'WATCH_REQUEST','x').init.headers!['Title' as keyof HeadersInit] as string,/Demande de veille/);
+ // Owner request (2 Jan. 2027): a person met on /rencontre is announced by the same message, so its words fit both.
+ assert.match(pushRequest(cfg,'WATCH_REQUEST','x').init.headers!['Title' as keyof HeadersInit] as string,/Nouvelle demande/);
 });
 
 test('push dispatch — claims, sends each one, reports it; a failure is reported for retry; unconfigured = nothing claimed',async()=>{
@@ -78,7 +79,8 @@ test('feed API — filters validated before the database; the refusal of a non-a
  assert.equal(await handleCockpit(new Request('https://x/api/v1/leads'),['leads'],db,json),null);
  // Owner request (27 Dec. 2026): the test alert is sent by the same call, after the database named the administrator.
  // Owner request (28 Dec. 2026): the three anonymous counts of the department pages join the cockpit.
- assert.match(read('app/api/v1/[...path]/route.ts'),/const cockpitResponse=await handleCockpit\(request,path,db,json,\{invoices:stripeInvoiceReader\(\),\n  testAlert:\(\)=>sendTestAlert\(\{admin:uxAdmin,env:process\.env,log:line=>console\.error\(JSON\.stringify\(line\)\)\}\),\n  publicCounts:async days=>\{const admin=uxAdmin\(\);return admin\?readPublicCounts\(admin,days,new Date\(\)\):null\}\}\);/,'behind the signed-in session and its rate limit');
+ // Owner request (2 Jan. 2027): the phone is tested too, and the cockpit says which alerts are set.
+ assert.match(read('app/api/v1/[...path]/route.ts'),/const cockpitResponse=await handleCockpit\(request,path,db,json,\{invoices:stripeInvoiceReader\(\),\n  testAlert:\(\)=>sendTestAlert\(\{admin:uxAdmin,env:process\.env,log:line=>console\.error\(JSON\.stringify\(line\)\)\}\),\n  testPhone:\(\)=>sendOnePush\(pushConfig\(process\.env\),COCKPIT_URL,'TEST'\),alertsSet:\(\)=>\(\{phone:!!pushConfig\(process\.env\),email:!!smtpConfig\(process\.env\)\}\),\n  publicCounts:async days=>\{const admin=uxAdmin\(\);return admin\?readPublicCounts\(admin,days,new Date\(\)\):null\}\}\);/,'behind the signed-in session and its rate limit');
 });
 
 test('quote form — the same validation as the "3 prospects" form, plus the company; a robot is answered like a success',()=>{
@@ -93,8 +95,9 @@ test('quote form — the same validation as the "3 prospects" form, plus the com
  assert.match(route,/if\(raw\.length>4000\)return json\(413/);
  assert.match(route,/bucket:'watch_request',limit:5,windowSeconds:3600/);
  assert.match(route,/rpc\('submit_contact_request',\{p_kind:'WATCH',/);
- assert.ok(route.indexOf("rpc('submit_contact_request'")<route.indexOf('sendPendingPush(admin)'),'stored, then the push');
- assert.match(route,/transport\.send\(\{to:PROSPECT_REQUEST_TO,/,'the notice goes to ProspectOS only');
+ // Owner request (2 Jan. 2027): the three forms tell the owner by the same module (src/server/request-notice.ts, tests/request-notice.test.ts).
+ assert.ok(route.indexOf("rpc('submit_contact_request'")<route.indexOf("await tellOwner('veille',"),'stored, then the owner is told');
+ assert.match(read('src/server/request-notice.ts'),/transport\.send\(\{to:PROSPECT_REQUEST_TO,/,'the notice goes to ProspectOS only');
  assert.doesNotMatch(route,/r\.email\}|\$\{r\.email|to:r\.|to:parsed/,'the requester\'s e-mail is neither in the notice nor a recipient');
  assert.match(read('src/components/PricingPage.tsx'),/<a href="\/demande-veille">Demander un devis<\/a>/,'the mailto is replaced');
  assert.match(read('src/components/WatchRequestForm.tsx'),/Elles sont supprimées 12 mois après l’envoi/);

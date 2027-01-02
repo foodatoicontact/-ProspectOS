@@ -96,6 +96,21 @@ export type PipelineBoard={items:PipelineItem[];total:number};
 // Owner request (2 Jan. 2027): a request left on /rencontre says so, and is called by the first name of the person.
 export const requestLabel=(i:Pick<PipelineItem,'kind'|'company'>)=>isRencontre(i.company)?'Rencontre':REQUEST_KIND_LABEL[i.kind];
 export const requestName=(i:Pick<PipelineItem,'company'|'activity'>)=>(isRencontre(i.company)?rencontreName(i.company):i.company)||i.activity;
+// Owner request (2 Jan. 2027): a request nobody has answered (still « Nouveau »), the oldest first, late after 24 hours.
+export const LATE_AFTER_HOURS=24;
+export type WaitingRequest={item:PipelineItem;late:boolean};
+export const waitingRequests=(items:readonly PipelineItem[],now:number):WaitingRequest[]=>items.filter(i=>i.stage==='NEW')
+ .sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at)).map(item=>({item,late:now-Date.parse(item.created_at)>=LATE_AFTER_HOURS*3_600_000}));
+// « Répondre » (owner request, 2 Jan. 2027): a message of the owner's own mailbox, already addressed to the person. A plain answer to the
+// notice would come back to ProspectOS, whose mailbox is both its sender and its recipient.
+export const replyLink=(i:Pick<PipelineItem,'email'>)=>`mailto:${i.email}?subject=${encodeURIComponent('Votre demande sur ProspectOS')}`;
+// « 12 minutes », « 5 heures », « 2 jours »: whole units already spent, never rounded up.
+export function sinceLabel(iso:string,now:number):string{
+ const min=Math.max(0,Math.floor((now-Date.parse(iso))/60_000));
+ if(min<1)return 'moins d’une minute';
+ const [n,word]=min<60?[min,'minute']:min<48*60?[Math.floor(min/60),'heure']:[Math.floor(min/1440),'jour'];
+ return `${n} ${word}${n>1?'s':''}`;
+}
 export function byStage(items:readonly PipelineItem[]):Record<PipelineStage,PipelineItem[]>{
  const out=Object.fromEntries(PIPELINE_STAGES.map(s=>[s,[] as PipelineItem[]])) as Record<PipelineStage,PipelineItem[]>;
  for(const i of items)(out[i.stage]??out.NEW).push(i);

@@ -1,11 +1,9 @@
-import {randomUUID} from 'node:crypto';
-import {PROSPECT_REQUEST_TO,createThrottle,cleanLine} from '../../../../src/domain/prospect-request';
+import {createThrottle,cleanLine} from '../../../../src/domain/prospect-request';
 import {parseWatchRequest} from '../../../../src/domain/watch-request';
-import {smtpConfig} from '../../../../src/mail/config';
 import {createAdminClient} from '../../../../src/server/admin-client';
 import {hitForAddress} from '../../../../src/server/rate-limit';
-import {smtpTransportFrom} from '../../../../src/mail/transport';
-import {sendPendingPush,COCKPIT_URL} from '../../../../src/cockpit/dispatch';
+import {tellOwner} from '../../../../src/server/request-notice';
+import {COCKPIT_URL} from '../../../../src/cockpit/dispatch';
 
 // « Demander un devis » de veille dédiée (src/domain/watch-request.ts, owner decision 26 nov. 2026), replacing the mailto.
 // The request is stored (public.contact_requests through the server function submit_contact_request, migration 056;
@@ -36,14 +34,9 @@ export async function POST(request:Request){
  const {error}=await admin.rpc('submit_contact_request',{p_kind:'WATCH',p_activity:r.activity,p_target:r.target,p_department:r.department.code,
   p_email:r.email,p_company:r.company,p_message:r.message});
  if(error)return json(503,{error:'UNAVAILABLE'});
- await sendPendingPush(admin);
- // A short notice to ProspectOS's own mailbox (best effort): what was asked, not who asked — the e-mail stays in the cockpit.
- const cfg=smtpConfig(process.env);
- if(cfg){
-  const transport=smtpTransportFrom(cfg,await import('nodemailer'));
-  try{await transport.send({to:PROSPECT_REQUEST_TO,subject:cleanLine(`[ProspectOS] Demande de devis veille : ${r.activity.slice(0,60)} · ${r.department.name} (${r.department.code})`,180),
-   text:`Nouvelle demande de devis de veille dédiée.\n\nActivité : ${r.activity}\nDépartement : ${r.department.name} (${r.department.code})\n\nLe détail et l’adresse de réponse sont dans le cockpit : ${COCKPIT_URL}`,
-   messageId:`<veille-${randomUUID()}@${cfg.fromEmail.split('@')[1]}>`})}catch{}finally{await transport.close()}
- }
+ // The phone, then a short notice to ProspectOS's own mailbox: what was asked, not who asked (the e-mail stays in the cockpit).
+ await tellOwner('veille',{subject:cleanLine(`[ProspectOS] Demande de devis veille : ${r.activity.slice(0,60)} · ${r.department.name} (${r.department.code})`,180),
+  text:`Nouvelle demande de devis de veille dédiée.\n\nActivité : ${r.activity}\nDépartement : ${r.department.name} (${r.department.code})\n\nLe détail et l’adresse de réponse sont dans le cockpit : ${COCKPIT_URL}\n\nPour répondre, touchez « Répondre » dans le cockpit. Une réponse à cet e-mail vous reviendrait.`},
+  {admin,env:process.env,log:line=>console.info(JSON.stringify(line))});
  return json(200,{ok:true});
 }

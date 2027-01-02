@@ -14,7 +14,9 @@
 //                                                        projects a link « Aujourd'hui » can be made for (migration 087)
 //   POST cockpit/demo-links {project_id}                 a link « Aujourd'hui », 7 days — its address is shown this once
 //   POST cockpit/demo-links/<id>/revoke                  the link stops at once (« Lien expiré ou invalide »)
-//   POST cockpit/test-alert                              one e-mail marked « Test » to the alerts' own address (27 Dec. 2026)
+//   POST cockpit/test-alert                              one e-mail marked « Test » to the alerts' own address (27 Dec. 2026),
+//                                                        and one message to the phone (2 Jan. 2027)
+//   GET cockpit/alerts                                   whether each alert channel is set, and the last notice (2 Jan. 2027)
 import {z} from 'zod';
 import {newDemoToken,demoTokenHash,demoLink} from '../demo-share/token.ts';
 import type {SupabaseClient} from '@supabase/supabase-js';
@@ -22,6 +24,7 @@ import {FEED_KINDS,PIPELINE_STAGES,TRIAL_REACTIVATION_DAYS} from './model.ts';
 import {stripeDashboard,type InvoiceReader} from './clients.ts';
 import type {TestAlert} from '../server/ops-alert.ts';
 import {PUBLIC_EVENT_PREFIX,type PublicCounts} from '../server/public-events.ts';
+import {lastNotice,type PhoneOutcome} from '../server/request-notice.ts';
 type Json=(value:unknown,status?:number)=>Response;
 const day=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>!Number.isNaN(Date.parse(`${v}T00:00:00Z`)));
 const Feed=z.object({kinds:z.array(z.enum(FEED_KINDS)).max(FEED_KINDS.length),from:day.nullable(),to:day.nullable(),
@@ -61,7 +64,7 @@ async function ownActivity(db:SupabaseClient,org:string){
  const {data}=await db.from('events').select('created_at').eq('organization_id',org).not('kind','like',`${PUBLIC_EVENT_PREFIX}%`).order('created_at',{ascending:false}).limit(1).maybeSingle();
  return (data as {created_at?:string}|null)?.created_at??null;
 }
-export async function handleCockpit(request:Request,path:string[],db:SupabaseClient,json:Json,deps:{invoices?:InvoiceReader;testAlert?:()=>Promise<TestAlert>;publicCounts?:(days:number)=>Promise<PublicCounts|null>}={}):Promise<Response|null>{
+export async function handleCockpit(request:Request,path:string[],db:SupabaseClient,json:Json,deps:{invoices?:InvoiceReader;testAlert?:()=>Promise<TestAlert>;testPhone?:()=>Promise<PhoneOutcome>;alertsSet?:()=>{phone:boolean;email:boolean};publicCounts?:(days:number)=>Promise<PublicCounts|null>}={}):Promise<Response|null>{
  if(path[0]!=='cockpit')return null;
  if(path[1]==='activation'&&request.method==='GET'&&path.length===2){
   const days=Number(new URL(request.url).searchParams.get('days')??'30');
@@ -110,7 +113,15 @@ export async function handleCockpit(request:Request,path:string[],db:SupabaseCli
   // The database says who the administrator is, before anything is sent: this read is refused to every other account.
   const {error}=await db.rpc('admin_test_accounts');if(error)return refusal(error,json);
   const sent=deps.testAlert?await deps.testAlert():'NOT_CONFIGURED';
-  return sent==='SENT'?json({sent:true}):json({error:TEST_ALERT[sent][0],code:sent},TEST_ALERT[sent][1]);
+  // The phone is told whatever became of the e-mail, within the same three tries an hour.
+  const phone=sent==='TOO_MANY'?null:await deps.testPhone?.()??'NOT_CONFIGURED';
+  return sent==='SENT'?json({sent:true,phone}):json({error:TEST_ALERT[sent][0]+(phone==='SENT'?' Le message sur le téléphone, lui, est parti.':''),code:sent,...(phone?{phone}:{})},TEST_ALERT[sent][1]);
+ }
+ // The administrator only, like above: which channels are set on this site (yes or no, never a value), and the last notice.
+ if(path[1]==='alerts'&&request.method==='GET'&&path.length===2){
+  const {error}=await db.rpc('admin_test_accounts');if(error)return refusal(error,json);
+  const set=deps.alertsSet?.()??{phone:false,email:false};
+  return json({...set,last:await lastNotice(db).catch(()=>null)});
  }
  if(path[1]==='test-accounts'&&request.method==='GET'&&path.length===2){
   const {data,error}=await db.rpc('admin_test_accounts');

@@ -73,12 +73,12 @@ et 8 ; version du 2026-11-26) le disent.
 ## Notifications push (ntfy)
 
 Quatre types d'événements déclenchent une notification :
-- demande de veille ;
+- nouvelle demande : veille, `/rencontre` ou prospects ;
 - paiement échoué ;
 - résiliation ;
 - commission à verser.
 
-Chaque événement concerné entre dans une file (`prospectos_private.admin_push_queue`). La notification est envoyée tout de
+Une demande de prospects part directement, sans file ni nouvel essai. Chaque autre événement entre dans une file (`prospectos_private.admin_push_queue`). La notification est envoyée tout de
 suite après la demande, l'événement Stripe ou le relevé qui l'a créée. La tâche quotidienne rattrape les envois manqués. Un
 envoi est retenté jusqu'à 5 fois.
 
@@ -91,7 +91,18 @@ montant ne sort de ProspectOS.
 | `NTFY_URL` | Facultatif. `https://ntfy.sh` par défaut, https uniquement. |
 | `NTFY_TOKEN` | Facultatif. Jeton d'accès si le sujet est protégé. |
 
-Sans `NTFY_TOPIC`, rien n'est envoyé : la file attend.
+Sans `NTFY_TOPIC`, rien n'est envoyé : la file attend, et le cockpit l'affiche en rouge.
+
+Le bouton « Envoyer une alerte de test », dans l'onglet « Fil », essaie l'e-mail et le téléphone.
+
+## Demandes sans réponse
+
+En haut de tous les onglets, le cockpit liste les demandes encore au statut « Nouveau », la plus ancienne d'abord. À partir de
+24 heures, la demande passe en rouge. « Répondre » ouvre un message déjà adressé au demandeur. « J'ai répondu » passe la
+demande à « Contacté ».
+
+Après chaque demande, le résultat de l'alerte (e-mail, téléphone) est gardé dans le journal, sans aucune donnée personnelle
+(`src/server/request-notice.ts`).
 
 ## Retour arrière
 

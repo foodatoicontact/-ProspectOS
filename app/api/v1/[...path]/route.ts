@@ -87,6 +87,9 @@ import {googlePlacesConfig} from '../../../../src/contact/google-places';
 import {hasContactData} from '../../../../src/domain/contact-mask';
 import {recordProductEvent} from '../../../../src/server/product-events';
 import {alertListRefused,sendTestAlert} from '../../../../src/server/ops-alert';
+import {pushConfig,sendOnePush} from '../../../../src/cockpit/push';
+import {COCKPIT_URL} from '../../../../src/cockpit/dispatch';
+import {smtpConfig} from '../../../../src/mail/config';
 import {generateOutreachWithAi,type AiGenerateResult} from '../../../../src/outreach/ai-generate';
 import {aiOutreachEnabled,withAiOutreachUsage} from '../../../../src/outreach/ai-switch';
 import {styleOf} from '../../../../src/outreach/style';
@@ -185,6 +188,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // Cockpit administrateur (migration 056, src/cockpit/api.ts): administrator only, checked by the database (INTERNAL + RLS).
  const cockpitResponse=await handleCockpit(request,path,db,json,{invoices:stripeInvoiceReader(),
   testAlert:()=>sendTestAlert({admin:uxAdmin,env:process.env,log:line=>console.error(JSON.stringify(line))}),
+  testPhone:()=>sendOnePush(pushConfig(process.env),COCKPIT_URL,'TEST'),alertsSet:()=>({phone:!!pushConfig(process.env),email:!!smtpConfig(process.env)}),
   publicCounts:async days=>{const admin=uxAdmin();return admin?readPublicCounts(admin,days,new Date()):null}});
  if(cockpitResponse)return cockpitResponse;
  // ProspectOS installable (migration 057, src/pwa/api.ts): the account's own notification settings and install invitation.

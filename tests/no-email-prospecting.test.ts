@@ -26,12 +26,13 @@ test('the SMTP transport lives in src/mail only, and every sender writes to Pros
  assert.deepEqual(smtpUsers,['app/api/cron/bodacc-quality/route.ts','app/api/cron/dedicated-statements/route.ts','app/api/cron/morning-digest/route.ts',
   'app/api/cron/partner-statements/route.ts',
   // Owner decision (20 Dec. 2026, migration 093): one e-mail on day 6 of the trial, to the trial's own user, never a follow-up.
-  'app/api/cron/trial-reminders/route.ts','app/api/public/demande-prospects/route.ts','app/api/public/demande-veille/route.ts','app/api/public/partenaires/route.ts',
-  // Owner request (2 Jan. 2027): the page /rencontre tells ProspectOS's own mailbox, never the person.
-  'app/api/public/rencontre/route.ts',
+  'app/api/cron/trial-reminders/route.ts','app/api/public/partenaires/route.ts',
   'app/d/[token]/route.ts','src/dedicated/send.ts','src/mail/transport.ts',
   // Owner request (27 Dec. 2026): the owner is told, at the owner's own address, when a list « Aujourd'hui » could not be saved.
-  'src/server/ops-alert.ts'],'the transactional senders only (no new one without a decision)');
+  'src/server/ops-alert.ts',
+  // Owner request (2 Jan. 2027): the three public forms (3 prospects, quote, /rencontre) tell ProspectOS's own mailbox from one place,
+  // never the person who filled them.
+  'src/server/request-notice.ts'],'the transactional senders only (no new one without a decision)');
  const t=read('src/mail/transport.ts');
  assert.doesNotMatch(t,/createSmtpTransport|SELF_OUTREACH|selfOutreach/);
  assert.match(read('src/mail/config.ts'),/export function smtpConfig/);

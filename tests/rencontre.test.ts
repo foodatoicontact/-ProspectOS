@@ -52,9 +52,10 @@ test('the same protections as the quote form; the owner is told after each reque
  const route=read('app/api/public/rencontre/route.ts');
  assert.match(route,/new URL\(origin\)\.host!==host\)return refused\(403/);assert.match(route,/if\(raw\.length>4000\)return refused\(413/);
  assert.match(route,/parsed\.error==='SPAM'\?done\(''\)/,'a robot is answered like a success, and nothing is stored');
- assert.ok(route.indexOf("rpc('submit_contact_request'")<route.indexOf('sendPendingPush(admin)')&&route.indexOf('if(error)return refused(503')<route.indexOf('after(async'),'stored first');
- assert.match(route,/transport\.send\(\{to:PROSPECT_REQUEST_TO,/);assert.doesNotMatch(route,/\$\{r\.(email|firstName|phone)|to:r\./);
- assert.equal((route.match(/transport\.send/g)??[]).length,1);
+ assert.ok(route.indexOf("rpc('submit_contact_request'")<route.indexOf("tellOwner('rencontre',")&&route.indexOf('if(error)return refused(503')<route.indexOf('after(()=>tellOwner('),'stored first');
+ // 2 Jan. 2027: sent from src/server/request-notice.ts, whose recipient is a constant (tests/request-notice.test.ts).
+ assert.doesNotMatch(route,/\$\{r\.(email|firstName|phone)|to:r\./);
+ assert.equal((route.match(/tellOwner\(/g)??[]).length,1);assert.doesNotMatch(route,/\.send\(/);
 });
 
 test('never indexed, in no list of pages; the page says what the owner asked for, word for word',()=>{

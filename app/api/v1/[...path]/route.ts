@@ -50,6 +50,7 @@ import {createAdminClient} from '../../../../src/server/admin-client';
 import {verifyTrialFill} from '../../../../src/trial/verify';
 import {recordUxEvent,handleZfEvent,UX_KIND_BY_ACTION} from '../../../../src/server/ux-events';
 import {handleProductEvent} from '../../../../src/server/product-events';
+import {countTrialStarted,readPublicCounts} from '../../../../src/server/public-events';
 import {writesBusinessData} from '../../../../src/server/read-only';
 // The event-first search's own business resources, named here only (tests/signal-discovery.test.ts 14): read-only too.
 const SIGNAL_FIRST_RESOURCES:ReadonlySet<string>=new Set(['signal-discovery-runs','signal-discovery-candidates']);
@@ -183,7 +184,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  if(partnersResponse)return partnersResponse;
  // Cockpit administrateur (migration 056, src/cockpit/api.ts): administrator only, checked by the database (INTERNAL + RLS).
  const cockpitResponse=await handleCockpit(request,path,db,json,{invoices:stripeInvoiceReader(),
-  testAlert:()=>sendTestAlert({admin:uxAdmin,env:process.env,log:line=>console.error(JSON.stringify(line))})});
+  testAlert:()=>sendTestAlert({admin:uxAdmin,env:process.env,log:line=>console.error(JSON.stringify(line))}),
+  publicCounts:async days=>{const admin=uxAdmin();return admin?readPublicCounts(admin,days,new Date()):null}});
  if(cockpitResponse)return cockpitResponse;
  // ProspectOS installable (migration 057, src/pwa/api.ts): the account's own notification settings and install invitation.
  const appResponse=await handleApp(request,path,db,json,{vapidPublicKey:vapidConfig(process.env)?.publicKey??null});
@@ -611,6 +613,8 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
   if(rpcError.message?.includes('BETA_CAPACITY_REACHED'))return json({error:'Les places d’essai gratuit sont momentanément complètes. Choisissez une offre pour continuer, ou écrivez-nous à contact@prospectos.fr.',code:'BETA_CAPACITY_REACHED'},409);
   throw Error('DATABASE_REQUEST_FAILED');
  }
+ // Owner request (28 Dec. 2026): a trial that began on a department page, counted without the account (src/server/public-events.ts).
+ await countTrialStarted(request.headers.get('referer'),data?.expires_at,{admin:uxAdmin,now:()=>new Date(),log:line=>console.info(JSON.stringify(line))});
  return json(data,201);
  }
  if(id==='delete'&&request.method==='POST'){

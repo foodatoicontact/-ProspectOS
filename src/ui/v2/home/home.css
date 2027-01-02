@@ -223,6 +223,7 @@
  /* Owner decision (23 Dec. 2026): as on a phone, nothing covers the map — the filters and the hint above it, the days and the
     card under it. The map takes the height that is left. */
  .pos-ui .pos-home__map{display:flex;min-height:790px}
+ .pos-ui.pos-home .pos-home__map[id]{scroll-margin-top:160px}/* beside the title here: the arrival from a department page keeps the header in view */
  .pos-ui .pos-home__stage{flex:1;min-width:0}
  .pos-ui .pos-home__tools{grid-template-columns:minmax(0,1fr) 220px;gap:8px 12px;padding:4px 24px 10px 0}
  .pos-ui .pos-home__where{display:none}/* « Ma zone » is right beside the map */

@@ -93,11 +93,13 @@ export function PublicSection({className,width='wide',children,...rest}:{classNa
  return <section {...rest} className={cx('pos-public__section',width==='reading'&&'pos-public__section--reading',className)}><div className="pos-public__wrap">{children}</div></section>;
 }
 
-export function PublicHero({meta,children,...texts}:{eyebrow:string;title:ReactNode;intro?:ReactNode;meta?:ReactNode;children?:ReactNode}){
+// `first`: what the visitor came for, right under the title (the department pages, owner request of 28 Dec. 2026).
+export function PublicHero({meta,first,children,...texts}:{eyebrow:string;title:ReactNode;first?:ReactNode;intro?:ReactNode;meta?:ReactNode;children?:ReactNode}){
  const eyebrow=sentenceCase(texts.eyebrow),title=spaced(texts.title),intro=spaced(texts.intro);
  return <header className="pos-public__hero"><div className="pos-public__wrap">
   <p className="pos-public__eyebrow">{eyebrow}</p>
   <h1 className="pos-public__h1">{title}</h1>
+  {first}
   {intro&&<p className="pos-public__lead">{intro}</p>}
   {meta&&<p className="pos-public__meta">{meta}</p>}
   {children}

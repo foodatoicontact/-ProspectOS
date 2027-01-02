@@ -22,6 +22,7 @@ import {useNotices,zoneCounts} from './use-notices.ts';
 import {count,euros,homePlans,period,plural} from './words.ts';
 import {inZone,zoneChoice,zoneGroups,zoneValue} from './zones.ts';
 import {HOME_REGION,MAP_REGIONS} from '../../../home/map-regions.ts';
+import {MAP_ANCHOR,mapPlaceFrom} from '../../../home/map-link.ts';
 import {dayBefore} from '../../../home/notices-map.ts';
 import {forgetRealDemo} from '../../../domain/demo.ts';
 import type {Opening} from '../../../domain/opening.ts';
@@ -59,12 +60,23 @@ function Home({opening,locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDem
   const u=new URL(window.location.href);const lang=u.searchParams.get('lang');
   if(lang==='fr'||lang==='en'){onLocale(lang);u.searchParams.delete('lang');window.history.replaceState(window.history.state,'',u.toString())}
   if(u.hash==='#connexion')login();
+  // Owner request (28 Dec. 2026): the button of a department page opens the map, already set on its department. The address keeps it:
+  // the page opened again shows the same department, and a trial started from here is counted (src/onboarding/home-source.ts).
+  const place=mapPlaceFrom(window.location.search);
+  // The browser scrolls to the map (#carte) by itself. On a slow phone the typefaces come later and the title above changes height:
+  // the map is brought back once, when that movement is over (two at a time would add up), unless the visitor has already moved.
+  // Then the anchor leaves the address (the department stays): the page opened again keeps the place the visitor had reached.
+  if(place&&u.hash===`#${MAP_ANCHOR}`){let moved=false;
+   for(const g of ['wheel','pointerdown','keydown'])window.addEventListener(g,()=>{moved=true},{once:true,passive:true});
+   void document.fonts?.ready.then(()=>setTimeout(()=>{if(!moved)mapRef.current?.scrollIntoView({block:'start'});
+    const now=new URL(window.location.href);if(now.hash===`#${MAP_ANCHOR}`){now.hash='';window.history.replaceState(window.history.state,'',now.toString())}},900))}
   // A trade in the address: shown when it is in our list, removed from the address otherwise.
   const named=homeTradeFrom(window.location.search,HOME_TRADES.map(t=>t.key));
   if(named)setTrade(HOME_TRADES.findIndex(t=>t.key===named));
   else if(u.searchParams.has(HOME_TRADE_PARAM))window.history.replaceState(window.history.state,'',withHomeTrade(window.location.href,null));
+  // The department of the page they come from is a choice too: the trial takes it over, until another one is made here.
   const chosen=homePlaceFrom(window.location.search,MAP_REGIONS);
-  if(chosen)setPlace(chosen);
+  if(chosen)setPlace(chosen);else if(place)choosePlace(place);
   else if(u.searchParams.has(HOME_ZONE_PARAM))window.history.replaceState(window.history.state,'',withHomeZone(window.location.href,null));
  },[]);// eslint-disable-line react-hooks/exhaustive-deps
  // Owner decision (26 Dec. 2026): the demo shows fictional examples only, also on a device that had opened the former one.
@@ -106,7 +118,7 @@ function Home({opening,locale,localeSwitch,authCard,onLocale,cta,demoLabel,onDem
      {cta.sub&&<p className="pos-home__cta-sub">{cta.sub}</p>}
      <a className="pos-home__textlink pos-home__barometer" href="/creations-entreprises">{copy.hero.barometer}</a>
     </div>
-    <div className={soon?'pos-home__map pos-home__map--soon':'pos-home__map'} ref={mapRef}>{onMap}{soon?<div className="pos-home__stage" data-testid="home-soon">
+    <div className={soon?'pos-home__map pos-home__map--soon':'pos-home__map'} id={MAP_ANCHOR} ref={mapRef}>{onMap}{soon?<div className="pos-home__stage" data-testid="home-soon">
       <article className="pos-home__card pos-home__light"><h3>{copy.soon.title(inZone(region,'',locale))}</h3><p className="pos-home__card-why">{copy.soon.body}</p>
        <a className="pos-btn pos-btn--primary pos-btn--full" href={demoHref('')}>{copy.soon.ask}</a></article></div>
      :near&&<NoticesMap key={region.slug} locale={locale} trade={trade} region={region} zone={zone} notices={notices} demoHref={demoHref} onZone={z=>choosePlace({region,zone:z})}/>}</div>

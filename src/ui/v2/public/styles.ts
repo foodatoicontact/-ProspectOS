@@ -77,6 +77,7 @@ export const PUBLIC_CSS=String.raw`
 .pos-ui .pos-public__eyebrow{margin:0 0 var(--pos-space-3);font-size:var(--pos-text-sm);color:var(--pos-text-2)}
 .pos-ui .pos-public__h1{max-width:17em;font-size:clamp(42px,11.6vw,72px);line-height:.98}
 .pos-ui .pos-public__lead{margin:var(--pos-space-5) 0 0;max-width:36em;font-size:var(--pos-text-lg);color:var(--pos-text-1);line-height:1.45}
+.pos-ui .pos-public__first{margin:var(--pos-space-5) 0 0}
 .pos-ui .pos-public__meta{margin:var(--pos-space-4) 0 0;font-size:var(--pos-text-sm);color:var(--pos-text-3)}
 .pos-ui .pos-public__section{padding:var(--pos-space-7) 0}
 .pos-ui .pos-public__card{padding:var(--pos-space-4) 0;border-top:1px solid var(--pos-border)}

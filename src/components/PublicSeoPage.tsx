@@ -31,10 +31,11 @@ function Block({block}:{block:SeoBlock}){
 const updatedLabel=(iso:string)=>new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(iso));
 
 // `children`: an optional block rendered right after the hero (the offers on /tarifs).
-export function PublicSeoPage({page,children}:{page:SeoPage;children?:ReactNode}){
+// `first`: what the visitor came for, right under the title (the department pages).
+export function PublicSeoPage({page,first,children}:{page:SeoPage;first?:ReactNode;children?:ReactNode}){
   // The page's questions and its place in the site, for search engines and AI assistants (escaped like layout.tsx).
   const jsonLd=JSON.stringify([faqJsonLd(page),breadcrumbJsonLd(page)]).replace(/</g,'\\u003c');
-  if(WEB_V2)return <SeoPageV2 page={page} jsonLd={jsonLd}>{children}</SeoPageV2>;
+  if(WEB_V2)return <SeoPageV2 page={page} jsonLd={jsonLd} first={first}>{children}</SeoPageV2>;
   return <main className="seo-public seo-article-page">
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html:jsonLd}}/>
     <header className="seo-public-nav">
@@ -73,13 +74,13 @@ export function PublicSeoPage({page,children}:{page:SeoPage;children?:ReactNode}
 // WEB-2 (docs/UI_V2.md): the same article in the ProspectOS 2.0 public envelope, rendered instead of the page above only when
 // the site is built with NEXT_PUBLIC_WEB_V2_ENABLED. Same H1, sections, H2/H3, blocks, FAQ, call to action, related links and
 // structured data — only the presentation changes.
-function SeoPageV2({page:source,jsonLd,children}:{page:SeoPage;jsonLd:string;children?:ReactNode}){
+function SeoPageV2({page:source,jsonLd,first,children}:{page:SeoPage;jsonLd:string;first?:ReactNode;children?:ReactNode}){
   const page=forDisplay(source);
   return <PublicSiteShell>
     <main className="pos-public__main" data-seo-page={page.slug}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{__html:jsonLd}}/>
       <article>
-        <PublicHero eyebrow={page.eyebrow} title={page.h1} intro={page.intro}
+        <PublicHero eyebrow={page.eyebrow} title={page.h1} first={first} intro={page.intro}
           meta={<>Mis à jour le <time dateTime={page.updated}>{updatedLabel(page.updated)}</time></>}/>
         {children&&<div className="pos-public__offers"><div className="pos-public__wrap">{children}</div></div>}
         <div className="pos-public__section pos-public__section--reading"><div className="pos-public__wrap pos-public__prose">

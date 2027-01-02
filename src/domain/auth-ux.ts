@@ -6,6 +6,7 @@
 import {homeTradeQuery} from '../onboarding/home-trade.ts';
 import {sourceQuery} from '../onboarding/home-source.ts';
 import {homeZoneQuery} from '../onboarding/home-zone.ts';
+import {comesFromWatch} from '../ui/v2/shell/address.ts';
 export type AuthView='signup'|'login';
 // Seconds before the confirmation e-mail can be sent again from this screen. Supabase Auth applies its own
 // server-side limit on top of it (over_email_send_rate_limit), which stays the real authority.
@@ -33,10 +34,11 @@ export function authOutcome(error:unknown):AuthOutcome{
 // comes back with the link, even when it is opened on another device (src/onboarding/home-trade.ts). So do the zone chosen with it
 // (home-zone.ts) and the department page the visitor comes from (owner requests, 28 Dec. 2026: ?source=dep-66, home-source.ts).
 // Nothing else of the address is ever carried.
+// Owner request (28 Dec. 2026): someone who signs up from « Souscrire la veille » comes back to /veille, never elsewhere.
 const addressSearch=()=>typeof window==='undefined'?'':window.location.search;
 const carried=(search:string)=>{const q=[homeTradeQuery(search),homeZoneQuery(search),sourceQuery(search)].filter(Boolean).map(x=>x.slice(1)).join('&');return q?`?${q}`:''};
 export function confirmationRedirect(origin:string,search=addressSearch()):string|undefined{
- try{const u=new URL(origin);return u.protocol==='https:'||u.hostname==='localhost'?`${u.origin}/${carried(search)}`:undefined}catch{return undefined}
+ try{const u=new URL(origin);return u.protocol==='https:'||u.hostname==='localhost'?`${u.origin}/${comesFromWatch(search)?'veille':carried(search)}`:undefined}catch{return undefined}
 }
 export const resendSecondsLeft=(lastSentAt:number,now:number)=>Math.max(0,Math.ceil((lastSentAt+RESEND_COOLDOWN_SECONDS*1000-now)/1000));
 

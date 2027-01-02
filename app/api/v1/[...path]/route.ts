@@ -43,7 +43,7 @@ import {handleUserDeclared} from '../../../../src/server/user-declared';
 import {buildAccountExportZip,anonymizeAuthUser} from '../../../../src/server/account';
 import {recordApiUsage} from '../../../../src/server/usage';
 import {readAllPages} from '../../../../src/server/paged';
-import {hitForAccount,ruleForPath,tooManyRequests,SITE_RULE} from '../../../../src/server/rate-limit';
+import {hitForAccount,ruleForPath,tooManyRequests,SITE_RULE,COMPANY_RULE} from '../../../../src/server/rate-limit';
 import {releaseCommercialUse} from '../../../../src/server/commercial-usage';
 import {newInviteToken,inviteTokenHash,isInviteToken,inviteLink,teamError,TEAM_ERRORS} from '../../../../src/server/team';
 import {createAdminClient} from '../../../../src/server/admin-client';
@@ -58,7 +58,7 @@ import {zeroFrictionTodayEnabledFor,zeroFrictionTodayGate} from '../../../../src
 import {parseUxHeader,UX_HEADER} from '../../../../src/ux/variant';
 import {createHash} from 'node:crypto';
 import {handleSignals} from '../../../../src/signals/api';
-import {autoVerifyProspect} from '../../../../src/autoverify/run';
+import {autoVerifyProspect,registerGate} from '../../../../src/autoverify/run';
 import {withSystemVerifier} from '../../../../src/autoverify/rules';
 import {handleSignalDiscovery,signalDiscoveryEnabled} from '../../../../src/signal-discovery/api';
 import {BraveSignalSearchProvider} from '../../../../src/signal-discovery/brave';
@@ -69,8 +69,16 @@ import {createPolicyFetcher} from '../../../../src/discovery/website-analysis';
 import {dynamicAnalysisEnabled} from '../../../../src/discovery/analysis-authorization';
 import {safeFetch} from '../../../../src/discovery/safe-fetch';
 import {startCheckout,openPortal} from '../../../../src/server/billing/checkout';
-import {billingDeps,appOrigin} from '../../../../src/server/billing';
-import {billingConfig,checkoutAvailability} from '../../../../src/server/billing/config';
+import {billingDeps,appOrigin,supabaseWatchStore} from '../../../../src/server/billing';
+import {startWatchCheckout,switchWatchToAnnual} from '../../../../src/server/billing/watch';
+import {enrichDepartments} from '../../../../src/collect/config';
+import {handleWatch} from '../../../../src/watch/api';
+import {notifyWatchCustomer,sendOwedWatchMails} from '../../../../src/watch/send';
+import {readCompany} from '../../../../src/watch/company';
+import type {Candidate} from '../../../../src/watch/model';
+import {loadWatchCoverage} from '../../../../src/watch/coverage';
+import {sellableCoverage} from '../../../../src/domain/watch-coverage';
+import {billingConfig,checkoutAvailability,watchTestOpenRegions} from '../../../../src/server/billing/config';
 import {saveProviderCredential,listProviderCredentials,deleteProviderCredential,resolveProviderCredential,parseProviderCredentialSave} from '../../../../src/server/byok';
 import {DEFAULT_CRITERIA,OUTREACH_STATUSES,validateCriteria,generateOutreach,scoreProspect,csv,safeLink} from '../../../../src/domain/core';
 import {STATUSES} from '../../../../src/domain/statuses';
@@ -178,6 +186,21 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // (the database checks it); read-only, each notice with the DILA's mention and its official link.
  const boampResponse=await handleBoampWatch(request,path,db,json,{enabled:boampWatchEnabled(process.env)});
  if(boampResponse)return boampResponse;
+ // Veille en libre-service (migration 090, src/watch/api.ts): the customer's watch (members only, RLS), its Stripe
+ // checkout (the server builds the lines; WATCH_CHECKOUT_ENABLED required) and the administrator's « Valider l'envoi ».
+ // Owner decision (21 Dec. 2026): sold online = in the sale list AND measured open (src/domain/watch-coverage.ts).
+ const watchCoverage=()=>loadWatchCoverage(createAdminClient,enrichDepartments(process.env)).then(c=>sellableCoverage(c,{testOpen:watchTestOpenRegions(process.env)}));
+ const watchCompany=async(siren:string)=>readCompany(siren,{fetch,gate:registerGate(createAdminClient()),allowed:async()=>(await hitForAccount((fn,args)=>db.rpc(fn,args),COMPANY_RULE,e=>console.warn(JSON.stringify(e)))).allowed});
+ const watchResponse=await handleWatch(request,path,db,json,{user:{id:user.id,email:user.email??null},
+  checkout:b=>{const d=billingDeps();return startWatchCheckout({userId:user.id,email:user.email??null,body:b,origin:appOrigin(request)},{...d,watch:supabaseWatchStore(db),coverage:watchCoverage,company:watchCompany})},
+  annual:b=>{const d=billingDeps();return switchWatchToAnnual({userId:user.id,body:b},{...d,watch:supabaseWatchStore(db)})},
+  availability:()=>checkoutAvailability(billingConfig()).watch,
+  coverage:watchCoverage,reading:()=>enrichDepartments(process.env),company:watchCompany,
+  candidates:async args=>{const {data,error}=await createAdminClient().rpc('watch_candidates',args);if(error)throw Error('DATABASE_REQUEST_FAILED');return (data??[]) as Candidate[]},
+  notifyCustomer:async v=>{await notifyWatchCustomer(v)}});
+ // Back from the payment, the customer opens this page: an e-mail still waiting (migration 098) gets another try.
+ if(watchResponse&&path[0]==='watch'&&!path[1])after(async()=>{await sendOwedWatchMails()});
+ if(watchResponse)return watchResponse;
  // Programme partenaires (migration 052, src/partners/api.ts): the partner space and the administrator's dashboard, behind
  // NEXT_PUBLIC_PARTNERS_ENABLED; the database checks the partner and the administrator.
  const partnersResponse=await handlePartners(request,path,db,json,{enabled:partnersEnabledIn(process.env),origin:appOrigin(request)});
@@ -218,7 +241,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  const noticesResponse=await handleNotices(request,path,body,db,json,{registerFacts:readRegisterFacts,writeCompanyCache:async rows=>{const {error}=await createAdminClient().rpc('upsert_company_cache',{p_rows:rows});if(error)throw Error('COMPANY_CACHE_UNAVAILABLE')},
   log:event=>console.info(JSON.stringify(event))});if(noticesResponse)return noticesResponse;
  // The watch's trial banner on « Aujourd'hui » (migration 093, src/trial/api.ts): read as the member, nothing outside a trial.
- const trialResponse=await handleTrial(request,path,db,json);if(trialResponse)return trialResponse;
+ const trialResponse=await handleTrial(request,path,db,json,process.env,Date.now(),()=>checkoutAvailability(billingConfig()).watch.month);if(trialResponse)return trialResponse;
  // « Afficher le téléphone » (PR B2, src/contact/phone-api.ts): the official site, then Google Places only once its key is
  // set (absent = off, silently). Only a number shown is counted (migration 064); the number is never stored nor logged.
  const google=googlePlacesConfig(process.env);
@@ -547,7 +570,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  // user; the browser only names an offer (BETA or PRO) — price, amount, currency and customer are server-side.
  const deps=billingDeps();
  const result=id==='checkout'
-  ?await startCheckout({userId:user.id,email:user.email??null,body,origin:appOrigin(request)},deps)
+  ?await startCheckout({userId:user.id,email:user.email??null,body,origin:appOrigin(request)},{...deps,companyKnown:async payer=>{const {data}=await db.from('watch_subscriptions').select('id').eq('owner_user_id',payer).in('status',['ACTIVE','PAST_DUE']).limit(1);return !!data?.length}})
   :await openPortal({userId:user.id,body,origin:appOrigin(request)},deps);
  return json(result.body,result.status);
  }
@@ -622,6 +645,11 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
  if(body.confirm!=='SUPPRIMER')return json({error:'Confirmation requise'},400);
  const {error:rpcError}=await db.rpc('delete_own_account');
  if(rpcError){
+  // The watch has its own words (owner decision, 23 Dec. 2026). RLS: the caller's organization; the payer's own watch only.
+  if(rpcError.message?.includes('active_subscription_blocked')){
+   const w=await db.from('watch_subscriptions').select('id').eq('owner_user_id',user.id).not('stripe_subscription_id','is',null).in('status',['PENDING','ACTIVE','PAST_DUE']).eq('cancel_at_period_end',false).limit(1);
+   if(w.data?.length)return json({error:'Votre veille se renouvelle encore. Résiliez-la depuis « Gérer mon abonnement », puis supprimez votre compte.',code:'ACTIVE_WATCH_BLOCKED'},409);
+  }
   if(rpcError.message?.includes('active_subscription_blocked'))return json({error:'Votre abonnement est toujours actif. Résiliez-le depuis « Gérer mon abonnement » avant de supprimer votre compte.',code:'ACTIVE_SUBSCRIPTION_BLOCKED'},409);
   if(rpcError.message?.includes('last_owner_blocked'))return json({error:'Vous êtes le dernier propriétaire d’une organisation encore active (membres ou données). Transférez la propriété ou supprimez l’organisation avant de supprimer votre compte.',code:'LAST_OWNER_BLOCKED'},409);
   throw Error('DATABASE_REQUEST_FAILED');

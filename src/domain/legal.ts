@@ -103,8 +103,8 @@ export const TRANSFERS = {
 // Bumped whenever the corresponding page's substance changes — never silently. Recorded (via Supabase
 // Auth's own user_metadata, see app/page.tsx's signUp() call) at the moment a new account accepts them,
 // so a specific version can always be tied to a specific acceptance timestamp without a new table.
-export const TERMS_VERSION = '2026-10-11';
-export const PRIVACY_VERSION = '2026-12-28';
+export const TERMS_VERSION = '2027-01-02';
+export const PRIVACY_VERSION = '2027-01-02';
 
 export const LEGAL_PAGES = [
  {href: '/mentions-legales', label: 'Mentions légales'},

@@ -12,7 +12,8 @@ const REGION_CODES:Record<string,string>={'Auvergne-Rhône-Alpes':'84','Bourgogn
 const REGION_ALIASES:Record<string,string>={paca:'Provence-Alpes-Côte d’Azur','sud paca':'Provence-Alpes-Côte d’Azur',sud:'Provence-Alpes-Côte d’Azur',
  ara:'Auvergne-Rhône-Alpes',aura:'Auvergne-Rhône-Alpes',idf:'Île-de-France',bfc:'Bourgogne-Franche-Comté',hdf:'Hauts-de-France',cvl:'Centre-Val de Loire',
  reunion:'La Réunion','ile de la reunion':'La Réunion'};
-const MAX_DEPARTMENTS=40;
+// A list of places may cover every department (owner request, 2 Jan. 2027: five regions are more than the 40 accepted before).
+const MAX_DEPARTMENTS=DEPARTMENTS.length;
 // One place: a region (its name, « région … », a short name), a department (name, number, « Nom (NN) ») or a prefecture
 // (« Lyon » → Rhône). « France » and the words « région », « département » are dropped. Anything else: null, never guessed.
 function resolveOne(raw:string):RegistryZone|null{
@@ -44,7 +45,13 @@ export function resolveRegistryZone(location:string):RegistryZone|null{
 // register search only (registryZoneFor); resolveRegistryZone keeps answering null for it, so the BODACC sales and the
 // public-records sources, which need departments, are unchanged.
 export function isWholeFrance(location:string):boolean{return /^(?:(?:toute la|partout en|en|la)\s+)?france(?:\s+entiere)?$/.test(foldPlace(location.trim()))}
-export function registryZoneFor(location:string):RegistryZone|null{return isWholeFrance(location)?{kind:'country',label:'France entière'}:resolveRegistryZone(location)}
+// « France métropolitaine »: every department but the overseas ones (codes of three digits).
+const isMainland=(location:string)=>/^(?:(?:toute la|en|la)\s+)?france metropolitaine$/.test(foldPlace(location.trim()));
+export function registryZoneFor(location:string):RegistryZone|null{
+ if(isWholeFrance(location))return {kind:'country',label:'France entière'};
+ if(isMainland(location))return {kind:'departments',codes:DEPARTMENTS.filter(d=>d.code.length===2).map(d=>d.code),label:'France métropolitaine'};
+ return resolveRegistryZone(location);
+}
 // The departments of a zone written by a person (« Île-de-France », « Rhône, Isère », « 69 ») — for the sources that
 // take department numbers only (BOAMP tenders). Null when the zone is unknown.
 export function zoneDepartments(location:string):string[]|null{const z=resolveRegistryZone(location);return z?departmentsOf(z):null}

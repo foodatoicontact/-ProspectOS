@@ -2,6 +2,7 @@
 // version is pinned so the shapes parsed in webhook.ts never change underneath us; the parsing still accepts
 // both locations of the billing period (subscription level before 2025-03-31.basil, item level after).
 // The secret key only ever goes into the Authorization header of a request to api.stripe.com.
+import {INVOICE_FOOTER} from '../../domain/invoice.ts';
 export const STRIPE_API_VERSION='2025-03-31.basil';
 const STRIPE_API='https://api.stripe.com/v1';
 
@@ -13,7 +14,7 @@ export type StripeInvoice={id:string;status:string|null;paid?:boolean};
 export type StripeSubscription={
  id:string;customer:string;status:string;cancel_at_period_end:boolean;livemode:boolean;
  current_period_start?:number;current_period_end?:number;
- items:{data:{price:{id:string}&Partial<StripePrice>;quantity?:number;current_period_start?:number;current_period_end?:number}[]};
+ items:{data:{id?:string;price:{id:string}&Partial<StripePrice>;quantity?:number;current_period_start?:number;current_period_end?:number}[]};
  latest_invoice:string|StripeInvoice|null;metadata?:Record<string,string>;
 };
 // Programme partenaires (052): an invoice and a charge as re-read from Stripe, never as sent in a webhook body.
@@ -37,6 +38,10 @@ export interface StripeApi{
  createCheckoutSession(params:Record<string,unknown>,idempotencyKey:string):Promise<{id:string;url:string|null}>;
  createPortalSession(params:Record<string,unknown>):Promise<{url:string}>;
  retrieveSubscription(id:string):Promise<StripeSubscription>;
+ // Veille en libre-service (090): monthly → annual (absent from test doubles that do not need it).
+ updateSubscription?(id:string,params:Record<string,unknown>,idempotencyKey:string):Promise<unknown>;
+ // Veille en libre-service (28 Dec. 2026): the company to invoice, written on the customer before the payment page.
+ updateCustomer?(customerId:string,params:Record<string,unknown>):Promise<unknown>;
  // Programme partenaires only (absent from test doubles that do not need it).
  updateCustomerMetadata?(customerId:string,metadata:Record<string,string>):Promise<unknown>;
 }
@@ -74,16 +79,19 @@ export function createStripeClient(secretKey:string,fetchImpl:typeof fetch=fetch
  const id=(v:string,prefix:string)=>{if(!new RegExp(`^${prefix}_[A-Za-z0-9]+$`).test(v))throw Error('INVALID_STRIPE_ID');return v};
  return {
   retrievePrice:async(priceId,withTiers)=>call('GET',`/prices/${id(priceId,'price')}`,withTiers?{expand:['tiers']}:undefined),
-  createCustomer:({email,userId,partnerId},key)=>call('POST','/customers',{...(email?{email}:{}),metadata:{prospectos_user_id:userId,...(partnerId?{prospectos_partner_id:partnerId}:{})}},key),
+  // French invoices (28 Dec. 2026: the first test invoice had an English line, the customer having no language of their own).
+  createCustomer:({email,userId,partnerId},key)=>call('POST','/customers',{...(email?{email}:{}),preferred_locales:['fr'],invoice_settings:{footer:INVOICE_FOOTER},metadata:{prospectos_user_id:userId,...(partnerId?{prospectos_partner_id:partnerId}:{})}},key),
   createCheckoutSession:(params,key)=>call('POST','/checkout/sessions',params,key),
   createPortalSession:params=>call('POST','/billing_portal/sessions',params),
   retrieveSubscription:async subId=>call('GET',`/subscriptions/${id(subId,'sub')}`,{expand:['latest_invoice']}),
+  updateSubscription:(subId,params,key)=>call('POST',`/subscriptions/${id(subId,'sub')}`,params,key),
   retrieveInvoice:async invId=>call('GET',`/invoices/${id(invId,'in')}`),
   retrieveCharge:async chId=>call('GET',`/charges/${/^py_/.test(chId)?id(chId,'py'):id(chId,'ch')}`),
   invoiceForPaymentIntent:async pi=>{
    const r=await call<{data?:Array<{invoice?:unknown}>}>('GET','/invoice_payments',{payment:{type:'payment_intent',payment_intent:id(pi,'pi')},limit:1});
    const inv=r.data?.[0]?.invoice;return typeof inv==='string'&&/^in_[A-Za-z0-9]+$/.test(inv)?inv:null;
   },
+  updateCustomer:(cusId,params)=>call('POST',`/customers/${id(cusId,'cus')}`,params),
   updateCustomerMetadata:(cusId,metadata)=>call('POST',`/customers/${id(cusId,'cus')}`,{metadata}),
   listInvoices:(cusId,limit)=>call('GET','/invoices',{customer:id(cusId,'cus'),limit:Math.max(1,Math.min(limit,24))}),
  };

@@ -17,12 +17,12 @@ export type UserMenuProps={
  dedicatedPending?:number;
 };
 
-export const MENU_TEXT:Record<Locale,{title:string;trigger:string;demo:string;account:string;team:string;offer:string;sources:string;
+export const MENU_TEXT:Record<Locale,{title:string;trigger:string;demo:string;account:string;watch:string;team:string;offer:string;sources:string;
  language:string;theme:string;privacy:string;privacyPolicy:string;creations:string;beta:string;dedicated:string;dedicatedAdmin:string;cockpit:string;notifications:string;signOut:string;exitDemo:string;resetDemo:string}>={
- fr:{title:'Compte',trigger:'Menu du compte : langue, thème, compte, déconnexion',demo:'Démo sur cet appareil',account:'Compte',
+ fr:{title:'Compte',trigger:'Menu du compte : langue, thème, compte, déconnexion',demo:'Démo sur cet appareil',account:'Compte',watch:'Votre veille',
   team:'Organisation et équipe',offer:'Offre et cible',sources:'Sources',language:'Langue',theme:'Thème',privacy:'Données et confidentialité',
   privacyPolicy:'Politique de confidentialité',creations:'Créations d’entreprises',beta:'Bêta Analytics',dedicated:'Veille dédiée, suivi',dedicatedAdmin:'Veille dédiée, clients',cockpit:'Cockpit',notifications:'Notifications',signOut:'Se déconnecter',exitDemo:'Quitter la démo',resetDemo:'Réinitialiser la démo'},
- en:{title:'Account',trigger:'Account menu: language, theme, account, sign out',demo:'Demo on this device',account:'Account',
+ en:{title:'Account',trigger:'Account menu: language, theme, account, sign out',demo:'Demo on this device',account:'Account',watch:'Your watch',
   team:'Organization and team',offer:'Offer and target',sources:'Sources',language:'Language',theme:'Theme',privacy:'Data and privacy',
   privacyPolicy:'Privacy policy',creations:'New businesses (France)',beta:'Beta Analytics',dedicated:'Dedicated watch, tracking',dedicatedAdmin:'Dedicated watch, clients',cockpit:'Cockpit',notifications:'Notifications',signOut:'Sign out',exitDemo:'Exit demo',resetDemo:'Reset demo'},
 };
@@ -42,6 +42,8 @@ export function UserMenuContent(p:UserMenuProps&{onDone:()=>void}){
   <p className="pos-menu__who">{live?p.email:t.demo}</p>
   <ul className="pos-menu__list">
    {live&&<Item label={t.account} onClick={act(p.onAccount)}/>}
+   {/* « Votre veille » (owner request, 28 Dec. 2026): the self-service watch has its own address, the same from every page. */}
+   {live&&<li><a className="pos-menu__item" href="/veille" onClick={p.onDone}><span className="pos-menu__label">{t.watch}</span></a></li>}
    {live&&<Item label={t.team} onClick={act(p.onTeam)}/>}
    <Item label={t.offer} onClick={act(p.onOfferTarget)}/>
    <Item label={t.sources} onClick={act(p.onSources)}/>

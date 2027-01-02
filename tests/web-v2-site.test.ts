@@ -35,7 +35,9 @@ test('flag — one build-time switch for the whole public site',()=>{
 test('inventory — every public page renders through one of the three envelopes',()=>{
  // Owner decision (26 nov. 2026): /cockpit is the administrator's page (migration 056), never indexed — not a public page.
  // Owner decision (26 nov. 2026, PWA): /app is the start page of the installed app (the application itself), never indexed.
- const routes=readdirSync(new URL('app',root),{withFileTypes:true}).filter(d=>d.isDirectory()&&!['api','ui-v2','cockpit','app'].includes(d.name)&&existsSync(new URL(`app/${d.name}/page.tsx`,root))).map(d=>d.name);
+ // Owner decision (13-14 Dec. 2026): /abonnement (Solo, Pro, Équipe monthly or annual) and /veille (« Votre veille ») are
+ // signed-in screens of the application, never indexed — not public pages.
+ const routes=readdirSync(new URL('app',root),{withFileTypes:true}).filter(d=>d.isDirectory()&&!['api','ui-v2','cockpit','app','abonnement','veille'].includes(d.name)&&existsSync(new URL(`app/${d.name}/page.tsx`,root))).map(d=>d.name);
  assert.ok(routes.length>=13,routes.join(','));
  for(const r of routes){
   const src=read(`app/${r}/page.tsx`);
@@ -74,7 +76,11 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
  // Nothing else in these files changed: their hashes below are those of that change.
  const FROZEN:Record<string,string>={
   'app/cgu/page.tsx':'7287810445b66f0b67763eb06e8713b3fe42127521502eefe3cf15d6a485121c',
-  'app/cgv/page.tsx':'49c80e19478f219668144f1c4039fca7464a15d5003584193db990bfb0269208',
+  // Owner decision (13-14 Dec. 2026): the validated annual-billing sentence in section 5 (« et, pour la veille, les
+  // livraisons »), and « mensuels ou annuels … et veille » in the page description. Owner decision (28 Dec. 2026): one sentence in section 3, the
+  // weekly volume of the watch (« aucun volume minimum n’est promis »); nothing else. Owner decision (2 Jan. 2027): in that sentence, « 400 pour la France
+  // métropolitaine » instead of « 150 pour la France entière ».
+  'app/cgv/page.tsx':'2af03b5f74f489af3859a44959fd6c088af2e72b095c2139e6efb92b3730162d',
   // 1 nov. 2026 (migration 040): the privacy policy also describes the opt-in morning recap (sections 3.7, 5, 6, 8).
   // Owner decision (18 nov. 2026, RGPD): section 8 states the retention applied by migration 048 — contact details 3 years without activity, signals, BODACC announcements.
   // Owner decision (25 nov. 2026, RGPD): section 13 « Programme partenaires » (candidates and partners, clients signed up with a
@@ -85,7 +91,8 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // facts), section 6 the browsers' push services, section 7 the local storage and cache of the installed app, section 8.
   // Owner decision (13 Dec. 2026, partner space 088): section 13.2 states what a partner sees (the validated paragraph).
   // Owner decision (28 Dec. 2026, department pages): section 7 states the anonymous counts of these pages and the use of the IP address.
-  'app/confidentialite/page.tsx':'1efc5fc638ee4efabb310192db7efa791e65e86e171dd42198de67b051178c3b',
+  // Owner decision (28 Dec. 2026, pushed with his agreement of 2 Jan. 2027): Stripe also receives the company's name and SIREN for a watch.
+  'app/confidentialite/page.tsx':'bd13c18502aeb88aa606b7037aae45d848b2a4df83c5e6dfbd85f8da925482cc',
   'app/mentions-legales/page.tsx':'2efbad023e459aa36de624415f119b61f8372d80cecd1c60722f1a9f23b0f65e',
   // Owner decision (14 nov. 2026): ACTIVITY_FORMALITY.filedAt corrected to 13/11/2026, the date the INPI formality was signed.
   // Owner decision (18 nov. 2026, RGPD): PRIVACY_VERSION 2026-11-18 for the retention lines above; terms unchanged.
@@ -94,8 +101,13 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   // transfer text prepared behind STRIPE_SCC_CONFIRMED (false: the policy is unchanged); RCS untouched.
   // Owner decision (26 nov. 2026, RGPD): PRIVACY_VERSION 2026-11-26 for the forms stored above; terms unchanged.
   // Owner decision (13 Dec. 2026, partner space 088): PRIVACY_VERSION 2026-12-14 for the partner paragraph of section 13.2.
+  // Owner decision (14 Dec. 2026, PR 2): TERMS_VERSION 2026-12-14 for the annual sentence of CGV section 5.
+  // Owner decision (28 Dec. 2026): TERMS_VERSION 2026-12-28 for the weekly volume of the watch in CGV section 3.
   // Owner decision (28 Dec. 2026): PRIVACY_VERSION 2026-12-28 for the counts of section 7; terms unchanged.
-  'src/domain/legal.ts':'3334ed0bdb80bfec57f506e13d54ea076c6ad41189566341d1c79d223f0e4fca',
+  // Owner decision (28 Dec. 2026, pushed with his agreement of 2 Jan. 2027): PRIVACY_VERSION 2027-01-02, the company's name and
+  // SIREN given to Stripe for a watch.
+  // Owner decision (2 Jan. 2027): TERMS_VERSION 2027-01-02, « France métropolitaine » and its 400 companies a week in CGV section 3.
+  'src/domain/legal.ts':'7c2d1d0ee08c474d80b355bf85575c0597ab1185346fea67b1b6f836fab828b6',
   // WEB-2.1 / 2.2: the /a-propos entry (demo wording, recommendation instead of score, its date) and the /prospection-b2b
   // closing call to action only; every other page is main's text.
   // Owner decision (11 nov. 2026, SEO): the /tarifs and /a-propos titles, descriptions and dates rewritten.
@@ -141,24 +153,28 @@ test('freeze — legal text, SEO content, prices, quotas, trial, plans, i18n and
   'src/domain/seo.ts':'aaaea171b2c7a6a52cf23a5b3fd1c790ccb86160caa9b3ecdd839e973bbf83fc',
   // Owner decision (14 nov. 2026, /tarifs): the « Veille dédiée, sur devis » service is stated next to the self-service plans.
   // Owner decision (26 nov. 2026, admin cockpit): « Demander un devis » links to the quote form /demande-veille, not a mailto.
+  // Owner decision (13-14 Dec. 2026): the offers move to PricingOffers (Monthly / Annual toggle, « 2 mois offerts », the
+  // self-service watch with « Souscrire la veille » next to « Demander un devis »).
   // Owner decision (20 Dec. 2026): the trial block's main button becomes « Recevoir une démo de ma zone »; the trial is a
   // secondary link. Prices, quotas and plans unchanged.
-  'src/components/PricingPage.tsx':'ffeda8eba0b4fe2cf48aeee95d2feec7273e3b6cc8272a02009d0a7dc8a05dc6',
+  'src/components/PricingPage.tsx':'adc0f8b848ea6b848951594e6466f1604ccb071e53ae208fa9caa4267a3d2206',
   // Owner decision (20 Dec. 2026, trial of the watch): inside the app only, the watch card (179 € per month per region,
   // « Recevoir une démo et un devis ») comes before the software plans. Public pages, prices and quotas unchanged.
-  'src/components/PricingPlans.tsx':'51424507195826c8381a9cc0e832f8986e464bb4ccbcc13cf38bad723c87b98c',
+  // Owner request (28 Dec. 2026): that card moves to WatchCard.tsx, where a customer of the watch finds it instead of its price.
+  'src/components/PricingPlans.tsx':'5e90b01eb0194f7ad298da47a96e36938ebf5bf283f5a649ebe8fdb74b2f844b',
   'src/domain/plans.ts':'cf5e701c415bb9cfbadf4caf1d60e3e9b6d80822de5d30ed3648b7d1c2e60a02',
   // Owner decision (5 Dec. 2026, PR D1): no « ICP » jargon in the interface (« votre cible », « vos critères »), the
   // « Information de contexte… » sentence withdrawn, and the phone card titled « Numéro de téléphone publié sur le site ».
   // Owner decision (22 Dec. 2026, v9): no « fusion » in the interface — « Aucun regroupement automatique », « Rachat ou cession ».
+  // Owner decision (23 Dec. 2026): one sentence added, the refusal to delete an account whose watch still renews.
   // Owner request (26 Dec. 2026): one new text, auth.mailNotSent — said when no confirmation e-mail left.
   // Owner decision (26 Dec. 2026): the demo without an account shows fictional examples only (two sentences, and demo.ts below).
   // Owner request (27 Dec. 2026): the welcome without a long dash (« Adresse confirmée. Bienvenue dans ProspectOS. »).
   // Owner request (27 Dec. 2026): « C'est bien vrai ? », « Oui, c'est vrai », « Non, ou ça ne m'intéresse pas », « Voir ce qui manque »
   // in place of technical words, and no long dash in the words of Prospects, Recherche and Activité.
   // Owner request (27 Dec. 2026): on the sign-up card, the trial button without a long dash and « Dernière étape » without capitals.
-  'src/i18n/fr.ts':'5e1a9bd02440fdd020c9b850b8bb782438e96f9e8d7d37332cbfb712230a8bf4',
-  'src/i18n/en.ts':'4a9d8f3633414718098e66524f27d3d8074401caabda7a8141de13f563a782cc',
+  'src/i18n/fr.ts':'c5f9f90b835fc3cfbb54fe8189e3cdb5f24480fdf6b56939a46633d201496a2e',
+  'src/i18n/en.ts':'ebeffff2756152b35305fc1d55279aa08a3eecef07e055761048b954587ee022',
   'src/domain/demo.ts':'28c30042ebbc95826ef75cda7595f52c07001f3e45840985a370eb3d8343166a',
  };
  // Self-Outreach (035) adds its own i18n keys: the frozen texts are compared without them (tests/self-outreach-strip.ts).

@@ -628,3 +628,6 @@ button,.button{transition:background-color .18s ease,border-color .18s ease,colo
 .today-card details{margin-top:8px}.today-card summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 .today-card summary:focus-visible,.today-card button:focus-visible{outline:2px solid #207b60;outline-offset:2px}
 @media (max-width:640px){.today-card .actions{display:flex;flex-direction:column;gap:8px}.today-card .actions button{width:100%;min-height:44px}}
+/* /tarifs — Monthly / Annual toggle (owner decision, 13 Dec. 2026). */
+.pricing-interval{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.pricing-badge{font-size:.8em;margin-left:4px}

@@ -94,11 +94,14 @@ test('push texts — the trial end and day 6 lead to the watch; the service work
 });
 test('in-app offers — the watch card first, inside the app only, never a payment from it',()=>{
  const p=read('../src/components/PricingPlans.tsx');
- const watch=p.indexOf('data-testid="plan-watch"'),plans=p.indexOf('{OFFERS.filter');
- assert.ok(watch>0&&watch<plans,'the watch before Solo/Pro');
- assert.match(p,/\{context==='account'&&\(\(\)=>\{const w=WATCH/,'inside the app only');
- assert.match(p,/href="\/demande-veille">\{w\.cta\}/);
- assert.ok(p.includes("'179 € par mois par région'"));
+ // Owner request (28 Dec. 2026): the card has its own file; a customer of the watch finds the way to it instead of its price.
+ const card=read('../src/components/WatchCard.tsx');
+ const watch=p.indexOf("{context==='account'&&<WatchCard locale={locale}/>}"),plans=p.indexOf('{OFFERS.filter');
+ assert.ok(watch>0&&watch<plans,'the watch before Solo/Pro, inside the app only');
+ assert.match(card,/data-testid="plan-watch"/);
+ assert.match(card,/href=\{mine\|\|watch==='online'\?'\/veille':'\/demande-veille'\}>\{mine\?w\.open:watch==='online'\?w\.online:w\.cta\}/);
+ assert.match(card,/\{mine\?<p>\{w\.active\}<\/p>:<>\{watch&&<p className="plan-price">/,'no price for a customer');
+ assert.ok(card.includes("'179 € par mois par région'"));assert.doesNotMatch(card,/checkout|POST/);
 });
 test('Today — the trial banner is read from the server and the offers open from it',()=>{
  const t=read('../src/ui/v2/today/TodayV2.tsx');

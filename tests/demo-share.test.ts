@@ -141,7 +141,8 @@ test('first view: one plain email to the creator, nothing about the visitor; no 
 test('wiring: the API module is called by the catch-all route, the panel and the claim are mounted in the v2 shell only',()=>{
  const route=read('../app/api/v1/[...path]/route.ts');assert.match(route,/handleDemoShares\(request,path,body,db,json\)/);
  const page=read('../app/page.tsx');const v2=page.slice(page.indexOf(' if(v2){'));
- assert.match(v2,/<v2\.DemoSharePanel key=\{`demo-\$\{project\.id\}`\}/);assert.match(v2,/const demoClaim=mode===.live.&&token&&<v2\.DemoClaim api=\{api\}/);assert.match(v2,/return <>\{demoClaim\}<Shell /);
+ // Owner request (28 Dec. 2026): OpenFromAddress (« /app#prospects », back to /veille) is mounted beside the claim; it renders nothing.
+ assert.match(v2,/<v2\.DemoSharePanel key=\{`demo-\$\{project\.id\}`\}/);assert.match(v2,/const demoClaim=mode===.live.&&token&&<v2\.DemoClaim api=\{api\}/);assert.match(v2,/return <>\{demoClaim\}\{fromAddress\}<Shell /);
  assert.doesNotMatch(page.slice(0,page.indexOf(' if(v2){')),/DemoShare|DemoClaim/);
  const panel=read('../src/components/DemoSharePanel.tsx');assert.match(panel,/DEMO_CLAIM_KEY='prospectos-demo-claim-v1'/);assert.match(read('../src/demo-share/page.ts'),/prospectos-demo-claim-v1/);
 });

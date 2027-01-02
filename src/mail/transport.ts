@@ -3,13 +3,19 @@
 // user or a password.
 import type {SmtpConfig} from './config.ts';
 // unsubscribeUrl: a signed one-click link (RFC 8058) offered next to the mailto (the morning recap, src/digest).
-export type OutgoingMail={to:string;subject:string;text:string;messageId:string;inReplyTo?:string|null;unsubscribeUrl?:string|null};
+// html: the same message as a page, beside the text. replyTo: where an answer goes. transactional: a message about the person's own
+// contract (a paid watch) — nothing to unsubscribe from: a « se désabonner » beside it would read as ending the contract.
+export type OutgoingMail={to:string;subject:string;text:string;messageId:string;inReplyTo?:string|null;unsubscribeUrl?:string|null;html?:string;replyTo?:string;transactional?:boolean};
 // SENT accepted by the server · RETRY not accepted, temporary · FAILED not accepted, permanent · BOUNCED recipient
 // refused · UNCERTAIN the server may have accepted it (never re-sent automatically) · AUTH authorization problem: stop.
 export type SendResult={kind:'SENT';providerMessageId:string|null}|{kind:'RETRY';code:string;retryAfterSeconds:number}|{kind:'FAILED'|'BOUNCED'|'UNCERTAIN'|'AUTH';code:string};
 export interface MailTransport{readonly name:string;send(mail:OutgoingMail):Promise<SendResult>;close():Promise<void>}
 
-type SmtpErr={code?:string;responseCode?:number;command?:string};
+type SmtpErr={code?:string;responseCode?:number;command?:string;syscall?:string;message?:string};
+// nodemailer says « CONN » for every timeout or lost socket, even once the message has been handed over: only what can happen before
+// the server has answered at all is known to be safe.
+const BEFORE_ANYTHING=(err:SmtpErr,code:string)=>['EDNS','ETLS','ECONNREFUSED','EHOSTUNREACH','ENOTFOUND','EGREETING'].includes(code)
+ ||err.syscall==='connect'||/^(Connection timeout|Greeting never received)\b/.test(err.message??'');
 // Where the SMTP conversation failed decides whether the message could have been accepted.
 export function classifySmtpError(e:unknown):SendResult{
  const err=(e&&typeof e==='object'?e:{}) as SmtpErr;const rc=err.responseCode??0;const cmd=(err.command??'').toUpperCase();const code=(err.code??'').toUpperCase();
@@ -17,11 +23,11 @@ export function classifySmtpError(e:unknown):SendResult{
  if(cmd.startsWith('RCPT')&&rc>=550&&rc<560)return {kind:'BOUNCED',code:`SMTP_${rc}`};
  if(rc>=500&&rc<600)return {kind:'FAILED',code:`SMTP_${rc}`};
  if(rc>=400&&rc<500)return {kind:'RETRY',code:`SMTP_${rc}`,retryAfterSeconds:900};
- // No reply code: a connection / TLS / DNS failure before the message was handed over is safe to retry; a timeout or a
- // lost socket while (or after) sending DATA may have delivered it.
- if(cmd==='DATA'||cmd==='API'||code==='ETIMEDOUT'&&(cmd===''||cmd==='DATA'))return {kind:'UNCERTAIN',code:code?`SMTP_${code.replace(/^E/,'')}`:'SMTP_UNKNOWN'};
- if(['ECONNECTION','EDNS','ESOCKET','ETLS','ECONNREFUSED','EHOSTUNREACH','ENOTFOUND','ETIMEDOUT','EGREETING'].includes(code))return {kind:'RETRY',code:`SMTP_${code.replace(/^E/,'')}`,retryAfterSeconds:900};
- return {kind:'UNCERTAIN',code:'SMTP_UNKNOWN'};
+ // No reply code: a connection, TLS or DNS failure before the message was handed over is safe to retry; any other timeout or lost
+ // socket may have come after it, so the message may have left.
+ const short=code?`SMTP_${code.replace(/^E/,'')}`:'SMTP_UNKNOWN';
+ if(cmd!=='DATA'&&cmd!=='API'&&BEFORE_ANYTHING(err,code))return {kind:'RETRY',code:short,retryAfterSeconds:900};
+ return {kind:'UNCERTAIN',code:short};
 }
 
 type Nodemailer={createTransport:(o:Record<string,unknown>)=>{sendMail:(m:Record<string,unknown>)=>Promise<{messageId?:string;rejected?:unknown[];accepted?:unknown[]}>;close:()=>void}};
@@ -33,8 +39,8 @@ export function smtpTransportFrom(cfg:SmtpConfig,nodemailer:Nodemailer|{default:
   async send(m){
    try{
     const info=await t.sendMail({from:{name:cfg.fromName||cfg.fromEmail,address:cfg.fromEmail},to:m.to,subject:m.subject,text:m.text,messageId:m.messageId,
-     ...(m.inReplyTo?{inReplyTo:m.inReplyTo,references:[m.inReplyTo]}:{}),
-     headers:m.unsubscribeUrl&&/^https:\/\/[^\s<>,]+$/.test(m.unsubscribeUrl)
+     ...(m.html?{html:m.html}:{}),...(m.replyTo?{replyTo:m.replyTo}:{}),...(m.inReplyTo?{inReplyTo:m.inReplyTo,references:[m.inReplyTo]}:{}),
+     headers:m.transactional?{}:m.unsubscribeUrl&&/^https:\/\/[^\s<>,]+$/.test(m.unsubscribeUrl)
       ?{'List-Unsubscribe':`<${m.unsubscribeUrl}>, <mailto:${cfg.fromEmail}?subject=STOP>`,'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}
       :{'List-Unsubscribe':`<mailto:${cfg.fromEmail}?subject=STOP>`}});
     if((info.rejected??[]).length&&!(info.accepted??[]).length)return {kind:'BOUNCED',code:'SMTP_RECIPIENT_REJECTED'};

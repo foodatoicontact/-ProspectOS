@@ -30,6 +30,7 @@ export const CARD_WHY:Readonly<Record<string,Three>>={
  'signaletique-enseignes':['change souvent l’enseigne et la vitrine','a souvent son enseigne et sa signalétique à faire','refait souvent son enseigne et sa signalétique'],
  'alarme-videoprotection':['revoit souvent l’alarme et les accès','a souvent la protection de ses locaux à installer','fait souvent installer une alarme et un contrôle d’accès'],
  'logiciel-gestion-pme':['revoit souvent les outils de gestion','a souvent ses outils de devis et de facturation à choisir','revoit souvent ses outils de gestion'],
+ 'chariots-manutention':['revoit souvent le matériel et les contrats d’entretien, dont ceux des chariots','a souvent son matériel de manutention à choisir, à l’achat ou en location','revoit souvent son matériel et ses contrats, dont les chariots élévateurs'],
  'gestion-patrimoine':['a souvent son financement et la protection du dirigeant à organiser',null,null],
  'avocat-affaires':['a souvent son bail, ses contrats et ses garanties à vérifier','a souvent son pacte d’associés et ses premiers contrats à écrire',null],
 };

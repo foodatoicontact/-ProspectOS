@@ -54,6 +54,8 @@ export const TRADE_WORDS:Readonly<Record<string,Words>>=Object.freeze({
   maybe:['camera','interphone','domotique','intrusion']},
  'logiciel-gestion-pme':{sure:['logiciel de gestion','erp','logiciel de facturation','logiciel devis facture','devis et facturation','editeur d erp','logiciel de gestion commerciale','logiciel metier','progiciel','logiciel pour artisan','logiciel de devis'],
   maybe:['gestion commerciale','logiciel','crm','facturation','editeur de logiciel','saas']},
+ 'chariots-manutention':{sure:['chariot elevateur','chariot de manutention','materiel de manutention','equipement de manutention','transpalette','gerbeur','chariot frontal','chariot retractable','chariot telescopique'],
+  maybe:['manutention','levage','nacelle','cariste','elevateur','chariot']},
  'gestion-patrimoine':{sure:['gestion de patrimoine','conseil en gestion de patrimoine','conseiller en gestion de patrimoine','cgp','conseil patrimonial','gestion privee','gestionnaire de patrimoine','family office','conseiller patrimonial','ingenierie patrimoniale'],
   maybe:['patrimoine','placement','defiscalisation','epargne','investissement','patrimonial','patrimoniale','gestion patrimoniale']},
  'avocat-affaires':{sure:['avocat d affaires','avocat en droit des affaires','droit des affaires','droit des societes','cabinet d avocat d affaires','avocat des entreprises','avocat en droit des societes','avocat fiscaliste','droit commercial'],

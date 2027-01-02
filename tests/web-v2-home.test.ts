@@ -140,7 +140,7 @@ test('trades — listed in alphabetical order for the visitor, every one of them
   assert.deepEqual(labels,[...labels].sort((a,b)=>a.localeCompare(b,l)),l);
  }
  assert.equal(HOME_TRADES[tradeOrder('fr')[0]!]!.label.fr,'Agence digitale et IA');
- assert.equal(HOME_TRADES.length,24);
+ assert.equal(HOME_TRADES.length,25); // Owner request (2 Jan. 2027): forklifts and handling equipment.
  assert.equal(HOME_TRADES[DEFAULT_TRADE]!.key,'nettoyage');
 });
 test('dates and numbers — written as each language does',()=>{

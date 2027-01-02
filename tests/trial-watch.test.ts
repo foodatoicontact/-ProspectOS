@@ -9,7 +9,7 @@ import {day6Mail,reminderToken,verifyReminderUnsubscribe,reminderUnsubscribeUrl,
 import {unsubscribeToken} from '../src/digest/morning.ts';
 import {NOTIFY} from '../src/pwa/copy.ts';
 const read=(p:string)=>readFileSync(new URL(p,import.meta.url),'utf8');
-const IDF=['75','77','78','91','92','93','94','95'],OUT=['974','971']; // the « not open yet » examples: overseas, every region of mainland France being open since January 2027
+const IDF=['75','77','78','91','92','93','94','95'],OUT=['2A','974']; // the « not open yet » examples: Corse, closed for lack of volume (owner decision, 2 Jan. 2027), and overseas
 const NOW=Date.parse('2026-12-20T09:00:00Z');
 const st=(o:Partial<TrialStatus>):TrialStatus=>({trial:true,trial_ends_at:new Date(NOW+5*86400_000).toISOString(),filled:20,departments:['77'],zone_notices:100,zone_read:95,...o});
 const DASH=/—/;
@@ -25,7 +25,7 @@ test('banner — the validated text during the trial, the price only in a region
  assert.equal(out.price,false);assert.doesNotMatch(out.body,/€/,'no price outside the regions open to sale');
  assert.equal(out.cta,CTA_ASK);assert.equal(CTA_ASK,'Demander la veille de ma région');assert.equal(out.cta_href,'/demande-veille?departement=974');
  // Owner decision (24 Dec. 2026): Occitanie and Auvergne-Rhône-Alpes are open: price and named button, both regions.
- for(const [d,region] of [['31','Occitanie'],['69','Auvergne-Rhône-Alpes'],['67','Grand Est'],['13','Provence-Alpes-Côte d’Azur'],['45','Centre-Val de Loire'],['35','Bretagne'],['44','Pays de la Loire'],['59','Hauts-de-France'],['2A','Corse']]){const b2=trialBanner(st({departments:[d]}),[d],NOW)!;
+ for(const [d,region] of [['31','Occitanie'],['69','Auvergne-Rhône-Alpes'],['67','Grand Est'],['13','Provence-Alpes-Côte d’Azur'],['45','Centre-Val de Loire'],['35','Bretagne'],['44','Pays de la Loire'],['59','Hauts-de-France']]){const b2=trialBanner(st({departments:[d]}),[d],NOW)!;
   assert.equal(b2.price,true);assert.equal(b2.cta,`Activer la veille ${region}`);assert.match(b2.body,/179 € par mois par région, sans engagement\.$/)}
  assert.equal(priceShown(['31','69'],['31','69']),true,'a zone across two open regions');
  assert.equal(watchCta(['77','974'],[...IDF,...OUT]),CTA_ASK,'a zone across an open and a closed region: no « Activer »');

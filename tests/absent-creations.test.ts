@@ -6,7 +6,7 @@ import {absentRule,ABSENT_EVERY_PASS_DAYS,ABSENT_RETRY_DAYS,type EnrichSlot} fro
 import {enrichConfigFrom,enrichTiers,ENRICH_KINDS} from '../src/collect/config.ts';
 import {enrichCompanies} from '../src/collect/run.ts';
 import {addDays} from '../src/dedicated/model.ts';
-// '974': a region not on sale (La Réunion). Every region of mainland France is open since January 2027.
+// '974': a region not on sale (La Réunion). In mainland France only Corse stays closed since January 2027.
 const T='2026-12-25',OPEN=['75','50'],env={PUBLIC_EVENTS_COLLECT_ENABLED:'true',PUBLIC_EVENTS_ENRICH_DEPARTMENTS:'75,50,974'};
 type Notice={siren:string;department:string;kind:string;day:string;knownFrom?:string;read?:boolean};
 // The database and the register, day by day: sirens_to_enrich answers like the real function (never read, since a day,

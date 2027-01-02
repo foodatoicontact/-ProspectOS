@@ -226,7 +226,7 @@ test('night order by tiers: regions open to sale (14 days, then 30), then the ne
  const {enrichTiers,enrichConfigFrom}=await import('../src/collect/config.ts');
  const {SALE_OPEN_REGIONS}=await import('../src/domain/company-creations.ts');
  // Owner decision (24 Dec. 2026): Auvergne-Rhône-Alpes and Occitanie are open, so they are read with the first ones.
- assert.deepEqual([...SALE_OPEN_REGIONS],['Île-de-France','Normandie','Nouvelle-Aquitaine','Bourgogne-Franche-Comté','Auvergne-Rhône-Alpes','Occitanie','Grand Est','Provence-Alpes-Côte d’Azur','Centre-Val de Loire','Bretagne','Pays de la Loire','Hauts-de-France','Corse']);
+ assert.deepEqual([...SALE_OPEN_REGIONS],['Île-de-France','Normandie','Nouvelle-Aquitaine','Bourgogne-Franche-Comté','Auvergne-Rhône-Alpes','Occitanie','Grand Est','Provence-Alpes-Côte d’Azur','Centre-Val de Loire','Bretagne','Pays de la Loire','Hauts-de-France']);
  assert.deepEqual(enrichTiers(['31','75','69','974'],'2026-12-23'),[{departments:['31','75','69'],since:'2026-12-09'},{departments:['31','75','69'],since:'2026-11-23'},{departments:['974'],since:'2026-11-23'}]);
  // The middle tier stays, for the next regions the owner names; a region already open never appears twice.
  const next=['Guadeloupe','Occitanie'];

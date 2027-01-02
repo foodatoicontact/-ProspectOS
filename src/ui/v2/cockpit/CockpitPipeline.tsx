@@ -5,7 +5,7 @@
 // then confirmed by the server; a move made from a stale screen is refused there and the board is reloaded.
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Chip,ChipGroup} from '../primitives.tsx';
-import {PIPELINE_STAGES,STAGE_LABEL,REQUEST_KIND_LABEL,byStage,withStage,clientDay as day,when,
+import {PIPELINE_STAGES,STAGE_LABEL,REQUEST_KIND_LABEL,requestLabel,requestName,byStage,withStage,clientDay as day,when,
  type PipelineBoard,type PipelineItem,type PipelineStage} from '../../../cockpit/model.ts';
 type Api=(path:string,method?:string,body?:unknown)=>Promise<any>;
 type Filter='ALL'|'PROSPECTS'|'WATCH';
@@ -13,10 +13,10 @@ type Filter='ALL'|'PROSPECTS'|'WATCH';
 function Card({item,busy,onMove,onDragStart}:{item:PipelineItem;busy:boolean;onMove:(stage:PipelineStage)=>void;onDragStart:()=>void}){
  return <li className="pos-cockpit__card" draggable={!busy} onDragStart={e=>{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',item.id);onDragStart()}}>
   <span className="pos-ded__itemtop">
-   <span className={`pos-cockpit__kind pos-cockpit__kind--${item.kind==='WATCH'?'accent':'neutral'}`}>{REQUEST_KIND_LABEL[item.kind]}</span>
+   <span className={`pos-cockpit__kind pos-cockpit__kind--${item.kind==='WATCH'?'accent':'neutral'}`}>{requestLabel(item)}</span>
    <time className="pos-cockpit__time" dateTime={item.created_at}>{day(item.created_at)}</time>
   </span>
-  <span className="pos-ded__name">{item.company||item.activity}</span>
+  <span className="pos-ded__name">{requestName(item)}</span>
   <span className="pos-cockpit__summary">{item.activity}{item.target?` → ${item.target}`:''} · {item.department}</span>
   <a href={`mailto:${item.email}`} className="pos-cockpit__mail">{item.email}</a>
   {item.message&&<p className="pos-cockpit__summary pos-cockpit__notebody pos-cockpit__clamp">{item.message}</p>}
@@ -60,7 +60,7 @@ export function CockpitPipeline({api}:{api:Api}){
   const before=items.find(i=>i.id===id);if(!before||pending.has(id))return;
   setItems(x=>withStage(x,id,{stage}));setPending(p=>new Set(p).add(id));setError('');
   try{const r=await api(`cockpit/pipeline/${id}`,'POST',{stage,version:before.version});
-   setItems(x=>withStage(x,id,{stage:r.stage,version:r.version,moved_at:r.moved_at}));setSaid(`${before.company||before.activity} : ${STAGE_LABEL[stage as PipelineStage]}.`)}
+   setItems(x=>withStage(x,id,{stage:r.stage,version:r.version,moved_at:r.moved_at}));setSaid(`${requestName(before)} : ${STAGE_LABEL[stage as PipelineStage]}.`)}
   catch(e){setItems(x=>withStage(x,id,{stage:before.stage}));setError(e instanceof Error?e.message:'Action impossible pour le moment.');load(filter)}
   finally{setPending(p=>{const n=new Set(p);n.delete(id);return n})}
  };

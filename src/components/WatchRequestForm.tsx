@@ -21,8 +21,12 @@ export function WatchRequestForm(){
  // Owner decision (19 Dec. 2026): a department page's button opens this form with ?departement=NN; a known code is
  // preselected, anything else is ignored. Read once from the address, nothing is stored in the browser.
  const [department,setDepartment]=useState('');
- useEffect(()=>{const c=new URLSearchParams(window.location.search).get('departement')??'';
-  if(CREATIONS_DEPARTMENTS.some(d=>d.code===c))setDepartment(c)},[]);
+ // « Toute la France métropolitaine… parlons-en » (owner decision, 2 Jan. 2027) opens it with ?zone=france-metropolitaine: the
+ // request then says so by itself, in the free text, and can be changed. Any other value is ignored.
+ const [message,setMessage]=useState('');
+ useEffect(()=>{const q=new URLSearchParams(window.location.search),c=q.get('departement')??'';
+  if(CREATIONS_DEPARTMENTS.some(d=>d.code===c))setDepartment(c);
+  if(q.get('zone')==='france-metropolitaine')setMessage('Toute la France métropolitaine.')},[]);
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();
   const f=new FormData(e.currentTarget);
@@ -56,7 +60,7 @@ export function WatchRequestForm(){
   <label>Votre email professionnel
    <input name="email" type="email" required maxLength={WATCH_LIMITS.email} autoComplete="email"/></label>
   <label>D’autres départements, une fréquence, une précision ? <small>(facultatif)</small>
-   <textarea name="message" maxLength={WATCH_LIMITS.message}/></label>
+   <textarea name="message" maxLength={WATCH_LIMITS.message} value={message} onChange={e=>setMessage(e.target.value)}/></label>
   <div className="pos-request__trap" aria-hidden="true"><label>Ne pas remplir<input name="website" tabIndex={-1} autoComplete="off"/></label></div>
   <label className="pos-request__consent"><input type="checkbox" name="consent" required/>
    <span>J’accepte que ces informations soient enregistrées par ProspectOS pour préparer un devis et me recontacter à ce sujet. Elles sont supprimées 12 mois après l’envoi. Pas de newsletter, pas de revente.</span></label>

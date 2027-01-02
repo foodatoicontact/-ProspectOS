@@ -1,12 +1,13 @@
-import {WATCH_REGIONS,regionDepartments,coveredRegions,franceCovered,type WatchScope} from './billing-catalog.ts';
+import {WATCH_REGIONS,FRANCE_REGIONS,regionDepartments,coveredRegions,franceCovered,type WatchScope} from './billing-catalog.ts';
 import {SALE_OPEN_REGIONS} from './company-creations.ts';
+import {SALE_QUOTE_REGIONS} from './sale-regions.ts';
 // Couverture mesurée (owner decision, 14 Dec. 2026; migration 091): « on ne vend jamais une zone qu'on ne lit pas ».
 // A region is open to self-service only if
 //  1. all its departments are in PUBLIC_EVENTS_ENRICH_DEPARTMENTS (coveredRegions), AND
 //  2. over the last 14 days, at least 80 % of its BODACC events were re-read in the registry, AND
 //  3. no department of the region is under 70 % (a department with no event that fortnight does not block).
-// A region with no event at all is not open (nothing measured). The whole of France is open only when every department is
-// read and every region is open. Closed regions stay « Bientôt disponible, demandez un devis ».
+// A region with no event at all is not open (nothing measured). Metropolitan France is measured open only when every one of its
+// departments is read and every one of its regions is open (it is sold on quote anyway: billing-catalog.ts). Closed regions stay « Bientôt disponible, demandez un devis ».
 export const REGION_MIN_RATE=0.8;
 export const DEPARTMENT_MIN_RATE=0.7;
 export type DepartmentRate={events:number;read:number};
@@ -38,7 +39,7 @@ export function regionOpen(code:string,rates:Rates):boolean{
 }
 export function openCoverage(listed:readonly string[],rates:Rates):Coverage{
  const regions=coveredRegions(listed).filter(r=>regionOpen(r,rates));
- return {regions,france:franceCovered(listed)&&WATCH_REGIONS.every(r=>regions.includes(r.code))};
+ return {regions,france:franceCovered(listed)&&FRANCE_REGIONS.every(r=>regions.includes(r.code))};
 }
 export function scopeOpen(s:WatchScope,c:Coverage):boolean{
  if(s.scope==='FRANCE')return c.france;
@@ -51,11 +52,17 @@ export function coverageChanges(before:readonly string[],now:readonly string[]):
 
 // Owner decision (21 Dec. 2026): a region is sold online only if BOTH hold — it is in the list of regions open to sale
 // (SALE_OPEN_REGIONS, src/domain/company-creations.ts, changed only by a pull request) AND its measured coverage is open
-// (above). A listed region whose measure falls under the threshold is refused until it comes back; the whole of France
-// needs every region listed. The measured part is never bypassed, not even by the test regions below.
+// (above). A listed region whose measure falls under the threshold is refused until it comes back; metropolitan
+// France needs each of its regions listed. The measured part is never bypassed, not even by the test regions below.
 export const saleOpenCodes=(names:readonly string[]=SALE_OPEN_REGIONS):string[]=>WATCH_REGIONS.filter(r=>names.includes(r.name)).map(r=>r.code);
 export function sellableCoverage(c:Coverage,o:{saleOpen?:readonly string[];testOpen?:readonly string[]}={}):Coverage{
  const allowed=new Set([...saleOpenCodes(o.saleOpen),...(o.testOpen??[])]);
  const regions=c.regions.filter(r=>allowed.has(r));
- return {regions,france:c.france&&WATCH_REGIONS.every(r=>allowed.has(r.code))};
+ return {regions,france:c.france&&FRANCE_REGIONS.every(r=>allowed.has(r.code))};
+}
+// « Bientôt » on « Votre veille » (owner request, 2 Jan. 2027): a region not open yet whose reading has begun (at least one of its
+// departments is read each night). Never an overseas region nobody reads, never a region sold on quote (Corsica).
+export function soonRegions(listed:readonly string[],open:readonly string[]):string[]{
+ const read=new Set(listed.map(d=>d.toUpperCase()));
+ return WATCH_REGIONS.filter(r=>!open.includes(r.code)&&!SALE_QUOTE_REGIONS.includes(r.name)&&regionDepartments(r.code).some(d=>read.has(d))).map(r=>r.code);
 }

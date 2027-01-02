@@ -5,7 +5,7 @@
 import {useState} from 'react';
 import Link from 'next/link';
 import {CHECKOUT_PRICES,PLAN_QUOTAS,TEAM_PRICING,type Quotas} from '../domain/plans';
-import {ANNUAL_BADGE,ANNUAL_PRICES,TEAM_ANNUAL,WATCH_PRICES,WATCH_WEEKLY_LIMIT,WATCH_FRANCE_WEEKLY_LIMIT,WATCH_FRANCE_SUGGESTED_FROM,euros,type BillingInterval} from '../domain/billing-catalog';
+import {ANNUAL_BADGE,ANNUAL_PRICES,TEAM_ANNUAL,WATCH_PRICES,WATCH_WEEKLY_LIMIT,WATCH_FRANCE_WEEKLY_LIMIT,WATCH_FRANCE_NAME,WATCH_FRANCE_QUOTE_HREF,franceQuote,euros,type BillingInterval} from '../domain/billing-catalog';
 const fmt=(n:number)=>new Intl.NumberFormat('fr-FR').format(n);
 function QuotaList({q}:{q:Quotas}){
  return <ul className="plan-quotas">
@@ -50,9 +50,9 @@ export function PricingOffers({trialHref}:{trialHref:string}){
    <ul className="plan-points">
     <li><b>1 région : {euros(WATCH_PRICES.WATCH_REGION[i])}</b> {per}</li>
     <li>Région supplémentaire : +{euros(WATCH_PRICES.WATCH_EXTRA[i])} {per}</li>
-    <li><b>France entière : {euros(WATCH_PRICES.WATCH_FRANCE[i])}</b> {per} (moins cher dès {WATCH_FRANCE_SUGGESTED_FROM} régions)</li>
+    <li><a href={WATCH_FRANCE_QUOTE_HREF}>{franceQuote(i)}</a></li>
    </ul>
-   <p className="muted">Au plus {WATCH_WEEKLY_LIMIT} entreprises par région et par semaine ({WATCH_FRANCE_WEEKLY_LIMIT} pour la France entière), triées par priorité, sans exclusivité. Aucun volume minimum n’est promis.</p>
+   <p className="muted">Au plus {WATCH_WEEKLY_LIMIT} entreprises par région et par semaine ({WATCH_FRANCE_WEEKLY_LIMIT} pour la {WATCH_FRANCE_NAME}), triées par priorité, sans exclusivité. Aucun volume minimum n’est promis.</p>
    <p><Link href="/veille" className="button primary">Souscrire la veille</Link>{' '}<a href="/demande-veille">Demander un devis</a> <span className="muted">(formule au résultat ou exclusivité)</span></p>
   </section>
  </>;

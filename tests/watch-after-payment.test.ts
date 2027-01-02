@@ -8,7 +8,9 @@ import {createServer} from 'node:net';
 import {watchMail,WATCH_MAIL_KINDS,type WatchMailFacts} from '../src/watch/mails.ts';
 import {sendWatchMails,OUTBOX_MAX,OUTBOX_MS,type OwedMail} from '../src/watch/outbox.ts';
 import {smtpTransportFrom,classifySmtpError,type OutgoingMail,type SendResult} from '../src/mail/transport.ts';
-import {starterCompanies,starterSince,todayTarget,STARTER_LIMIT,TODAY_DEPARTMENTS} from '../src/watch/starter.ts';
+import {starterCompanies,starterSince,todayTarget,projectForWatch,STARTER_LIMIT,WATCH_PROJECT} from '../src/watch/starter.ts';
+import {FRANCE_DEPARTMENTS,WATCH_REGIONS,regionDepartments} from '../src/domain/billing-catalog.ts';
+import {departmentsText} from '../src/onboarding/zone-words.ts';
 import {appAddress,placeFrom,comesFromWatch,WATCH_SIGN_UP,type AppPlace} from '../src/ui/v2/shell/address.ts';
 import {confirmationRedirect} from '../src/domain/auth-ux.ts';
 import {trialBanner,WATCH_BODY,type TrialStatus} from '../src/trial/model.ts';
@@ -30,7 +32,7 @@ test('customer — « Votre veille est active »: trade, zone, amount, first lis
  assert.ok(m.text.includes(`${SITE}/veille`));assert.ok(m.html.includes(`href="${SITE}/veille"`));
  const year=sp(watchMail(facts('CUSTOMER_ACTIVE',{interval:'year',regions:['11','28']}),SITE,CONTACT).text);
  assert.match(year,/Île-de-France, Normandie/);assert.match(year,/2\s?390 € par an/);
- assert.match(sp(watchMail(facts('CUSTOMER_ACTIVE',{scope:'FRANCE',regions:[]}),SITE,CONTACT).text),/France entière[\s\S]*399 € par mois/);
+ assert.match(sp(watchMail(facts('CUSTOMER_ACTIVE',{scope:'FRANCE',regions:[]}),SITE,CONTACT).text),/France métropolitaine[\s\S]*599 € par mois/);
 });
 test('administrator — a new watch, a refused payment, a cancellation: zone, trade and amount in the subject, Stripe’s own page, no customer name',()=>{
  const m=(k:WatchMailFacts['kind'],o:Partial<WatchMailFacts>={})=>watchMail(facts(k,o),SITE,CONTACT);
@@ -137,14 +139,42 @@ test('starter — the first companies with their event, its age, the notice and 
  assert.deepEqual(starterCompanies([item({named:false}),item({kind:'ETABLISSEMENT'}),item({source_url:'javascript:alert(1)'})],NOW),[]);
  assert.equal(starterCompanies(Array.from({length:12},()=>item()),NOW).length,STARTER_LIMIT);
  assert.equal(starterSince(NOW),'2026-12-14');
+ // Two regions paid for (owner request, 2 Jan. 2027): the other region is among the first companies, even behind Paris.
+ const both=starterCompanies([...Array.from({length:5},()=>item()),item({name:'EXEMPLE SUD',department:'31',commune:'TOULOUSE'})],NOW);
+ assert.equal(both.length,STARTER_LIMIT);assert.ok(both.some(c=>c.name==='EXEMPLE SUD'));assert.equal(both[0]!.name,'EXEMPLE UN','the best one stays first');
 });
-test('starter — « Aujourd’hui » takes the trade and the zone just paid for; whole regions, as many as the screen accepts',()=>{
+// PERMANENT (owner request, 2 Jan. 2027): « chaque région payée apparaît bien dans Aujourd'hui ». Two regions, five regions or the
+// whole of France: every department paid for is in the target. The companies themselves: tests/watch-whole-zone-db.mjs.
+test('starter — « Aujourd’hui » takes the trade and the whole zone paid for: no region is ever left aside',()=>{
  const one=todayTarget({scope:'REGIONS',regions:['11'],trade_key:'securite-incendie'})!;
- assert.equal(one.all,true);assert.equal(one.profile.departments.length,8);assert.equal(one.profile.trade_key,'securite-incendie');assert.ok(one.profile.targets.length&&one.profile.events.length);
- assert.ok(!one.profile.events.includes('ETABLISSEMENT')&&!one.profile.events.includes('FUSION'),'only events a source exists for');
- const many=todayTarget({scope:'REGIONS',regions:['11','76','84'],trade_key:'securite-incendie'})!;
- assert.equal(many.all,false);assert.ok(many.profile.departments.length<=TODAY_DEPARTMENTS);
- assert.equal(todayTarget({scope:'FRANCE',regions:[],trade_key:'securite-incendie'}),null);assert.equal(todayTarget({scope:'REGIONS',regions:['11'],trade_key:'inconnu'}),null);
+ assert.equal(one.departments.length,8);assert.equal(one.trade_key,'securite-incendie');assert.ok(one.targets.length&&one.events.length);
+ assert.ok(!one.events.includes('ETABLISSEMENT')&&!one.events.includes('FUSION'),'only events a source exists for');
+ const codes=WATCH_REGIONS.map(r=>r.code);
+ for(const regions of [['11','76'],['11','76','84','75','44'],codes.slice(0,13),codes]){
+  const t=todayTarget({scope:'REGIONS',regions,trade_key:'securite-incendie'})!;
+  for(const r of regions)for(const d of regionDepartments(r))assert.ok(t.departments.includes(d),`${regions.length} regions: ${d}`);
+  assert.equal(t.departments.length,new Set(regions.flatMap(regionDepartments)).size,'nothing more, nothing twice');
+ }
+ assert.deepEqual([...todayTarget({scope:'FRANCE',regions:[],trade_key:'securite-incendie'})!.departments].sort(),[...FRANCE_DEPARTMENTS()].sort());
+ assert.equal(todayTarget({scope:'REGIONS',regions:['11'],trade_key:'inconnu'}),null);assert.equal(todayTarget({scope:'REGIONS',regions:[],trade_key:'securite-incendie'}),null);
+});
+test('starter — the project that opens covers the whole zone; another project of the person is never changed',()=>{
+ const t=todayTarget({scope:'REGIONS',regions:['11','76'],trade_key:'securite-incendie'})!;
+ const p=(id:string,name:string,trade_key:string,departments:string[])=>({id,name,profile:{trade_key,zone:{departments}}});
+ assert.equal(projectForWatch([],t),null);
+ assert.equal(projectForWatch([p('a','Mon projet','securite-incendie',regionDepartments('11'))],t),null,'one region only: not this one');
+ assert.equal(projectForWatch([p('a','Mon projet','nettoyage',t.departments)],t),null,'another trade: not this one');
+ assert.equal(projectForWatch([{id:'a',name:'Mon projet',profile:null}],t),null);
+ assert.deepEqual(projectForWatch([p('a','Mon projet','securite-incendie',FRANCE_DEPARTMENTS())],t),{open:'a'},'it already covers everything');
+ assert.deepEqual(projectForWatch([p('a','Mon projet','securite-incendie',['75']),p('b',WATCH_PROJECT,'securite-incendie',['75'])],t),{save:'b'},'the watch’s own project follows the watch');
+});
+test('zone — several regions are named, never listed as codes; one region or a few departments keep their codes',()=>{
+ const of=(...r:string[])=>departmentsText(r.flatMap(regionDepartments));
+ assert.equal(departmentsText([]),'');assert.equal(departmentsText(['31']),'dans le département 31');assert.equal(departmentsText(['31','81']),'dans les départements 31 et 81');
+ assert.equal(of('28'),'dans les départements 14, 27, 50, 61 et 76');
+ assert.match(of('11','76'),/^en (Île-de-France et en Occitanie|Occitanie et en Île-de-France)$/);
+ assert.match(departmentsText([...regionDepartments('11'),...regionDepartments('28'),'59']),/^en .+, en .+ et dans le département 59$/);
+ assert.equal(departmentsText(WATCH_REGIONS.flatMap(r=>regionDepartments(r.code))),'dans toute la France');assert.equal(departmentsText(FRANCE_DEPARTMENTS()),'dans toute la France métropolitaine');
 });
 test('starter — the API: the caller’s own active watch only, and only before the first list',async()=>{
  const call=async(watches:unknown[],sent:unknown[])=>{const asked:any[]=[];
@@ -195,8 +225,11 @@ test('trial — a customer of the watch is never offered it again; where it is s
 });
 test('« Ouvrir « Aujourd’hui » » — one project whatever happens: the list is read again at the click, and the button stays off while the browser leaves',()=>{
  const ui=read('../src/ui/v2/watch/WatchApp.tsx'),open=ui.slice(ui.indexOf('const openToday='),ui.indexOf(' return <div data-testid="watch-app">'));
- assert.ok(open.indexOf("await api('projects') as unknown[]).length")<open.indexOf("api('projects','POST'"),'read again just before');
- assert.match(open,/window\.location\.assign\(appAddress\(\{nav:'today'\}\)\);return true\}\)/);
+ assert.ok(open.indexOf("await api('projects') as")>0&&open.indexOf("await api('projects') as")<open.indexOf("api('projects','POST'"),'read again just before');
+ // Owner request (2 Jan. 2027): the project that covers the whole zone opens; a project of the person is never rewritten.
+ assert.match(open,/window\.location\.assign\(appAddress\(open\?\{project:open\}:\{nav:'today'\}\)\);return true\}\)/);
+ assert.match(open,/projectForWatch\(known,target\)/);assert.match(open,/p\.organization_id===data!\.organization_id/,'this organization’s projects only');
+ assert.match(ui,/ownZone=\{!fills&&!!projects\?\.length\}/);assert.ok(ui.includes('« Aujourd’hui » garde la zone de votre projet. La liste du lundi couvre toute votre veille.'),'said, never silent');
  assert.match(ui,/finally\{if\(!leaving\)setBusy\(false\)\}/);assert.match(ui,/addEventListener\('pageshow'/);
  // A screen reader hears the activation: one status line that is always there.
  assert.match(ui,/<p className="pos-page__said" role="status">\{waiting\?/);

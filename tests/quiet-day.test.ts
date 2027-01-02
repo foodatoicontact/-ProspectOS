@@ -56,8 +56,11 @@ test('« Agrandir ma zone » — opens the saved target on one more department, 
  const w=widened(z,'93');assert.deepEqual(w,{...z,label:undefined,departments:['77','93']});assert.deepEqual(z.departments,['77'],'the saved zone is not touched');assert.ok(hasZone(w));
  assert.equal(zoneWords(w),'à 30 km autour d’Annet-sur-Marne et dans les départements 77 et 93');
  for(const same of ['','9','77','99'])assert.equal(widened(z,same),z,same||'nothing typed');
- const full={...z,departments:Array.from({length:20},(_,i)=>String(i+21))};assert.equal(widened(full,'93'),full,'never more than the server accepts');
- assert.match(read('src/onboarding/api.ts'),/departments:z\.array\(Dep\)\.max\(20\)/);
+ // Owner request (2 Jan. 2027): a zone may hold every department (two regions, five regions, the whole of France), no longer 20.
+ const {ZONE_DEPARTMENTS_MAX}=await import('../src/onboarding/zone-words.ts');assert.equal(ZONE_DEPARTMENTS_MAX,101);
+ const wide={...z,departments:Array.from({length:20},(_,i)=>String(i+21))};assert.equal(widened(wide,'93').departments.length,21);
+ const full={...z,departments:Array.from({length:ZONE_DEPARTMENTS_MAX},()=>'21')};assert.equal(widened(full,'93'),full,'never more than the server accepts');
+ assert.match(read('src/onboarding/api.ts'),/departments:z\.array\(Dep\)\.max\(ZONE_DEPARTMENTS_MAX\)/);
  const page=read('app/page.tsx');assert.match(page.slice(page.indexOf(' if(v2){')),/onWiden=\{\(\)=>\{v2\.requestWiden\(\);v2Navigate\('settings'\)\}\}/);
  const cible=read('src/ui/v2/onboarding/WatchSetup.tsx');
  assert.match(cible,/if\(takeWiden\(\)\)\{setDep\(''\);setZoneAdd\(true\)\}/,'once the saved target is there');assert.match(cible,/zoneAdd\?widened\(pick!\.zone!,dep\):pick!\.zone!/);

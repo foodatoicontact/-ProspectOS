@@ -2,7 +2,7 @@ import type {Metadata} from 'next';
 import {LegalPage} from '../../src/components/LegalPage';
 import {EDITOR, TERMS_VERSION} from '../../src/domain/legal';
 import {CHECKOUT_PRICES, PLAN_QUOTAS, TEAM_PRICING} from '../../src/domain/plans';
-import {WATCH_WEEKLY_LIMIT, WATCH_FRANCE_WEEKLY_LIMIT} from '../../src/domain/billing-catalog';
+import {WATCH_WEEKLY_LIMIT, WATCH_FRANCE_WEEKLY_LIMIT, WATCH_FRANCE_NAME} from '../../src/domain/billing-catalog';
 import {SITE_URL} from '../../src/domain/seo';
 
 export const metadata:Metadata={
@@ -43,8 +43,9 @@ export default function Page(){
    </ul>
    <p>Les prix sont indiqués en euros. L’éditeur bénéficie actuellement du régime de franchise en base de TVA et ne collecte pas de TVA sur les sommes facturées, sous réserve du maintien de ce régime fiscal.</p>
    <p>Les quotas sont appliqués par le serveur de ProspectOS sur chaque période mensuelle d’abonnement ; une période commence à la date de souscription puis à chaque date anniversaire. Les quotas non consommés ne sont pas reportés. Une action qui n’a produit aucun résultat (par exemple une recherche échouée) n’est pas décomptée.</p>
-   {/* Owner decision (28 Dec. 2026): sentence validated by the owner; the numbers come from the catalogue. */}
-   <p>La veille livre au plus {WATCH_WEEKLY_LIMIT} entreprises par semaine et par région ({WATCH_FRANCE_WEEKLY_LIMIT} pour la France entière). Le nombre dépend des annonces publiées : aucun volume minimum n’est promis.</p>
+   {/* Owner decision (28 Dec. 2026): sentence validated by the owner; the numbers come from the catalogue.
+      2 Jan. 2027: 400 a week for « France métropolitaine », sold on quote. */}
+   <p>La veille livre au plus {WATCH_WEEKLY_LIMIT} entreprises par semaine et par région ({WATCH_FRANCE_WEEKLY_LIMIT} pour la {WATCH_FRANCE_NAME}). Le nombre dépend des annonces publiées : aucun volume minimum n’est promis.</p>
    <p>Une offre sur devis peut être proposée à certains clients ; ses conditions particulières sont alors fixées par écrit avec l’exploitant.</p>
    <p>Les prix applicables sont ceux affichés sur la page <a href="/tarifs">Tarifs</a> au moment de la souscription. Toute évolution de prix d’un abonnement en cours est notifiée au client avant de s’appliquer, et ne s’applique qu’à partir de la période suivante.</p>
   </section>

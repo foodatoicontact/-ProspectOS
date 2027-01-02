@@ -9,12 +9,17 @@ formule au résultat et l'exclusivité.
 |---|---|---|
 | Veille, 1 région | 179 € | 1 790 € |
 | Région supplémentaire | 60 € | 600 € |
-| Veille France entière | 399 € | 3 990 € |
+| Veille France métropolitaine, **sur devis** | à partir de 599 € | à partir de 5 990 € |
 | Solo | 49 € | 490 € |
 | Pro | 99 € | 990 € |
 | Équipe (2 comptes, paliers) | 179 € + 60 € par compte | 1 790 € + 600 € par compte |
 
-- Mensuel par défaut. La France entière est proposée à partir de 5 régions, en mensuel comme en annuel.
+- Mensuel par défaut.
+- France métropolitaine (décision du 2 janvier 2027) : Corse comprise, sans l'outre-mer, sur devis pour l'instant. Une seule phrase
+  partout (`franceQuote`) : « Toute la France métropolitaine, à partir de 599 € par mois : parlons-en », vers
+  `/demande-veille?zone=france-metropolitaine` (le formulaire le précise alors tout seul). Le serveur refuse tout paiement en
+  ligne (400 `WATCH_FRANCE_ON_QUOTE`), même forgé. À partir de 8 régions, « Votre veille » signale qu'elle peut coûter le même
+  prix (8) ou moins cher (9 et plus). Les prix Stripe « France » ne sont donc pas nécessaires pour vendre les régions.
 - Le nombre de régions est fixé par le serveur, d'après les régions cochées ; il n'est jamais modifiable sur Stripe.
 - Les quotas restent mensuels, même en annuel (089). Les volumes de la veille restent hebdomadaires.
 
@@ -58,17 +63,18 @@ formule au résultat et l'exclusivité.
 
 - La mesure est calculée par la base (`watch_department_rates`) au plus une fois par heure : l'écran « Votre veille » et le paiement lisent la valeur en cache, jamais un recomptage à chaque affichage.
 - Le serveur refuse une région fermée même si la requête est forgée (400 `WATCH_ZONE_NOT_COVERED`, aucun appel Stripe). Si la mesure échoue, rien n'est proposé.
-- Une région fermée est nommée sur la ligne « Bientôt », avec un lien « Demander un devis ». « France entière » n'est proposée en ligne que si toutes les régions sont ouvertes ; sinon, sur devis.
+- « Bientôt » ne cite que les régions dont la lecture est commencée et qui ne sont pas encore ouvertes (`soonRegions`). Tout le reste, Corse et outre-mer compris, tient en une phrase : « Autre zone : demandez un devis ».
 - Chaque jour à 7 h 37 (heure de Paris, 6 h 37 UTC) (après la dernière relecture de la nuit), `/api/cron/watch/coverage` refait la mesure et prévient l'administrateur par e-mail quand une région ferme (les nouvelles souscriptions s'arrêtent, les abonnements en cours ne changent pas) ou ouvre. Aucun e-mail si rien ne change.
 - Si cette vérification échoue, ou si elle n'a pas eu lieu depuis plus de 26 heures (contrôlé par la tâche du cockpit à 8 h 37, heure de Paris), l'administrateur reçoit le même type d'e-mail et une ligne apparaît dans le fil du cockpit : la vente en ligne est peut-être bloquée, Île-de-France comprise.
 - Ces tâches ne font que prévenir l'administrateur : elles n'écrivent à aucun client, ne publient rien et ne changent aucun abonnement.
 
 ## Livraison du lundi
 
-- 06:29 UTC (`/api/cron/watch/prepare`) : une liste par veille active, au plus 50 entreprises par région, 150 pour la
-  France entière, triées par priorité, sans exclusivité. Exclusion 068 (opposition, entrepreneur individuel, société
+- 06:29 UTC (`/api/cron/watch/prepare`) : une liste par veille active, au plus 50 entreprises par région, 400 pour la
+  France métropolitaine, triées par priorité, sans exclusivité. Exclusion 068 (opposition, entrepreneur individuel, société
   cessée), vérification 076, domiciliation et groupe en fin de liste avec leur explication. Jamais deux fois la même
   entreprise pour une même veille. Aucun volume minimum promis.
+- Chaque région payée a sa place (099) : les régions passent à tour de rôle, une région ne prend jamais toutes les places.
 - Mode « à valider » : tant que `VEILLE_DELIVERY_DIRECT` est absente, la liste est `TO_VALIDATE`. L'administrateur reçoit
   une alerte ; rien ne part au client avant « Valider l'envoi » dans le cockpit (`/cockpit#veille`).
 - 10:03 et 11:03 UTC (`remind`, `noon`) : relance unique à l'administrateur à partir de 12 h (Paris) si une liste n'est
@@ -84,8 +90,9 @@ formule au résultat et l'exclusivité.
 - Tant qu'aucune liste n'est partie, la page montre les trois premières entreprises que la veille trouverait aujourd'hui
   (`GET watch/starter`, annonces des 14 derniers jours, règles de la liste du lundi). Rien n'est enregistré : une entreprise
   montrée là peut revenir dans la liste du lundi.
-- « Ouvrir « Aujourd'hui » » crée le premier projet avec le métier et la zone payés (20 départements au plus). La veille ne
-  donne aucun droit sur l'application : l'accès reste celui de l'essai ou d'un abonnement Solo, Pro ou Équipe.
+- « Ouvrir « Aujourd'hui » » prend toute la zone payée, quel que soit le nombre de régions (099). Le projet de la veille s'appelle
+  « Ma veille » ; un autre projet de la personne n'est jamais modifié. Région ajoutée plus tard : ses entreprises arrivent avec le
+  complément de la nuit (10 par semaine au plus, chaque région à son tour), pas d'un coup. La veille ne donne aucun droit sur l'application : l'accès reste celui de l'essai ou d'un abonnement Solo, Pro ou Équipe.
 
 ## E-mails d'une veille (migration 098)
 
@@ -97,6 +104,22 @@ formule au résultat et l'exclusivité.
   ligne apparaît dans le cockpit. Un envoi en échec ne change jamais la veille.
 - Sans réglage d'envoi (toutes les Preview), rien n'est pris ni envoyé.
 
+## Facture
+
+- En bas de chaque facture : nom, adresse, SIREN de l'éditeur et mention de TVA. En haut : « SIREN du client ». Ces textes viennent
+  d'un seul endroit : `EDITOR` dans `src/domain/legal.ts`, mis en forme par `src/domain/invoice.ts`.
+- Le code les écrit sur la fiche du client chez Stripe : à sa création, avant chaque page de paiement, et avant le passage à l'année.
+- Le jour où la mention de TVA change : changer `EDITOR.vatStatus`. Les nouveaux clients ont aussitôt le nouveau texte ; les
+  clients d'avant gardent l'ancien jusqu'à une mise à jour de leur fiche, à faire une fois par un script.
+- Une facture déjà partie ne change jamais.
+
+## Annonces de test (base de test seulement)
+
+`scripts/staging-fixtures/` : `watch-coverage-seed-phase1.sql` (zones), `watch-coverage-renew.sql` (nouvelles dates et 30 entreprises
+fictives « sécurité incendie », pour 14 jours), `watch-list-to-validate.sql` (une liste du lundi à valider, après la 099),
+`watch-coverage-cleanup.sql` (tout retirer). Aucune entreprise réelle ; refusés sur une base qui a de vraies annonces récentes.
+« Aujourd'hui » ne les montre pas : cet écran interroge le registre officiel, qui ne les connaît pas.
+
 ## Interrupteurs
 
 | Variable | Rôle | Production |
@@ -104,7 +127,8 @@ formule au résultat et l'exclusivité.
 | `WATCH_CHECKOUT_ENABLED` | ouvre la souscription en ligne de la veille | absente tant que le propriétaire n'a pas confirmé le passage à Vercel Pro |
 | `VEILLE_DELIVERY_DIRECT` | `true` = envoi direct, sans validation | absente (4 premières semaines au moins) |
 
-Les prix Stripe : `STRIPE_PRICE_{BETA,PRO,TEAM}_YEAR` et `STRIPE_PRICE_WATCH_{REGION,EXTRA,FRANCE}[_YEAR]`.
+Les prix Stripe : `STRIPE_PRICE_{BETA,PRO,TEAM}_YEAR` et `STRIPE_PRICE_WATCH_{REGION,EXTRA}[_YEAR]`
+(`STRIPE_PRICE_WATCH_FRANCE[_YEAR]` : inutile tant que la France métropolitaine est sur devis).
 
 ## Commission partenaire
 
@@ -117,3 +141,4 @@ Supprimer les tables `watch_deliveries`, `watch_subscriptions`, `prospectos_priv
 de la 095 ; remettre `delete_own_account` de la 018 ; retirer les crons `watch/*` de `vercel.json`. Aucune autre table n'est modifiée.
 Pour la 096 seule : supprimer `watch_record_open_regions`, `watch_department_rates` et `prospectos_private.watch_coverage` ;
 sans elles, aucune région n'est proposée en ligne (la mesure échoue, donc rien n'est ouvert).
+Pour la 099 seule : remettre `watch_preview` (077), `trial_fill` (093) et `watch_candidates` (095), puis supprimer `department_region`.

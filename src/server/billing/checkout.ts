@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {TEAM_PRICING,type CheckoutPlan} from '../../domain/plans.ts';
 import {planUnitAmount,teamTiers,type BillingInterval} from '../../domain/billing-catalog.ts';
+import {INVOICE_FOOTER} from '../../domain/invoice.ts';
 import type {BillingConfig} from './config.ts';
 import type {StripeApi,StripePrice} from './stripe-client.ts';
 import type {BillingStore} from './store.ts';
@@ -59,6 +60,8 @@ export async function startCheckout(input:{userId:string;email:string|null;body:
  // Stripe return the same customer, and link_stripe_customer keeps the first one stored.
  const partnerId=deps.partnerOf?await deps.partnerOf(input.userId):null;
  const customerId=account?.stripe_customer_id??await store.linkCustomer(input.userId,(await stripe.createCustomer({email:input.email,userId:input.userId,...(partnerId?{partnerId}:{})},`prospectos-customer-${input.userId}`)).id);
+ // A customer of before gets the seller's text on the invoices to come (a new one is created with it).
+ if(account?.stripe_customer_id)await stripe.updateCustomer?.(customerId,{invoice_settings:{footer:INVOICE_FOOTER}});
  // An existing customer gets the partner id too (best effort: the commission is decided by the database, not by this field).
  if(partnerId&&account?.stripe_customer_id&&stripe.updateCustomerMetadata)await stripe.updateCustomerMetadata(customerId,{prospectos_partner_id:partnerId}).catch(()=>deps.log?.('billing: partner metadata not copied to the customer'));
  const metadata={prospectos_user_id:input.userId,prospectos_plan:plan,...(interval==='year'?{prospectos_interval:'year'}:{}),...(partnerId?{prospectos_partner_id:partnerId}:{})};

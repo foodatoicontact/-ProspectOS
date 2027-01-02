@@ -78,7 +78,8 @@ export function watchPriceFor(config:Pick<BillingConfig,'watchPrices'>,priceId:s
 export function checkoutAvailability(config:BillingConfig|null){
  const ready=!!config&&config.checkoutEnabled;
  const watchReady=ready&&config!.watchCheckoutEnabled;
- const watchPrices=(i:BillingInterval)=>watchReady&&!!config!.watchPrices.WATCH_REGION[i]&&!!config!.watchPrices.WATCH_EXTRA[i]&&!!config!.watchPrices.WATCH_FRANCE[i];
+ // Metropolitan France is on quote (owner decision, 2 Jan. 2027): no price of its own is needed to sell the regions.
+ const watchPrices=(i:BillingInterval)=>watchReady&&!!config!.watchPrices.WATCH_REGION[i]&&!!config!.watchPrices.WATCH_EXTRA[i];
  return {BETA:ready&&!!config!.prices.BETA&&config!.betaCheckoutOpen,PRO:ready&&!!config!.prices.PRO,TEAM:ready&&!!config!.prices.TEAM,portal:!!config,
   // Annual offers (owner decision, 13 Dec. 2026) and the self-service watch (090): booleans only, like the rest.
   year:{BETA:ready&&!!config!.yearPrices.BETA&&config!.betaCheckoutOpen,PRO:ready&&!!config!.yearPrices.PRO,TEAM:ready&&!!config!.yearPrices.TEAM},

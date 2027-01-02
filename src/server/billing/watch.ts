@@ -1,7 +1,8 @@
 import {z} from 'zod';
 import {scopeOpen,NO_COVERAGE,type Coverage} from '../../domain/watch-coverage.ts';
-import {WATCH_PRICES,isWatchRegion,watchLines,type BillingInterval,type WatchPriceKey,type WatchScope} from '../../domain/billing-catalog.ts';
+import {WATCH_PRICES,franceQuote,isWatchRegion,watchLines,type BillingInterval,type WatchPriceKey,type WatchScope} from '../../domain/billing-catalog.ts';
 import {CompanyBody,sirenShown,type CompanyAnswer} from '../../domain/company.ts';
+import {CUSTOMER_SIREN_FIELD,INVOICE_FOOTER} from '../../domain/invoice.ts';
 import {tradeByKey} from '../../onboarding/target-table.ts';
 import {watchPriceFor,type BillingConfig} from './config.ts';
 import {recurringMatches,type BillingResult} from './checkout.ts';
@@ -65,12 +66,14 @@ export async function startWatchCheckout(input:{userId:string;email:string|null;
  if(!parsed.success&&parsed.error.issues.every(i=>i.path[0]==='company'))return fail(400,'COMPANY_REQUIRED','Indiquez le numéro SIREN et le nom de votre entreprise : ils figurent sur votre facture.');
  if(!parsed.success)return fail(400,'INVALID_WATCH_REQUEST','Choix de veille invalide.');
  const b=parsed.data;
- const regions=b.scope==='FRANCE'?[]:[...new Set(b.regions)].sort();
- if(b.scope==='REGIONS'&&(regions.length<1||regions.length!==b.regions.length||!regions.every(isWatchRegion)))return fail(400,'INVALID_WATCH_REQUEST','Choisissez au moins une région.');
+ // Metropolitan France is on quote (owner decision, 2 Jan. 2027): never paid online, even when the request is forged.
+ if(b.scope==='FRANCE')return fail(400,'WATCH_FRANCE_ON_QUOTE',`${franceQuote()} depuis « Demander un devis ».`);
+ const regions=[...new Set(b.regions)].sort();
+ if(regions.length<1||regions.length!==b.regions.length||!regions.every(isWatchRegion))return fail(400,'INVALID_WATCH_REQUEST','Choisissez au moins une région.');
  if(tradeByKey(b.trade_key)?.status!=='VALIDE')return fail(400,'INVALID_WATCH_REQUEST','Choisissez votre métier.');
  const {config,stripe,store}=deps;
  if(!config||!config.checkoutEnabled||!config.watchCheckoutEnabled||!stripe.updateCustomer)return UNAVAILABLE();
- const scope:WatchScope=b.scope==='FRANCE'?{scope:'FRANCE'}:{scope:'REGIONS',regions};
+ const scope:WatchScope={scope:'REGIONS',regions};
  // Never sell a zone that is not read — even when the request is forged (owner decision, 14 Dec. 2026).
  if(!scopeOpen(scope,await (deps.coverage?deps.coverage().catch(()=>NO_COVERAGE):Promise.resolve(NO_COVERAGE))))return fail(400,'WATCH_ZONE_NOT_COVERED','Cette zone n’est pas encore disponible en ligne : demandez un devis.');
  const lines=watchLines(scope);
@@ -102,7 +105,7 @@ export async function startWatchCheckout(input:{userId:string;email:string|null;
  // Written on every invoice of this customer: the name, the SIREN, in French (owner decision, 28 Dec. 2026). Not best effort: an
  // invoice without them must not leave.
  await stripe.updateCustomer(customerId,{name:b.company.name,preferred_locales:['fr'],
-  invoice_settings:{custom_fields:[{name:'SIREN',value:sirenShown(b.company.siren)}]},metadata:{prospectos_siren:b.company.siren}});
+  invoice_settings:{custom_fields:[{name:CUSTOMER_SIREN_FIELD,value:sirenShown(b.company.siren)}],footer:INVOICE_FOOTER},metadata:{prospectos_siren:b.company.siren}});
  const metadata={prospectos_kind:'watch',prospectos_watch_id:intent.id,prospectos_user_id:input.userId,prospectos_organization_id:b.organization_id,
   ...(partnerId?{prospectos_partner_id:partnerId}:{})};
  const session=await stripe.createCheckoutSession({
@@ -201,6 +204,8 @@ export async function switchWatchToAnnual(input:{userId:string;body:unknown;now?
   if(!watchPriceMatches(p,known.key,'year',config.mode))return UNAVAILABLE();
   items.push({id:(it as {id?:string}).id,price:yearId,quantity:it.quantity??1});
  }
+ // The invoice of the year leaves at once: the seller's text is written first.
+ await stripe.updateCustomer?.(sub.customer,{invoice_settings:{footer:INVOICE_FOOTER}});
  // Same minute (double click) → the same Stripe answer; later, a new attempt — Stripe replays a refusal for the same key.
  const minute=Math.floor((input.now??Date.now())/60000);
  try{await stripe.updateSubscription(sub.id,{items,proration_behavior:'always_invoice',payment_behavior:'error_if_incomplete',metadata:{...(sub.metadata??{}),prospectos_interval:'year'}},`prospectos-watch-annual-${sub.id}-${minute}`)}

@@ -5,14 +5,14 @@
 // Owner request (28 Dec. 2026): the common menu and style; right after the payment, « C'est fait, votre veille est active. », the
 // date of the first list, and the companies to call today instead of waiting for Monday.
 import {useCallback,useEffect,useMemo,useState} from 'react';
-import {WATCH_REGIONS,WATCH_PRICES,ANNUAL_BADGE,watchAmount,watchWeeklyLimit,euros,type BillingInterval} from '../../../domain/billing-catalog.ts';
+import {WATCH_REGIONS,WATCH_PRICES,WATCH_FRANCE_NAME,WATCH_FRANCE_QUOTE_HREF,franceQuote,franceCompared,ANNUAL_BADGE,watchAmount,watchWeeklyLimit,euros,type BillingInterval} from '../../../domain/billing-catalog.ts';
 import {TABLE} from '../../../onboarding/target-table.ts';
 import {VAT_PRICE_NOTE} from '../../../domain/legal.ts';
 import {DEFAULT_CRITERIA} from '../../../domain/core.ts';
 import {authReturnFromUrl} from '../../../domain/auth-ux.ts';
 import {sirenTyped,sirenValid,sirenShown,companyName,COMPANY_NAME_MAX,type Company,type CompanyAnswer} from '../../../domain/company.ts';
 import {FIND_PHONE_TEXT} from '../../../contact/maps.ts';
-import {todayTarget,type StarterCompany} from '../../../watch/starter.ts';
+import {WATCH_PROJECT,projectForWatch,todayTarget,type StarterCompany} from '../../../watch/starter.ts';
 import {AccountPage,said,type PageContext} from '../account/AccountPage.tsx';
 import {WATCH_SIGN_UP,appAddress} from '../shell/address.ts';
 import {Button} from '../primitives.tsx';
@@ -20,8 +20,7 @@ const TRADES=TABLE.filter(t=>t.status==='VALIDE');
 type Watch={id:string;scope:'REGIONS'|'FRANCE';regions:string[];trade_key:string;billing_interval:BillingInterval;status:string;
  current_period_end:string|null;cancel_at_period_end:boolean;first_delivery_on:string|null;scope_label:string;payer:boolean};
 type Data={organization_id:string|null;watch:Watch|null;deliveries:{id:string;week_start:string;item_count:number}[];
- prefill:{trade_key:string|null;regions:string[];siren:string|null}|null;offers:{month:boolean;year:boolean};france_suggested_from:number;
- covered_regions:string[];france_available:boolean};
+ prefill:{trade_key:string|null;regions:string[];siren:string|null}|null;offers:{month:boolean;year:boolean};covered_regions:string[];soon_regions?:string[]};
 const day=(iso:string,o:Intl.DateTimeFormatOptions={day:'numeric',month:'long',year:'numeric'})=>new Date(`${iso.slice(0,10)}T12:00:00Z`).toLocaleDateString('fr-FR',{...o,timeZone:'UTC'}).replace(/(^|\s)1 (?=\p{L})/u,'$11er ').replace(/(\d(?:er)?) (?=\p{L})/u,'$1\u00a0');
 const monday=(iso:string)=>day(iso,{weekday:'long',day:'numeric',month:'long'});
 // The end of a paid period is an instant: its day is the one in Paris.
@@ -51,6 +50,9 @@ function WatchScreen({api,file,account,projects}:PageContext){
  const [paid,setPaid]=useState(false);const [reads,setReads]=useState(0);const [justPaid,setJustPaid]=useState(false);
  useEffect(()=>{setPaid(new URLSearchParams(window.location.search).get('souscription')==='ok')},[]);
  const live=!!data?.watch&&data.watch.status!=='CANCELED';
+ // Only a trial fills « Aujourd'hui » by itself (migration 093). On a Solo, Pro or Équipe plan, the project the person already has
+ // keeps its zone, and the page says so.
+ const fills=!account?.entitlement||account.entitlement.plan==='BETA';
  const waiting=paid&&!!data&&!live;
  // Activated: the address loses its marker, so a later visit never says « Paiement reçu » again.
  useEffect(()=>{if(paid&&live){window.history.replaceState(null,'',window.location.pathname);setPaid(false);setJustPaid(true)}},[paid,live]);
@@ -69,22 +71,29 @@ function WatchScreen({api,file,account,projects}:PageContext){
  useEffect(()=>{const back=(e:PageTransitionEvent)=>{if(e.persisted)setBusy(false)};window.addEventListener('pageshow',back);return()=>window.removeEventListener('pageshow',back)},[]);
  const download=(id:string,format:'pdf'|'csv')=>act(async()=>{
   const url=URL.createObjectURL(await file(`watch/deliveries/${id}?format=${format}`));const a=document.createElement('a');a.href=url;a.download=`veille-${id.slice(0,8)}.${format}`;a.click();URL.revokeObjectURL(url)});
- // « Aujourd'hui » needs a project: the first one takes the trade and the zone just paid for (never asked twice). The trial of a new
- // account starts here, as it does at the first opening of the application.
+ // « Aujourd'hui » needs a project with the trade and the whole zone just paid for (never asked twice, never a region left aside). The
+ // trial of a new account starts here, as it does at the first opening of the application. A project with another zone is kept as it is.
  const openToday=()=>act(async()=>{
-  const watch=data!.watch!,target=todayTarget(watch);
+  const watch=data!.watch!,target=todayTarget(watch);let open:string|null=null;
   // Read again: another tab, or a first try that failed halfway, may have created it.
-  if(target&&!(await api('projects') as unknown[]).length){
+  const all=await api('projects') as {id:string;name:string;organization_id?:string}[];
+  if(target&&(fills||!all.length)){
    if(!account?.entitlement&&account?.role!=='member')await api('account/activate-trial','POST',{}).catch(()=>{});
-   // Refused (no trial place left): the application opens all the same and says why.
-   const p=await api('projects','POST',{name:'Mon projet',organization_id:data!.organization_id,offer:''}).catch(()=>null) as {id:string}|null;
-   if(p){
-    await api('icps','POST',{project_id:p.id,criteria:DEFAULT_CRITERIA});
+   const known=await Promise.all(all.filter(p=>p.organization_id===data!.organization_id).map(async p=>({...p,profile:await api(`projects/${p.id}/watch-profile`).then(r=>r.profile,()=>null)})));
+   const found=projectForWatch(known,target);
+   if(found&&'open' in found)open=found.open;
+   else{
+    open=found?.save??null;
+    if(!open){
+     // Refused (no trial place left): the application opens all the same and says why.
+     const p=await api('projects','POST',{name:WATCH_PROJECT,organization_id:data!.organization_id,offer:''}).catch(()=>null) as {id:string}|null;
+     if(p){open=p.id;await api('icps','POST',{project_id:p.id,criteria:DEFAULT_CRITERIA})}
+    }
     // Not saved: « Aujourd'hui » opens all the same and asks for the target.
-    await api(`projects/${p.id}/watch-profile`,'PUT',target.profile).catch(()=>{});
+    if(open)await api(`projects/${open}/watch-profile`,'PUT',target).catch(()=>{});
    }
   }
-  window.location.assign(appAddress({nav:'today'}));return true});
+  window.location.assign(appAddress(open?{project:open}:{nav:'today'}));return true});
  return <div data-testid="watch-app">
   {error&&<p className="pos-banner pos-banner--error" role="alert">{error}</p>}
   {notice&&<p className="pos-banner" role="status">{notice}</p>}
@@ -95,7 +104,7 @@ function WatchScreen({api,file,account,projects}:PageContext){
    <p className="pos-page__lead">{reads<20?'Votre veille s’active, cela prend quelques instants. Ne payez pas une seconde fois.'
     :'Votre paiement est enregistré par Stripe, mais l’activation prend plus de temps que prévu. Ne payez pas une seconde fois : écrivez-nous à contact@prospectos.fr, nous vérifions tout de suite.'}</p></div>}
   {data&&!waiting&&(data.watch&&data.watch.status!=='CANCELED'
-   ?<WatchStatus data={data} busy={busy} justPaid={justPaid} api={api} onDownload={download} onToday={!projects||!account||account.entitlement&&!account.entitlement.active?null:openToday}
+   ?<WatchStatus data={data} busy={busy} justPaid={justPaid} api={api} onDownload={download} onToday={!projects||!account||account.entitlement&&!account.entitlement.active?null:openToday} ownZone={!fills&&!!projects?.length}
     // The customer portal's address comes from the server (POST billing/portal): nothing is built here.
     onManage={()=>act(async()=>{const r=await api('billing/portal','POST',{});if(typeof r.url!=='string')return;window.location.assign(r.url);return true})}
     onAnnual={()=>{
@@ -116,12 +125,14 @@ function Company({c,first}:{c:StarterCompany;first?:boolean}){
   :<li className="pos-trow"><h4 className="pos-trow__name">{c.name}</h4>{said}{links}</li>;
 }
 
-function WatchStatus({data,busy,justPaid,api,onDownload,onAnnual,onManage,onToday}:{data:Data;busy:boolean;justPaid:boolean;api:PageContext['api'];onDownload:(id:string,f:'pdf'|'csv')=>void;onAnnual:()=>void;onManage:()=>void;onToday:(()=>void)|null}){
+function WatchStatus({data,busy,justPaid,api,onDownload,onAnnual,onManage,onToday,ownZone}:{data:Data;busy:boolean;justPaid:boolean;api:PageContext['api'];onDownload:(id:string,f:'pdf'|'csv')=>void;onAnnual:()=>void;onManage:()=>void;onToday:(()=>void)|null;ownZone:boolean}){
  const w=data.watch!,first=!data.deliveries.length,active=w.status==='ACTIVE';
  const [starter,setStarter]=useState<StarterCompany[]|null>(null);
  // Between the payment and the first list: what the watch would find today. Not read: the page simply says when the list arrives.
  useEffect(()=>{if(!first||!active)return;let on=true;api('watch/starter').then(r=>{if(on)setStarter(r.companies??[])}).catch(()=>{if(on)setStarter([])});return()=>{on=false}},[api,first,active]);
  const trade=TRADES.find(t=>t.key===w.trade_key)?.label??w.trade_key;
+ const today=onToday&&<><Button variant="primary" size="lg" className="pos-page__go" disabled={busy} loading={busy} onClick={onToday}>Ouvrir « Aujourd’hui »</Button>
+  {ownZone&&<p className="pos-page__soft">« Aujourd’hui » garde la zone de votre projet. La liste du lundi couvre toute votre veille.</p>}</>;
  return <>
   <h2>{!active?'Votre veille':first?(justPaid?'C’est fait, votre veille est active.':'Votre veille est active.'):'Votre veille'}</h2>
   {w.status==='PAST_DUE'&&<p className="pos-banner pos-banner--error" role="alert">Le dernier paiement n’a pas abouti : {w.payer?'mettez à jour votre carte avec « Gérer mon abonnement », plus bas.':'la personne qui a souscrit doit mettre à jour sa carte.'}</p>}
@@ -130,10 +141,10 @@ function WatchStatus({data,busy,justPaid,api,onDownload,onAnnual,onManage,onToda
   {first&&!!starter?.length&&<section className="pos-page__part" aria-labelledby="watch-now"><h3 id="watch-now">En attendant, voici les entreprises à appeler dès aujourd’hui</h3>
    <Company c={starter[0]!} first/>
    {starter.length>1&&<ul className="pos-trows">{starter.slice(1).map(c=><Company key={c.notice+c.name} c={c}/>)}</ul>}
-   {onToday&&<Button variant="primary" size="lg" className="pos-page__go" disabled={busy} loading={busy} onClick={onToday}>Ouvrir « Aujourd’hui »</Button>}
+   {today}
   </section>}
   {first&&active&&starter&&!starter.length&&<section className="pos-page__part"><p>Aucune annonce récente ne correspond aujourd’hui à votre métier dans votre zone. De nouvelles annonces sont lues chaque nuit.</p>
-   {onToday&&<Button variant="primary" size="lg" className="pos-page__go" disabled={busy} loading={busy} onClick={onToday}>Ouvrir « Aujourd’hui »</Button>}</section>}
+   {today}</section>}
   {!first&&<section className="pos-page__part" aria-labelledby="watch-lists"><h3 id="watch-lists">Vos listes</h3>
    <ul className="pos-trows">{data.deliveries.map(d=><li key={d.id} className="pos-trow"><h4 className="pos-trow__name">Semaine du {day(d.week_start)}</h4><p>{companies(d.item_count)}</p>
     <div className="pos-page__links"><button type="button" className="pos-textlink" disabled={busy} onClick={()=>onDownload(d.id,'pdf')}>Télécharger en PDF</button>
@@ -178,37 +189,38 @@ function CompanyField({api,known,official,asked,onCompany}:{api:PageContext['api
  </fieldset>;
 }
 
-function WatchSubscribe({data,busy,api,official,onSubmit}:{data:Data;busy:boolean;api:PageContext['api'];official:FoundCompany|null;onSubmit:(c:{scope:'REGIONS'|'FRANCE';regions:string[];trade_key:string;interval:BillingInterval;company:Company})=>void}){
+function WatchSubscribe({data,busy,api,official,onSubmit}:{data:Data;busy:boolean;api:PageContext['api'];official:FoundCompany|null;onSubmit:(c:{scope:'REGIONS';regions:string[];trade_key:string;interval:BillingInterval;company:Company})=>void}){
  const [company,setCompany]=useState<Company|null>(null);const [asked,setAsked]=useState(0);
  const [interval,setInterval]=useState<BillingInterval>('month');
- const [france,setFrance]=useState(false);
  // Only the regions read today can be chosen (owner decision, 14 Dec. 2026): a prefilled region outside them is dropped.
  const covered=useMemo(()=>new Set(data.covered_regions??[]),[data.covered_regions]);
  const [regions,setRegions]=useState<string[]>((data.prefill?.regions??[]).filter(r=>covered.has(r)));
  const [trade,setTrade]=useState(data.prefill?.trade_key??'');
- const scope=useMemo(()=>france?{scope:'FRANCE' as const}:{scope:'REGIONS' as const,regions},[france,regions]);
- const total=france||regions.length?watchAmount(scope,interval):null;
+ const scope=useMemo(()=>({scope:'REGIONS' as const,regions}),[regions]);
+ const total=regions.length?watchAmount(scope,interval):null;
  const open=interval==='year'?data.offers.year:data.offers.month;
- const suggestFrance=data.france_available&&!france&&regions.length>=data.france_suggested_from;
+ // Metropolitan France is on quote (owner decision, 2 Jan. 2027): one link, never a choice to pay here.
+ const france=franceCompared(regions.length,interval);
  const toggle=(code:string)=>setRegions(r=>r.includes(code)?r.filter(x=>x!==code):[...r,code].sort());
- const later=WATCH_REGIONS.filter(r=>!covered.has(r.code));
+ // Owner request (2 Jan. 2027): « Bientôt » names only the regions whose reading has begun; everything else is one sentence.
+ const soon=WATCH_REGIONS.filter(r=>data.soon_regions?.includes(r.code)),all=WATCH_REGIONS.every(r=>covered.has(r.code));
  return <><h2>Votre veille</h2>
   <p className="pos-page__lead">Chaque lundi, les entreprises de votre zone qui viennent d’être créées, de transférer leur siège ou d’être reprises, avec la raison de les appeler et l’annonce officielle.</p>
   <p className="pos-page__soft">Sans exclusivité. Aucun volume minimum n’est promis.</p>
-  <form className="pos-page__form" onSubmit={e=>{e.preventDefault();if(!company)setAsked(n=>n+1);else if(trade&&(france||regions.length))onSubmit({scope:scope.scope,regions:france?[]:regions,trade_key:trade,interval,company})}}>
+  <form className="pos-page__form" onSubmit={e=>{e.preventDefault();if(!company)setAsked(n=>n+1);else if(trade&&regions.length)onSubmit({...scope,trade_key:trade,interval,company})}}>
   <fieldset className="pos-field"><legend>Votre métier</legend>
    <select value={trade} onChange={e=>setTrade(e.target.value)} required aria-label="Votre métier">
     <option value="">Choisissez…</option>{TRADES.map(t=><option key={t.key} value={t.key}>{t.label}</option>)}</select>
    {data.prefill?.trade_key&&trade===data.prefill.trade_key&&<p className="pos-page__soft">Repris de « Votre cible » : modifiez si besoin.</p>}
   </fieldset>
   <fieldset><legend>Votre zone</legend>
-   {!france&&<p className="pos-page__soft">{euros(WATCH_PRICES.WATCH_REGION[interval])} {per(interval)} pour une région, puis {euros(WATCH_PRICES.WATCH_EXTRA[interval])} par région en plus.</p>}
-   {data.france_available&&<label className="pos-radio"><input type="checkbox" checked={france} onChange={e=>setFrance(e.target.checked)}/> France entière : {euros(WATCH_PRICES.WATCH_FRANCE[interval])} {per(interval)}</label>}
-   {!france&&<div className="pos-page__choices">
-    {WATCH_REGIONS.filter(r=>covered.has(r.code)).map(r=><label key={r.code} className="pos-radio"><input type="checkbox" checked={regions.includes(r.code)} onChange={()=>toggle(r.code)}/> {r.name}</label>)}</div>}
-   {!france&&later.length>0&&<p className="pos-page__soft">Bientôt : {later.map(r=>r.name).join(', ')}.</p>}
-   {(later.length>0||!data.france_available)&&<a className="pos-textlink" href="/demande-veille">{data.france_available?'Demander un devis pour une autre région':'Demander un devis pour une autre zone'}</a>}
-   {suggestFrance&&<p>À partir de {data.france_suggested_from} régions, la France entière ({euros(WATCH_PRICES.WATCH_FRANCE[interval])} {per(interval)}) vous coûte moins cher.</p>}
+   <p className="pos-page__soft">{euros(WATCH_PRICES.WATCH_REGION[interval])} {per(interval)} pour une région, puis {euros(WATCH_PRICES.WATCH_EXTRA[interval])} par région en plus.</p>
+   <div className="pos-page__choices">
+    {WATCH_REGIONS.filter(r=>covered.has(r.code)).map(r=><label key={r.code} className="pos-radio"><input type="checkbox" checked={regions.includes(r.code)} onChange={()=>toggle(r.code)}/> {r.name}</label>)}</div>
+   {soon.length>0&&<p className="pos-page__soft">Bientôt : {soon.map(r=>r.name).join(', ')}.</p>}
+   {france&&<p>Avec {regions.length} régions, toute la {WATCH_FRANCE_NAME} peut vous coûter {france}.</p>}
+   <p><a className="pos-textlink" href={WATCH_FRANCE_QUOTE_HREF}>{franceQuote(interval)}</a></p>
+   {!all&&<p><a className="pos-textlink" href="/demande-veille">Autre zone : demandez un devis</a></p>}
   </fieldset>
   <CompanyField api={api} known={data.prefill?.siren??null} official={official} asked={asked} onCompany={setCompany}/>
   <fieldset><legend>Votre paiement</legend>
@@ -219,7 +231,7 @@ function WatchSubscribe({data,busy,api,official,onSubmit}:{data:Data;busy:boolea
    {total!==null&&<p className="pos-page__total"><b>Total : {euros(total)} {per(interval)}</b></p>}
    {total!==null&&<p className="pos-page__soft">{VAT_PRICE_NOTE}. Au plus {companies(watchWeeklyLimit(scope))} par semaine.</p>}
    {!open&&<p className="pos-banner">La souscription en ligne n’est pas encore ouverte. <a href="/demande-veille">Demandez la veille</a> : nous revenons vers vous.</p>}
-   <Button type="submit" variant="primary" size="lg" disabled={busy||!open||!trade||(!france&&!regions.length)} loading={busy}>Payer et activer ma veille</Button>
+   <Button type="submit" variant="primary" size="lg" disabled={busy||!open||!trade||!regions.length} loading={busy}>Payer et activer ma veille</Button>
    <p className="pos-page__soft">Paiement sécurisé sur la page Stripe. Votre première liste arrive le lundi suivant. Sans engagement en mensuel : vous résiliez depuis votre compte.</p>
   </div>
  </form></>;

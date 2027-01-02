@@ -10,8 +10,8 @@
 //   POST watch/admin/deliveries/<id>/validate   administrator: « Valider l'envoi » (then the customer is told by e-mail)
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {z} from 'zod';
-import {regionOfDepartment,WATCH_FRANCE_SUGGESTED_FROM} from '../domain/billing-catalog.ts';
-import {NO_COVERAGE,type Coverage} from '../domain/watch-coverage.ts';
+import {regionOfDepartment} from '../domain/billing-catalog.ts';
+import {NO_COVERAGE,soonRegions,type Coverage} from '../domain/watch-coverage.ts';
 import {sirenTyped,sirenValid,type CompanyAnswer} from '../domain/company.ts';
 import {tradeByKey} from '../onboarding/target-table.ts';
 import {deliveryCsv,deliveryPdf,scopeLabel,toItem,watchQuery,type Candidate,type DeliveryItem,type WatchSpec} from './model.ts';
@@ -25,6 +25,8 @@ export type WatchApiDeps={
  company:(siren:string)=>Promise<CompanyAnswer>;
  availability:()=>{month:boolean;year:boolean};
  coverage:()=>Promise<Coverage>;
+ // The departments read each night (PUBLIC_EVENTS_ENRICH_DEPARTMENTS).
+ reading:()=>readonly string[];
  // The query of the Monday list (watch_candidates, 095), for a watch the caller can read.
  candidates:(args:{p_watch_id:string;p_departments:string[];p_kinds:string[];p_naf_prefixes:string[];p_since:string;p_limit:number})=>Promise<Candidate[]>;
  notifyCustomer:(validated:{owner_user_id:string;week_start:string;count:number;subscription_id:string})=>Promise<void>;
@@ -51,7 +53,7 @@ async function prefill(db:SupabaseClient,organizationId:string){
 // What can be bought today: the open prices and the open regions, the same for every account.
 async function offer(deps:WatchApiDeps){
  const c=await deps.coverage().catch(()=>NO_COVERAGE);
- return {offers:deps.availability(),france_suggested_from:WATCH_FRANCE_SUGGESTED_FROM,covered_regions:c.regions,france_available:c.france};
+ return {offers:deps.availability(),covered_regions:c.regions,soon_regions:soonRegions(deps.reading(),c.regions)};
 }
 
 export async function handleWatch(request:Request,path:string[],db:SupabaseClient,json:Json,deps:WatchApiDeps):Promise<Response|null>{

@@ -5,6 +5,9 @@
 import {strict as assert} from 'node:assert';
 import {readFile,readdir} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
+import {WATCH_REGIONS,regionDepartments} from '../src/domain/billing-catalog.ts';
+import {openCoverage} from '../src/domain/watch-coverage.ts';
+import {watchQuery} from '../src/watch/model.ts';
 
 const WITHOUT=process.env.WITHOUT_095==='1';
 const db=new PGlite();const sql=(t,p=[])=>db.query(t,p);
@@ -236,21 +239,34 @@ try{
  // The staging script of scenarios 4 and 8 (#177): a real waiting list, impossible to send once the watch is canceled or unpaid.
  await check('STAGING LIST: refused beside real notices; one list to validate per watch in force, never sent after an end or a refusal',async()=>{
   const read=f=>readFile(new URL(`../scripts/staging-fixtures/${f}.sql`,import.meta.url),'utf8');
-  const [seed,list]=[await read('watch-coverage-seed-phase1'),await read('watch-list-to-validate')];
+  const [seed,list,renew]=[await read('watch-coverage-seed-phase1'),await read('watch-list-to-validate'),await read('watch-coverage-renew')];
   await sql('reset role');await sql(`delete from public.watch_deliveries`);
   await sql(`insert into public.public_events(source,source_id,kind,siren,name,published_on,department,source_url) values('bodacc','REAL-1','CREATION','552100554','Vraie annonce',current_date,'75','https://www.bodacc.fr/x')`);
   await refused(()=>db.exec(list),/STAGING_FIXTURE_REFUSED: this database has real recent events/,'a database with real notices');
   await db.exec('rollback').catch(()=>{});await sql(`delete from public.public_events where source_id not like 'FICTIF-TEST-%'`);
   await refused(()=>db.exec(list),/run watch-coverage-seed-phase1/,'no fictitious notice');
+  await db.exec('rollback').catch(()=>{});await refused(()=>db.exec(renew),/run watch-coverage-seed-phase1/,'nothing to renew');
   await db.exec(seed);
+  // Owner request (2 Jan. 2027): the renewal. Old dates come back into the 14 days, 30 companies are added once, what is open does not change.
+  const rates=async()=>(await sql(`select public.watch_department_rates(0) r`)).rows[0].r.rates;
+  const open=r=>openCoverage(WATCH_REGIONS.filter(x=>x.code!=='53').flatMap(x=>regionDepartments(x.code)),r).regions;
+  const opened=open(await rates());assert.deepEqual(opened.slice().sort(),['11','28','76']);
+  await sql(`update public.public_events set published_on=current_date-20 where source_id like 'FICTIF-TEST-%'`);assert.deepEqual(open(await rates()),[],'expired: nothing is open any more');
+  const renewed=(await db.exec(renew)).at(-1).rows[0];assert.deepEqual([renewed.notices_renewed,renewed.companies_renewed,renewed.notices_added,renewed.companies_added].map(Number),[84,72,30,30]);
+  assert.deepEqual(open(await rates()),opened);
+  const again=(await db.exec(renew)).at(-1).rows[0];assert.deepEqual([again.notices_renewed,again.companies_renewed,again.notices_added,again.companies_added].map(Number),[114,102,0,0],'run twice: nothing twice');
   const run=async()=>(await db.exec(list)).at(-1).rows[0];
-  const make=async(n,label)=>{const a=await solo(n,label);const w=(await intent(a.u,a.org,'REGIONS',['11'])).id;await apply(w,`evt_l${n}`,{sub:`sub_l${n}`,count:1});return w};
+  const make=async(n,label,trade='nettoyage',regions=['11'])=>{const a=await solo(n,label);const w=(await intent(a.u,a.org,'REGIONS',regions,trade)).id;await apply(w,`evt_l${n}`,{sub:`sub_l${n}`,count:regions.length});return w};
   const paid=await make(30,'Payée'),ended=await make(31,'Annulée'),unpaid=await make(32,'Impayée'),before=await make(33,'Annulée avant');
   await apply(before,'evt_l33b',{sub:'sub_l33',status:'canceled',count:1});
   const first=await run();assert.ok(Number(first.lists_to_validate)>=3);assert.equal(Number((await run()).lists_to_validate),0,'run twice: nothing more');
   const of=async w=>(await sql('select id,status,item_count n from public.watch_deliveries where subscription_id=$1',[w])).rows;
   assert.deepEqual(await of(before),[],'canceled before the list: none');
-  for(const w of [paid,ended,unpaid]){const r=await of(w);assert.equal(r.length,1);assert.equal(r[0].status,'TO_VALIDATE');assert.equal(r[0].n,5)}
+  for(const w of [paid,ended,unpaid]){const r=await of(w);assert.equal(r.length,1);assert.equal(r[0].status,'TO_VALIDATE');assert.equal(r[0].n,12)}
+  const fire=await make(34,'Incendie','securite-incendie',['11','76']);assert.equal(Number((await run()).lists_to_validate),1);
+  const items=(await sql('select items from public.watch_deliveries where subscription_id=$1',[fire])).rows[0].items;
+  assert.equal(items.length,20);assert.ok(items.every(i=>/^FICTIF TEST 1\d\d$/.test(i.name)));assert.equal(new Set(items.map(i=>i.department)).size>10,true,'both regions');
+  assert.deepEqual((await asService(`select public.watch_candidates($1,$2,$3,$4,current_date-14,100) r`,[fire,...(q=>[q.departments,q.kinds,q.nafPrefixes])(watchQuery({scope:'REGIONS',regions:['11','76'],trade_key:'securite-incendie'}))])).rows[0].r,[],'already in the list: never offered again')
   await apply(ended,'evt_l31b',{sub:'sub_l31',status:'canceled',count:1});await apply(unpaid,'evt_l32b',{sub:'sub_l32',status:'past_due',count:1});
   for(const w of [ended,unpaid]){await refused(async()=>validate((await of(w))[0].id),/watch_not_in_force/,'« Valider l\'envoi »');assert.equal((await of(w))[0].status,'TO_VALIDATE')}
   await validate((await of(paid))[0].id);assert.equal((await of(paid))[0].status,'SENT');

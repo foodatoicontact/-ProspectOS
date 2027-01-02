@@ -20,6 +20,7 @@ import {identifyClient,identityBySiren,registerSilent,siteFacts,type ClientIdent
 import {communesWithin,ZONE_RADIUS_KM,type Commune} from './zone.ts';
 import {placeNamed} from '../geo/gazetteer.ts';
 import {phraseDepartment} from './phrase-place.ts';
+import {ZONE_DEPARTMENTS_MAX} from './zone-words.ts';
 import {DEFAULT_CRITERIA} from '../domain/core.ts';
 import {PROFILE_CRITERIA} from '../autoverify/rules.ts';
 import {CORPS_KEYS,type CorpsKey} from '../tenders/table.ts';
@@ -44,7 +45,7 @@ const Phrase=z.object({text:z.string().trim().min(2).max(400),clients:z.string()
 const Dep=z.string().trim().toUpperCase().regex(/^(\d{2,3}|2[AB])$/);
 const Commune_=z.string().regex(/^(\d{2,3}|2[AB])\|[a-z0-9 ]{1,120}$/);
 const Choice=z.object({trade_key:z.string().regex(/^[a-z0-9-]{1,40}$/),targets:z.array(z.string().regex(/^[a-z-]{1,30}$/)).min(1).max(30),
- departments:z.array(Dep).max(20),communes:z.array(Commune_).max(3000),postal_codes:z.array(z.string().regex(/^\d{5}$/)).max(60).default([]),events:z.array(z.enum(EVENT_KEYS)).min(1).max(6)}).strict();
+ departments:z.array(Dep).max(ZONE_DEPARTMENTS_MAX),communes:z.array(Commune_).max(3000),postal_codes:z.array(z.string().regex(/^\d{5}$/)).max(60).default([]),events:z.array(z.enum(EVENT_KEYS)).min(1).max(6)}).strict();
 const Profile=Choice.extend({source:z.enum(['SITE','NAME','PHRASE','QUESTIONS']),client_siren:z.string().regex(/^\d{9}$/).nullable(),
  radius_km:z.number().int().min(0).max(100),centre_label:z.string().trim().max(80).nullable(),
  // BOAMP (owner decision, 12 Dec. 2026): the trades of the building a BTP client ticked for the public tenders.

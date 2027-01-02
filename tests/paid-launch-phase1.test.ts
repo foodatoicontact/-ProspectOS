@@ -44,11 +44,11 @@ test('pricing — /tarifs states Solo 49 € and Pro 99 € per month, the trial
  assert.match(pricingOffers,/import \{CHECKOUT_PRICES,PLAN_QUOTAS,TEAM_PRICING,type Quotas\} from '\.\.\/domain\/plans';/);
  assert.match(pricingOffers,/from '\.\.\/domain\/billing-catalog';/);
  assert.match(pricingPage,/<PricingOffers trialHref=\{TRIAL_SIGNUP_HREF\}\/>/);
- for(const block of [pricingPage,pricingOffers])assert.doesNotMatch(block,/\b(49|99|179|100|250|300|750|490|990|1790|399|60)\b/,'no amount or quota typed in the offers block');
+ for(const block of [pricingPage,pricingOffers])assert.doesNotMatch(block,/\b(49|99|179|100|250|300|750|490|990|1790|399|599|5990|60)\b/,'no amount or quota typed in the offers block');
  assert.ok(pricingOffers.indexOf('ProspectOS Solo')<pricingOffers.indexOf('ProspectOS Pro')&&pricingOffers.indexOf('ProspectOS Pro')<pricingOffers.indexOf('ProspectOS Équipe'));
  assert.match(pricingOffers,/className="pricing-team"/,'Team is a line under the two cards, not a card');
  assert.equal(ANNUAL_PRICES.BETA,49000);assert.equal(ANNUAL_PRICES.PRO,99000);assert.equal(TEAM_ANNUAL.baseAmount,179000);assert.equal(TEAM_ANNUAL.extraSeatAmount,60000);
- assert.deepEqual(WATCH_PRICES,{WATCH_REGION:{month:17900,year:179000},WATCH_EXTRA:{month:6000,year:60000},WATCH_FRANCE:{month:39900,year:399000}});
+ assert.deepEqual(WATCH_PRICES,{WATCH_REGION:{month:17900,year:179000},WATCH_EXTRA:{month:6000,year:60000},WATCH_FRANCE:{month:59900,year:599000}});
  assert.match(tarifsRoute,/<PublicSeoPage page=\{page\}><PricingPage\/><\/PublicSeoPage>/);
  assert.equal(TEAM_PRICING.baseAmount,17900);
 });

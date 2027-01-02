@@ -12,7 +12,9 @@ import {startCheckout} from '../src/server/billing/checkout.ts';
 import {billingConfig} from '../src/server/billing/config.ts';
 import {createStripeClient,formEncode} from '../src/server/billing/stripe-client.ts';
 import {openCoverage} from '../src/domain/watch-coverage.ts';
-import {ALL_DEPARTMENTS} from '../src/domain/billing-catalog.ts';
+import {FRANCE_DEPARTMENTS} from '../src/domain/billing-catalog.ts';
+import {CUSTOMER_SIREN_FIELD,INVOICE_FOOTER} from '../src/domain/invoice.ts';
+import {EDITOR} from '../src/domain/legal.ts';
 const read=(p:string)=>readFileSync(new URL(p,import.meta.url),'utf8');
 const SIREN='123456782';
 
@@ -56,7 +58,7 @@ const P=['REGION','REGION_YEAR','EXTRA','EXTRA_YEAR','FRANCE','FRANCE_YEAR'];
 const config=billingConfig({STRIPE_SECRET_KEY:['sk','test','unitfake000'].join('_'),STRIPE_WEBHOOK_SECRET:['whsec','unitfake000'].join('_'),STRIPE_PRICE_BETA:'price_b',STRIPE_PRICE_PRO:'price_p',BILLING_ENABLED:'true',VERCEL_ENV:'preview',WATCH_CHECKOUT_ENABLED:'true',
  ...Object.fromEntries(P.map(k=>[`STRIPE_PRICE_WATCH_${k}`,`price_${k.replace('_','').toLowerCase()}`]))});
 async function pay(company:unknown,o:{official?:WatchCheckoutDeps['company'];customer?:string|null;updateFails?:boolean}={}){
- const calls:[string,...unknown[]][]=[];const all=ALL_DEPARTMENTS();
+ const calls:[string,...unknown[]][]=[];const all=FRANCE_DEPARTMENTS();
  const stripe={retrievePrice:async(id:string)=>({id,active:true,currency:'eur',unit_amount:17900,livemode:false,type:'recurring',recurring:{interval:'month',interval_count:1}}),
   createCustomer:async()=>{calls.push(['customer']);return {id:'cus_new'}},updateCustomer:async(id:string,p:unknown)=>{calls.push(['company',id,p]);if(o.updateFails)throw Error('STRIPE_REQUEST_FAILED')},
   createCheckoutSession:async(p:unknown)=>{calls.push(['session',p]);return {id:'cs_1',url:'https://checkout.stripe.com/c/pay/cs_1'}}};
@@ -72,7 +74,7 @@ test('payment — the name and the SIREN are on the customer before the page ope
  for(const customer of [null,'cus_known']){
   const {r,calls,of}=await pay(GOOD,{customer,official:async s=>({status:'FOUND',siren:s,name:'EXEMPLE SERVICES',city:null})});
   assert.equal(r.status,200);
-  assert.deepEqual(of('company').slice(1),[customer??'cus_new',{name:'EXEMPLE SERVICES',preferred_locales:['fr'],invoice_settings:{custom_fields:[{name:'SIREN',value:'123 456 782'}]},metadata:{prospectos_siren:SIREN}}]);
+  assert.deepEqual(of('company').slice(1),[customer??'cus_new',{name:'EXEMPLE SERVICES',preferred_locales:['fr'],invoice_settings:{custom_fields:[{name:'SIREN du client',value:'123 456 782'}],footer:INVOICE_FOOTER},metadata:{prospectos_siren:SIREN}}]);
   assert.ok(calls.findIndex(c=>c[0]==='company')<calls.findIndex(c=>c[0]==='session'));
   const s=of('session')[1];assert.deepEqual(s.customer_update,{address:'auto'});assert.equal(s.tax_id_collection,undefined);assert.equal(s.billing_address_collection,'required');
   assert.deepEqual(s.adaptive_pricing,{enabled:false});
@@ -117,7 +119,27 @@ test('page — the number once, the name confirmed or typed, the register read t
  for(const t of ['Votre entreprise','Numéro SIREN','C’est bien mon entreprise','Nom de votre entreprise','Le registre ne répond pas pour le moment.','Le registre ne donne pas de nom à ce numéro. Vérifiez-le. S’il est juste, écrivez le nom ici.','Écrivez les 9 chiffres de votre numéro.','Écrivez le nom de votre entreprise.'])assert.ok(field.includes(t),t);
  assert.match(read('../app/api/v1/[...path]/route.ts'),/readCompany\(siren,\{fetch,gate:registerGate\(createAdminClient\(\)\),allowed:/);
 });
-test('CGV — the weekly volume of the watch, as validated by the owner (28 Dec. 2026), from the catalogue',()=>{
+test('CGV — the weekly volume of the watch, as validated by the owner (28 Dec. 2026; « France métropolitaine », 400 a week: 2 Jan. 2027), from the catalogue',()=>{
  const s=read('../app/cgv/page.tsx');
- assert.ok(s.includes('La veille livre au plus {WATCH_WEEKLY_LIMIT} entreprises par semaine et par région ({WATCH_FRANCE_WEEKLY_LIMIT} pour la France entière). Le nombre dépend des annonces publiées : aucun volume minimum n’est promis.'));
+ assert.ok(s.includes('La veille livre au plus {WATCH_WEEKLY_LIMIT} entreprises par semaine et par région ({WATCH_FRANCE_WEEKLY_LIMIT} pour la {WATCH_FRANCE_NAME}). Le nombre dépend des annonces publiées : aucun volume minimum n’est promis.'));
+});
+
+// Owner request (2 Jan. 2027): at the bottom of the invoice, the seller's name, address, SIREN and the VAT sentence; at the top, the
+// buyer's SIREN under its own name. One place in the code: the day the VAT sentence changes, one line changes.
+test('invoice — the seller’s text comes from the legal pages and from nowhere else',()=>{
+ assert.equal(INVOICE_FOOTER,'Kevin Cardia\n1 rue Edmond Haraucourt, 31100 Toulouse, France\nSIREN 106 540 453\nTVA non applicable, article 293 B du CGI');
+ assert.equal(INVOICE_FOOTER,[EDITOR.name,EDITOR.address,`SIREN ${EDITOR.siren}`,EDITOR.vatStatus].join('\n'));assert.equal(CUSTOMER_SIREN_FIELD,'SIREN du client');
+ for(const f of ['watch.ts','checkout.ts','stripe-client.ts','webhook.ts'])assert.doesNotMatch(read(`../src/server/billing/${f}`).replace(/^\s*\/\/.*$/gm,''),/293 B|Haraucourt|106 540 453/,`${f}: the text is never copied`);
+});
+test('invoice — every customer carries it: a new one, one of before, and before the move to annual billing',async()=>{
+ const sent:{url:string;body:string}[]=[];
+ const c=createStripeClient('k',(async(url:string,init:RequestInit)=>{sent.push({url,body:decodeURIComponent(String(init.body).replace(/\+/g,' '))});return new Response('{"id":"cus_1"}')}) as unknown as typeof fetch);
+ await c.createCustomer({email:'client@example.test',userId:'u1'},'k1');assert.ok(sent[0]!.body.includes(`invoice_settings[footer]=${INVOICE_FOOTER}`));
+ const updates:unknown[]=[];
+ const stripe={retrievePrice:async(id:string)=>({id,active:true,currency:'eur',unit_amount:9900,livemode:false,type:'recurring',billing_scheme:'per_unit',recurring:{interval:'month',interval_count:1}}),
+  updateCustomer:async(...a:unknown[])=>{updates.push(a)},createCheckoutSession:async()=>({id:'cs',url:'https://checkout.stripe.com/c/pay/cs'})};
+ const r=await startCheckout({userId:'u',email:null,body:{plan:'PRO'},origin:'https://x.test',now:0},{config,stripe:stripe as never,store:{getAccount:async()=>({stripe_customer_id:'cus_1'})} as never});
+ assert.equal(r.status,200);assert.deepEqual(updates,[['cus_1',{invoice_settings:{footer:INVOICE_FOOTER}}]],'the SIREN written by a watch is left alone');
+ const watch=read('../src/server/billing/watch.ts'),annual=watch.slice(watch.indexOf('export async function switchWatchToAnnual'));
+ assert.ok(annual.indexOf('invoice_settings:{footer:INVOICE_FOOTER}')>0&&annual.indexOf('invoice_settings:{footer:INVOICE_FOOTER}')<annual.indexOf('updateSubscription(sub.id'),'written before the invoice of the year');
 });

@@ -2,6 +2,7 @@
 // version is pinned so the shapes parsed in webhook.ts never change underneath us; the parsing still accepts
 // both locations of the billing period (subscription level before 2025-03-31.basil, item level after).
 // The secret key only ever goes into the Authorization header of a request to api.stripe.com.
+import {INVOICE_FOOTER} from '../../domain/invoice.ts';
 export const STRIPE_API_VERSION='2025-03-31.basil';
 const STRIPE_API='https://api.stripe.com/v1';
 
@@ -79,7 +80,7 @@ export function createStripeClient(secretKey:string,fetchImpl:typeof fetch=fetch
  return {
   retrievePrice:async(priceId,withTiers)=>call('GET',`/prices/${id(priceId,'price')}`,withTiers?{expand:['tiers']}:undefined),
   // French invoices (28 Dec. 2026: the first test invoice had an English line, the customer having no language of their own).
-  createCustomer:({email,userId,partnerId},key)=>call('POST','/customers',{...(email?{email}:{}),preferred_locales:['fr'],metadata:{prospectos_user_id:userId,...(partnerId?{prospectos_partner_id:partnerId}:{})}},key),
+  createCustomer:({email,userId,partnerId},key)=>call('POST','/customers',{...(email?{email}:{}),preferred_locales:['fr'],invoice_settings:{footer:INVOICE_FOOTER},metadata:{prospectos_user_id:userId,...(partnerId?{prospectos_partner_id:partnerId}:{})}},key),
   createCheckoutSession:(params,key)=>call('POST','/checkout/sessions',params,key),
   createPortalSession:params=>call('POST','/billing_portal/sessions',params),
   retrieveSubscription:async subId=>call('GET',`/subscriptions/${id(subId,'sub')}`,{expand:['latest_invoice']}),

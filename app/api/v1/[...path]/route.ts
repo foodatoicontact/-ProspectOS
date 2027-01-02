@@ -195,7 +195,7 @@ async function handler(request:Request,context:{params:Promise<{path:string[]}>}
   checkout:b=>{const d=billingDeps();return startWatchCheckout({userId:user.id,email:user.email??null,body:b,origin:appOrigin(request)},{...d,watch:supabaseWatchStore(db),coverage:watchCoverage,company:watchCompany})},
   annual:b=>{const d=billingDeps();return switchWatchToAnnual({userId:user.id,body:b},{...d,watch:supabaseWatchStore(db)})},
   availability:()=>checkoutAvailability(billingConfig()).watch,
-  coverage:watchCoverage,company:watchCompany,
+  coverage:watchCoverage,reading:()=>enrichDepartments(process.env),company:watchCompany,
   candidates:async args=>{const {data,error}=await createAdminClient().rpc('watch_candidates',args);if(error)throw Error('DATABASE_REQUEST_FAILED');return (data??[]) as Candidate[]},
   notifyCustomer:async v=>{await notifyWatchCustomer(v)}});
  // Back from the payment, the customer opens this page: an e-mail still waiting (migration 098) gets another try.

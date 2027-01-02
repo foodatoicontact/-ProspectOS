@@ -2,6 +2,7 @@ import {z} from 'zod';
 import {tradeByKey,EVENT_KEYS,EVENT_LABEL,type EventKey} from '../onboarding/target-table.ts';
 import {eventShown} from '../onboarding/event-sources.ts';
 import {proposalSentence} from '../onboarding/proposal.ts';
+import {ZONE_DEPARTMENTS_MAX} from '../onboarding/zone-words.ts';
 import type {DemoCompany} from './view.ts';
 import {CREATIONS_REGIONS} from '../domain/company-creations.ts';
 // « Votre cible », read-only, on the public demo link (owner decision, 7 Dec. 2026, migration 077 read_demo_target).
@@ -12,7 +13,7 @@ export const DemoTargetSchema=z.object({
  trade_key:z.string().regex(/^[a-z0-9-]{1,40}$/),
  targets:z.array(z.string().regex(/^[a-z-]{1,30}$/)).min(1).max(30),
  events:z.array(z.enum(EVENT_KEYS)).min(1).max(6),
- zone:z.object({departments:z.array(z.string().regex(/^(\d{2,3}|2[AB])$/)).max(20),radius_km:z.number().int().min(0).max(100),centre_label:z.string().max(80).nullable()}),
+ zone:z.object({departments:z.array(z.string().regex(/^(\d{2,3}|2[AB])$/)).max(ZONE_DEPARTMENTS_MAX),radius_km:z.number().int().min(0).max(100),centre_label:z.string().max(80).nullable()}),
  days:z.literal(30),
  total:Count,
  counts:z.partialRecord(z.enum(EVENT_KEYS),Count),

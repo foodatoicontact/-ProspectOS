@@ -6,6 +6,7 @@
 // Owner decision (23 Dec. 2026): never a mistake said with assurance. A trade typed by the person goes straight to the
 // confirmation, but without « Vous êtes … » (its sentence is dropped): « Votre métier : … », and « Ce n'est pas mon métier ».
 import {de} from './proposal.ts';
+import {departmentsText,ZONE_DEPARTMENTS_MAX} from './zone-words.ts';
 export type StepSource='SITE'|'NAME'|'PHRASE'|'QUESTIONS';
 type P={sentence?:string};
 type A<T extends P>={reading?:{kind:string};proposals?:T[];candidates?:readonly unknown[]};
@@ -21,14 +22,14 @@ export const completeDepartment=(d:string)=>/^[1-9]$/.test(d)?`0${d}`:d;
 // The zone in a few words: its own label, else built from what the saved profile holds.
 export function zoneWords(z:{label?:string;departments:readonly string[];radius_km:number;centre_label:string|null}):string|null{
  if(z.label)return z.label;
- const deps=z.departments.length?`dans ${z.departments.length>1?'les départements':'le département'} ${z.departments.length>1?`${z.departments.slice(0,-1).join(', ')} et ${z.departments[z.departments.length-1]}`:z.departments[0]}`:'';
+ const deps=departmentsText(z.departments);
  const ring=z.centre_label?z.radius_km?`à ${z.radius_km} km autour ${de(z.centre_label)}`:`autour ${de(z.centre_label)}`:'';
  return [ring,deps].filter(Boolean).join(' et ')||null;
 }
 // « Ajouter un département » (owner request, 27 Dec. 2026: « Agrandir ma zone »): the zone is kept, one department is added. Never
-// the same one twice, never more than the server accepts (20). A label naming the former zone is dropped.
+// the same one twice, never more than the server accepts. A label naming the former zone is dropped.
 export function widened<T extends {label?:string;departments:string[]}>(z:T,dep:string):T{
- return !isDepartment(dep)||z.departments.includes(dep)||z.departments.length>=20?z:{...z,label:undefined,departments:[...z.departments,dep]};
+ return !isDepartment(dep)||z.departments.includes(dep)||z.departments.length>=ZONE_DEPARTMENTS_MAX?z:{...z,label:undefined,departments:[...z.departments,dep]};
 }
 // A zone holds something to look in. The zone of a trade just chosen: the one it names itself, else the one the person has
 // just left (typed or saved), else that of the company found on the site. A zone carried over drops the sentence, which

@@ -1,13 +1,13 @@
 import {tradeByKey,defaultTargets,type EventKey} from '../onboarding/target-table.ts';
-import {regionDepartments,ALL_DEPARTMENTS,WATCH_WEEKLY_LIMIT,WATCH_FRANCE_WEEKLY_LIMIT,regionName} from '../domain/billing-catalog.ts';
+import {regionDepartments,FRANCE_DEPARTMENTS,WATCH_WEEKLY_LIMIT,WATCH_FRANCE_WEEKLY_LIMIT,WATCH_FRANCE_NAME,regionName} from '../domain/billing-catalog.ts';
 import {ADDRESS_FLAG_SENTENCE,CREATION_DOMICILIATION_SENTENCE,isAddressFlag} from '../nba/address-flags.ts';
 import {winAnsi,pdfString} from '../dedicated/pdf.ts';
 import {FIND_PHONE_TEXT,mapsSearchUrl} from '../contact/maps.ts';
 // Veille en libre-service (migration 090): what a watch looks for, and the Monday list it produces. Pure functions.
-//  * Zone: the departments of the regions bought (or every department for the whole of France).
+//  * Zone: the departments of the regions bought (or those of metropolitan France, Corsica included).
 //  * Companies: the trade's default targets (activity codes), the trade's events read in the official registers
 //    (creation, head-office move, takeover of a business, new establishment), rule 068 applied by the database.
-//  * At most 50 per region and per week, 150 for the whole of France, sorted by priority; no minimum promised.
+//  * At most 50 per region and per week, 400 for metropolitan France, sorted by priority; no minimum promised.
 //  * A delivery item is a company (legal entity): never a person's name, phone or e-mail. « Trouver le numéro » (owner
 //    decision, 21 Dec. 2026) is only a Google Maps search link on the company and its town, built when the list is read.
 
@@ -18,7 +18,7 @@ export const KIND_LABEL:Record<string,string>={TRANSFERT_SIEGE:'Transfert de si�
 export type WatchSpec={scope:'REGIONS'|'FRANCE';regions:string[];trade_key:string};
 export function watchQuery(w:WatchSpec):{departments:string[];kinds:string[];nafPrefixes:string[];limit:number}|null{
  const trade=tradeByKey(w.trade_key);if(!trade)return null;
- const departments=w.scope==='FRANCE'?ALL_DEPARTMENTS():[...new Set(w.regions.flatMap(regionDepartments))];
+ const departments=w.scope==='FRANCE'?FRANCE_DEPARTMENTS():[...new Set(w.regions.flatMap(regionDepartments))];
  const kinds=[...new Set(trade.events.map(e=>WATCH_KIND[e.key]).filter((k):k is string=>!!k))];
  const targets=defaultTargets(trade);
  // A default target without activity codes means « every company » (e.g. « toutes les sociétés »).
@@ -50,7 +50,7 @@ export function mondayOf(d:Date):string{
  const dow=(p.getUTCDay()+6)%7;p.setUTCDate(p.getUTCDate()-dow);return p.toISOString().slice(0,10);
 }
 const frDate=(iso:string)=>new Date(`${iso.slice(0,10)}T12:00:00Z`).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
-export const scopeLabel=(w:{scope:string;regions:string[]})=>w.scope==='FRANCE'?'France entière':w.regions.map(r=>regionName(r)??r).join(', ');
+export const scopeLabel=(w:{scope:string;regions:string[]})=>w.scope==='FRANCE'?WATCH_FRANCE_NAME:w.regions.map(r=>regionName(r)??r).join(', ');
 
 // CSV (semicolon, UTF-8 with BOM for spreadsheets). A cell starting with = + - @ is neutralised (formula injection).
 const cell=(v:unknown)=>{let s=v===null||v===undefined?'':String(v);if(/^[=+\-@\t\r]/.test(s))s=`'${s}`;return /[;"\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s};

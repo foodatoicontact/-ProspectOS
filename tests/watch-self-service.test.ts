@@ -11,7 +11,7 @@ import {handleStripeWebhook} from '../src/server/billing/webhook.ts';
 import {signPayload} from '../src/server/billing/signature.ts';
 import {StripeRequestError,type StripeApi,type StripePrice,type StripeSubscription} from '../src/server/billing/stripe-client.ts';
 import type {BillingStore} from '../src/server/billing/store.ts';
-import {WATCH_PRICES,watchLines,watchAmount,watchWeeklyLimit,WATCH_FRANCE_SUGGESTED_FROM,WATCH_REGIONS,ANNUAL_BADGE,planUnitAmount,teamTiers,ALL_DEPARTMENTS,coveredRegions,franceCovered,scopeCovered} from '../src/domain/billing-catalog.ts';
+import {WATCH_PRICES,watchLines,watchAmount,watchWeeklyLimit,WATCH_FRANCE_SUGGESTED_FROM,WATCH_REGIONS,FRANCE_REGIONS,FRANCE_DEPARTMENTS,regionDepartments,franceQuote,franceCompared,ANNUAL_BADGE,planUnitAmount,teamTiers,coveredRegions,franceCovered,scopeCovered} from '../src/domain/billing-catalog.ts';
 import {openCoverage,regionOpen,scopeOpen,ratesFrom,NO_COVERAGE,type Rates,sellableCoverage,saleOpenCodes} from '../src/domain/watch-coverage.ts';
 import {loadWatchCoverage,runCoverageCheck,COVERAGE_MAX_AGE_MINUTES,coverageStaleness,runCoverageFreshnessCheck,COVERAGE_STALE_HOURS} from '../src/watch/coverage.ts';
 import {eventSummary} from '../src/cockpit/model.ts';
@@ -31,8 +31,8 @@ const ORG='00000000-0000-4000-8000-0000000000aa';
 const WATCH_ID='00000000-0000-4000-8000-0000000000bb';
 const price=(id:string,unit:number,interval:'month'|'year'='month',over:Partial<StripePrice>={}):StripePrice=>({id,active:true,currency:'eur',unit_amount:unit,livemode:false,recurring:{interval,interval_count:1},type:'recurring',...over});
 const PRICES:Record<string,StripePrice>={
- price_wrm:price('price_wrm',17900),price_wem:price('price_wem',6000),price_wfm:price('price_wfm',39900),
- price_wry:price('price_wry',179000,'year'),price_wey:price('price_wey',60000,'year'),price_wfy:price('price_wfy',399000,'year'),
+ price_wrm:price('price_wrm',17900),price_wem:price('price_wem',6000),price_wfm:price('price_wfm',59900),
+ price_wry:price('price_wry',179000,'year'),price_wey:price('price_wey',60000,'year'),price_wfy:price('price_wfy',599000,'year'),
 };
 function fakeStripe(prices=PRICES,subs:Record<string,StripeSubscription>={},invoices:Record<string,any>={}){
  const calls:any[]=[];
@@ -70,7 +70,7 @@ function fakeWatchStore(o:{exists?:boolean;forbidden?:boolean;live?:WatchRecord|
 const COMPANY={siren:'123456782',name:'Exemple Services'};
 const body=(over:Record<string,unknown>={})=>({organization_id:ORG,scope:'REGIONS',regions:['11'],trade_key:'securite-incendie',interval:'month',company:COMPANY,...over});
 // Every department read by default (the tests of the lines); the coverage tests narrow it.
-const ALL_READ=ALL_DEPARTMENTS();
+const ALL_READ=WATCH_REGIONS.flatMap(r=>regionDepartments(r.code));
 // Every listed department fully re-read, unless a test gives its own measure (migration 096).
 const fullRates=(deps:readonly string[]):Rates=>Object.fromEntries(deps.map(d=>[d,{events:10,read:10}]));
 async function checkout(b:unknown,o:{env?:Record<string,string>;stripe?:ReturnType<typeof fakeStripe>;watch?:ReturnType<typeof fakeWatchStore>;covered?:readonly string[];rates?:Rates;coverageFails?:boolean;sale?:{saleOpen?:readonly string[];testOpen?:readonly string[]}}={}){
@@ -83,7 +83,8 @@ async function checkout(b:unknown,o:{env?:Record<string,string>;stripe?:ReturnTy
 
 // ---------------------------------------------------------------- catalogue
 test('catalogue — the validated prices, monthly and annual (2 mois offerts)',()=>{
- assert.deepEqual(WATCH_PRICES,{WATCH_REGION:{month:17900,year:179000},WATCH_EXTRA:{month:6000,year:60000},WATCH_FRANCE:{month:39900,year:399000}});
+ // Owner decision (2 Jan. 2027): « France métropolitaine » from 599 € a month and 5 990 € a year, on quote.
+ assert.deepEqual(WATCH_PRICES,{WATCH_REGION:{month:17900,year:179000},WATCH_EXTRA:{month:6000,year:60000},WATCH_FRANCE:{month:59900,year:599000}});
  assert.equal(planUnitAmount('BETA','year'),49000);assert.equal(planUnitAmount('PRO','year'),99000);
  assert.deepEqual(teamTiers('year'),{baseAmount:179000,extraSeatAmount:60000});
  assert.equal(ANNUAL_BADGE,'2 mois offerts');
@@ -97,18 +98,19 @@ test('catalogue — lines built from the regions: 1 region, 3 regions (1 + 2 ext
  assert.equal(watchAmount({scope:'REGIONS',regions:['11','28','52']},'month'),29900);
  assert.equal(watchAmount({scope:'REGIONS',regions:['11','28','52']},'year'),299000);
 });
-test('catalogue — the whole of France is suggested from 5 regions, monthly and annual',()=>{
- assert.equal(WATCH_FRANCE_SUGGESTED_FROM,5);
+test('catalogue — metropolitan France is suggested from 8 regions, monthly and annual, never « moins cher » at the same price',()=>{
+ assert.equal(WATCH_FRANCE_SUGGESTED_FROM,8);
  const regions=(n:number)=>WATCH_REGIONS.slice(0,n).map(r=>r.code);
  for(const i of ['month','year'] as const){
-  assert.ok(watchAmount({scope:'REGIONS',regions:regions(4)},i)<watchAmount({scope:'FRANCE'},i),`${i}: 4 regions stay cheaper`);
-  assert.ok(watchAmount({scope:'REGIONS',regions:regions(5)},i)>watchAmount({scope:'FRANCE'},i),`${i}: from 5 regions France is cheaper`);
+  const at=(n:number)=>watchAmount({scope:'REGIONS',regions:regions(n)},i),france=watchAmount({scope:'FRANCE'},i);
+  assert.ok(at(7)<france,`${i}: 7 regions stay cheaper`);assert.equal(at(8),france,`${i}: 8 regions, the same price`);assert.ok(at(9)>france,`${i}: from 9 regions France is cheaper`);
+  assert.deepEqual([0,1,5,7,8,9,13].map(n=>franceCompared(n,i)),[null,null,null,null,'le même prix','moins cher','moins cher']);
  }
 });
 test('catalogue — weekly volume: 50 per region, 150 for the whole of France',()=>{
  assert.equal(watchWeeklyLimit({scope:'REGIONS',regions:['11']}),50);
  assert.equal(watchWeeklyLimit({scope:'REGIONS',regions:['11','28']}),100);
- assert.equal(watchWeeklyLimit({scope:'FRANCE'}),150);
+ assert.equal(watchWeeklyLimit({scope:'FRANCE'}),400);assert.equal(watchWeeklyLimit({scope:'FRANCE'}),watchWeeklyLimit({scope:'REGIONS',regions:WATCH_REGIONS.slice(0,8).map(r=>r.code)}),'as many as 8 regions');
 });
 
 // ---------------------------------------------------------------- checkout
@@ -142,8 +144,10 @@ test('checkout — server-built lines: 1 region, 3 regions (REGION ×1 + EXTRA �
  const three=await checkout(body({regions:['52','11','28'],interval:'year'}));
  assert.deepEqual(three.stripe.calls.find(c=>c[0]==='session')[1].line_items,[{price:'price_wry',quantity:1},{price:'price_wey',quantity:2}]);
  assert.deepEqual(three.watch.intents[0].regions,['11','28','52'],'regions stored sorted');
- const fr=await checkout(body({scope:'FRANCE',regions:[]}));
- assert.deepEqual(fr.stripe.calls.find(c=>c[0]==='session')[1].line_items,[{price:'price_wfm',quantity:1}]);
+ // Owner decision (2 Jan. 2027): metropolitan France is on quote. Never paid online, even with every region read, open and priced.
+ for(const interval of ['month','year']){const fr=await checkout(body({scope:'FRANCE',regions:[],interval}));
+  assert.equal(fr.r.status,400);assert.equal(fr.r.body.code,'WATCH_FRANCE_ON_QUOTE');assert.match(String(fr.r.body.error),/^Toute la France métropolitaine, à partir de 599\s€ par mois : parlons-en/);
+  assert.equal(fr.stripe.calls.length,0,'no price read, no customer, no payment page');assert.equal(fr.watch.intents.length,0,'nothing stored')}
 });
 test('checkout — every price is re-read: a wrong amount, currency or interval sells nothing',async()=>{
  for(const bad of [price('price_wrm',17800),price('price_wrm',17900,'month',{currency:'usd'}),price('price_wrm',17900,'year'),price('price_wrm',17900,'month',{livemode:true}),price('price_wrm',17900,'month',{active:false})]){
@@ -164,13 +168,14 @@ test('coverage — a region is offered only when all its departments are read; F
  assert.deepEqual(coveredRegions(IDF),['11']);
  assert.deepEqual(coveredRegions(IDF.slice(0,7)),[],'one Île-de-France department missing: the region is not offered');
  assert.deepEqual(coveredRegions([...IDF,'14','27','50','61']),['11'],'Normandie needs its 5 departments');
- assert.equal(franceCovered(IDF),false);assert.equal(franceCovered(ALL_DEPARTMENTS()),true);
+ assert.equal(franceCovered(IDF),false);assert.equal(franceCovered(FRANCE_DEPARTMENTS()),true);assert.equal(franceCovered(FRANCE_DEPARTMENTS().filter(d=>d!=='2A')),false,'Corsica is part of it');
+ assert.equal(FRANCE_REGIONS.length,13);assert.equal(FRANCE_DEPARTMENTS().length,96);assert.ok(!FRANCE_DEPARTMENTS().some(d=>d.startsWith('97')),'never the overseas departments');
  assert.equal(scopeCovered({scope:'REGIONS',regions:['11','28']},IDF),false,'one region not read is enough to refuse');
 });
 test('coverage — the server refuses a zone that is not read, even when the request is forged',async()=>{
  const ok=await checkout(body({regions:['11']}),{covered:IDF});
  assert.equal(ok.r.status,200);
- for(const b of [body({regions:['28']}),body({regions:['11','28']}),body({scope:'FRANCE',regions:[]})]){
+ for(const b of [body({regions:['28']}),body({regions:['11','28']})]){
   const {r,stripe,watch}=await checkout(b,{covered:IDF});
   assert.equal(r.status,400,JSON.stringify(b));assert.equal(r.body.code,'WATCH_ZONE_NOT_COVERED');
   assert.equal(stripe.calls.length,0,'no price read, no session');assert.equal(watch.intents.length,0,'nothing stored');
@@ -178,15 +183,28 @@ test('coverage — the server refuses a zone that is not read, even when the req
  const none=await checkout(body(),{covered:[]});
  assert.equal(none.r.status,400,'no department read: nothing is sold online');
 });
-test('coverage — « Votre veille » greys the regions not read and hides France unless every department is read',async()=>{
+test('coverage — « Votre veille » offers the regions open today only; metropolitan France is one link to the quote form',async()=>{
  const ui=await read('../src/ui/v2/watch/WatchApp.tsx');
  // Owner request (28 Dec. 2026, new style): the regions not open yet are named on one line, « Bientôt », with the quote link, never a box to tick.
- assert.match(ui,/Bientôt : \{later\.map\(r=>r\.name\)\.join\(', '\)\}\./);assert.match(ui,/<a className="pos-textlink" href="\/demande-veille">[^\n]*Demander un devis pour une autre zone/);
+ // Owner request (2 Jan. 2027): « Bientôt » names only the regions whose reading has begun; everything else, overseas and Corsica
+ // included, is one sentence: « Autre zone : demandez un devis ».
+ assert.match(ui,/Bientôt : \{soon\.map\(r=>r\.name\)\.join\(', '\)\}\./);assert.match(ui,/<a className="pos-textlink" href="\/demande-veille">Autre zone : demandez un devis<\/a>/);
+ const {soonRegions}=await import('../src/domain/watch-coverage.ts');
+ assert.deepEqual(soonRegions([...IDF,'59','2A','2B'],['11']),['32'],'begun and not open; never Corsica');
+ assert.deepEqual(soonRegions([],[]),[],'nothing read: nothing promised');
+ assert.deepEqual(soonRegions(['974','2a'],[]),['04'],'an overseas region is named only once it is read');
  assert.match(ui,/WATCH_REGIONS\.filter\(r=>covered\.has\(r\.code\)\)\.map\(r=><label/,'only an open region can be ticked');
- assert.match(ui,/data\.france_available&&<label/);
+ // Owner decision (2 Jan. 2027): metropolitan France is on quote: no box to tick, one link, the same words everywhere.
+ assert.ok(ui.includes('href={WATCH_FRANCE_QUOTE_HREF}>{franceQuote(interval)}</a>')&&!/setFrance|france_available|France entière/.test(ui));
+ assert.match(ui,/\{france&&<p>Avec \{regions\.length\} régions, toute la \{WATCH_FRANCE_NAME\} peut vous coûter \{france\}\.<\/p>\}/);
+ assert.equal(franceQuote().replace(/\s/g,' '),'Toute la France métropolitaine, à partir de 599 € par mois : parlons-en');
+ assert.equal(franceQuote('year').replace(/\s/g,' '),'Toute la France métropolitaine, à partir de 5 990 € par an : parlons-en');
+ for(const f of ['../src/components/PricingOffers.tsx','../app/veille-entreprises/page.tsx'])assert.match(await read(f),/<a href=\{WATCH_FRANCE_QUOTE_HREF\}>\{franceQuote\((i)?\)\}<\/a>/,f);
+ // The quote form then says so by itself; any other value of the address is ignored.
+ assert.match(await read('../src/components/WatchRequestForm.tsx'),/if\(q\.get\('zone'\)==='france-metropolitaine'\)setMessage\('Toute la France métropolitaine\.'\)/);
  assert.match(ui,/filter\(r=>covered\.has\(r\)\)/,'a prefilled region outside the coverage is dropped');
  const api=await read('../src/watch/api.ts');
- assert.match(api,/covered_regions:c\.regions,france_available:c\.france/);
+ assert.match(api,/covered_regions:c\.regions,soon_regions:soonRegions\(deps\.reading\(\),c\.regions\)\}/);
  assert.match(api,/deps\.coverage\(\)\.catch\(\(\)=>NO_COVERAGE\)/,'a failed measure shows nothing open');
  const route=await read('../app/api/v1/[...path]/route.ts');
  assert.match(route,/const watchCoverage=\(\)=>loadWatchCoverage\(createAdminClient,enrichDepartments\(process\.env\)\)/,'the same departments as the collection, the measured rates');
@@ -207,8 +225,8 @@ test('measured coverage — a listed region opens only at ≥ 80 % re-read over 
  assert.equal(regionOpen('28',{}),false,'nothing measured: not open');
  assert.deepEqual(openCoverage(IDF,base).regions,['11'],'measured but not listed: Normandie stays closed');
  assert.deepEqual(openCoverage([...IDF,'14','27','50','61'],base).regions,['11'],'one department not listed: closed whatever the rate');
- assert.equal(openCoverage(ALL_DEPARTMENTS(),fullRates(ALL_DEPARTMENTS())).france,true);
- assert.equal(openCoverage(ALL_DEPARTMENTS(),{...fullRates(ALL_DEPARTMENTS()),'976':rate(10)}).france,false,'France needs every region open');
+ assert.equal(openCoverage(FRANCE_DEPARTMENTS(),fullRates(FRANCE_DEPARTMENTS())).france,true);
+ assert.equal(openCoverage(FRANCE_DEPARTMENTS(),{...fullRates(FRANCE_DEPARTMENTS()),'2A':rate(10)}).france,false,'France needs every region open');
  assert.equal(scopeOpen({scope:'REGIONS',regions:['11','28']},{regions:['11'],france:false}),false);
 });
 test('measured coverage — the database answer is read defensively',()=>{
@@ -409,7 +427,8 @@ test('model — query: the regions’ departments, the trade’s events, its act
  assert.ok(q.departments.includes('77')&&q.departments.includes('75')&&!q.departments.includes('13'));
  assert.ok(q.kinds.includes('TRANSFERT_SIEGE')&&q.kinds.includes('CREATION')&&!q.kinds.includes('FUSION'));
  assert.equal(q.limit,50);
- assert.equal(watchQuery({scope:'FRANCE',regions:[],trade_key:'nettoyage'})!.limit,150);
+ assert.equal(watchQuery({scope:'FRANCE',regions:[],trade_key:'nettoyage'})!.limit,400);
+ assert.deepEqual(watchQuery({scope:'FRANCE',regions:[],trade_key:'nettoyage'})!.departments,FRANCE_DEPARTMENTS(),'Corsica included, overseas excluded');
  assert.equal(watchQuery({scope:'REGIONS',regions:['11'],trade_key:'inconnu'}),null);
 });
 test('model — a move to a domiciliation or a group address replaces the reason; a domiciliation creation gets a note',()=>{
@@ -492,9 +511,9 @@ test('coverage check — a failed daily check warns the administrator (e-mail an
 // until it comes back. WATCH_TEST_OPEN_REGIONS may add regions to the list on a Preview with a Stripe test key only.
 // Owner decision (22 Dec. 2026, #222 on main): Normandie, Nouvelle-Aquitaine and Bourgogne-Franche-Comté joined Île-de-France
 // in the sale list. 26-28 Dec. 2026 (#242, #244, #269 on main): Auvergne-Rhône-Alpes, Occitanie, Grand Est, Provence-Alpes-Côte d'Azur,
-// Centre-Val de Loire, Bretagne and Pays de la Loire.
-test('sale list — the eleven regions opened by the owner; the route applies the list to the measured coverage',async()=>{
- assert.deepEqual(saleOpenCodes().sort(),['11','24','27','28','44','52','53','75','76','84','93']);
+// Centre-Val de Loire, Bretagne and Pays de la Loire. 2 Jan. 2027 (#288 on main): Hauts-de-France.
+test('sale list — the twelve regions opened by the owner; the route applies the list to the measured coverage',async()=>{
+ assert.deepEqual(saleOpenCodes().sort(),['11','24','27','28','32','44','52','53','75','76','84','93']);
  const route=await read('../app/api/v1/[...path]/route.ts');
  assert.match(route,/\.then\(c=>sellableCoverage\(c,\{testOpen:watchTestOpenRegions\(process\.env\)\}\)\)/,'checkout and « Votre veille » use the same rule');
 });
@@ -510,7 +529,7 @@ test('sale list — a region needs both conditions: listed AND at the measured t
  const back=await checkout(body({regions:['11']}),{covered:listed,rates:fullRates(listed),sale});
  assert.equal(back.r.status,200,'accepted again once the measure is back above the threshold');
  const fr=await checkout(body({scope:'FRANCE',regions:[]}),{sale});
- assert.equal(fr.r.status,400,'France is refused unless every region is in the list');
+ assert.equal(fr.r.status,400,'metropolitan France is on quote');
  assert.equal(sellableCoverage(openCoverage(ALL_READ,fullRates(ALL_READ)),{saleOpen:WATCH_REGIONS.map(r=>r.name)}).france,true);
 });
 test('WATCH_TEST_OPEN_REGIONS — Preview with a Stripe test key only, never Production, never a live key',()=>{
@@ -566,9 +585,9 @@ test('owner decision, 23 Dec. 2026: the refusals say what happens — a list tha
 test('new account — no organization yet: the zones and prices are shown, reading creates nothing, « Payer » creates the first one once',async()=>{
  const {handleWatch}=await import('../src/watch/api.ts');
  const writes:string[]=[];const from=(table:string)=>({select:async()=>{assert.equal(table,'memberships');return {data:[],error:null}},insert:()=>{writes.push(table)}});
- const deps={user:{id:'u',email:null},availability:()=>({month:true,year:true}),coverage:async()=>({regions:['11'],france:false})};
+ const deps={user:{id:'u',email:null},availability:()=>({month:true,year:true}),coverage:async()=>({regions:['11'],france:false}),reading:()=>['75','59']};
  const get=async(d:unknown)=>{const r=await handleWatch(new Request('https://x/api/v1/watch'),['watch'],{from,rpc:async(n:string)=>{writes.push(n);return {data:null,error:null}}} as never,(v,status=200)=>Response.json(v,{status}),d as never);return [r!.status,await r!.json()]};
- assert.deepEqual(await get(deps),[200,{organization_id:null,watch:null,deliveries:[],prefill:null,offers:{month:true,year:true},france_suggested_from:WATCH_FRANCE_SUGGESTED_FROM,covered_regions:['11'],france_available:false}]);
+ assert.deepEqual(await get(deps),[200,{organization_id:null,watch:null,deliveries:[],prefill:null,offers:{month:true,year:true},covered_regions:['11'],soon_regions:['32']}]);
  const closed=await get({...deps,coverage:async()=>{throw Error('x')}});
  assert.deepEqual((closed as any)[1].covered_regions,[],'a failed measure still opens nothing');
  assert.deepEqual(writes,[],'reading the page writes nothing');

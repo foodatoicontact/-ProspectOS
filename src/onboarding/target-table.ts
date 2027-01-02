@@ -36,7 +36,10 @@
 // une entreprise transfère son siège, elle revoit souvent ses prestataires. » The 18 transfer sentences that said it are reworded;
 // they no longer start with « Elle a transféré son siège : », which would say it twice (the event is always written just above).
 // Every other trade, target, event and sentence is unchanged.
-export const TABLE_VERSION='v11-2026-12-27';
+// v12 (owner request, 2 Jan. 2027 — a real quote request): one new trade « Chariots élévateurs et manutention », recognised by the words
+// of the site only (no register code). Its customers: industry, wholesale (without the agents of 46.1, who hold no stock), road haulage
+// and warehouses; head-office transfers, then takeovers, then creations. Every other trade, target, event and sentence is unchanged.
+export const TABLE_VERSION='v12-2027-01-02';
 export const TABLE_HISTORY=Object.freeze([
  {version:'v1-2026-12-06',change:'Table frozen by the owner (PR C, step C1).'},
  {version:'v2-2026-12-07',change:'Boulangeries-pâtisseries (10.71C, 10.71D) classées « commerces » (établissement recevant du public), plus « industrie » ; vente à distance (47.91A, 47.91B) jamais en cible prioritaire : cible secondaire « bureaux / entrepôt ».'},
@@ -49,6 +52,7 @@ export const TABLE_HISTORY=Object.freeze([
  {version:'v9-2026-12-22',change:'La fusion n’est plus jamais montrée : les 10 phrases « fusion » retirées, l’événement n’est plus proposé ni coché par défaut (il reste dans la liste interne ; les annonces de fusion restent collectées pour la règle de groupe).'},
  {version:'v10-2026-12-23',change:'Dix nouveaux métiers (vérifications réglementaires des bâtiments, logiciel pour commerces de bouche, production vidéo, formation cybersécurité, mutuelle et prévoyance, aménagement de bureaux et commerces, mobilier de bureau, signalétique et enseignes, alarme et vidéoprotection, logiciel de gestion pour PME) avec leurs mots équivalents ; mots de la téléphonie ajoutés à « Intégrateurs réseau, télécoms et sécurité » ; « ménage » et mots courants ajoutés à « Nettoyage et propreté ». Les autres métiers sont inchangés. « Brasseurs et fournisseurs de boissons » s’affiche « Bières et boissons » (nom seul, rien d’autre ne change).'},
  {version:'v11-2026-12-27',change:'Transferts de siège : jamais l’idée de changer de locaux ; « Quand une entreprise transfère son siège, elle revoit souvent… » (18 phrases). Le reste de la table est inchangé.'},
+ {version:'v12-2027-01-02',change:'Nouveau métier « Chariots élévateurs et manutention » (demande réelle du 1er janvier) : industrie, commerce de gros, transport et entrepôts ; transferts de siège, reprises, puis créations ; reconnu par les mots du site. Les autres métiers sont inchangés.'},
 ] as const);
 // Table v2 — the two reclassifications, by exact activity code (never a prefix).
 //  - shop: a bakery-pastry shop is a shop open to the public — the target « boulangeries » when the trade has it, else
@@ -123,6 +127,11 @@ const T={
  epiceriesFines:{key:'epiceries-fines',label:'épiceries fines',naf:['47.29Z'],words:['epicerie fine','epiceries fines']},
  // v10 (owner decision, 23 Dec. 2026): food shops — butchers, bakeries, delicatessens, grocers, wine shops (exact codes).
  commercesBouche:{key:'commerces-bouche',label:'commerces alimentaires (boucheries, boulangeries, épiceries, cavistes)',naf:['10.13B','10.71B','10.71C','10.71D','10.72Z','47.2'],words:['commerce de bouche','commerces de bouche','boucherie','boucheries','boulangerie','boulangeries','epicerie','epiceries','fromagerie','fromageries','caviste','cavistes']},
+ // v12: industry without the shops that are registered there (bakeries, pastry and cooked-meat shops: no forklift).
+ usines:{key:'usines',label:'industrie',naf:['10.11','10.12','10.13A','10.2','10.3','10.4','10.5','10.6','10.71A','10.72','10.73','10.8','10.9',...range(11,33)],words:['industrie','industriel','industriels','usine','usines']},
+ // v12: where forklifts work — wholesalers (never 46.1, agents without stock), road haulage, warehouses, freight handling and forwarding.
+ gros:{key:'gros',label:'commerce de gros',naf:['46.2','46.3','46.4','46.5','46.6','46.7','46.9'],words:['grossiste','grossistes','commerce de gros','negoce','distributeur','distributeurs']},
+ transportEntrepots:{key:'transport-entrepots',label:'transport et entrepôts',naf:['49.41','49.42','52.10','52.24','52.29'],words:['transport','transporteur','transporteurs','entrepot','entrepots','logistique','stockage']},
  toutes:{key:'toutes',label:'toutes les sociétés',naf:[] as string[],words:['entreprise','entreprises','societe','societes','pme','tpe']},
 };
 const t=(base:Omit<Target,'priority'|'byDefault'>,priority:1|2=1,byDefault=true):Target=>({...base,priority,byDefault});
@@ -310,6 +319,14 @@ export const TABLE:readonly Trade[]=Object.freeze([
    {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle revoit souvent ses outils de gestion.'},
    {key:'CREATION',why:'Elle vient d’être créée : ses outils de devis et de facturation sont souvent à choisir.'},
    {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent les outils de gestion.'},
+  ]},
+ {key:'chariots-manutention',label:'Chariots élévateurs et manutention',who:'dans les chariots élévateurs et la manutention',status:'VALIDE',
+  recognise:{naf:[],keywords:['chariot elevateur','chariots elevateurs','transpalette','transpalettes','gerbeur','gerbeurs','materiel de manutention','equipement de manutention']},
+  targets:[t(T.usines),t(T.gros),t(T.transportEntrepots)],
+  events:[
+   {key:'TRANSFERT',why:'Quand une entreprise transfère son siège, elle revoit souvent son matériel et ses contrats, dont les chariots élévateurs.'},
+   {key:'REPRISE',why:'Elle vient de reprendre un fonds de commerce : un repreneur revoit souvent le matériel et les contrats d’entretien, dont ceux des chariots.'},
+   {key:'CREATION',why:'Elle vient d’être créée : son matériel de manutention est souvent à choisir, à l’achat ou en location.'},
   ]},
  // Added by the owner on 6 Dec. 2026, to be read again (A_VALIDER).
  {key:'gestion-patrimoine',label:'Gestion de patrimoine et banque privée',who:'en gestion de patrimoine ou banque privée',status:'A_VALIDER',
